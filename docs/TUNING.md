@@ -1,0 +1,120 @@
+# Fisicas y tuning del stickman
+
+> Valores de partida calculados sobre el papel; se afinan en las sub-fases 1c a 1i y se actualizan aqui en el mismo commit.
+> Correcciones respecto a los bloques de abajo, segun `docs/PLAN.md`:
+> - Los titeres remotos NO tienen cuerpos fisicos ni joints (la prueba T10 y las filas "titere remoto" no aplican).
+> - No existe la capa 13 "reflector": el reflejo lo decide el PC de la victima al recibir el golpe.
+> - La vista (`stickman_view.gd`) se mueve con `set_pose`, no cuelga de los cuerpos.
+> - El orden de las sub-fases de la Fase 1 es el de `docs/PLAN.md` (1a a 1j); la matriz del spike corre en 1e.
+
+## Especificación del stickman (geometría, inercias y PD)
+
+Convención: los 11 cuerpos se autoran de pie con rotation=0, origen en el centro del segmento y forma centrada. Cada PinJoint2D se coloca en la posición global del pivote. La inercia se fija explícita (no automática).
+
+| Cuerpo | masa | forma | hueso (px) | inercia propia |
+|---|---|---|---|---|
+| cabeza | 1.0 | círculo r=10 | 20 | 50 |
+| pecho | 2.5 | cápsula r=6, h=40 | 28 | 363 |
+| cadera | 2.5 | cápsula r=6, h=26 | 14 | 171 |
+| brazo x2 | 0.6 | cápsula r=4, h=28 | 20 | 42.4 |
+| antebrazo x2 | 0.5 | cápsula r=4, h=28 | 20 | 35.3 |
+| muslo x2 | 1.0 | cápsula r=4, h=32 | 24 | 90.7 |
+| pantorrilla x2 | 0.8 | cápsula r=4, h=32 | 24 | 72.5 |
+
+Altura 24+24+14+28+20 = 110 px. Masa total 11.8. Ratio máximo 5:1.
+
+Inercia efectiva por articulación, calculada una vez en _ready: I_eff = I_hijo + m_hijo*|c_hijo - pivote|^2 + suma de M_subárbol_k*|pivote_k - pivote|^2. Valores con esta geometría: rodilla 188, cadera-muslo 696, codo 85, hombro 302, cuello 150, cintura ~3120, cadera raíz ~627.
+
+```gdscript
+# stickman.gd, cada tick y por articulación j (hijo c, padre p)
+var actual: float = c.rotation if spec.space == WORLD else angle_difference(p.rotation, c.rotation)
+var w: float = c.angular_velocity if spec.space == WORLD else c.angular_velocity - p.angular_velocity
+var err: float = clampf(angle_difference(actual, target), -1.0, 1.0)
+var wn: float = TAU * spec.freq_hz
+var damp_scale: float = BASE_DAMP + (1.0 - BASE_DAMP) * muscle_strength   # BASE_DAMP = 0.15
+var tau: float = i_eff * (muscle_strength * wn * wn * err - damp_scale * 2.0 * spec.zeta * wn * w)
+tau += limit_torque(j)   # 3*Kp*exceso, unilateral, no escala con muscle_strength
+c.apply_torque(tau)
+if spec.space == PARENT:
+    p.apply_torque(-tau)
+```
+
+Estabilidad (assert en _ready y test GUT): S = (Kp*dt^2 + 2*Kd*dt)/I_eff, con Kp = I_eff*wn^2 y Kd = 2*zeta*I_eff*wn. Límite teórico S < 4; diseño S <= 2.0 con músculo solo y <= 3.0 con límite activo. A 120 Hz y zeta=1 eso da f <= 8.5 Hz (límite teórico 15.8 Hz). Ejemplo muslo a 5 Hz: Kp = 686000, Kd = 43700, S = 1.12; las cifras son grandes por las unidades en píxeles.
+
+Orden fijo dentro de _physics_process de stickman.gd (balance, locomotion y joint_limits son ayudantes sin _physics_process propio): leer estado, pose objetivo, límites, músculos, equilibrio, locomoción.
+
+## Tabla de poses inicial (pose_library.gd)
+
+Grados, adelante-positivo; conversión theta = -facing * deg_to_rad(valor). W = espacio mundo, P = relativo al padre. Son valores de partida para afinar.
+
+| Articulación | espacio | f (Hz) | STAND | RUN (fase phi) | JUMP_RISE | FALL | PUNCH preparación / golpe |
+|---|---|---|---|---|---|---|---|
+| cadera (raíz) | W | 7 | 0 | 6 | 0 | 0 | 0 / 8 |
+| pecho | W | 8 | 0 | 10 | -5 | 5 | -10 / 15 |
+| cuello | P | 6 | 0 | 0 | 0 | 0 | 0 |
+| muslo cercano | W | 5 | 8 | 38*sin(phi) | 25 | 20 | 10 |
+| muslo lejano | W | 5 | -8 | 38*sin(phi+PI) | -10 | -20 | -15 |
+| rodilla (x2) | P | 5 | -10 | -(15 + 50*max(0, cos(phi_pierna))) | -35 | -40 | -15 |
+| hombro cercano | P | 5 | 15 | -30*sin(phi) | 150 | 70 | -30 / 85 |
+| hombro lejano | P | 5 | -10 | 30*sin(phi) | 150 | 70 | 20 |
+| codo (x2) | P | 5 | 25 | 60 | 20 | 40 | 110 / 5 |
+
+RUN: phi avanza a 2*PI*clampf(abs(v_x)/70.0, 0.8, 3.2) por segundo (zancada de 70 px). PUNCH: preparación 0.07 s, golpe 0.10 s (hitbox activo), recuperación 0.15 s. HITSTUN: sin pose, muscle_strength 0.1. Levantarse = STAND con muscle_strength en rampa de 0.25 s.
+
+## Knockback y constantes derivadas (sustituye las viñetas de knockback de 5.5)
+
+```gdscript
+# knockback.gd (función pura): p = % de la víctima DESPUÉS de sumar el daño
+# KB = ((p/10 + p*d/20) * 200/(w+100) * 1.4 + 18) * kbg/100 + bkb
+# LAUNCH_K = 7.2 * sqrt(gravity / 980.0); V_MAX = 2600.0
+# v1: lanzamiento balístico, sin desaceleración extra durante el hitstun
+
+# aplicación, en el dueño de la víctima, un solo tick
+var v_launch: Vector2 = dir * minf(kb * LAUNCH_K, V_MAX)
+var v_com: Vector2 = momentum_sum / total_mass
+for b: RigidBody2D in bodies:
+    b.apply_central_impulse(b.mass * (v_launch + 0.2 * v_com - b.linear_velocity))
+    b.apply_torque_impulse(b.inertia * (spin_for(b) - b.angular_velocity))   # torso +-6 rad/s, resto 0
+nearest_body(hit_point).apply_central_impulse(nearest.mass * 0.15 * v_launch)
+```
+Tras esto los 11 cuerpos llevan la misma velocidad y los joints no reciben tensión.
+
+| Magnitud | g = 980 | g = 1400 |
+|---|---|---|
+| LAUNCH_K (px/s por KB) | 7.2 | 8.6 |
+| jump_v0 para ápice de 120 px | 485 px/s | 580 px/s |
+| jump_v0 para ápice de 200 px (recomendado) | 626 px/s, 1.28 s de vuelo | 748 px/s, 1.07 s |
+| KB para salir de una plataforma de 1200 px desde el centro (40 grados) | 107 | 107 |
+| KB para KO lateral directo (blast x=+-1260, abajo +680) | 121 | 121 |
+| Golpe de referencia (10 %, bkb 30, kbg 100, w 100): KB = 0.84*p + 48 | sale del escenario con p >= 71 %, KO directo con p >= 87 % | igual |
+| El mismo golpe con p=10 | 406 px/s, alcance 166 px, ápice 35 px | misma trayectoria |
+| El mismo golpe con p=120 | 1071 px/s, cruza x=1260 en ~1.5 s | misma trayectoria, ~1.3 s |
+| Avance por tick a V_MAX | 21.7 px | 21.7 px |
+
+Hitstun sin cambios: clamp(KB*0.4/60, 0.1, 0.9) s. Con KB 150 se satura en 0.9 s y la víctima sigue en el aire (el vuelo dura ~1.4 s), así que 'se levanta en <= 3 s' se mide desde el primer contacto con el suelo posterior al fin del hitstun.
+
+## Matriz del spike A/B (Fase 1d)
+
+Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.
+
+| Id | Prueba | Umbral | Obligatoria |
+|---|---|---|---|
+| T0 | Identidad del motor (sonda asimétrica) | engine_detected igual a --expect-engine | sí, invalida la corrida |
+| T1 | De pie 10 s (1200 ticks tras 120 de asentamiento) | cadera a +-5 px de h_obj=52; pecho a <= 0.15 rad; velocidad RMS de cadera en los últimos 5 s <= 8 px/s | sí |
+| T2 | Correr | 600 px en <= 1.7 s; frena a < 30 px/s en <= 0.3 s; pecho <= 0.6 rad | sí |
+| T3 | Salto | ápice 200 +-20 px; vuelve a T1 en <= 1 s | sí |
+| T4 | Lanzado a 1080 y a 2600 px/s contra pared de 48 px a 300 px y contra suelo a 45 grados | separación de anclas <= 6 px de pico y <= 1 px a los 0.5 s; 0 cuerpos al otro lado; sin NaN; ningún cuerpo > 3250 px/s; de pie <= 3 s tras tocar suelo | sí |
+| T5 | Techo de velocidad | tras impulso de 2600 px/s, la cadera lee entre 2520 y 2600 px/s al tick siguiente | sí |
+| T6 | Coste: 4 stickmen dinámicos + 12 cuerpos sueltos, 3600 ticks | media <= 1.5 ms por tick, p99 <= 4 ms (reloj de pared menos línea base) | no, desempate |
+| T7 | Area2D: hitbox r=10 a 1200 px/s cruza hurtbox 20x50 sobre cuerpo dinámico y sobre cuerpo congelado; hurtbox con monitoring=false; raycast con collide_with_areas | area_entered exactamente 1 vez en 20 de 20; la hurtbox no emite; el raycast devuelve la hurtbox | sí |
+| T8 | Pausa: get_tree().paused = true durante 1 s y reanudar | posiciones iguales +-0.01 px al reanudar; joints <= 1 px | sí |
+| T9 | Respawn x50 (queue_free + instanciar cada 0.5 s) | 0 errores en log; número de nodos y ms por tick sin crecer; velocidad máxima en los 10 primeros ticks <= 300 px/s | sí |
+| T10 | Títere: 11 cuerpos congelados (STATIC) movidos cada tick durante 60 s según una grabación | 0 errores; ningún cuerpo se queda quieto; la hurtbox hija sigue detectando | sí |
+| T11 | Cohete r=6 con CCD_MODE_CAST_SHAPE a 1200 px/s contra pared de 48 px | 0 de 50 la atraviesan | no (alternativa: raycast) |
+| T12 | Plataforma atravesable por mask: subir saltando y bajar con abajo+salto | 0 extremidades atascadas al cabo de 1 s, en 20 de 20 | sí |
+
+Medidor de separación: en _ready, por joint, guardar la_j = body_a.to_local(joint.global_position) y lb_j = body_b.to_local(joint.global_position); cada tick, sep_j = (body_a.to_global(la_j) - body_b.to_global(lb_j)).length().
+
+Decisión: A pasa todas las obligatorias -> Godot Physics, aunque B también pase. A falla alguna tras 2 sesiones de tuning y B las pasa todas -> Rapier. Ambos fallan T1-T4 -> control por velocidad angular (GAIN 25, W_MAX 20 rad/s, BLEND 0.5) y se repite solo en A. Resultado en docs/spike_fisicas.md.
+
+

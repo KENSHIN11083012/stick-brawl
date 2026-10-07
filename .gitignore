@@ -1,0 +1,22 @@
+# Godot 4
+.godot/
+/android/
+*.translation
+
+# herramientas locales y salidas del agente
+.tools/
+.out/
+/build/
+*.tmp
+
+# spike de fisicas (sub-fase 1e)
+/override.cfg
+/addons/godot-rapier2d/
+
+# generador de SFX (fase 10)
+node_modules/
+
+# Claude Code
+.claude/settings.local.json
+
+# NO ignorar: *.uid, *.import, export_presets.cfg, .gutconfig.json, .editorconfig

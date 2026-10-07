@@ -1,0 +1,232 @@
+# Protocolo de red
+
+Version de protocolo: `PROTOCOL_VERSION = 1`. Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
+
+> Especificacion de partida escrita antes de implementar (sub-fase 2a en adelante). Se actualiza en el mismo commit que cambie el protocolo.
+> Correcciones respecto a los bloques de abajo, segun `docs/PLAN.md`:
+> - El arbol de escena es `Main/World/{LevelSlot, Players, Entities, Fx}` (no `game.tscn` con `World/Weapons` y `World/Projectiles`).
+> - Las capas de colision son las de `docs/PLAN.md` seccion 5.2.
+> - El script del par de pruebas escribe en `.out\`, no en `logs\`.
+
+## 5.6 - Transporte, canales y los 6 RPC (sustituye a 'Transporte' y 'Estado/Eventos' en 5.6)
+
+```gdscript
+# src/autoload/net_manager.gd -- unico script del juego con @rpc. Ruta /root/NetManager en todos los peers.
+# Las 6 firmas NO cambian nunca entre versiones; todo cambio de protocolo va dentro de 'data'.
+const PROTOCOL_VERSION := 1      # subir al cambiar codec, eventos o reglas
+const DEFAULT_PORT := 24565      # UDP
+const MAX_REMOTE_PEERS := 3      # host + 3 peers
+const CUSTOM_CHANNELS := 2       # canales 1 y 2; Godot suma los 2 de sistema de ENet
+const CH_EVENTS := 0             # reliable: peticiones y eventos, un unico flujo ordenado
+const CH_STATE := 1              # unreliable_ordered: snapshots de ragdolls y armas sueltas
+const CH_CLOCK := 2              # unreliable: ping/pong
+const SNAPSHOT_EVERY_TICKS := 4  # 120 Hz / 4 = 30 Hz
+const INTERP_DELAY_MS := 100
+const MAX_UNRELIABLE_BYTES := 1000
+
+func host(port: int = DEFAULT_PORT, bind_ip: String = "*") -> Error:
+	var p := ENetMultiplayerPeer.new()
+	p.set_bind_ip(bind_ip)
+	var err := p.create_server(port, MAX_REMOTE_PEERS, CUSTOM_CHANNELS)
+	if err != OK:
+		return err  # nunca asignar un peer fallido
+	multiplayer.multiplayer_peer = p
+	return OK
+
+func join(address: String, port: int = DEFAULT_PORT) -> Error:
+	var p := ENetMultiplayerPeer.new()
+	var err := p.create_client(address, port, CUSTOM_CHANNELS)
+	if err != OK:
+		return err
+	multiplayer.multiplayer_peer = p
+	return OK
+
+func leave() -> void:  # tambien desde connection_failed y server_disconnected
+	SpawnManager.clear_world()
+	multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()  # nunca null
+
+@rpc("any_peer", "call_local", "reliable", 0)
+func _rx_request(kind: int, data: PackedByteArray) -> void: pass  # peer -> host: _rx_request.rpc_id(1, kind, data)
+
+@rpc("authority", "call_local", "reliable", 0)
+func _rx_event(seq: int, kind: int, data: PackedByteArray) -> void: pass  # host -> todos: _rx_event.rpc(seq, kind, data)
+
+@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
+func _rx_state_up(data: PackedByteArray) -> void: pass  # cliente -> host: rpc_id(1, data), solo si not multiplayer.is_server()
+
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
+func _rx_state_down(data: PackedByteArray) -> void: pass  # host -> cada cliente: rpc_id(peer, data)
+
+@rpc("any_peer", "call_remote", "unreliable", 2)
+func _rx_ping(t_client_ms: int) -> void: pass
+
+@rpc("authority", "call_remote", "unreliable", 2)
+func _rx_pong(t_client_ms: int, t_host_ms: int) -> void: pass
+```
+Reglas:
+- En el cuerpo real de los metodos (aqui 'pass' para abreviar), la primera linea de todo _rx_* es `var sender := multiplayer.get_remote_sender_id()`; nunca despues de un await; nunca llamar a un _rx_* como funcion normal.
+- _rx_request: `if not multiplayer.is_server(): return`. Toda peticion con pid exige `PlayerRegistry.slots[pid].peer_id == sender`; si no, se descarta con print y contador (no push_error).
+- _rx_event: exige `seq == _last_seq + 1`; un hueco es un bug (push_error).
+- _rx_state_up: el host comprueba que cada snapshot es de un pid del remitente.
+- Los clientes nunca envian a otro cliente: todo va a peer 1 y el host reenvia. _rx_state_down junta en un paquete los snapshots de todos los jugadores que no son del peer destino, en el mismo tick en que el host muestrea los suyos.
+- Mapeo ENet en 4.7: canal 0 = canal ENet 0 (reliable) y 1 (unreliable); canal N>0 = canal ENet N+1, compartido por los tres modos -> no mezclar reliable y unreliable en un mismo canal N>0.
+- Ningun paquete unreliable > 1000 B (assert en el codec). Referencias: MTU ENet 1392, Tailscale 1280, Steam ~1200.
+- En OFFLINE (peer por defecto, id 1, is_server() true): rpc_id(1, ...) y .rpc(...) de los metodos call_local se ejecutan localmente con sender = 1; los call_remote no hacen nada y no se deben dirigir a uno mismo.
+
+## 5.6 - Formato del snapshot (ragdoll_codec.gd)
+
+Snapshot de un jugador = 74 bytes, little-endian (PackedByteArray.encode_u8 / encode_u16 / encode_s16).
+
+| Offset | Tipo | Campo |
+|---|---|---|
+| 0 | u8 | player_id (0-3) |
+| 1 | u8 | life_id: contador de spawns de ese jugador; el receptor descarta snapshots de otra vida |
+| 2 | u16 | t_src_ms = tiempo de red del tick muestreado, & 0xFFFF (comparar con wrap) |
+| 4 | u8 | flags: b0 en_suelo, b1 mirando_izq, b2 hitstun, b3 ataque_activo, b4 defensa_activa, b5 con_arma, b6 invencible, b7 reservado |
+| 5 | u8 | tp_seq: +1 en cada discontinuidad (blink); el titere no interpola entre tp_seq distintos |
+| 6 | u8 | hit_ack: byte bajo del ultimo event_seq de golpe ya aplicado por el dueno |
+| 7 | u8 | reservado (id de ataque/animacion) |
+| 8 | 11 x (s16 x, s16 y, s16 rot) | orden fijo Segment.ID. x,y = clampi(roundi(px * 4.0), -32768, 32767). rot = roundi(wrapf(r, -PI, PI) * 32767.0 / PI) |
+
+- Precision: 0.25 px (error maximo 0.125 px), 0.0055 grados. Rango: +/-8191 px. Regla de niveles: geometria y zonas de muerte dentro de +/-8000 px del origen (test al cargar cada nivel).
+- Paquete cliente -> host: u8 n + n snapshots (n = jugadores locales de ese peer). Paquete host -> cliente: u8 n + n snapshots (todos los jugadores que no son de ese peer) + u8 m + m x (u16 wid, s16 x, s16 y, s16 rot) para armas sueltas despiertas (este bloque 1 de cada 2 envios = 15 Hz).
+- Tamanos (calculo propio): 1 jugador = 75 B de argumento + 3 B RPC + 8 B comando ENet + 4 B cabecera ENet + 28 B UDP/IPv4 = 118 B -> 28.3 kbps en cable; ENet cuenta 90 B -> 21.6 kbps. Partida de 4 peers con 1 jugador: cada cliente sube 28 kbps y baja 64 kbps; el host sube 191 kbps y baja 85 kbps. Peor paquete (3 jugadores + 3 armas) = 248 B.
+- Tests (tests/unit/test_ragdoll_codec.gd): tamano == 74; ida y vuelta con error <= 0.125 px y <= 0.006 grados; saturacion en +/-8191 px sin dar la vuelta; wrap de t_src_ms; rechazo de buffers de tamano incorrecto sin error de script.
+
+## 5.6 - NetClock y puppet_driver (reloj de red e interpolacion)
+
+NetClock (dentro de net_manager.gd o src/autoload/net_clock.gd):
+- now_ms() -> int. Host y OFFLINE: Time.get_ticks_msec() - _t0. Cliente: Time.get_ticks_msec() + _offset_ms.
+- Sincronizacion: el cliente envia _rx_ping(Time.get_ticks_msec()) 5 veces cada 100 ms al conectar y luego 1 vez cada 500 ms. El host responde _rx_pong(t_client_ms, now_ms()) solo a ese peer. Cliente: rtt = Time.get_ticks_msec() - t_client_ms; candidato = t_host_ms + rtt / 2 - Time.get_ticks_msec(). Guarda las 8 ultimas muestras y usa el candidato de la de menor rtt. Si |candidato - _offset_ms| > 100 -> salta; si no, corrige como maximo 1 ms por frame.
+- rtt_ms publico (HUD de debug, metricas). No se puede empezar partida con menos de 5 muestras.
+- Todo tiempo de juego (inicio de ronda, invencibilidad, cooldowns, limite de 5 min, trampas moviles) se expresa en now_ms().
+
+Envio (dueno, en _physics_process):
+- Cadencia: `Engine.get_physics_frames() % SNAPSHOT_EVERY_TICKS == 0` (todos los jugadores locales en el mismo tick -> un solo paquete).
+- Sello con tiempo de simulacion, no con el reloj de pared del momento de envio: t_src = _anchor_ms + (Engine.get_physics_frames() - _anchor_tick) * 1000 / 120. El ancla se fija con NetClock.now_ms() al empezar la ronda y se vuelve a fijar si |t_src - NetClock.now_ms()| > 30 ms.
+
+Recepcion (puppet_driver.gd):
+- Reconstruccion a 32 bits: d = (now_ms - t16) & 0xFFFF; si d > 32768 entonces d -= 65536; t = now_ms - d.
+- Buffer por jugador: anillo de 32 snapshots ordenado por t; descarta t <= ultimo y life_id distinto del actual.
+- En _process: render_ms = NetClock.now_ms() - INTERP_DELAY_MS. Busca a, b con a.t <= render_ms < b.t; k = (render_ms - a.t) / (b.t - a.t); por segmento x,y = lerp y rot = lerp_angle; view.set_pose(pose); hurtbox.position = pose de pecho.
+- Si a.tp_seq != b.tp_seq: muestra a hasta que render_ms >= b.t y entonces salta a b (sin interpolar).
+- Underrun (no hay b): mantiene la ultima pose, sin extrapolar; cuenta underruns; a los 250 ms muestra icono de conexion sobre ese jugador.
+- Primer snapshot de una vida: se coloca directamente.
+- Retraso total esperado de un rival: lat(dueno -> host) + lat(host -> yo) + 100 ms + hasta 33 ms de muestreo. Con 30 Hz y 100 ms el buffer absorbe la perdida de 2 paquetes seguidos.
+
+Tests: tests/unit/test_net_clock.gd (pongs simulados con rtt variable -> offset dentro de +/-5 ms) y tests/unit/test_puppet_buffer.gd (orden, wrap, tp_seq, underrun).
+
+## 5.6 - Protocolo de eventos y reglas de carrera (sustituye a 'Eventos')
+
+Principio: el ataque se decide en la pantalla del atacante, la defensa en la del defensor, y dano, vidas, armas y fase de partida solo los escribe el host. Peticiones (REQ_*) van por _rx_request a peer 1; eventos (EV_*) salen del host por _rx_event con event_seq u32 creciente. El host procesa las peticiones de una en una, en orden de llegada, contra su estado actual. Valores absolutos, nunca deltas.
+
+GOLPE (punetazo, armas cuerpo a cuerpo, embestida, pisoton, bala hitscan)
+1. Solo detecta el peer dueno del atacante (en titeres hitbox.monitoring = false). Al solapar: efectos locales inmediatos (chispa, sonido, hit-stop del atacante, flinch visual del titere) y REQ_HIT{attacker_pid, attack_seq u16, attack_id, victim_pid, victim_life, dir}. attack_seq sube 1 por ataque iniciado; una sola peticion por (attack_seq, victima).
+2. Host descarta en silencio (contador de debug) si: el atacante no es del remitente; atacante o victima no ALIVE; victim_life != vida actual; (atacante, attack_seq, victima) ya visto; cooldown del ataque no cumplido (tolerancia 100 ms); now < invincible_until[victima]; distancia cadera-cadera en la vista del host > attack.reach_px + 250. Si pasa: calcula damage, kb_vec (formula de 5.5 con el % del host) y hitstun_ms, y difunde EV_HIT{seq, attacker, victim, victim_life, attack_id, damage, kb_x, kb_y, hitstun_ms}.
+3. El dueno de la victima, al recibir EV_HIT: victima ya en KO -> VOID; parry o burbuja activos ahora o en los ultimos 50 ms -> PARRIED o REFLECTED, sin impulso; si no -> hit-stop propio, impulso y hitstun en ese tick -> HIT. Envia REQ_HIT_RESULT{seq, outcome} y pone hit_ack en sus snapshots. Si la victima es del host se resuelve en el mismo frame.
+4. Host: al recibir el resultado (o a los 400 ms sin respuesta -> HIT) escribe MatchState y difunde EV_HIT_COMMIT{seq, outcome, victim_percent_after}. Si la victima murio o se desconecto entre 2 y 4, se descarta.
+
+KO
+- Detecta el dueno (cadera fuera de la zona de muerte): REQ_KO{pid, life_id}; deja de simular y de enviar esa vida.
+- Host: si es la vida actual y esta ALIVE -> stocks - 1; KO acreditado al atacante del ultimo EV_HIT_COMMIT de los ultimos 5 s; EV_KO{pid, life_id, killer_pid, stocks_after}; si quedan vidas EV_SPAWN_PLAYER{pid, life_id + 1, spawn_idx, t_spawn_ms = now + 1500, invincible_until_ms = t_spawn_ms + 2000}.
+- Respaldo: si en la vista del host la cadera lleva > 1.0 s mas alla de la zona + 200 px sin REQ_KO, o no llegan snapshots de ese jugador en 3 s, el host fuerza el KO.
+
+ARMAS
+- Aparicion: solo el host. EV_WEAPON_SPAWN{wid, type, x, y, t_ms}. Arma suelta = RigidBody2D solo en el host (mascara: mundo); en clientes, titere movido por el bloque de armas del paquete de estado.
+- Recoger: detecta el dueno del jugador (su Area2D de recogida solapa el arma y no lleva otra) -> REQ_PICKUP{pid, wid}. Host acepta si el arma esta LOOSE, el jugador ALIVE sin arma y a <= radio + 120 px en su vista -> EV_WEAPON_PICKED{wid, pid, ammo}; si no, EV_DENIED{req_kind, id} solo al solicitante. Dos peticiones por la misma arma: gana la primera que llega al host. El cliente no predice la recogida.
+- En mano: nodo visual hijo del segmento mano en todos los peers; sin cuerpo fisico.
+- Soltar o lanzar: REQ_THROW{pid, dir} -> el host crea el arma suelta en la mano segun su vista -> EV_WEAPON_DROPPED{wid, x, y, vx, vy}. El golpe del arma lanzada (9 %) lo detecta el host y entra en el paso 2.
+- KO o desconexion con arma: el host la suelta en la ultima posicion de la cadera.
+- Disparo hitscan: el tirador hace el raycast en su pantalla (mundo + hurtboxes), dibuja el trazo y aplica su retroceso al instante; REQ_FIRE{pid, wid, shot_seq, origin, dir, seed, hits[]}. Host valida: arma en mano de ese pid, ammo > 0, cadencia, |origin - mano en su vista| <= 150 px -> ammo - 1, EV_SHOT{pid, wid, shot_seq, origin, dir, seed, ammo_after} y, por cada victima propuesta, paso 2 del golpe. Si no: EV_DENIED al tirador con la municion real.
+- Proyectiles lentos: del host. EV_PROJECTILE_SPAWN{bid, type, owner_pid, x, y, vx, vy, t0_ms}. Cohete: trayectoria analitica que cada peer evalua con NetClock. Granada: RigidBody2D en el host + titere por el bloque de estado. Impacto y explosion solo los decide el host: EV_EXPLOSION{bid, x, y} + un EV_HIT por victima en el radio.
+- Reflejo: lo decide el dueno de la victima (REFLECTED). El host elimina el proyectil y crea otro (bid nuevo, owner = victima, velocidad invertida, reflect_count + 1, maximo 3). Para hitscan, el host lanza el rayo de vuelta desde el punto de parry en su propia vista.
+
+HABILIDADES
+- Las que solo mueven el ragdoll propio (embestida, blink, caida del pisoton): inmediatas en el dueno, cooldown local con NetClock, REQ_ABILITY{pid, ability_id, t_ms, dir}; el host valida cooldown (tolerancia 100 ms) y difunde EV_ABILITY. Si no valida: se registra y se rechazan los REQ_HIT de esa habilidad; no se revierte el movimiento.
+- Blink: tp_seq + 1. Burbuja: estado defensivo local, se resuelve en el paso 3.
+
+TRAMPAS
+- Detecta el dueno de la victima en su pantalla: REQ_HAZARD{pid, life_id, hazard_id}; host valida hazard_id y un cooldown por (pid, hazard) de 500 ms (laser 250 ms) -> EV_HIT con atacante = -1.
+- Trampas moviles: posicion = funcion pura de (NetClock.now_ms() - round_start_ms). Cajas rompibles: EV_HAZARD_STATE del host.
+
+HIT-STOP Y TIEMPO
+- Prohibido Engine.time_scale != 1 y get_tree().paused en COUNTDOWN y PLAYING. Hit-stop por personaje en el dueno (60-120 ms, golpes >= 8 %), luego el impulso. Camara lenta solo en MATCH_END.
+
+LATENCIA DEL KNOCKBACK (para que nadie lo trate como bug)
+- La victima sale despedida lat(atacante -> host) + lat(host -> victima) despues del golpe. El atacante lo ve tras ~2 x RTT + 100 ms; el flinch local cubre ese hueco y se retira al llegar un snapshot con hit_ack >= seq.
+
+## 5.6 - PlayerRegistry y varios jugadores locales por peer
+
+PlayerRegistry (autoload). Solo el host escribe; se difunde ENTERA en cada cambio con EV_REGISTRY (menos de 100 B).
+
+slots[4], indice = player_id (pid):
+- state: EMPTY | JOINED | LEFT
+- peer_id: int (dueno)
+- local_idx: int 0-3 (indice del jugador dentro de su peer)
+- color: int 0-3, unico (color = habilidad)
+- ready: bool
+- name: String (<= 16)
+
+Solo local, nunca viaja: bindings[local_idx] = { device_type: KB1 | KB2 | PAD | SCRIPT, device_id: int }.
+
+Flujo de union (identico en OFFLINE, donde sender = 1):
+1. Un dispositivo sin asignar pulsa 'unirse' -> el peer reserva el local_idx libre mas bajo y envia REQ_ADD_PLAYER{local_idx, color_pref}.
+2. Host: asigna el pid libre mas bajo, el color libre mas cercano al pedido y peer_id = sender. Sin hueco -> EV_DENIED al solicitante.
+3. EV_REGISTRY a todos.
+4. Cada peer: para cada slot con peer_id == multiplayer.get_unique_id(), InputRouter enlaza bindings[local_idx] con ese pid (acciones 'p{pid}_*').
+
+Otras peticiones: REQ_REMOVE_PLAYER{pid}, REQ_SET_COLOR{pid, color}, REQ_SET_READY{pid, ready}.
+
+Reglas:
+- Al instanciar: node.set_multiplayer_authority(slots[pid].peer_id). Varios nodos pueden tener el mismo peer. Solo se usa para 'is_multiplayer_authority() == simulo este ragdoll'; ningun RPC depende de ella.
+- El host exige slots[pid].peer_id == sender en toda peticion y en todo snapshot.
+- player_id, peer_id y device_id son tres cosas distintas; nunca usar una por otra. Del peer_id solo se asume que el host es 1.
+- Capacidad: 4 slots en total y 3 peers remotos como maximo; un peer puede ocupar varios slots.
+- Arranque de partida: >= 2 slots JOINED y todos ready; lo pulsa el host.
+
+## 5.6 - Ciclo de vida (NetManager.mode y RoundFlow.state)
+
+NetManager.mode: OFFLINE -> HOSTING (host() OK) | CONNECTING (join() OK) -> CLIENT (EV_WELCOME con version igual) -> OFFLINE (leave(), connection_failed, server_disconnected, version distinta).
+
+RoundFlow.state (solo lo escribe el host; viaja en eventos): LOBBY -> LOADING -> COUNTDOWN -> PLAYING -> ROUND_END -> LOADING | MATCH_END -> LOBBY.
+
+Escena: game.tscn es persistente desde el lobby, con hijos fijos Level, World/Players, World/Weapons, World/Projectiles. En red no se usa get_tree().change_scene_to_file; cambiar de mapa = sustituir el hijo de Level.
+
+| Transicion | Quien | Que ocurre |
+|---|---|---|
+| entrar en LOBBY | host | multiplayer.multiplayer_peer.refuse_new_connections = false; ready = false en todos los slots |
+| LOBBY -> LOADING | host | refuse_new_connections = true; EV_LOAD_LEVEL{round_idx, level_id, seed} |
+| en LOADING | cada peer | SpawnManager.clear_world(); instancia el nivel bajo Level; REQ_LEVEL_LOADED{round_idx} |
+| LOADING -> COUNTDOWN | host | cuando todos los peers respondieron (tope 10 s; despues expulsa a los que falten): EV_SPAWN_PLAYER por jugador + EV_ROUND_START{t_start_ms = now + 3000, t_end_ms = t_start_ms + 300000} |
+| COUNTDOWN -> PLAYING | cada peer | cuando NetClock.now_ms() >= t_start_ms se desbloquea el input |
+| PLAYING -> ROUND_END | host | queda <= 1 jugador con vidas o now >= t_end_ms: EV_ROUND_END{winner_pid}; deja de aceptar REQ de combate |
+| ROUND_END -> LOADING o MATCH_END | host | a los 3 s: siguiente nivel, o EV_MATCH_END{t_ms, ranking} |
+| MATCH_END -> LOBBY | host | EV_RETURN_LOBBY |
+
+Desconexiones:
+- Cliente se va o se cae (host recibe peer_disconnected(id)): en LOBBY, libera sus slots + EV_REGISTRY. En el resto: por cada pid de ese peer EV_DESPAWN_PLAYER, vidas = 0, suelta su arma, descarta sus golpes pendientes; deja de esperarle en LOADING; si queda <= 1 jugador con vidas -> ROUND_END. Los clientes no actuan sobre su propio peer_disconnected: esperan los eventos del host.
+- Host se va o se cae (clientes reciben server_disconnected): leave() y menu principal con 'El anfitrion cerro la partida'. Sin migracion de host.
+- Salida voluntaria y cierre de ventana (NOTIFICATION_WM_CLOSE_REQUEST): leave() antes de salir.
+- Deteccion de cuelgue: timeout ENet (3000-8000 ms) en enet_transport.gd; ademas 2 s sin estado de un peer = icono de conexion; 8 s = el host lo expulsa con disconnect_peer.
+- Sin pausa en online: el menu de pausa es una capa encima; la partida sigue.
+- Fuera de v1: union a mitad de partida y reconexion.
+
+## Fase 11 - Preparacion obligatoria desde la Fase 2 (para que cambiar de transporte sea cambiar el peer)
+
+1. src/net/transport.gd (clase base): host(opts: Dictionary) -> Error, join(opts: Dictionary) -> Error, close() -> void, make_peer() -> MultiplayerPeer, rtt_ms(peer_id: int) -> int (-1 si no lo sabe), bytes_sent() -> int, display_name() -> String, tune_peer(peer_id: int) -> void. NetManager.host/join reciben transport_id (&"enet", &"steam", &"eos").
+2. enet_transport.gd es el UNICO archivo que nombra ENetMultiplayerPeer, ENetConnection o ENetPacketPeer (estadisticas, set_timeout, set_bind_ip).
+3. Ninguna IP ni puerto fuera del transporte: el lobby pasa a NetManager un texto 'destino' (ip:puerto en ENet, id de lobby en Steam/EOS).
+4. Topologia estrella explicita: los clientes solo envian a peer 1 y el host reenvia. No depender de SceneMultiplayer.server_relay ni de is_server_relay_supported().
+5. No depender de unreliable_ordered ni de canales para la correccion: cada snapshot lleva t_src y life_id y el receptor descarta lo viejo; todo lo critico va por un unico flujo reliable con event_seq. Los canales son solo una optimizacion.
+6. Paquetes unreliable <= 1000 B.
+7. RTT y reloj por ping/pong propio (NetClock), no por estadisticas del transporte.
+8. Del peer id solo se asume que el host es 1; nunca se guarda en disco ni se muestra.
+9. Nombre visible en PlayerRegistry.name, rellenado por transport.display_name() (texto del lobby en ENet, nombre de la plataforma en Steam/EOS).
+10. refuse_new_connections, disconnect_peer y close solo a traves de la API base de MultiplayerPeer.
+11. Sin referencias estaticas a clases de addons: steam_transport.gd / eos_transport.gd se cargan con load() solo si ClassDB.class_exists(&"SteamMultiplayerPeer") (o la clase de EOSG) y crean el peer con ClassDB.instantiate(). Asi el proyecto importa y pasa los tests sin el addon y con untyped_declaration = error.
+12. El saludo de version (REQ_HELLO) es un mensaje del juego, no del transporte: funciona igual con cualquier peer.
+13. run_net_pair se queda en ENet (para Steam hacen falta 2 cuentas en 2 maquinas): la capa Steam/EOS debe ser tan fina que solo necesite probar 'crear lobby, unirse, llegar a LOBBY del juego'.
+14. Criterio de la Fase 11: 'ningun archivo fuera de src/net/ y ui/lobby cambia al anadir el transporte'.
+
+

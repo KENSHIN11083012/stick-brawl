@@ -1,0 +1,2 @@
+# Una expresion regular por linea. Las lineas de error del log de Godot que casen con alguna se ignoran.
+# Solo para errores benignos confirmados; cada entrada lleva un comentario con el motivo.
