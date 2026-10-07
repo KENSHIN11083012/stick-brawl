@@ -39,3 +39,56 @@ func finish(passed: bool, message: String = "") -> void:
 		return
 	_done = true
 	finished.emit(passed, message)
+
+
+## Contenedor fijo de la escena principal: "LevelSlot", "Players", "Entities" o "Fx".
+func get_world_slot(slot: String) -> Node:
+	return get_tree().current_scene.get_node("World/%s" % slot)
+
+
+## Encuadra la camara fija en un rectangulo del mundo.
+func frame_camera(rect: Rect2) -> void:
+	(get_tree().current_scene.get_node("CameraRig") as FixedCamera).frame(rect)
+
+
+## Instancia un nivel bajo World/LevelSlot y lo encuadra.
+func add_level(scene: PackedScene) -> Level:
+	var level: Level = scene.instantiate() as Level
+	level.name = "Level"
+	get_world_slot("LevelSlot").add_child(level)
+	frame_camera(level.get_camera_rect())
+	return level
+
+
+## Crea una caja estatica visible (suelo, pared) bajo World/LevelSlot. `rect` en coordenadas globales.
+func add_static_box(rect: Rect2, layer: int = Layers.WORLD_SOLID) -> StaticBody2D:
+	var body: StaticBody2D = StaticBody2D.new()
+	body.position = rect.get_center()
+	body.collision_layer = layer
+	body.collision_mask = 0
+	var shape: RectangleShape2D = RectangleShape2D.new()
+	shape.size = rect.size
+	var shape_node: CollisionShape2D = CollisionShape2D.new()
+	shape_node.shape = shape
+	body.add_child(shape_node)
+	var half: Vector2 = rect.size * 0.5
+	var visual: Polygon2D = Polygon2D.new()
+	visual.polygon = PackedVector2Array(
+		[
+			Vector2(-half.x, -half.y),
+			Vector2(half.x, -half.y),
+			Vector2(half.x, half.y),
+			Vector2(-half.x, half.y),
+		]
+	)
+	visual.color = Level.COLOR_ONEWAY if layer == Layers.WORLD_ONEWAY else Level.COLOR_SOLID
+	body.add_child(visual)
+	get_world_slot("LevelSlot").add_child(body)
+	return body
+
+
+## Crea un stickman amarillo con la cadera en `hip_position` y lo anade bajo World/Players.
+func spawn_stickman(config: StickmanConfig, hip_position: Vector2, player_id: int = 0) -> Stickman:
+	var stickman: Stickman = Stickman.create(config, player_id, hip_position, Color(1.0, 0.85, 0.2))
+	get_world_slot("Players").add_child(stickman)
+	return stickman

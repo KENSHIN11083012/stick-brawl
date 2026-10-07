@@ -74,6 +74,57 @@ func set_target_pose(pose: PackedFloat32Array) -> void:
 	_target_pose = pose
 
 
+## Activa o desactiva la colision con las plataformas atravesables (capa world_oneway) en todos los
+## cuerpos. No se usa one_way_collision: un ragdoll de 11 cuerpos quedaria a horcajadas.
+func set_oneway_enabled(enabled: bool) -> void:
+	# Solo al cambiar: reasignar la mascara en cada tick hace que Godot Physics rehaga los contactos.
+	if enabled == is_oneway_enabled():
+		return
+	var mask: int = Layers.WORLD if enabled else Layers.WORLD_SOLID
+	for segment: Segment in segments:
+		segment.collision_mask = mask
+
+
+func is_oneway_enabled() -> bool:
+	return (segments[Segment.Id.HIP].collision_mask & Layers.WORLD_ONEWAY) != 0
+
+
+## Desplaza los 11 cuerpos a la vez sin cambiar sus velocidades (Blink). La raiz no se mueve: se
+## escribe el transform de cada cuerpo en el servidor de fisicas, todos en el mismo tick, para que
+## las articulaciones no vean un estiron. Llamar desde _physics_process.
+func teleport(offset: Vector2) -> void:
+	for segment: Segment in segments:
+		var moved: Transform2D = segment.global_transform.translated(offset)
+		PhysicsServer2D.body_set_state(
+			segment.get_rid(),
+			PhysicsServer2D.BODY_STATE_TRANSFORM,
+			moved,
+		)
+
+
+## Coordenada Y global del punto mas bajo del cuerpo (Y crece hacia abajo), contando la forma de
+## colision de cada segmento en su orientacion actual.
+func get_bottom_y() -> float:
+	var bottom: float = -INF
+	for id: int in Segment.COUNT:
+		var segment: Segment = segments[id]
+		var radius: float = _config.radii[id]
+		var reach: float = radius
+		if id != Segment.Id.HEAD:
+			# Una capsula es un segmento de largo (altura - 2 radios) engordado un radio.
+			var half_core: float = _config.capsule_heights[id] * 0.5 - radius
+			reach += absf(cos(segment.global_rotation)) * half_core
+		bottom = maxf(bottom, segment.global_position.y + reach)
+	return bottom
+
+
+## Fija la misma velocidad lineal en todos los cuerpos: el ragdoll se traslada rigido y las
+## articulaciones no se estiran.
+func set_uniform_velocity(velocity: Vector2) -> void:
+	for segment: Segment in segments:
+		segment.linear_velocity = velocity
+
+
 ## Error angular medio (rad) entre la pose actual y la objetivo.
 func get_pose_error() -> float:
 	return _muscles.get_mean_error(_target_pose, facing)

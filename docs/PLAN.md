@@ -25,6 +25,7 @@
 | Dimensión | 2D. Stickmen dibujados por código; arte externo solo para fondos y UI |
 | Carpeta | Renombrar `C:\Users\erick\Documents\Nueva carpeta` → `C:\Users\erick\Documents\stick-brawl` |
 | Motor | Godot 4.7.2-stable estándar (GDScript). Los 2 exe ya están en esa carpeta |
+| Físicas 2D | Rapier 2D 0.36.0 (decidido en la sub-fase 1e, ADR-002) |
 | Git | Repo local, **una sola rama `main`**, un commit por sub-fase, un tag por fase |
 | Nombre | `stick-brawl` provisional; el definitivo no debe contener "Stick Fight" ni "Smash" |
 

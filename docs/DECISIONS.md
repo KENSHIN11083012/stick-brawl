@@ -109,3 +109,67 @@ separación de articulaciones 0.42 px.
 **Consecuencias.** `S` se conserva como comprobación de diseño (frecuencia alcanzable a 120 Hz), no como garantía de
 estabilidad. Esto se parece al "plan B por velocidad angular" del plan, pero conserva la respuesta de PD cuando el
 personaje está apoyado. `docs/TUNING.md` describe todavía la fórmula explícita en su bloque de código: manda este ADR.
+
+### ADR-002 — Motor de físicas 2D: Rapier 2D 0.36.0 (1e, 2026-10-07)
+
+**Decisión (confirmada por Erick):** el juego usa **Rapier 2D 0.36.0** (`physics/2d/physics_engine="Rapier2D"` en
+`project.godot`). El addon va versionado en `addons/godot-rapier2d/` con solo el DLL de Windows x64 (12 MB).
+
+Misma escena, mismo `data/stickman_config.tres`, 120 Hz, 3 semillas por prueba. A = Godot Physics 2D (por defecto),
+B = Rapier 2D 0.36.0 (addon GDExtension, MIT). El motor se alterna con `tools/set_physics.ps1` (`override.cfg`).
+
+| Prueba | Umbral | A: Godot Physics | B: Rapier 2D |
+|---|---|---|---|
+| `engine_probe`: corre el motor configurado | coincide | sí | sí (`PHYSICS ENGINE 2D: Rapier2D v0.36.0`) |
+| `ragdoll_drop`: caída de 150 px, flojo | pico ≤ 6 px, reposo ≤ 0.5 | pico 1.5–4.4 px; reposo 0.01 | pico 0.4–0.8 px; reposo 0.01 (queda vibrando a ~2 px/s) |
+| `pose_hold`: músculos sin gravedad | error ≤ 0.10 rad | 0.05 rad; articulaciones 0.42 px | 0.05 rad; articulaciones 0.02 px |
+| `impulse_stress` pared a 1080 / 2600 px/s | pico ≤ 6 px | 1.5–1.8 / 5.2–5.7 px | 0.3–0.5 / < 1 px |
+| `impulse_stress` suelo a 45° a 1080 / 2600 px/s | pico ≤ 6 px | **3.6–10.0 / 12.9–38.8 px (FALLA)**; un cuerpo llega a 3064 px/s | 0.3–0.6 / 0.7–1.0 px |
+| `impulse_stress`: nadie atraviesa, tope de velocidad, lanzamiento exacto | 0 muestras; ≤ 3250 px/s; 97–101 % | pasa | pasa |
+| `area_events`: hitbox a 1200 px/s contra hurtbox, y rayo contra áreas | 20 de 20 exactas ×2; rayo 2 de 2 | pasa | pasa |
+| `respawn` × 50 | sin tirón, sin nodos de más, coste estable | pasa; 0.72 px; ~213 µs/tick | pasa; 0.40 px; ~236 µs/tick |
+| `oneway`: subir a través, apoyarse, dejarse caer (7 ciclos) | 7 de 7 y 7 de 7 | pasa; 3.2–3.5 px | pasa; 0.4–0.6 px |
+
+**Ajuste de Godot Physics para el choque oblicuo (2 sesiones, sin éxito).** Pico en px por semilla, casos
+pared 1080 / pared 2600 / suelo 1080 / suelo 2600:
+
+| Variante | Semilla 1 | Semilla 2 | Semilla 3 |
+|---|---|---|---|
+| base (16 iteraciones) | 1.6 / 5.2 / 8.5 / 38.8 | 1.8 / 5.2 / 10.0 / 12.9 | 1.5 / 5.7 / 3.6 / 34.6 |
+| 32 iteraciones | 1.5 / 5.2 / 13.0 / 46.7 | 1.5 / 5.2 / 13.4 / 17.4 | 1.3 / 5.7 / 3.0 / 41.6 |
+| 64 iteraciones | 1.5 / 5.2 / 13.8 / 44.9 | 1.5 / 5.2 / 12.6 / 21.3 | 1.3 / 5.7 / 2.8 / 38.1 |
+| `default_constraint_bias` 0.5 | 1.9 / 5.2 / 9.0 / 39.0 | 1.4 / 5.2 / 10.1 / 11.3 | 1.4 / 5.8 / 3.7 / 34.6 |
+| fricción 0.1 en todos los cuerpos | 2.4 / 7.0 / 8.7 / 38.9 | 2.3 / 6.9 / 10.1 / 9.1 | 2.3 / 8.2 / 7.4 / 34.7 |
+| `Joint2D.bias` 0.9 | 2.2 / 5.7 / 9.5 / 39.5 | 2.4 / 5.7 / 10.1 / 10.3 | 2.6 / 6.3 / 3.8 / 34.6 |
+| sin CCD (o CCD por forma: idéntico) | 6.7 / 17.1 / 2.6 / 6.0 | 8.1 / 15.9 / 1.4 / 9.6 | 6.2 / 15.1 / 5.3 / 9.8 |
+| masas iguales (1.0) | 1.9 / 5.0 / 5.3 / 24.6 | 2.0 / 5.0 / 6.4 / 8.1 | 2.3 / 5.5 / 3.6 / 19.6 |
+
+Ninguna variante deja los cuatro casos por debajo de 6 px.
+
+**Segunda tanda (1e2).**
+
+| Prueba | Umbral | A: Godot Physics | B: Rapier 2D |
+|---|---|---|---|
+| `pause`: 1 s de pausa en plena caída | sin moverse; misma velocidad; articulaciones ≤ 1 px | pasa (0 px; 0 px) | pasa (0 px; 0 px) |
+| `teleport`: 6 saltos de 200 px, parado y a 300 px/s | error ≤ 8 px; articulaciones ≤ 6 px | pasa (0.01 px; 0.02 px) | pasa (0.01 px; 0 px) |
+| `perf4`: 4 stickmen + 12 cuerpos, 3600 ticks | media ≤ 1.5 ms; p99 ≤ 4 ms | 0.60–0.69 ms; p99 0.9–1.1; articulaciones hasta 4.6 px | 0.74–0.83 ms; p99 1.0–1.4; articulaciones hasta 1.3 px |
+
+**Lectura.** Regla del plan: Rapier solo si Godot Physics falla una prueba obligatoria tras 2 sesiones de ajuste y Rapier
+las pasa todas. Godot Physics falla `impulse_stress` (el caso del knockback) y Rapier pasa las doce pruebas → Rapier 2D.
+
+**Costes aceptados.**
+- Dependencia de un addon de terceros en versión 0.x con publicaciones frecuentes: versión fijada y versionada en el
+  repo; no se actualiza a mitad de fase. Si hubiera que volver a Godot Physics, `tools/set_physics.ps1 -Engine
+  GodotPhysics2D` permite medirlo sin tocar el proyecto.
+- ~20 % más de coste por tick (0.78 frente a 0.63 ms con la carga máxima; el presupuesto son 8.33 ms).
+- En reposo el ragdoll flojo conserva ~2 px/s de velocidad residual (0.02 px por tick): no se aprecia en pantalla.
+- Rapier evalúa las máscaras por par (colisiona si cualquiera de los dos enmascara al otro): las capas ya se diseñaron
+  para eso (`docs/PLAN.md` 5.2). `physics/2d/solver/*` de Godot no le afecta; sus ajustes están en `physics/rapier/*`.
+- Blink (teletransporte) es viable: se mantiene en el plan.
+
+`engine_probe` es el primer escenario del gate: si el DLL no carga, Godot usaría su motor integrado sin avisar.
+
+Notas: (1) la prueba de plataformas falló al principio en A por un fallo del escenario, no del motor: a 400 px/s el
+cuerpo penetra ~3 px en el tick del primer contacto y la regla "todo el cuerpo por encima" apagaba la plataforma; se
+arregló con histéresis (soltar solo a más de 24 px por debajo). Rapier no penetra. (2) Reasignar `collision_mask` en
+cada tick no hace falta; `set_oneway_enabled` solo actúa al cambiar.

@@ -5,10 +5,19 @@
 # Escenarios deterministas (un proceso, headless). Cada sub-fase anade los suyos y nunca se quitan:
 # el gate es tambien la regresion de todas las fases anteriores.
 $scenarios = @(
+    # Primero: si no corre el motor de fisicas configurado, nada de lo demas vale.
+    @{ Name = 'engine_probe'; Seconds = 2; Seeds = @(1) },
     @{ Name = 'empty'; Seconds = 2; Seeds = @(1) },
     @{ Name = 'level_smoke'; Seconds = 2; Seeds = @(1) },
     @{ Name = 'ragdoll_drop'; Seconds = 6; Seeds = @(1, 2, 3) },
-    @{ Name = 'pose_hold'; Seconds = 7; Seeds = @(1, 2, 3) }
+    @{ Name = 'pose_hold'; Seconds = 7; Seeds = @(1, 2, 3) },
+    @{ Name = 'impulse_stress'; Seconds = 9; Seeds = @(1, 2, 3) },
+    @{ Name = 'area_events'; Seconds = 14; Seeds = @(1) },
+    @{ Name = 'respawn'; Seconds = 26; Seeds = @(1) },
+    @{ Name = 'oneway'; Seconds = 22; Seeds = @(1, 2, 3) },
+    @{ Name = 'pause'; Seconds = 5; Seeds = @(1) },
+    @{ Name = 'teleport'; Seconds = 7; Seeds = @(1) },
+    @{ Name = 'perf4'; Seconds = 32; Seeds = @(1) }
 )
 
 function Invoke-Step {

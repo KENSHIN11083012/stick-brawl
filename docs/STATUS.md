@@ -1,7 +1,14 @@
-**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1c terminada. **Siguiente:** 1d (músculos PD y límites por script).
+**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1e terminada (incluye 1e2). **Motor de físicas: Rapier 2D 0.36.0**
+(ADR-002). **Siguiente:** 1f (equilibrio: mantenerse de pie).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) para no pasar de 6 archivos por sub-fase.
 
 ## Hecho
+
+- 1e: comparación Godot Physics / Rapier 2D con 12 pruebas; se adopta Rapier. Escenarios nuevos en el gate:
+  `engine_probe`, `impulse_stress`, `area_events`, `respawn`, `oneway`, `pause`, `teleport`, `perf4` (20 corridas, ~30 s).
+  `Stickman` gana `set_oneway_enabled`, `set_uniform_velocity`, `teleport`, `get_bottom_y`. `Scenario` gana ayudas
+  (`add_level`, `add_static_box`, `spawn_stickman`, `frame_camera`). El harness sigue contando ticks en pausa.
+  `toolsset_physics.ps1 -Engine Project|GodotPhysics2D|Rapier2D` para medir con otro motor sin tocar el proyecto.
 
 - 1d: `Muscles` (PD implícito por segmento, espacio mundo o relativo al padre), `JointLimits` (resorte implícito fuera
   de rango), `PoseLibrary` (STAND, JUMP_RISE, FALL), `Stickman.facing`, `muscle_strength`, `set_target_pose`,
@@ -74,6 +81,19 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) p
 - La "inercia efectiva" coincide con los valores del plan (rodilla 188, muslo 696, codo 85, hombro 302, cuello 150,
   cintura 3124, cadera 627).
 - Con la fuerza muscular a 0 queda el 15 % de la amortiguación y los límites: el ragdoll flojo ya no se pliega del todo.
+
+## Observaciones de 1e
+
+- Godot Physics separa las articulaciones hasta 39 px en un choque oblicuo a 2600 px/s; ningún ajuste lo corrige.
+- `override.cfg` cambia de motor al arrancar; `physics/2d/physics_engine` acepta `"GodotPhysics2D"` y `"Rapier2D"`.
+- El log de Godot imprime `PHYSICS ENGINE 2D: Rapier2D v0.36.0` al cargar la extensión.
+- Regla de plataformas atravesables: sólida al tener todo el cuerpo por encima y dejar de subir; se suelta solo a más
+  de 24 px por debajo de su parte superior o al pedir "bajar" (0.35 s). Falta moverla del escenario al stickman (1h).
+- Cambiar `collision_mask` solo cuando cambia de valor, no en cada tick.
+- `PhysicsServer2D.body_set_state(BODY_STATE_TRANSFORM)` sobre los 11 cuerpos en el mismo tick teletransporta sin
+  estirar articulaciones ni cambiar la velocidad, en ambos motores.
+- Con el árbol en pausa la física se detiene y al reanudar sigue igual; el harness usa `PROCESS_MODE_ALWAYS`.
+- En bash, un heredoc dentro de un comando con `node -e` falló sin aplicar nada: crear archivos con la herramienta Write.
 
 ## Problemas conocidos
 

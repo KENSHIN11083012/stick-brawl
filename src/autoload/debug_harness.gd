@@ -21,6 +21,8 @@ var _closing: bool = false
 
 
 func _ready() -> void:
+	# El harness (y el escenario, que es su hijo) sigue contando ticks aunque el juego este en pausa.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_physics_process(false)
 	_scenario_name = CmdArgs.get_string("scenario")
 	if _scenario_name.is_empty():

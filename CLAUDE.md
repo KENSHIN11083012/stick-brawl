@@ -46,6 +46,9 @@ solo Windows, online desde la Fase 2. Especificación completa: `docs/PLAN.md`.
 - No escribir `uid=` ni `unique_id=` a mano en `.tscn`/`.tres`. No editar `.godot\`. No dejar comentarios en
   `project.godot` (el editor los borra).
 - El tick de física es 120 Hz y no se cambia.
+- El motor de físicas 2D es **Rapier 2D 0.36.0** (`addons/godot-rapier2d/`, ADR-002). No actualizar el addon ni cambiar
+  de motor. Rapier colisiona si cualquiera de los dos cuerpos enmascara al otro: lo estático lleva `mask = 0`.
+  `collision_mask` se cambia solo cuando su valor cambia, nunca en cada tick.
 - Ningún ancestro de un stickman cambia `transform` o `scale` tras `_ready`. Sacudida de cámara solo en `Camera2D.offset`.
   Nunca leer la posición de la raíz de un stickman: usar `get_center()`.
 - Nunca `scale` negativo en cuerpos físicos. Nunca `PinJoint2D.angular_limit_enabled` ni `motor_enabled`.

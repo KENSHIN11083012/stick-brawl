@@ -9,9 +9,8 @@
 /build/
 *.tmp
 
-# spike de fisicas (sub-fase 1e)
+# ajustes locales de prueba (tools/set_physics.ps1); nunca se versionan
 /override.cfg
-/addons/godot-rapier2d/
 
 # generador de SFX (fase 10)
 node_modules/
