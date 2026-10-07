@@ -1,9 +1,9 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 2c terminada (registro de jugadores y aparición decidida por el host, en local y en red).
-**Siguiente:** 2d: códec del snapshot (74 B) y títere movido por poses. Luego 2e (envío a 30 Hz, interpolación y
-simulador de latencia `--net-sim`), 2f (desconexiones y export de Windows) y 2g (hito H2).
+**Sub-fase actual:** 2d terminada (códec del snapshot de 74 B; títere movido por poses decodificadas, sin red aún).
+**Siguiente:** 2e: envío de snapshots a 30 Hz, buffer e interpolación del títere con 100 ms de retraso, simulador de
+latencia `--net-sim` y HUD de depuración. Luego 2f (desconexiones y export de Windows) y 2g (hito H2).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); la 2a, en 2a (núcleo) y 2a2 (dos instancias).
 
 ## Fase 2 — hecho
@@ -22,6 +22,19 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   por ese mismo camino. Escenario `net_spawn` (M1 con 2 jugadores locales y M2 host + cliente),
   `Scenario.start_net_from_args()`, comparación de medidas entre procesos en `run_net_pair.ps1` (`Compare`).
   Protocolo en versión 2. 110 tests.
+
+- 2d: `RagdollCodec` (`capture` / `encode` / `decode` / `time_diff_ms`, clase `Snapshot`), escenario
+  `codec_mirror` (un stickman corre, salta y recibe un golpe; un títere encima muestra su pose pasada por el códec).
+  `stickman.gd` no se tocó: el códec lee su estado con la API que ya había. 120 tests.
+
+## Observaciones de 2d
+
+- Espejo de 700 ticks: error máximo 0.125 px por eje y 0.000048 rad; 0 marcas y 0 cabeceras distintas; la hora de
+  16 bits da la vuelta a mitad de la prueba y los pasos siguen midiendo 8-9 ms.
+- Captura revisada (`.out\shots\scene_codec_mirror_s1_visual.png`): el títere azul repite la pose del stickman
+  amarillo en pleno salto.
+- En ese guion el stickman solo figura "en suelo" 242 de 700 ticks (dos saltos, un golpe y parpadeo al correr).
+  Si la marca se usa para algo visible en el títere (2e en adelante), conviene filtrarla.
 
 ## Observaciones de 2c
 

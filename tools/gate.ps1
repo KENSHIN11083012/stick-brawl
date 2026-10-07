@@ -24,7 +24,8 @@ $scenarios = @(
     @{ Name = 'jump'; Seconds = 20; Seeds = @(1) },
     @{ Name = 'knockback'; Seconds = 21; Seeds = @(1, 2, 3) },
     @{ Name = 'boot_local'; Seconds = 7; Seeds = @(1) },
-    @{ Name = 'net_spawn'; Seconds = 4; Seeds = @(1) }
+    @{ Name = 'net_spawn'; Seconds = 4; Seeds = @(1) },
+    @{ Name = 'codec_mirror'; Seconds = 6; Seeds = @(1) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.

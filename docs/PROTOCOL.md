@@ -12,6 +12,7 @@ Version de protocolo: `Protocol.VERSION = 2` (2c: registro de jugadores y aparic
 | Sesion y los 6 RPC | `src/autoload/net_manager.gd` | 2a |
 | Registro de jugadores (4 slots, peticiones de alta y baja) | `src/autoload/player_registry.gd` | 2c |
 | Aparicion y desaparicion con `life_id` | `src/game/spawn_manager.gd`, `src/stickman/stickman_puppet.gd` | 2c |
+| Snapshot del ragdoll (74 B) | `src/net/ragdoll_codec.gd` | 2d |
 
 Diferencias de lo implementado respecto a la especificacion de abajo:
 - Los metodos publicos son `send_request`, `broadcast_event`, `send_event_to`, `send_state_to_host` y
@@ -29,6 +30,10 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
   juego, con su posicion actual: los eventos difundidos antes de su bienvenida no le llegaron.
 - Una desaparicion solo se aplica si su vida coincide con la vida actual de ese jugador.
 - El titere se construye por codigo (`StickmanPuppet.create`), no desde un `.tscn`.
+- Snapshot (2d): implementado tal cual la tabla de abajo. `RagdollCodec.capture(stickman, vida, hora)` rellena hoy
+  las marcas en suelo, mirando a la izquierda y aturdido; las demas quedan a 0 hasta que existan ataques, defensa y
+  armas. Valores no finitos se envian como 0. Las horas de 16 bits se comparan con `RagdollCodec.time_diff_ms`.
+  El error de 0.125 px es por eje. Todavia no se envia nada por red: eso es 2e.
 - `NetClock` no lee la hora del sistema: recibe el reloj local como parametro (`get_time_ms(local_ms)`);
   `NetManager.now_ms()` lo envuelve.
 
