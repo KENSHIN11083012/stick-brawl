@@ -45,6 +45,8 @@ solo Windows, online desde la Fase 2. Especificación completa: `docs/PLAN.md`.
 
 - GDScript con tipado estático: los avisos `untyped_declaration` y `unsafe_*` son errores. Excepciones puntuales con
   `@warning_ignore` en la línea.
+- No llamar a ninguna variable `puppet`, `master`, `remote`, `remotesync` ni `puppetsync`: el formateador las trata
+  como palabras reservadas y falla con "parse errors".
 - No escribir `uid=` ni `unique_id=` a mano en `.tscn`/`.tres`. No editar `.godot\`. No dejar comentarios en
   `project.godot` (el editor los borra).
 - El tick de física es 120 Hz y no se cambia.

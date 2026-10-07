@@ -43,6 +43,34 @@ func finish(passed: bool, message: String = "") -> void:
 	finished.emit(passed, message)
 
 
+## Abre la sesion de red que pidan los argumentos; sin ellos no hace nada (partida local).
+##   --host --port=<n> --bind=<ip> --ready-file=<ruta>   hostea y avisa al lanzador de que ya escucha
+##   --join=<ip> --port=<n>                              empieza a conectarse
+## Si no se puede, cierra el escenario como fallido y devuelve false.
+func start_net_from_args() -> bool:
+	var port: int = CmdArgs.get_int("port", Protocol.DEFAULT_PORT)
+	if CmdArgs.has_flag("host"):
+		var error: Error = NetManager.host(port, CmdArgs.get_string("bind", "127.0.0.1"))
+		if error != OK:
+			finish(false, "no se pudo hostear en el puerto %d (error %d)" % [port, error])
+			return false
+		# Los clientes no se lanzan hasta que existe este archivo.
+		var ready_path: String = CmdArgs.get_string("ready-file")
+		if not ready_path.is_empty():
+			var file: FileAccess = FileAccess.open(ready_path, FileAccess.WRITE)
+			if file == null:
+				finish(false, "no se pudo escribir %s" % ready_path)
+				return false
+			file.store_string("listening")
+			file.close()
+	elif CmdArgs.has_flag("join"):
+		var error: Error = NetManager.join(CmdArgs.get_string("join", "127.0.0.1"), port)
+		if error != OK:
+			finish(false, "no se pudo empezar a conectar (error %d)" % error)
+			return false
+	return true
+
+
 ## Contenedor fijo de la escena principal: "LevelSlot", "Players", "Entities" o "Fx".
 func get_world_slot(slot: String) -> Node:
 	return get_tree().current_scene.get_node("World/%s" % slot)

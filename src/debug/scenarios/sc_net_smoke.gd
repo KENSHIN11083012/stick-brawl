@@ -53,19 +53,9 @@ func setup() -> void:
 	)
 	metrics["role"] = "host" if _is_host else "client"
 
-	var port: int = CmdArgs.get_int("port", Protocol.DEFAULT_PORT)
-	if _is_host:
-		var error: Error = NetManager.host(port, CmdArgs.get_string("bind", "127.0.0.1"))
-		if error != OK:
-			finish(false, "no se pudo hostear en el puerto %d (error %d)" % [port, error])
-			return
-		_write_ready_file(CmdArgs.get_string("ready-file"))
-	else:
-		if CmdArgs.has_flag("fake-protocol"):
-			NetManager.protocol_version = CmdArgs.get_int("fake-protocol", Protocol.VERSION)
-		var error: Error = NetManager.join(CmdArgs.get_string("join", "127.0.0.1"), port)
-		if error != OK:
-			finish(false, "no se pudo empezar a conectar (error %d)" % error)
+	if CmdArgs.has_flag("fake-protocol"):
+		NetManager.protocol_version = CmdArgs.get_int("fake-protocol", Protocol.VERSION)
+	start_net_from_args()
 
 
 func step(tick: int) -> void:
@@ -164,15 +154,3 @@ func _finish_client(passed: bool, message: String) -> void:
 	)
 	var offline: bool = metrics["offline_after_leave"]
 	finish(passed and offline, message if not passed else "tras salir no quedo en modo local")
-
-
-## Avisa al lanzador de que el host ya escucha: los clientes no se lanzan antes.
-func _write_ready_file(path: String) -> void:
-	if path.is_empty():
-		return
-	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		push_error("net_smoke: no se pudo escribir %s" % path)
-		return
-	file.store_string("listening")
-	file.close()

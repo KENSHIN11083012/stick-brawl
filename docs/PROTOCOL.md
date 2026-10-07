@@ -1,6 +1,6 @@
 # Protocolo de red
 
-Version de protocolo: `PROTOCOL_VERSION = 1`. Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
+Version de protocolo: `Protocol.VERSION = 2` (2c: registro de jugadores y aparicion). Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
 
 ## Estado de la implementacion
 
@@ -10,6 +10,8 @@ Version de protocolo: `PROTOCOL_VERSION = 1`. Unico archivo con `@rpc`: `src/aut
 | Transporte ENet | `src/net/transport.gd`, `src/net/transports/enet_transport.gd` | 2a |
 | Reloj de red | `src/net/net_clock.gd` | 2a |
 | Sesion y los 6 RPC | `src/autoload/net_manager.gd` | 2a |
+| Registro de jugadores (4 slots, peticiones de alta y baja) | `src/autoload/player_registry.gd` | 2c |
+| Aparicion y desaparicion con `life_id` | `src/game/spawn_manager.gd`, `src/stickman/stickman_puppet.gd` | 2c |
 
 Diferencias de lo implementado respecto a la especificacion de abajo:
 - Los metodos publicos son `send_request`, `broadcast_event`, `send_event_to`, `send_state_to_host` y
@@ -17,6 +19,16 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
 - `REQ_HELLO` es `Protocol.Request.HELLO` y `EV_WELCOME` es `Protocol.Event.WELCOME`; la bienvenida lleva tambien el
   ultimo numero de secuencia emitido.
 - Los eventos a un solo peer llevan `seq = 0` (`Protocol.SEQ_DIRECT`).
+- Mensajes de 2c (`Protocol.Request` / `Protocol.Event`): `ADD_PLAYER` (indice local u8, color preferido u8),
+  `REMOVE_PLAYER` (player_id u8, 0), `REGISTRY` (4 x [ocupado u8, peer_id u32, indice local u8, color u8] = 28 B),
+  `DENIED` (tipo de peticion u8, solo a quien la hizo), `SPAWN_PLAYER` (player_id u8, vida u8, x f32, y f32),
+  `DESPAWN_PLAYER` (player_id u8, vida u8).
+- El slot del registro todavia no lleva `ready` ni `name` ni el estado `LEFT`: un slot esta ocupado o vacio.
+  `REQ_SET_COLOR` y `REQ_SET_READY` llegan con el lobby (Fase 3).
+- Al aceptar a un peer, el host le envia solo a el (seq 0) el registro y una aparicion por cada jugador ya en
+  juego, con su posicion actual: los eventos difundidos antes de su bienvenida no le llegaron.
+- Una desaparicion solo se aplica si su vida coincide con la vida actual de ese jugador.
+- El titere se construye por codigo (`StickmanPuppet.create`), no desde un `.tscn`.
 - `NetClock` no lee la hora del sistema: recibe el reloj local como parametro (`get_time_ms(local_ms)`);
   `NetManager.now_ms()` lo envuelve.
 

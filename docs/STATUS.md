@@ -1,9 +1,9 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 2a2 terminada (host y cliente reales conectan en localhost; etapa M2 en el gate).
-**Siguiente:** 2b/2c según el plan: registro de jugadores y aparición por eventos del host, con simulador de
-latencia propio (`--net-sim`) y comparación de volcados JSON.
+**Sub-fase actual:** 2c terminada (registro de jugadores y aparición decidida por el host, en local y en red).
+**Siguiente:** 2d: códec del snapshot (74 B) y títere movido por poses. Luego 2e (envío a 30 Hz, interpolación y
+simulador de latencia `--net-sim`), 2f (desconexiones y export de Windows) y 2g (hito H2).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); la 2a, en 2a (núcleo) y 2a2 (dos instancias).
 
 ## Fase 2 — hecho
@@ -15,6 +15,25 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 - 2a2: `tools\run_net_pair.ps1 -Scenario <s> -Case <c>` (lanza host y clientes en 127.0.0.1 en tiempo real, espera el
   archivo "listo" del host, mata lo que quede y da el veredicto), escenario `net_smoke` con 3 casos, etapa M2 en
   `gate.ps1`, `Start-Godot` / `Complete-Godot` en `_godot.ps1`, código de salida propio por escenario.
+
+- 2c: autoload `PlayerRegistry` (4 slots; alta y baja por petición al host; la tabla se difunde entera),
+  `SpawnManager` bajo `Main` (único que crea y libera stickmen; cada aparición es una vida `P{pid}_L{vida}`),
+  `StickmanPuppet` (solo la vista, para los jugadores de otro PC; aún no se mueve). `Main` arranca la partida local
+  por ese mismo camino. Escenario `net_spawn` (M1 con 2 jugadores locales y M2 host + cliente),
+  `Scenario.start_net_from_args()`, comparación de medidas entre procesos en `run_net_pair.ps1` (`Compare`).
+  Protocolo en versión 2. 110 tests.
+
+## Observaciones de 2c
+
+- M2 `net_spawn/basic`: host y cliente acaban con el mismo registro (`0:p1/0/c0 1:p<peer>/0/c1`) y los mismos nodos
+  (`P0_L1 P1_L0`); en cada uno hay 1 stickman simulado y 1 títere. El cliente pide dos cosas prohibidas (repetir
+  jugador, quitar al del host) y recibe 2 rechazos. Al irse el cliente, el host se queda solo con `P0_L1`.
+- El cliente llega cuando el jugador del host ya está en juego: lo recibe por el envío directo al entrar.
+- La comparación entre procesos está probada en negativo: una medida distinta da `NET FAIL`.
+- **El formateador trata `puppet` como palabra reservada** (lo era en Godot 3): una variable con ese nombre da
+  "parse errors" aunque Godot la compile. Tampoco usar `master`, `remote`, `remotesync`, `puppetsync`.
+- Un títere no tiene cuerpos físicos ni hurtbox todavía: las hurtbox llegan con el combate (4c).
+- Los eventos que el host emite al cerrar su sesión (vaciar registro, desapariciones) ya corren en modo local.
 
 ## Observaciones de 2a2
 

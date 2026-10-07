@@ -11,7 +11,11 @@ param(
 . "$PSScriptRoot\_godot.ps1"
 
 # Casos por escenario: argumentos extra de host y cliente, numero de clientes y codigo de salida esperado.
+# Compare (opcional): medidas del escenario que deben valer lo mismo en todos los procesos.
 $cases = @{
+    # Registro de jugadores y aparicion: host y cliente deben acabar con la misma tabla y los mismos nodos.
+    'net_spawn/basic'            = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        Compare = @('registry', 'player_nodes') }
     'net_smoke/basic'            = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0 }
     # El cliente anuncia otra version de protocolo: debe irse solo con codigo 11 y el host seguir hosteando.
     'net_smoke/version_mismatch' = @{ Clients = 1; HostArgs = @('--expect-peers=0', '--hold-ticks=480')
@@ -28,7 +32,9 @@ $netDir = Join-Path (Get-OutDir) 'net'
 New-Item -ItemType Directory -Force -Path $netDir | Out-Null
 $label = "net_{0}_{1}" -f $Scenario, $Case
 $ready = (Join-Path $netDir "$label.ready") -replace '\\', '/'
-Remove-Item -LiteralPath $ready -Force -ErrorAction SilentlyContinue
+# Fuera lo de la corrida anterior: un volcado viejo no debe poder pasar por uno nuevo.
+Get-ChildItem -LiteralPath $netDir -Filter "$label.*" | Where-Object { $_.Extension -in '.ready', '.json' } |
+    Remove-Item -Force -ErrorAction SilentlyContinue
 # Puerto alto al azar: dos corridas seguidas no chocan aunque el sistema tarde en liberar el anterior.
 $port = Get-Random -Minimum 20000 -Maximum 29999
 # --quit-after es solo red de seguridad (iteraciones del bucle a 120 por segundo).
@@ -38,8 +44,10 @@ $deadline = (Get-Date).AddSeconds($TimeoutSec)
 $handles = @()
 $expected = @()
 $results = @()
+$dumps = @()
 try {
     $hostOut = (Join-Path $netDir "$label.host.json") -replace '\\', '/'
+    $dumps += $hostOut
     $hostArgs = $engineArgs + @('--', "--scenario=$Scenario", '--host', "--port=$port", '--bind=127.0.0.1',
         "--expect-peers=$($spec.Clients)", "--ready-file=$ready", "--out=$hostOut") + $spec.HostArgs
     $handles += Start-Godot -Name "$label.host" -GodotArgs $hostArgs
@@ -51,6 +59,7 @@ try {
     if (Test-Path -LiteralPath $ready) {
         for ($i = 1; $i -le $spec.Clients; $i++) {
             $clientOut = (Join-Path $netDir "$label.client$i.json") -replace '\\', '/'
+            $dumps += $clientOut
             $clientArgs = $engineArgs + @('--', "--scenario=$Scenario", '--join=127.0.0.1', "--port=$port",
                 "--out=$clientOut") + $spec.ClientArgs
             $handles += Start-Godot -Name "$label.client$i" -GodotArgs $clientArgs
@@ -75,6 +84,23 @@ foreach ($r in $results) {
         Select-String -LiteralPath $r.LogPath -Pattern '^(SCENARIO_RESULT|HARNESS_DONE)' | ForEach-Object { Write-Output "  $($_.Line)" }
     }
     if (-not $r.Ok) { $failed++ }
+}
+# Lo que decide el host debe verse igual en todos los procesos.
+if ($spec.Compare -and $failed -eq 0) {
+    $metricSets = @()
+    foreach ($dump in $dumps) {
+        $metricSets += (Get-Content -LiteralPath $dump -Raw | ConvertFrom-Json).metrics
+    }
+    foreach ($metric in $spec.Compare) {
+        $values = @($metricSets | ForEach-Object { [string]$_.$metric })
+        $distinct = @($values | Select-Object -Unique)
+        if ($distinct.Count -eq 1 -and $distinct[0] -ne '') {
+            Write-Output "  igual en $($values.Count) procesos: $metric = $($distinct[0])"
+        } else {
+            Write-Output "FAIL: $metric difiere entre procesos: $($values -join ' | ')"
+            $failed++
+        }
+    }
 }
 # No debe quedar vivo ninguno de los procesos lanzados.
 $alive = @($handles | Where-Object { -not $_.Process.HasExited })

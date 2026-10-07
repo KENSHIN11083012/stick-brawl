@@ -50,3 +50,60 @@ func test_message_kinds_are_never_zero() -> void:
 		assert_gt(kind, 0)
 	for kind: int in Protocol.Event.values():
 		assert_gt(kind, 0)
+
+
+func test_registry_round_trip() -> void:
+	var slots: Array[Protocol.PlayerSlot] = []
+	for player_id: int in Protocol.MAX_PLAYERS:
+		slots.append(Protocol.PlayerSlot.new())
+	slots[1].joined = true
+	slots[1].peer_id = 1894732561
+	slots[1].local_index = 2
+	slots[1].color_id = 3
+	var data: PackedByteArray = Protocol.encode_registry(slots)
+	assert_eq(data.size(), Protocol.MAX_PLAYERS * Protocol.REGISTRY_SLOT_BYTES)
+	var decoded: Array[Protocol.PlayerSlot] = Protocol.decode_registry(data)
+	assert_eq(decoded.size(), Protocol.MAX_PLAYERS)
+	assert_false(decoded[0].joined)
+	assert_true(decoded[1].joined)
+	assert_eq(decoded[1].peer_id, 1894732561, "el peer_id ocupa 32 bits")
+	assert_eq(decoded[1].local_index, 2)
+	assert_eq(decoded[1].color_id, 3)
+	assert_eq(Protocol.decode_registry(data.slice(1)).size(), 0, "tamano incorrecto")
+
+
+func test_spawn_player_round_trip() -> void:
+	var data: PackedByteArray = Protocol.encode_spawn_player(3, 200, Vector2(-330.5, -240.25))
+	assert_eq(data.size(), 10)
+	var spawn: Protocol.SpawnPlayer = Protocol.decode_spawn_player(data)
+	assert_true(spawn.valid)
+	assert_eq(spawn.player_id, 3)
+	assert_eq(spawn.life_id, 200)
+	assert_eq(spawn.hip_position, Vector2(-330.5, -240.25))
+
+
+func test_spawn_player_rejects_bad_data() -> void:
+	var good: PackedByteArray = Protocol.encode_spawn_player(0, 0, Vector2.ZERO)
+	assert_false(Protocol.decode_spawn_player(good.slice(0, 9)).valid, "cortado")
+	var bad_player: PackedByteArray = Protocol.encode_spawn_player(
+		Protocol.MAX_PLAYERS,
+		0,
+		Vector2.ZERO,
+	)
+	assert_false(Protocol.decode_spawn_player(bad_player).valid, "player_id fuera de rango")
+	var not_finite: PackedByteArray = Protocol.encode_spawn_player(0, 0, Vector2(NAN, 0.0))
+	assert_false(Protocol.decode_spawn_player(not_finite).valid, "posicion no finita")
+
+
+func test_player_requests_round_trip_and_reject_bad_data() -> void:
+	var add: Protocol.AddPlayer = Protocol.decode_add_player(Protocol.encode_add_player(2, 1))
+	assert_true(add.valid)
+	assert_eq(add.local_index, 2)
+	assert_eq(add.color_preference, 1)
+	assert_false(Protocol.decode_add_player(PackedByteArray([9, 0])).valid, "indice local fuera de rango")
+	assert_false(Protocol.decode_add_player(PackedByteArray([0])).valid, "cortado")
+	var target: Protocol.PlayerRef = Protocol.decode_player_ref(Protocol.encode_player_ref(3, 17))
+	assert_true(target.valid)
+	assert_eq(target.player_id, 3)
+	assert_eq(target.life_id, 17)
+	assert_false(Protocol.decode_player_ref(PackedByteArray([4, 0])).valid, "player_id fuera de rango")
