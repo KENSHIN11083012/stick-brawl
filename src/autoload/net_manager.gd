@@ -5,6 +5,8 @@ extends Node
 ## - Peticion: de cualquier peer al host. En partida local (o en el propio host) se ejecuta en el acto.
 ## - Evento: del host a todos, numerado sin huecos; o a un solo peer, sin numerar (seq = 0).
 ## - Estado: snapshots no fiables; los clientes envian al host y el host reenvia.
+## Con --net-sim=<lag_ms>,<jitter_ms>,<perdida_%> lo que llega de OTROS peers pasa antes por NetSim
+## (retraso y perdida simulados) y se entrega desde _process. Lo local nunca se retrasa.
 ## En modo local Godot usa OfflineMultiplayerPeer (id 1, es "servidor"): el juego local ejecuta
 ## exactamente el mismo codigo que el host.
 
@@ -13,6 +15,16 @@ enum Mode {
 	HOSTING,
 	CONNECTING,
 	CLIENT,
+}
+
+## A cual de los 6 RPC pertenece un mensaje que espera en el simulador de red.
+enum Route {
+	REQUEST,
+	EVENT,
+	STATE_UP,
+	STATE_DOWN,
+	PING,
+	PONG,
 }
 
 ## La sesion empezo: HOSTING al hostear, CLIENT cuando el host acepto el saludo.
@@ -49,11 +61,18 @@ var _accepted_peers: PackedInt32Array = PackedInt32Array()
 ## Peers conectados que aun no han saludado: peer_id -> hora limite (reloj local, ms).
 var _pending_peers: Dictionary[int, int] = { }
 var _rejected_requests: int = 0
+var _net_sim: NetSim = NetSim.new()
+var _net_sim_seed: int = NetSim.DEFAULT_SEED
+## Cambia cada vez que empieza o termina una sesion: lo que quedaba por entregar de la anterior se tira.
+var _session_serial: int = 0
+var _sent_bytes_total: int = 0
+var _sent_bytes_mark: int = 0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	clock.start_as_reference(Time.get_ticks_msec())
+	_configure_net_sim_from_args()
 	# Estrella pura: los clientes solo conocen al host y todo reenvio lo hace el juego. Con el reenvio
 	# automatico de Godot, el host avisa a cada cliente de las entradas y salidas de los demas, y si
 	# dos se van a la vez intenta avisar al que ya no esta (queda como error en el registro).
@@ -67,6 +86,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var local_ms: int = Time.get_ticks_msec()
+	_deliver_due(local_ms)
 	clock.update()
 	if mode == Mode.CLIENT and clock.should_ping(local_ms):
 		_rx_ping.rpc_id(HOST_PEER_ID, local_ms)
@@ -89,6 +109,7 @@ func host(port: int = Protocol.DEFAULT_PORT, bind_ip: String = "*") -> Error:
 		return ERR_CANT_CREATE
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOSTING
+	_begin_session()
 	_last_event_seq = 0
 	clock.start_as_reference(Time.get_ticks_msec())
 	session_started.emit(mode)
@@ -104,6 +125,7 @@ func join(address: String, port: int = Protocol.DEFAULT_PORT) -> Error:
 		return ERR_CANT_CREATE
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.CONNECTING
+	_begin_session()
 	clock.start_as_follower()
 	return OK
 
@@ -115,6 +137,7 @@ func leave(reason: StringName = REASON_LEFT) -> void:
 	multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	mode = Mode.OFFLINE
+	_begin_session()
 	_accepted_peers.clear()
 	_pending_peers.clear()
 	_last_event_seq = 0
@@ -149,9 +172,24 @@ func get_transport_name() -> String:
 	return _transport.get_display_name()
 
 
-## Bytes enviados desde la ultima llamada (con cabeceras del transporte), o -1 si no se sabe.
+## Bytes enviados en esta sesion (con cabeceras del transporte). No pone nada a cero: lo pueden
+## consultar varios a la vez (pantalla de depuracion, escenarios).
+func get_sent_bytes_total() -> int:
+	if is_online():
+		var fresh: int = _transport.pop_sent_bytes(multiplayer.multiplayer_peer)
+		if fresh > 0:
+			_sent_bytes_total += fresh
+	return _sent_bytes_total
+
+
+## Bytes enviados desde la ultima llamada (con cabeceras del transporte), o -1 sin sesion de red.
 func pop_sent_bytes() -> int:
-	return _transport.pop_sent_bytes(multiplayer.multiplayer_peer) if is_online() else -1
+	if not is_online():
+		return -1
+	var total: int = get_sent_bytes_total()
+	var sent: int = total - _sent_bytes_mark
+	_sent_bytes_mark = total
+	return sent
 
 
 func is_offline_peer() -> bool:
@@ -160,6 +198,16 @@ func is_offline_peer() -> bool:
 
 func get_rejected_request_count() -> int:
 	return _rejected_requests
+
+
+## Ultimo evento numerado emitido (host) o recibido (cliente). Sin huecos, coincide en todos.
+func get_last_event_seq() -> int:
+	return _last_event_seq
+
+
+## Simulador de mala red de este proceso (apagado si no se pidio con --net-sim).
+func get_net_sim() -> NetSim:
+	return _net_sim
 
 
 ## Envia una peticion al host. En partida local o en el propio host se ejecuta en el acto.
@@ -178,7 +226,7 @@ func broadcast_event(kind: int, data: PackedByteArray = PackedByteArray()) -> vo
 	for peer_id: int in _accepted_peers:
 		if _can_send_to(peer_id):
 			_rx_event.rpc_id(peer_id, _last_event_seq, kind, data)
-	_rx_event(_last_event_seq, kind, data)
+	_handle_event(_last_event_seq, kind, data)
 
 
 ## (Host) Envia un evento sin numerar a un solo peer (respuestas directas: bienvenida, denegaciones).
@@ -187,7 +235,7 @@ func send_event_to(peer_id: int, kind: int, data: PackedByteArray = PackedByteAr
 		push_error("NetManager: solo el host envia eventos")
 		return
 	if peer_id == get_local_peer_id():
-		_rx_event(Protocol.SEQ_DIRECT, kind, data)
+		_handle_event(Protocol.SEQ_DIRECT, kind, data)
 	elif _can_send_to(peer_id):
 		_rx_event.rpc_id(peer_id, Protocol.SEQ_DIRECT, kind, data)
 
@@ -219,11 +267,60 @@ func _can_send_to(peer_id: int) -> bool:
 	return _transport.is_peer_connected(multiplayer.multiplayer_peer, peer_id)
 
 # --- Los 6 RPC. Firmas congeladas: no cambiarlas nunca; los canales van como literal. ---
+# Cada uno solo decide si el mensaje pasa antes por el simulador de red; el trabajo lo hace su
+# _handle_*. Los eventos del propio host no pasan por _rx_event: van directos a _handle_event.
 
 
 @rpc("any_peer", "call_local", "reliable", 0)
 func _rx_request(kind: int, data: PackedByteArray) -> void:
 	var sender: int = multiplayer.get_remote_sender_id()
+	# Una peticion propia (host o partida local) no viene de la red: se ejecuta en el acto.
+	var from_network: bool = sender != get_local_peer_id()
+	if from_network and _hold(NetSim.Delivery.RELIABLE, Route.REQUEST, sender, kind, 0, data):
+		return
+	_handle_request(sender, kind, data)
+
+
+@rpc("authority", "call_local", "reliable", 0)
+func _rx_event(seq: int, kind: int, data: PackedByteArray) -> void:
+	if _hold(NetSim.Delivery.RELIABLE, Route.EVENT, HOST_PEER_ID, seq, kind, data):
+		return
+	_handle_event(seq, kind, data)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
+func _rx_state_up(data: PackedByteArray) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	if _hold(NetSim.Delivery.ORDERED, Route.STATE_UP, sender, 0, 0, data):
+		return
+	_handle_state_up(sender, data)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
+func _rx_state_down(data: PackedByteArray) -> void:
+	if _hold(NetSim.Delivery.ORDERED, Route.STATE_DOWN, HOST_PEER_ID, 0, 0, data):
+		return
+	_handle_state_down(data)
+
+
+@rpc("any_peer", "call_remote", "unreliable", 2)
+func _rx_ping(sent_local_ms: int) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	if _hold(NetSim.Delivery.UNORDERED, Route.PING, sender, sent_local_ms):
+		return
+	_handle_ping(sender, sent_local_ms)
+
+
+@rpc("authority", "call_remote", "unreliable", 2)
+func _rx_pong(sent_local_ms: int, host_ms: int) -> void:
+	if _hold(NetSim.Delivery.UNORDERED, Route.PONG, HOST_PEER_ID, sent_local_ms, host_ms):
+		return
+	_handle_pong(sent_local_ms, host_ms)
+
+# --- Lo que hace cada mensaje al entregarse: en el acto, o mas tarde si paso por el simulador ---
+
+
+func _handle_request(sender: int, kind: int, data: PackedByteArray) -> void:
 	if not is_host():
 		return
 	if kind == Protocol.Request.HELLO:
@@ -236,8 +333,7 @@ func _rx_request(kind: int, data: PackedByteArray) -> void:
 	request_received.emit(sender, kind, data)
 
 
-@rpc("authority", "call_local", "reliable", 0)
-func _rx_event(seq: int, kind: int, data: PackedByteArray) -> void:
+func _handle_event(seq: int, kind: int, data: PackedByteArray) -> void:
 	if seq == Protocol.SEQ_DIRECT:
 		if kind == Protocol.Event.WELCOME:
 			_handle_welcome(data)
@@ -254,34 +350,90 @@ func _rx_event(seq: int, kind: int, data: PackedByteArray) -> void:
 	event_received.emit(seq, kind, data)
 
 
-@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func _rx_state_up(data: PackedByteArray) -> void:
-	var sender: int = multiplayer.get_remote_sender_id()
+func _handle_state_up(sender: int, data: PackedByteArray) -> void:
 	if mode != Mode.HOSTING or not _accepted_peers.has(sender):
 		return
 	state_received.emit(sender, data)
 
 
-@rpc("authority", "call_remote", "unreliable_ordered", 1)
-func _rx_state_down(data: PackedByteArray) -> void:
+func _handle_state_down(data: PackedByteArray) -> void:
 	if mode != Mode.CLIENT:
 		return
 	state_received.emit(HOST_PEER_ID, data)
 
 
-@rpc("any_peer", "call_remote", "unreliable", 2)
-func _rx_ping(sent_local_ms: int) -> void:
-	var sender: int = multiplayer.get_remote_sender_id()
-	if mode != Mode.HOSTING or not _accepted_peers.has(sender):
+func _handle_ping(sender: int, sent_local_ms: int) -> void:
+	if mode != Mode.HOSTING or not _accepted_peers.has(sender) or not _can_send_to(sender):
 		return
 	_rx_pong.rpc_id(sender, sent_local_ms, now_ms())
 
 
-@rpc("authority", "call_remote", "unreliable", 2)
-func _rx_pong(sent_local_ms: int, host_ms: int) -> void:
+func _handle_pong(sent_local_ms: int, host_ms: int) -> void:
 	if mode != Mode.CLIENT:
 		return
 	clock.on_pong(sent_local_ms, host_ms, Time.get_ticks_msec())
+
+# --- Simulador de mala red ---
+
+
+func _configure_net_sim_from_args() -> void:
+	_net_sim_seed = CmdArgs.get_int("net-sim-seed", NetSim.DEFAULT_SEED)
+	if not CmdArgs.has_flag("net-sim"):
+		return
+	var text: String = CmdArgs.get_string("net-sim")
+	if _net_sim.configure_from_text(text, _net_sim_seed):
+		print("NetManager: net-sim %s (semilla %d)" % [_net_sim.describe(), _net_sim_seed])
+	else:
+		push_error("NetManager: --net-sim=%s no vale (<lag_ms>,<jitter_ms>,<perdida>)" % text)
+
+
+## Empieza o termina una sesion: se tira lo que quedaba en el simulador y se reinicia su azar. Host y
+## cliente usan semillas distintas para no perder los mismos mensajes a la vez.
+func _begin_session() -> void:
+	_session_serial += 1
+	_net_sim.restart(_net_sim_seed + int(mode))
+	_sent_bytes_total = 0
+	_sent_bytes_mark = 0
+
+
+## Deja en el simulador un mensaje recien llegado de otro peer. Devuelve false si el simulador esta
+## apagado: entonces quien llama lo procesa en el acto, igual que si el simulador no existiera.
+func _hold(
+	delivery: NetSim.Delivery,
+	route: Route,
+	sender: int,
+	value_a: int = 0,
+	value_b: int = 0,
+	data: PackedByteArray = PackedByteArray(),
+) -> bool:
+	if not _net_sim.is_enabled():
+		return false
+	_net_sim.push(Time.get_ticks_msec(), delivery, sender, route, value_a, value_b, data)
+	return true
+
+
+## Entrega los mensajes del simulador cuya hora ya llego.
+func _deliver_due(local_ms: int) -> void:
+	if _net_sim.get_pending_count() == 0:
+		return
+	var serial: int = _session_serial
+	for message: NetSim.Message in _net_sim.pop_due(local_ms):
+		# Un mensaje anterior pudo cerrar la sesion (version distinta): el resto ya no vale.
+		if serial != _session_serial:
+			return
+		match message.route:
+			Route.REQUEST:
+				_handle_request(message.sender, message.value_a, message.data)
+			Route.EVENT:
+				_handle_event(message.value_a, message.value_b, message.data)
+			Route.STATE_UP:
+				_handle_state_up(message.sender, message.data)
+			Route.STATE_DOWN:
+				_handle_state_down(message.data)
+			Route.PING:
+				_handle_ping(message.sender, message.value_a)
+			Route.PONG:
+				_handle_pong(message.value_a, message.value_b)
 
 # --- Saludo de version ---
 
@@ -337,6 +489,8 @@ func _on_peer_connected(peer_id: int) -> void:
 func _on_peer_disconnected(peer_id: int) -> void:
 	if mode != Mode.HOSTING:
 		return
+	# Lo que ese peer tenia en camino se pierde con su conexion.
+	_net_sim.discard_sender(peer_id)
 	_pending_peers.erase(peer_id)
 	var index: int = _accepted_peers.find(peer_id)
 	if index >= 0:

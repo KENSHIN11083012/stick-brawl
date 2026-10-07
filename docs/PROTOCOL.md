@@ -15,6 +15,8 @@ Version de protocolo: `Protocol.VERSION = 3` (2e1: snapshots de ragdoll por el c
 | Snapshot del ragdoll (74 B) | `src/net/ragdoll_codec.gd` | 2d |
 | Envio, reenvio y reparto de snapshots | `src/net/ragdoll_relay.gd` | 2e1 |
 | Buffer e interpolacion del titere | `src/net/snapshot_buffer.gd`, `src/stickman/puppet_driver.gd` | 2e1 |
+| Simulador de mala red (`--net-sim`) | `src/net/net_sim.gd` (lo aplica `net_manager.gd`) | 2e2 |
+| Datos de red en pantalla (F3) | `src/ui/net_debug_overlay.gd` | 2e2 |
 
 Diferencias de lo implementado respecto a la especificacion de abajo:
 - Los metodos publicos son `send_request`, `broadcast_event`, `send_event_to`, `send_state_to_host` y
@@ -46,8 +48,39 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
 - No se piden canales a ENet y `server_relay` esta apagado: ver ADR-005 en `docs/DECISIONS.md`. Los bloques de
   codigo de abajo que usan `CUSTOM_CHANNELS` ya no valen.
 - `broadcast_event` envia solo a los peers aceptados (los que aun no han saludado lo ignoraban de todos modos).
-: recibe el reloj local como parametro (`get_time_ms(local_ms)`);
+- `NetClock` no lee la hora del sistema: recibe el reloj local como parametro (`get_time_ms(local_ms)`);
   `NetManager.now_ms()` lo envuelve.
+- Cada `_rx_*` (2e2) solo decide si el mensaje pasa por el simulador de mala red y llama a su `_handle_*`, que hace
+  el trabajo. Los eventos del propio host van directos a `_handle_event`, sin pasar por `_rx_event`.
+- Un snapshot de un jugador que aqui todavia no ha aparecido se tira y se cuenta aparte
+  (`RagdollRelay.rejected_unspawned`): con retraso, el primero puede adelantarse al evento de aparicion, que viaja
+  por otro canal. No es un error. `rejected_life` queda para "vida distinta de la actual".
+
+### Simulador de mala red (2e2)
+
+`--net-sim=<lag_ms>,<jitter_ms>,<perdida_%>` (y opcional `--net-sim-seed=<n>`, por defecto 1) en cualquier proceso:
+partida normal o escenario, host o cliente. Sin el argumento no cambia nada: los mensajes se procesan en el mismo
+instante en que llegan, como antes. No cambia el formato de ningun mensaje (la version de protocolo sigue en 3).
+
+- Se aplica al RECIBIR, y solo a lo que llega de otro peer: peticiones, eventos, estado y ping/pong. Lo local
+  (partida sin red, peticiones y eventos del propio host) nunca se retrasa.
+- Cada mensaje espera `lag +/- jitter` ms (entero al azar, nunca menos de 0) en una cola y `NetManager._process`
+  lo entrega cuando llega su hora: el retraso real es el pedido mas hasta un frame.
+- Como cada proceso retrasa lo que recibe, con el mismo ajuste en host y cliente el ping mide 2 x lag mas un
+  frame (`50,10,3` -> 100-108 ms).
+- Fiable (peticiones y eventos): nunca se pierde y conserva el orden de cada remitente; si a un mensaje le toca
+  menos retraso que al anterior, espera a que salga el anterior.
+- No fiable ordenado (estado): se pierde con la probabilidad pedida y nunca se entrega antes que el anterior del
+  mismo remitente (sale a la vez, detras). ENet tiraria el atrasado; aqui se conserva para que la perdida sea
+  exactamente la pedida. Con jitter menor que el intervalo de envio (33 ms) no hay diferencia.
+- No fiable (ping/pong): se pierde con la probabilidad pedida y puede llegar desordenado.
+- El azar sale de un generador con semilla por tipo de entrega: el enesimo mensaje de cada tipo corre siempre la
+  misma suerte. Host y cliente usan semillas distintas (semilla + modo).
+- Al empezar o cerrar una sesion, y cuando un peer se desconecta, se tira lo que hubiera en cola.
+- Limites: trabaja por mensaje, no por datagrama (dos mensajes enviados en el mismo tick corren suertes
+  distintas), y no simula la desconexion con retraso. Lag y jitter admiten hasta 1000 ms cada uno.
+- F3 en la partida local muestra modo, ping, subida, ajuste del simulador (con mensajes en cola y perdidos) y, por
+  cada titere, su estado, el % de frames sin datos y los snapshots aplicados.
 
 > Especificacion de partida escrita antes de implementar (sub-fase 2a en adelante). Se actualiza en el mismo commit que cambie el protocolo.
 > Correcciones respecto a los bloques de abajo, segun `docs/PLAN.md`:

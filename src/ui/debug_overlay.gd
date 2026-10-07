@@ -2,7 +2,7 @@ class_name DebugOverlay
 extends Label
 ## Texto de ayuda y estado del jugador para la escena de prueba. Solo escucha: no cambia nada del juego.
 
-const HELP: String = "A / D  mover     W o Espacio  saltar (2 veces = salto aereo)     S + salto  bajar de plataforma\nK  golpe de prueba     R  reaparecer"
+const HELP: String = "A / D  mover     W o Espacio  saltar (2 veces = salto aereo)     S + salto  bajar de plataforma\nK  golpe de prueba     R  reaparecer     F3  datos de red"
 const FONT_SIZE: int = 26
 const MARGIN: Vector2 = Vector2(32.0, 24.0)
 

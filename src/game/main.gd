@@ -1,8 +1,8 @@
 class_name Main
 extends Node
 ## Raiz de la unica escena del juego. De momento arranca una partida local de prueba: el nivel de
-## prueba y un stickman controlado por teclado. Con --scenario no arranca nada: el escenario monta
-## lo que necesita.
+## prueba y un stickman controlado por teclado, con la ayuda en pantalla y los datos de red (F3).
+## Con --scenario no arranca nada: el escenario monta lo que necesita.
 ##
 ## El jugador entra por el mismo camino que usara la partida en red: se pide un hueco al registro y
 ## el SpawnManager lo hace aparecer.
@@ -20,10 +20,12 @@ var _input: PlayerInput = PlayerInput.new()
 var _provider: InputProvider = KeyboardInputProvider.new()
 var _debug_input: DebugInput = DebugInput.new()
 var _overlay: DebugOverlay = null
+var _net_overlay: NetDebugOverlay = null
 var _lives_spawned: int = 0
 
 @onready var _level_slot: Node = $World/LevelSlot
 @onready var _spawn_manager: SpawnManager = $SpawnManager as SpawnManager
+@onready var _relay: RagdollRelay = $RagdollRelay as RagdollRelay
 @onready var _camera: FixedCamera = $CameraRig as FixedCamera
 @onready var _ui: CanvasLayer = $UI as CanvasLayer
 
@@ -35,6 +37,9 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	# Los datos de red se pueden mirar aunque no haya jugador (reapareciendo, conectando).
+	if _net_overlay != null and _debug_input.just_pressed(DebugInput.KEY_NET_OVERLAY):
+		_net_overlay.toggle()
 	var player: Stickman = get_player()
 	if _level == null or player == null:
 		return
@@ -58,6 +63,8 @@ func start_local_game() -> void:
 	_overlay = DebugOverlay.new()
 	_overlay.name = "DebugOverlay"
 	_ui.add_child(_overlay)
+	_net_overlay = NetDebugOverlay.create(_relay)
+	_ui.add_child(_net_overlay)
 	PlayerRegistry.request_add_player(0)
 	_spawn_manager.set_player_input(LOCAL_PLAYER_ID, _input)
 	respawn_player()

@@ -7,6 +7,10 @@ extends Scenario
 ## Cada proceso vuelca dos trazas en <out>.trace.json: la pose real de sus stickmen en cada tick y la
 ## pose que mostraron sus titeres en cada frame, las dos con la hora de red de la pose.
 ## tools\run_net_pair.ps1 las cruza: a la misma hora, el titere debe estar donde estaba el original.
+##
+## Con --net-sim (mala red simulada) cambian tres comprobaciones, y solo entonces: se admiten frames
+## sin datos hasta MAX_UNDERRUN_PERCENT_WITH_SIM, un snapshot falso puede haberse perdido antes de
+## llegar al host, y el ping del cliente debe corresponder al retraso pedido.
 
 enum Phase {
 	GATHER,
@@ -40,9 +44,15 @@ const FORGE_TICK: int = 100
 const MIN_RENDERED_FRAMES: int = 300
 const MAX_UPLOAD_KBPS: float = 26.0
 const WALL_WRAP_MS: float = 100000000.0
+## Solo con --net-sim: frames sin datos admitidos por titere, en % de los dibujados.
+const MAX_UNDERRUN_PERCENT_WITH_SIM: float = 5.0
+## Solo con --net-sim: el ping debe estar entre 2 x (lag - jitter) y 2 x (lag + jitter), mas esto
+## (un frame de espera en cada extremo). Con 50,10 son 90 y 130 ms.
+const SIM_PING_SLACK_MS: int = 10
 
 var _spawner: SpawnManager = null
 var _relay: RagdollRelay = null
+var _net_overlay: NetDebugOverlay = null
 var _is_client: bool = false
 var _local_players: int = 1
 var _expect_peers: int = 0
@@ -72,6 +82,10 @@ func setup() -> void:
 	_relay = main.get_node("RagdollRelay") as RagdollRelay
 	# Despues de los conductores de los titeres: la traza recoge la pose de este mismo frame.
 	process_priority = 100
+	# La pantalla de datos de red, a la vista: al medir debe tener una linea por titere.
+	_net_overlay = NetDebugOverlay.create(_relay)
+	main.get_node("UI").add_child(_net_overlay)
+	_net_overlay.set_shown(true)
 	add_static_box(FLOOR)
 	frame_camera(VIEW)
 	NetManager.peer_left.connect(
@@ -205,7 +219,10 @@ func _send_forged_snapshots() -> void:
 
 func _measure() -> void:
 	var online: bool = NetManager.is_online()
+	var sim: NetSim = NetManager.get_net_sim()
+	var sim_on: bool = online and sim.is_enabled()
 	var worst_underruns: int = 0
+	var worst_underrun_percent: float = 0.0
 	var fewest_rendered: int = -1
 	var puppet_count: int = 0
 	for player_id: int in PlayerRegistry.get_player_ids():
@@ -217,11 +234,28 @@ func _measure() -> void:
 			_problems.append("el jugador %d no tiene titere" % player_id)
 			continue
 		worst_underruns = maxi(worst_underruns, driver.underrun_frames)
+		worst_underrun_percent = maxf(worst_underrun_percent, driver.get_underrun_percent())
 		if fewest_rendered < 0 or driver.rendered_frames < fewest_rendered:
 			fewest_rendered = driver.rendered_frames
+	var overlay_text: String = _net_overlay.build_text()
+	var overlay_puppet_lines: int = overlay_text.count("jugador ")
 	metrics["puppets"] = puppet_count
 	metrics["underrun_frames"] = worst_underruns
+	metrics["underrun_percent"] = snappedf(worst_underrun_percent, 0.01)
 	metrics["rendered_frames"] = fewest_rendered
+	metrics["net_sim"] = sim.describe() if sim_on else "apagado"
+	metrics["rtt_ms"] = NetManager.clock.get_rtt_ms()
+	metrics["registry"] = PlayerRegistry.describe()
+	metrics["player_nodes"] = _spawner.describe()
+	metrics["last_event_seq"] = NetManager.get_last_event_seq()
+	metrics["overlay_text"] = overlay_text
+	if overlay_puppet_lines != puppet_count:
+		_problems.append(
+			(
+				"la pantalla de red tiene %d lineas de titere (hay %d titeres)"
+				% [overlay_puppet_lines, puppet_count]
+			)
+		)
 	metrics["packets_sent"] = _relay.packets_sent
 	metrics["packets_received"] = _relay.packets_received
 	metrics["snapshots_applied"] = _relay.snapshots_applied
@@ -237,21 +271,30 @@ func _measure() -> void:
 
 	if puppet_count == 0:
 		_problems.append("no hay ningun titere")
-	if worst_underruns > 0:
+	if not overlay_text.contains("ping"):
+		_problems.append("la pantalla de red no muestra el ping")
+	if sim_on:
+		# Con perdida simulada faltan datos a ratos; lo que se limita es cuanto.
+		if worst_underrun_percent > MAX_UNDERRUN_PERCENT_WITH_SIM:
+			_problems.append(
+				(
+					"%.1f %% de frames sin datos (max %.0f %% con net-sim)"
+					% [worst_underrun_percent, MAX_UNDERRUN_PERCENT_WITH_SIM]
+				)
+			)
+	elif worst_underruns > 0:
 		_problems.append("%d frames sin datos" % worst_underruns)
+	if sim_on and _is_client:
+		var rtt: int = NetManager.clock.get_rtt_ms()
+		var min_rtt: int = 2 * (sim.get_lag_ms() - sim.get_jitter_ms()) + SIM_PING_SLACK_MS
+		var max_rtt: int = 2 * (sim.get_lag_ms() + sim.get_jitter_ms()) + SIM_PING_SLACK_MS
+		if rtt < min_rtt or rtt > max_rtt:
+			_problems.append("ping de %d ms (se esperaba entre %d y %d)" % [rtt, min_rtt, max_rtt])
 	if fewest_rendered < MIN_RENDERED_FRAMES:
 		_problems.append(
 			"un titere solo se movio %d frames (min %d)" % [fewest_rendered, MIN_RENDERED_FRAMES]
 		)
-	# Cada cliente envia dos snapshots falsos; solo el host los ve.
-	var expected_rejects: int = _expect_peers
-	if _relay.rejected_owner != expected_rejects or _relay.rejected_life != expected_rejects:
-		_problems.append(
-			(
-				"rechazos: %d por dueno y %d por vida (se esperaban %d de cada)"
-				% [_relay.rejected_owner, _relay.rejected_life, expected_rejects]
-			)
-		)
+	_check_rejects(sim, sim_on, puppet_count)
 	# Flujos de snapshots que salen de aqui: un cliente sube el suyo; el host envia a cada cliente
 	# el propio y los de los demas clientes.
 	var streams: int = 1 if _is_client else _expect_peers * _expect_peers
@@ -262,6 +305,38 @@ func _measure() -> void:
 	if kbps > MAX_UPLOAD_KBPS:
 		_problems.append("subida de %.1f kbps por jugador (max %.0f)" % [kbps, MAX_UPLOAD_KBPS])
 	_write_traces()
+
+
+## Cada cliente envia dos snapshots falsos y solo el host los ve: sin net-sim, el host cuenta
+## exactamente un rechazo por dueno y otro por vida por cliente, y nadie rechaza nada mas.
+## Con net-sim cambian dos cosas. Un falso puede perderse por el camino: pueden faltar tantos
+## rechazos como paquetes de estado perdio el simulador, pero nunca sobrar. Y el primer snapshot de
+## un jugador puede adelantarse al evento que lo hace aparecer (canales distintos, retrasos
+## distintos): como mucho uno por titere, porque el jitter es menor que el intervalo de envio.
+func _check_rejects(sim: NetSim, sim_on: bool, puppet_count: int) -> void:
+	var expected: int = _expect_peers
+	var lost_state: int = sim.get_dropped_count(NetSim.Delivery.ORDERED) if sim_on else 0
+	var at_least: int = maxi(0, expected - lost_state)
+	var max_unspawned: int = puppet_count if sim_on else 0
+	metrics["rejected_unspawned"] = _relay.rejected_unspawned
+	metrics["sim_lost_state"] = lost_state
+	metrics["sim_lost_clock"] = sim.get_dropped_count(NetSim.Delivery.UNORDERED) if sim_on else 0
+	var owner_ok: bool = _relay.rejected_owner >= at_least and _relay.rejected_owner <= expected
+	var life_ok: bool = _relay.rejected_life >= at_least and _relay.rejected_life <= expected
+	if not owner_ok or not life_ok:
+		_problems.append(
+			(
+				"rechazos: %d por dueno y %d por vida (se esperaban entre %d y %d de cada)"
+				% [_relay.rejected_owner, _relay.rejected_life, at_least, expected]
+			)
+		)
+	if _relay.rejected_unspawned > max_unspawned:
+		_problems.append(
+			(
+				"%d snapshots llegaron antes que su jugador (max %d)"
+				% [_relay.rejected_unspawned, max_unspawned]
+			)
+		)
 
 
 ## Trazas para comparar entre procesos: {"owned": {pid: filas}, "puppets": {pid: filas}}.

@@ -1,10 +1,29 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 2e1 terminada (los ragdolls se ven moverse en los demás PCs; red limpia en localhost).
-**Siguiente:** 2e2: simulador de latencia propio `--net-sim=<lag>,<jitter>,<pérdida>` y HUD de depuración de red;
-umbrales con `50,10,3`: media ≤ 4 px, p95 ≤ 15 px. Luego 2f (desconexiones y export de Windows) y 2g (hito H2).
+**Sub-fase actual:** 2e2 terminada (simulador de mala red `--net-sim=<lag>,<jitter>,<pérdida>` y datos de red con F3;
+con `50,10,3` y un cliente los títeres aguantan: media 0.6 px, p95 2 px, 1-3 % de frames sin datos).
+**Siguiente:** 2f (desconexiones y export de Windows). Luego 2g (hito H2).
+**Ojo antes de jugar 3 o más por internet:** entre dos clientes el títere va siempre sin datos si cada uno tiene
+≥ 50 ms hasta el host (ver "Problemas conocidos"). Host ↔ cliente no tiene ese problema.
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); la 2a, en 2a (núcleo) y 2a2 (dos instancias).
+
+## Pendiente de Erick (no bloquea; se sigue con lo demás)
+
+- El 2026-10-07 Erick fijó el objetivo de la sesión: completar el plan entero, con subagentes, sin OK por sub-fase.
+  `CLAUDE.md` sigue diciendo "esperar el OK": si quiere que valga en otras sesiones, lo cambia él.
+- Hito H1 (jugar 10 min `play.cmd`): sin comentarios de sensación todavía. Hito H2 (2 ventanas + latencia): pendiente.
+- ¿Tienes mandos? No hay ninguno conectado: la Fase 3 se prueba con eventos sintéticos hasta que los haya.
+- ¿Apareció el aviso del Firewall de Windows durante las pruebas de red? (no debería: se escucha en 127.0.0.1).
+- Caso de knockback a 2600 px/s: el pico de separación de articulaciones llega a 5.8 px con límite 6 (margen < 20 %).
+  ¿Subir ese caso a 8 px o dejarlo?
+- `net_spawn`: el títere debía estar a ≤ 1 px de donde apareció; desde 2e1 se mueve, y el criterio pasó a ≤ 40 px.
+- Descargas que harán falta y no se hacen sin tu OK: export templates de Godot 4.7.2 para Windows (2f, export),
+  clumsy (2g), jsfxr / packs Kenney / fuentes (Fase 10), GodotSteam o EOS (Fase 11).
+- **Retraso de interpolación (100 ms) entre dos clientes con latencia:** no se tocó (es un valor de juego). Hay que
+  decidir cómo arreglarlo antes de partidas de 3 o más por internet; opciones en "Problemas conocidos".
+- Con `--net-sim=50,10,3` el margen del umbral "≤ 5 % de frames sin datos" es corto: lo normal es 1-3 %, pero el
+  peor caso visto en 25 ejecuciones fue 4.3 %. ¿Se deja el umbral, o se sube el retraso de interpolación?
 
 ## Fase 2 — hecho
 
@@ -30,6 +49,44 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 - 2e1: `RagdollRelay` (nodo bajo `Main`: envía cada 4 ticks, el host reenvía, reparte a los títeres),
   `SnapshotBuffer`, `PuppetDriver` (100 ms de retraso), escenario `net_sync` (M1 local, M2 con 1 y con 2 clientes),
   `tools\_traces.ps1` (cruza las trazas de pose de todos los procesos), ADR-005. Protocolo en versión 3. 134 tests.
+
+- 2e2: `NetSim` (`src/net/net_sim.gd`: retraso, jitter y pérdida con semilla, sobre lo que llega de otros peers),
+  aplicado en `NetManager` (los 6 RPC conservan su firma; cada uno pasa por `_hold` y luego por su `_handle_*`),
+  `NetDebugOverlay` (F3: modo, ping, subida, simulador y estado de cada títere), caso `net_sync/lag` en M2
+  (`--net-sim=50,10,3` en host y cliente) y `run_net_pair.ps1 -SimSeed <n>`. `NetManager.get_sent_bytes_total()`
+  (contador que no se pone a cero), `get_last_event_seq()`, `get_net_sim()`. El protocolo no cambia. 152 tests.
+
+## Observaciones de 2e2
+
+- **Uso:** `--net-sim=50,10,3` detrás de `--` en cualquier proceso (también en la partida normal). Cada proceso
+  retrasa lo que RECIBE: con el mismo ajuste en los dos lados el ping sale 2 × lag más un frame.
+- **Resultado con `50,10,3`, 1 cliente, semilla 1 (la del gate), 11 ejecuciones:** error medio 0.49-0.67 px,
+  p95 1.0-2.4 px, máximo 10-25 px (en el golpe), retraso 95-106 ms, frames sin datos 1.2-3.3 % por títere,
+  ping 100-108 ms, eventos completos y en orden (mismo registro, mismos nodos, mismo último número de evento).
+- **Con otras 10 semillas (14 ejecuciones):** error medio 0.41-0.76 px, p95 0.8-2.6 px, máximo 8-26 px, frames sin
+  datos 0.3-4.3 %, ping 100-109 ms. Dentro de los umbrales, pero el de frames sin datos (5 %) queda cerca. 3 de esas
+  14 fallaron por otra cosa (la cuenta de rechazos; ver el hallazgo de abajo), que se corrigió después: de esas 3
+  no hay medida de error de posición, solo de frames sin datos y ping.
+- **Por qué faltan datos:** un snapshot tarda en estar disponible 50 ± 10 ms de red + hasta 2 frames (8 ms cada
+  uno) de espera en el receptor; el títere muestra la pose de hace 100 ms y los snapshots salen cada 33 ms. Cada
+  snapshot perdido deja al títere ~25 ms sin datos (3 % de pérdida → ~2 % de los frames), y cuando el jitter y la
+  fase de los frames coinciden en lo peor falta algún frame aunque no se pierda nada. Con la misma semilla el
+  resultado varía entre ejecuciones (1.2-3.3 %) por esa fase, no por la pérdida.
+- **Los errores de posición tienen mucho margen** (media 0.7 de 4 px, p95 2.6 de 15 px): mantener la última pose
+  25 ms casi no se nota en la medida.
+- **Hallazgo: un snapshot puede llegar antes que el evento que hace aparecer a su jugador** (canales distintos,
+  retrasos distintos). Pasó en 4 de 14 ejecuciones con otras semillas; nunca con la semilla 1. Antes se contaba
+  como "vida equivocada"; ahora `RagdollRelay.rejected_unspawned` lo cuenta aparte. Se tira igual y no hace daño.
+- `net_sync` con `--net-sim` cambia tres comprobaciones y solo entonces: frames sin datos ≤ 5 % (sin simulador
+  sigue siendo 0), los snapshots falsos pueden haberse perdido antes de llegar (nunca puede haber rechazos de más)
+  y el ping del cliente debe estar entre 90 y 130 ms. **La comprobación de los falsos queda débil con pérdida:**
+  solo asegura que no sobran rechazos; que se rechazan lo prueban los casos sin simulador (cuenta exacta).
+- El simulador trabaja por mensaje y no por datagrama, y entrega una vez por frame. Para el orden del estado no
+  fiable se eligió "esperar al anterior" en vez de "tirar el atrasado" (lo que haría ENet): con jitter 10 ms y
+  envíos cada 33 ms da lo mismo, y así la pérdida es exactamente la pedida.
+- La pantalla de F3 se probó sola en `boot_local` (tecla simulada) y con títeres reales en `net_sync` (una línea
+  por títere). Captura revisada: `.out\shots\scene_boot_local_s1_visual.png`.
+- `PROTOCOL.md` tenía una viñeta cortada (la de `NetClock`): reconstruida a partir del comentario del código.
 
 ## Observaciones de 2e1
 
@@ -285,7 +342,15 @@ al correr (fricción de los pies), fuerza del aturdimiento, velocidad de carrera
 
 ## Problemas conocidos
 
-Ninguno.
+- **Títere de otro cliente con latencia: siempre sin datos.** Medido en 2e2 con host + 2 clientes y
+  `--net-sim=50,10,3` (prueba puntual, no está en el gate): cada cliente ve al host bien (2 % de frames sin datos)
+  pero al otro cliente con 98-99 % de frames sin datos. El snapshot de un cliente cruza dos tramos (cliente → host →
+  cliente, ~115 ms) y el títere muestra la pose de hace 100 ms: nunca tiene el snapshot siguiente y va a saltos de
+  33 ms sin interpolar. Host ↔ cliente no lo sufre (un solo tramo). Opciones, sin decidir:
+  (a) subir `PuppetDriver.INTERP_DELAY_MS` para todos (p. ej. 150-200 ms: más retraso visible siempre);
+  (b) retraso adaptativo por títere: edad medida de sus snapshots al llegar + un margen, entre 100 y ~300 ms
+  (recomendada); (c) dejarlo y limitar el online a partidas con poca latencia. `net_sync/three` (sin simulador) no
+  lo detecta porque en localhost los dos tramos suman ~10 ms.
 
 ## Tests en cuarentena
 

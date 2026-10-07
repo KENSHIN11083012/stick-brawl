@@ -10,6 +10,8 @@ const INTERP_DELAY_MS: int = 100
 var underrun_frames: int = 0
 ## Frames dibujados con datos (mezclados o mantenidos).
 var rendered_frames: int = 0
+## Snapshots aceptados (ni viejos ni repetidos).
+var snapshots_applied: int = 0
 
 var _target: StickmanPuppet = null
 var _buffer: SnapshotBuffer = SnapshotBuffer.new()
@@ -43,7 +45,17 @@ func _process(_delta: float) -> void:
 
 ## Entrega un snapshot recien llegado. Devuelve false si era viejo o repetido.
 func push(snapshot: RagdollCodec.Snapshot) -> bool:
-	return _buffer.push(snapshot, NetManager.now_ms())
+	if not _buffer.push(snapshot, NetManager.now_ms()):
+		return false
+	snapshots_applied += 1
+	return true
+
+
+## Porcentaje de los frames dibujados en los que faltaban datos (0 si aun no se dibujo ninguno).
+func get_underrun_percent() -> float:
+	if rendered_frames == 0:
+		return 0.0
+	return 100.0 * underrun_frames / rendered_frames
 
 
 ## Hora de red (ms) de la pose que se esta mostrando.

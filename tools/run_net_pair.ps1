@@ -2,10 +2,12 @@
 # terminen solos, mata lo que quede y da el veredicto. Corre en TIEMPO REAL: nunca --fixed-fps
 # (desacopla la simulacion del reloj y cada proceso iria a su ritmo).
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\run_net_pair.ps1 -Scenario net_smoke -Case basic
+# -SimSeed <n>: semilla del simulador de mala red (--net-sim-seed); solo cuenta en los casos con --net-sim.
 param(
     [Parameter(Mandatory = $true)][string]$Scenario,
     [string]$Case = 'basic',
-    [int]$TimeoutSec = 60
+    [int]$TimeoutSec = 60,
+    [int]$SimSeed = 1
 )
 
 . "$PSScriptRoot\_godot.ps1"
@@ -13,6 +15,9 @@ param(
 
 # Limites del titere frente al stickman real, a la misma hora de red (ver _traces.ps1).
 $syncLimits = @{ MaxMean = 2.0; MaxP95 = 6.0; MaxDelay = 150.0; MinSamples = 300 }
+# Lo mismo con mala red simulada (50 ms +/-10 ms y 3 % de perdida en cada sentido).
+$lagLimits = @{ MaxMean = 4.0; MaxP95 = 15.0; MaxDelay = 150.0; MinSamples = 300 }
+$lagSim = '--net-sim=50,10,3'
 
 # Casos por escenario: argumentos extra de host y cliente, numero de clientes y codigo de salida esperado.
 # Compare (opcional): medidas del escenario que deben valer lo mismo en todos los procesos.
@@ -24,6 +29,10 @@ $cases = @{
     # Con dos clientes el host ademas reenvia los snapshots de cada uno al otro.
     'net_sync/three'             = @{ Clients = 2; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         Traces = $syncLimits }
+    # Con mala red simulada en host y cliente: el titere aguanta, los eventos llegan todos y en orden
+    # (misma tabla, mismos nodos, mismo ultimo numero de evento) y el ping sale el doble del retraso.
+    'net_sync/lag'               = @{ Clients = 1; HostArgs = @($lagSim); ClientArgs = @($lagSim); HostExit = 0; ClientExit = 0
+        Traces = $lagLimits; Compare = @('registry', 'player_nodes', 'last_event_seq') }
     # Registro de jugadores y aparicion: host y cliente deben acabar con la misma tabla y los mismos nodos.
     'net_spawn/basic'            = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         Compare = @('registry', 'player_nodes') }
@@ -60,7 +69,7 @@ try {
     $hostOut = (Join-Path $netDir "$label.host.json") -replace '\\', '/'
     $dumps += $hostOut
     $hostArgs = $engineArgs + @('--', "--scenario=$Scenario", '--host', "--port=$port", '--bind=127.0.0.1',
-        "--expect-peers=$($spec.Clients)", "--ready-file=$ready", "--out=$hostOut") + $spec.HostArgs
+        "--expect-peers=$($spec.Clients)", "--ready-file=$ready", "--out=$hostOut", "--net-sim-seed=$SimSeed") + $spec.HostArgs
     $handles += Start-Godot -Name "$label.host" -GodotArgs $hostArgs
     $expected += $spec.HostExit
 
@@ -72,7 +81,7 @@ try {
             $clientOut = (Join-Path $netDir "$label.client$i.json") -replace '\\', '/'
             $dumps += $clientOut
             $clientArgs = $engineArgs + @('--', "--scenario=$Scenario", '--join=127.0.0.1', "--port=$port",
-                "--out=$clientOut") + $spec.ClientArgs
+                "--out=$clientOut", "--net-sim-seed=$SimSeed") + $spec.ClientArgs
             $handles += Start-Godot -Name "$label.client$i" -GodotArgs $clientArgs
             $expected += $spec.ClientExit
         }

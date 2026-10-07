@@ -22,8 +22,11 @@ var snapshots_applied: int = 0
 var rejected_malformed: int = 0
 ## Snapshots de un jugador que no es de quien lo envia.
 var rejected_owner: int = 0
-## Snapshots de una vida que ya no es la actual.
+## Snapshots de una vida que no es la actual.
 var rejected_life: int = 0
+## Snapshots de un jugador que aqui todavia no ha aparecido: se adelantaron al evento de aparicion,
+## que viaja por otro canal. Con mala red pasa y no es un error; se tiran igual.
+var rejected_unspawned: int = 0
 
 var _drivers: Dictionary[int, PuppetDriver] = { }
 var _clock_frame: int = -1
@@ -104,7 +107,11 @@ func receive(sender: int, data: PackedByteArray) -> void:
 		if owner_peer == 0 or PlayerRegistry.is_local(snapshot.player_id) or not from_owner:
 			rejected_owner += 1
 			continue
-		if _spawner.get_life_id(snapshot.player_id) != snapshot.life_id:
+		var current_life: int = _spawner.get_life_id(snapshot.player_id)
+		if current_life == SpawnManager.NO_LIFE:
+			rejected_unspawned += 1
+			continue
+		if current_life != snapshot.life_id:
 			rejected_life += 1
 			continue
 		accepted.append(data.slice(offset, offset + RagdollCodec.SIZE))

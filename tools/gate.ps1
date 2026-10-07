@@ -37,7 +37,8 @@ $netPairs = @(
     @{ Scenario = 'net_smoke'; Case = 'host_leaves' },
     @{ Scenario = 'net_spawn'; Case = 'basic' },
     @{ Scenario = 'net_sync'; Case = 'basic' },
-    @{ Scenario = 'net_sync'; Case = 'three' }
+    @{ Scenario = 'net_sync'; Case = 'three' },
+    @{ Scenario = 'net_sync'; Case = 'lag' }
 )
 
 function Invoke-Step {

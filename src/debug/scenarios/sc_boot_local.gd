@@ -2,7 +2,7 @@ extends Scenario
 ## Arranca la partida local de prueba igual que play.cmd y la maneja con teclas simuladas, sin
 ## saltarse ningun paso: tecla fisica -> KeyboardInputProvider -> PlayerInput -> Stickman.
 ## Comprueba que hay nivel, jugador y ayuda en pantalla, que D corre, que W salta, que el golpe de
-## prueba aturde y que reaparecer crea un jugador nuevo.
+## prueba aturde, que reaparecer crea un jugador nuevo y que F3 muestra los datos de red.
 
 const SETTLE_TICK: int = 120
 const RUN_START_TICK: int = 130
@@ -10,6 +10,7 @@ const RUN_END_TICK: int = 250
 const JUMP_TICK: int = 320
 const KNOCK_TICK: int = 440
 const RESPAWN_TICK: int = 640
+const NET_OVERLAY_TICK: int = 700
 const END_TICK: int = 780
 const KEY_HOLD_TICKS: int = 4
 const MIN_RUN_DISTANCE: float = 250.0
@@ -21,6 +22,7 @@ var _run_start_x: float = 0.0
 var _run_distance: float = 0.0
 var _jumps: int = 0
 var _stunned_after_knock: bool = false
+var _net_overlay_hidden_at_start: bool = false
 
 
 func max_ticks() -> int:
@@ -60,6 +62,12 @@ func step(tick: int) -> void:
 		DebugInput.simulate_key(KEY_R, true)
 	elif tick == RESPAWN_TICK + KEY_HOLD_TICKS:
 		DebugInput.simulate_key(KEY_R, false)
+	elif tick == NET_OVERLAY_TICK:
+		var net_overlay: NetDebugOverlay = _get_net_overlay()
+		_net_overlay_hidden_at_start = net_overlay != null and not net_overlay.visible
+		DebugInput.simulate_key(DebugInput.KEY_NET_OVERLAY, true)
+	elif tick == NET_OVERLAY_TICK + KEY_HOLD_TICKS:
+		DebugInput.simulate_key(DebugInput.KEY_NET_OVERLAY, false)
 	elif tick == END_TICK:
 		_report(player)
 
@@ -77,7 +85,14 @@ func _report(player: Stickman) -> void:
 	metrics["stunned_after_knock"] = _stunned_after_knock
 	metrics["respawned"] = respawned
 	metrics["standing_at_end"] = standing_again
+	var net_overlay: NetDebugOverlay = _get_net_overlay()
+	var net_shown: bool = (
+		_net_overlay_hidden_at_start and net_overlay.visible and net_overlay.text.contains("local")
+	)
+	metrics["net_overlay_on_f3"] = net_shown
 	var problems: PackedStringArray = PackedStringArray()
+	if not net_shown:
+		problems.append("F3 no muestra los datos de red (o ya estaban a la vista)")
 	if _main.get_level() == null:
 		problems.append("no se cargo el nivel")
 	if not has_help:
@@ -97,3 +112,7 @@ func _report(player: Stickman) -> void:
 	if not standing_again:
 		problems.append("el jugador nuevo no acaba de pie")
 	finish(problems.is_empty(), "; ".join(problems))
+
+
+func _get_net_overlay() -> NetDebugOverlay:
+	return _main.get_node_or_null("UI/NetDebugOverlay") as NetDebugOverlay

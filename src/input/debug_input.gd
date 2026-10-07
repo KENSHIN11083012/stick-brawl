@@ -1,10 +1,11 @@
 class_name DebugInput
 extends RefCounted
-## Teclas de prueba de la escena jugable (no son parte del juego): golpe de prueba y reaparecer.
-## Vive en src/input/ porque es el unico sitio donde se puede consultar el teclado.
+## Teclas de prueba de la escena jugable (no son parte del juego): golpe de prueba, reaparecer y
+## mostrar los datos de red. Vive en src/input/ porque es el unico sitio donde se puede consultar el teclado.
 
 const KEY_KNOCKBACK: Key = KEY_K
 const KEY_RESPAWN: Key = KEY_R
+const KEY_NET_OVERLAY: Key = KEY_F3
 
 var _was_pressed: Dictionary[Key, bool] = { }
 
