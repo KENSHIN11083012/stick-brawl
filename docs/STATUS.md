@@ -1,10 +1,13 @@
-# Estado
-
-**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1b terminada. **Siguiente:** 1c (ragdoll pasivo construido por
-código + medidor de separación de joints).
+**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1c terminada. **Siguiente:** 1d (músculos PD y límites por script).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) para no pasar de 6 archivos por sub-fase.
 
 ## Hecho
+
+- 1c: stickman pasivo construido por código: `Segment` (11 ids fijos), `StickmanConfig` + `data/stickman_config.tres`,
+  `StickmanBuilder`, `StickmanView` (`set_pose` de 33 números), `Stickman` (`get_center`, `get_velocity`, `get_pose`,
+  medidor de separación de articulaciones). Escenario `ragdoll_drop` con 3 semillas. 24 tests.
+  Sin músculos ni límites todavía: al caer se pliega en un montón.
+  Se movieron los puntos de aparición 0 y 3 de `level_test` a encima de las plataformas (debajo no cabía de pie).
 
 - 1b: `Layers` (constantes de capas), `Level` (se dibuja desde sus colisiones, `validate()`, `get_camera_rect()`),
   `SpawnPoint`, `level_test.tscn` (suelo de 1200 px con su parte superior en y = 0, dos plataformas atravesables con
@@ -49,6 +52,13 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) p
 - `Dictionary.get()` devuelve `Variant` y choca con `unsafe_call_argument`; con diccionarios tipados usar `dict[clave]`.
 - GDScript-formatter escribe `{ }` para diccionarios vacíos; correr `tools\fmt.ps1 -Write` antes del gate.
 - La captura abre una ventana real en (40,40); el escenario vacío tarda ~3 s en total.
+
+## Observaciones de 1c
+
+- El solver de Godot Physics deja 1.5–4.4 px de separación durante 1–2 ticks en el impacto; ver ADR-003.
+- `override.cfg` en la raíz del proyecto SÍ se aplica a `physics/2d/solver/*` (sirve para el spike 1e).
+- Los resultados de un escenario con `--fixed-fps 120` y la misma semilla se repiten exactamente entre corridas.
+- Operador ternario con dos tipos distintos (`Line2D`/`Polygon2D`): usar `if/else` para no perder el tipo.
 
 ## Problemas conocidos
 

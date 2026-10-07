@@ -6,7 +6,8 @@
 # el gate es tambien la regresion de todas las fases anteriores.
 $scenarios = @(
     @{ Name = 'empty'; Seconds = 2; Seeds = @(1) },
-    @{ Name = 'level_smoke'; Seconds = 2; Seeds = @(1) }
+    @{ Name = 'level_smoke'; Seconds = 2; Seeds = @(1) },
+    @{ Name = 'ragdoll_drop'; Seconds = 6; Seeds = @(1, 2, 3) }
 )
 
 function Invoke-Step {

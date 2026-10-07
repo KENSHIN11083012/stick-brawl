@@ -412,7 +412,7 @@ Al terminar 0a muevo la sesión a `C:\Users\erick\Documents\stick-brawl` para qu
 |---|---|---|---|
 | 1a | `PlayerInput` + proveedores teclado y guion | `just_pressed` dura 1 tick exacto | `feat(input): add player input with script and keyboard providers` |
 | 1b | Nivel de prueba, capas, cámara fija | 4 puntos de aparición y zona de muerte válidos; PNG con suelo y 2 plataformas | `feat(levels): add test level, layer constants and fixed camera` |
-| 1c | Ragdoll pasivo por código + medidor de separación de joints | caída de 600 ticks: separación ≤ 3 px, sin NaN, sin auto-contacto | `feat(stickman): add passive ragdoll built from config` |
+| 1c | Ragdoll pasivo por código + medidor de separación de joints | caída de 600 ticks × 3 semillas: pico de separación ≤ 6 px, nunca más de 3 ticks seguidos sobre 3 px, reposo ≤ 0.5 px (ADR-003); sin NaN, sin auto-contacto, nadie bajo el suelo | `feat(stickman): add passive ragdoll built from config` |
 | 1d | Músculos PD y límites | sin gravedad: error ≤ 0.10 rad en el tick 120; `S ≤ 2.0` en todas las articulaciones | `feat(stickman): add pd muscles and scripted joint limits` |
 | 1e | **Spike A/B: Godot Physics vs Rapier 2D** | tabla de la matriz de abajo; motor elegido y anotado como ADR | `chore(physics): choose 2d physics engine` |
 | 1f | Equilibrio | de pie 10 s × 3 semillas con empujón: cadera ±5 px de 52, pecho ≤ 0.15 rad | `feat(stickman): add standing balance` |

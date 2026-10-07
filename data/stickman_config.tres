@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StickmanConfig" format=3]
+
+[ext_resource type="Script" path="res://src/stickman/stickman_config.gd" id="1_config"]
+
+[resource]
+script = ExtResource("1_config")
+masses = PackedFloat32Array(1, 2.5, 2.5, 0.6, 0.5, 0.6, 0.5, 1, 0.8, 1, 0.8)
+bone_lengths = PackedFloat32Array(20, 28, 14, 20, 20, 20, 20, 24, 24, 24, 24)
+radii = PackedFloat32Array(10, 6, 6, 4, 4, 4, 4, 4, 4, 4, 4)
+capsule_heights = PackedFloat32Array(20, 40, 26, 28, 28, 28, 28, 32, 32, 32, 32)
+angular_damps = PackedFloat32Array(2, 2, 2, 4, 4, 4, 4, 4, 4, 4, 4)
+frictions = PackedFloat32Array(0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.9, 0.4, 0.9)
+shoulder_drop = 2.0
+max_linear_speed = 3250.0
+max_angular_speed = 40.0
+line_width = 8.0

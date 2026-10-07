@@ -38,20 +38,20 @@ collision_mask = 0
 shape = SubResource("shape_platform")
 
 [node name="Spawn0" type="Marker2D" parent="."]
-position = Vector2(-450, -80)
+position = Vector2(-330, -240)
 script = ExtResource("2_spawn")
 
 [node name="Spawn1" type="Marker2D" parent="."]
-position = Vector2(-150, -80)
+position = Vector2(-100, -80)
 script = ExtResource("2_spawn")
 index = 1
 
 [node name="Spawn2" type="Marker2D" parent="."]
-position = Vector2(150, -80)
+position = Vector2(100, -80)
 script = ExtResource("2_spawn")
 index = 2
 
 [node name="Spawn3" type="Marker2D" parent="."]
-position = Vector2(450, -80)
+position = Vector2(330, -240)
 script = ExtResource("2_spawn")
 index = 3

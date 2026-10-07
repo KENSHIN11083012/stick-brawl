@@ -64,3 +64,18 @@ Consecuencias:
   Lo cubre `tests/unit/test_scripts_compile.gd`, que carga todos los `.gd` de `src/`. Los de `tests/` fallan al correr GUT.
 - `push_error` en código de juego hace fallar el gate: usarlo solo para errores reales, no como aviso.
 - El lint usa comparación sensible a mayúsculas (`-cmatch`); si no, `input.x` casaría con la regla de `Input.`.
+
+### ADR-003 — Umbral de separación de articulaciones del ragdoll (1c, 2026-10-07)
+
+**Decisión de Erick:** pico ≤ 6 px, nunca más de 3 ticks seguidos por encima de 3 px, y ≤ 0.5 px en reposo.
+Sustituye al "≤ 3 px" que el plan fijó sobre el papel.
+
+Medido con Godot Physics 2D a 120 Hz, ragdoll pasivo cayendo 150 px sobre el suelo (impacto a ~575 px/s), 20 semillas:
+
+- Pico entre 1.5 y 4.4 px, siempre en el tick del impacto (rodilla o codo) y durante 1 o 2 ticks; después vuelve a 0.
+- En reposo: ≤ 0.014 px. Sin valores no finitos, sin contacto entre cuerpos propios, nadie bajo el suelo.
+- No lo reducen: 32 iteraciones del solver en vez de 16, `default_constraint_bias` 0.4 en vez de 0.2, ni desactivar
+  el CCD (resultado idéntico). Es el error de un tick del solver: a 575 px/s un cuerpo recorre 4.8 px por tick.
+
+Consecuencias: el mismo criterio (6 px de pico) se usa en la prueba de knockback de 1i y en la matriz del spike 1e,
+donde se mide también con Rapier 2D. Si Rapier lo baja de forma clara, cuenta como desempate, no como obligatorio.
