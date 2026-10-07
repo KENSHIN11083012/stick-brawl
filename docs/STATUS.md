@@ -1,8 +1,23 @@
-**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1e terminada (incluye 1e2). **Motor de físicas: Rapier 2D 0.36.0**
-(ADR-002). **Siguiente:** 1f (equilibrio: mantenerse de pie).
+**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1f terminada. **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
+**Siguiente:** 1g (correr).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) para no pasar de 6 archivos por sub-fase.
 
 ## Hecho
+
+- 1f: `Balance` (fuerza de sostén vertical con suelo debajo, control de velocidad horizontal, detección de suelo con
+  histéresis por barrido de un círculo), `Stickman.is_grounded()`, `get_ground_distance()`, `move_target_speed`.
+  Escenario `stand` con 3 semillas. 44 tests. **La altura objetivo de la cadera es 56 px, no los 52 del plan.**
+
+## Observaciones de 1f
+
+- Con 52 px las piernas sostenían la cadera a 57 px (por encima del objetivo) y la fuerza de sostén quedaba a cero:
+  el plan no contó los 4 px que la cápsula del pie sobresale del hueso. Con 56: error de altura 1.2 px, pies a 0.05 px
+  del suelo, pose a 0.07 rad.
+- `PhysicsDirectSpaceState2D.cast_motion` funciona con Rapier; devuelve `[1, 1]` si no hay suelo al alcance.
+- `float(ProjectSettings.get_setting(...))` choca con los avisos de tipado: asignar el `Variant` a una variable tipada.
+- La detección de suelo todavía no mira la inclinación de la superficie (los niveles actuales son planos).
+- El freno horizontal de `Balance` detiene un empujón de 150 px/s en menos de 90 ticks; en 1g pasa a seguir
+  `move_target_speed`.
 
 - 1e: comparación Godot Physics / Rapier 2D con 12 pruebas; se adopta Rapier. Escenarios nuevos en el gate:
   `engine_probe`, `impulse_stress`, `area_events`, `respawn`, `oneway`, `pause`, `teleport`, `perf4` (20 corridas, ~30 s).

@@ -13,11 +13,14 @@ var joints: Array[PinJoint2D] = []
 var facing: int = 1
 ## Fuerza de los musculos: 1 = normal, 0 = ragdoll flojo (hitstun, KO). Los limites no dependen de ella.
 var muscle_strength: float = 1.0
+## Velocidad horizontal pedida (px/s) mientras hay suelo; 0 = quedarse quieto.
+var move_target_speed: float = 0.0
 
 var _config: StickmanConfig = null
 var _view: StickmanView = null
 var _muscles: Muscles = null
 var _limits: JointLimits = null
+var _balance: Balance = null
 var _target_pose: PackedFloat32Array = PoseLibrary.stand()
 var _total_mass: float = 0.0
 ## Pivote de cada articulacion en coordenadas locales del padre y del hijo, para medir su separacion.
@@ -44,6 +47,8 @@ static func create(
 	stickman._muscles.setup(config, stickman.segments)
 	stickman._limits = JointLimits.new()
 	stickman._limits.setup(config, stickman.segments, stickman._muscles)
+	stickman._balance = Balance.new()
+	stickman._balance.setup(config, stickman.segments)
 
 	stickman._view = StickmanView.new()
 	stickman._view.name = "View"
@@ -61,9 +66,20 @@ func _process(_delta: float) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	# Orden fijo: primero los limites, luego los musculos.
+	# Orden fijo: limites, musculos y equilibrio.
 	_limits.apply(facing)
 	_muscles.apply(_target_pose, facing, muscle_strength)
+	_balance.apply(muscle_strength, move_target_speed)
+
+
+## Verdadero si hay suelo bajo la cadera a la altura de estar de pie.
+func is_grounded() -> bool:
+	return _balance.is_grounded()
+
+
+## Distancia (px) de la cadera al suelo que tiene debajo, o INF si no hay suelo al alcance.
+func get_ground_distance() -> float:
+	return _balance.get_ground_distance()
 
 
 ## Fija la pose objetivo (11 angulos de PoseLibrary). Los musculos tiran hacia ella en cada tick.

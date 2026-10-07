@@ -115,6 +115,29 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 ## Rigidez del resorte de limite como multiplo de la del musculo de esa articulacion.
 @export var limit_stiffness_factor: float = 3.0
 
+@export_group("Equilibrio")
+## Altura a la que se sostiene el centro de la cadera sobre el suelo (px). Con las piernas rectas
+## serian 59 (55 de huesos + 4 que sobresale la capsula del pie): a 56 quedan un poco flexionadas y
+## los pies apoyan. Por debajo de ~55 las piernas sostienen la cadera por encima del objetivo y la
+## fuerza de sosten se queda a cero (medido en 1f).
+@export var stand_height: float = 56.0
+## Frecuencia (Hz) y amortiguamiento del resorte vertical que sostiene la cadera.
+@export var stand_freq_hz: float = 3.5
+@export var stand_zeta: float = 1.0
+## Parte del peso que la fuerza de sosten compensa siempre que hay suelo (el resto lo pone el resorte).
+@export var stand_weight_support: float = 0.9
+## Tope de la fuerza de sosten, en multiplos del peso.
+@export var stand_max_weights: float = 4.0
+## Barrido de suelo: un circulo de este radio que baja desde la cadera esta distancia.
+@export var ground_cast_radius: float = 6.0
+@export var ground_cast_length: float = 78.0
+## Hay suelo si la cadera esta a menos de stand_height + enter; deja de haberlo por encima de + exit.
+@export var ground_enter_margin: float = 6.0
+@export var ground_exit_margin: float = 12.0
+## Control de velocidad horizontal: aceleracion = clamp((objetivo - actual) * gain, +-accel).
+@export var move_gain: float = 12.0
+@export var move_accel_ground: float = 2800.0
+
 @export_group("Cuerpo")
 ## Cuanto baja el hombro respecto al extremo superior del pecho (px).
 @export var shoulder_drop: float = 2.0

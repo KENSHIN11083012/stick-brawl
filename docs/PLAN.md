@@ -208,7 +208,7 @@ Altura 110 px, masa 11.8, ratio máx. 5:1. Los 11 con `can_sleep=false`, `contin
 - **Límites** (`joint_limits.gd`): resorte unilateral `3·Kp·exceso`, sin amortiguador, **no** escala con la fuerza muscular.
   Rangos (grados, adelante-positivo): cuello −35..35, cintura −20..35, hombro −60..175, codo 0..145, cadera −35..110, rodilla −140..0.
 - **Equilibrio** (`balance.gd`): cast circular r 6 lanzado en global desde la cadera (no hijo de ella), 78 px, máscara 1|2.
-  `F = clamp(M·(0.9g + ωs²·(h_obj − h) − 2ζωs·v), 0, 4Mg)·fuerza`, `h_obj = 52 px`, `fs = 3.5 Hz`, repartida entre cadera,
+  `F = clamp(M·(0.9g + ωs²·(h_obj − h) − 2ζωs·v), 0, 4Mg)·fuerza`, `h_obj = 56 px` (52 en el plan original; corregido en 1f), `fs = 3.5 Hz`, repartida entre cadera,
   pecho y cabeza por masa. En suelo si `h ≤ h_obj + 6` (sale con `> h_obj + 12`) y normal a < 50° de la vertical.
 - **Locomoción** (`locomotion.gd`): empuje horizontal `F = M·clamp((v_obj − v)·12, −a, a)` en cadera y pecho;
   `run_speed 420 px/s`, `a = 2800` en suelo y 1400 en aire. Salto: fijar la velocidad vertical de los 11 cuerpos a
@@ -416,7 +416,7 @@ Al terminar 0a muevo la sesión a `C:\Users\erick\Documents\stick-brawl` para qu
 | 1c | Ragdoll pasivo por código + medidor de separación de joints | caída de 600 ticks × 3 semillas: pico de separación ≤ 6 px, nunca más de 3 ticks seguidos sobre 3 px, reposo ≤ 0.5 px (ADR-003); sin NaN, sin auto-contacto, nadie bajo el suelo | `feat(stickman): add passive ragdoll built from config` |
 | 1d | Músculos PD y límites | sin gravedad: error ≤ 0.10 rad en el tick 120; `S ≤ 2.0` en todas las articulaciones | `feat(stickman): add pd muscles and scripted joint limits` |
 | 1e | **Spike A/B: Godot Physics vs Rapier 2D** | tabla de la matriz de abajo; motor elegido y anotado como ADR | `chore(physics): choose 2d physics engine` |
-| 1f | Equilibrio | de pie 10 s × 3 semillas con empujón: cadera ±5 px de 52, pecho ≤ 0.15 rad | `feat(stickman): add standing balance` |
+| 1f | Equilibrio | de pie 10 s × 3 semillas con empujón: cadera ±5 px de 56, pecho ≤ 0.15 rad, pies apoyados | `feat(stickman): add standing balance` |
 | 1g | Correr | 600 px en ≤ 1.7 s; frena a < 30 px/s en ≤ 0.3 s; izquierda = derecha ±10 % | `feat(stickman): add run cycle` |
 | 1h | Salto + salto aéreo | ápice 200 ± 20 px; coyote y buffer correctos | `feat(stickman): add jump with coyote time and buffer` |
 | 1i | Knockback, hitstun, levantarse | lanzado a 1080 y 2600 px/s contra pared y suelo: joints ≤ 6 px, nadie atraviesa, de pie ≤ 3 s tras tocar suelo | `feat(stickman): add knockback response and get-up` |
