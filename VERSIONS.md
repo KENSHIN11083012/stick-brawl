@@ -6,8 +6,13 @@ No actualizar nada de esta tabla a mitad de una fase. `.tools\` no se versiona: 
 |---|---|---|---|---|
 | Godot (estándar, win64) | 4.7.2-stable (`4.7.2.stable.official.ed1daf0bf`) | https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip | `.tools\godot\Godot_v4.7.2-stable_win64.exe` | `AB1824F85BFD8E0E4128182C000C4003A3E042245B2967848D089B2A04B22424` |
 | Godot, exe de consola | 4.7.2-stable | mismo zip | `.tools\godot\Godot_v4.7.2-stable_win64_console.exe` | `C8F0A6BC45A19B33541501E57F6F7CD972AB18453743266339D495CBBE846643` |
+| GUT | 9.7.1 (tag `v9.7.1`) | https://github.com/bitwes/Gut/archive/refs/tags/v9.7.1.zip (solo `Gut-9.7.1/addons/gut/`) | `addons\gut\` (versionado) | zip: `14969AA46ADC84AA08CDD21B9F6D1A64ADDD92AE60B36F02D0521ED305AA4086` |
+| GDScript-formatter | 0.27.0 | https://github.com/GDQuest/GDScript-formatter/releases/download/0.27.0/gdscript-formatter-0.27.0-windows-x86_64.exe.zip | `.tools\gdscript-formatter\gdscript-formatter.exe` (renombrado) | zip: `5DA94D9AE2D000B81EE8DE23F8E693EB15C0718FE72D4984174C7F153B5B4289`; exe: `5B579AD9161628387E9815BB4B10DBF5FF1B96FEC7ECB30748317190CBE23A73` |
 
-Pendientes de instalar: GUT 9.7.1 y GDScript-formatter 0.27.0 (sub-fase 0b), Rapier 2D 0.36.0 (solo sub-fase 1e).
+El zip de GUT es un "archive" de GitHub y sus bytes pueden cambiar: la referencia firme es el tag y `version="9.7.1"`
+en `addons\gut\plugin.cfg`.
+
+Pendiente de instalar: Rapier 2D 0.36.0 (solo sub-fase 1e).
 
 ## Decisiones de versionado
 

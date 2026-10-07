@@ -8,6 +8,7 @@ generado con IA, con qué herramienta y plan.
 | Qué | Autor | Licencia | URL |
 |---|---|---|---|
 | Godot Engine 4.7.2 | Juan Linietsky, Ariel Manzur y colaboradores de Godot | MIT | https://godotengine.org/license |
+| GUT 9.7.1 (solo desarrollo; no va en la build) | Butch Wesley | MIT (`addons/gut/LICENSE.md`) | https://github.com/bitwes/Gut |
 
 ## Arte, sonido y música
 
