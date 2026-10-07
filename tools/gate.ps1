@@ -5,7 +5,8 @@
 # Escenarios deterministas (un proceso, headless). Cada sub-fase anade los suyos y nunca se quitan:
 # el gate es tambien la regresion de todas las fases anteriores.
 $scenarios = @(
-    @{ Name = 'empty'; Seconds = 2; Seeds = @(1) }
+    @{ Name = 'empty'; Seconds = 2; Seeds = @(1) },
+    @{ Name = 'level_smoke'; Seconds = 2; Seeds = @(1) }
 )
 
 function Invoke-Step {

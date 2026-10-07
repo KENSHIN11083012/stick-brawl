@@ -1,11 +1,15 @@
 # Estado
 
-**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1a terminada. **Siguiente:** 1b (nivel de prueba, constantes de
-capas, cámara fija).
+**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1b terminada. **Siguiente:** 1c (ragdoll pasivo construido por
+código + medidor de separación de joints).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) para no pasar de 6 archivos por sub-fase.
 
 ## Hecho
 
+- 1b: `Layers` (constantes de capas), `Level` (se dibuja desde sus colisiones, `validate()`, `get_camera_rect()`),
+  `SpawnPoint`, `level_test.tscn` (suelo de 1200 px con su parte superior en y = 0, dos plataformas atravesables con
+  su parte superior en y = −160, 4 puntos de aparición en y = −80, zona de muerte x ±1260 / −1000 / +680),
+  `FixedCamera` en `Main/CameraRig`, escenario `level_smoke`.
 - 1a: `PlayerInput` (move, aim, 5 botones con "recién pulsado" de 1 tick), `InputProvider`, `ScriptInputProvider`
   (guion por tick) y `KeyboardInputProvider` (KB1: WASD, saltar W/Espacio, F atacar, G bloquear, H habilidad, T lanzar).
   16 tests. **El proveedor de teclado no tiene test automático**: se prueba a mano en el hito H1 (1j).

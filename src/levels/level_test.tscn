@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/levels/level.gd" id="1_level"]
+[ext_resource type="Script" path="res://src/levels/spawn_point.gd" id="2_spawn"]
+
+[sub_resource type="RectangleShape2D" id="shape_floor"]
+size = Vector2(1200, 48)
+
+[sub_resource type="RectangleShape2D" id="shape_platform"]
+size = Vector2(280, 48)
+
+[node name="Level" type="Node2D"]
+script = ExtResource("1_level")
+blast_rect = Rect2(-1260, -1000, 2520, 1680)
+
+[node name="Floor" type="StaticBody2D" parent="."]
+position = Vector2(0, 24)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Floor"]
+shape = SubResource("shape_floor")
+
+[node name="PlatformLeft" type="StaticBody2D" parent="."]
+position = Vector2(-330, -136)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="PlatformLeft"]
+shape = SubResource("shape_platform")
+
+[node name="PlatformRight" type="StaticBody2D" parent="."]
+position = Vector2(330, -136)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="PlatformRight"]
+shape = SubResource("shape_platform")
+
+[node name="Spawn0" type="Marker2D" parent="."]
+position = Vector2(-450, -80)
+script = ExtResource("2_spawn")
+
+[node name="Spawn1" type="Marker2D" parent="."]
+position = Vector2(-150, -80)
+script = ExtResource("2_spawn")
+index = 1
+
+[node name="Spawn2" type="Marker2D" parent="."]
+position = Vector2(150, -80)
+script = ExtResource("2_spawn")
+index = 2
+
+[node name="Spawn3" type="Marker2D" parent="."]
+position = Vector2(450, -80)
+script = ExtResource("2_spawn")
+index = 3
