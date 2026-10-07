@@ -6,6 +6,14 @@ extends Node2D
 ## lo congela o le da tirones). Su `position` es solo donde aparecio: para saber donde esta el
 ## personaje hay que usar get_center(). Reaparecer = liberar este nodo y crear otro.
 
+## Emitida al saltar; `air` es verdadero si fue un salto aereo.
+signal jumped(air: bool)
+## Emitida al dejarse caer a traves de una plataforma atravesable.
+signal dropped
+
+## Por debajo de esta velocidad vertical (px/s, negativa = hacia arriba) el stickman "esta subiendo".
+const ONEWAY_RISING_SPEED: float = -20.0
+
 var player_id: int = -1
 var segments: Array[Segment] = []
 var joints: Array[PinJoint2D] = []
@@ -24,6 +32,8 @@ var _muscles: Muscles = null
 var _limits: JointLimits = null
 var _balance: Balance = null
 var _locomotion: Locomotion = Locomotion.new()
+var _jump: Jump = Jump.new()
+var _drop_ticks_left: int = 0
 var _target_pose: PackedFloat32Array = PoseLibrary.stand()
 var _total_mass: float = 0.0
 ## Pivote de cada articulacion en coordenadas locales del padre y del hijo, para medir su separacion.
@@ -72,14 +82,57 @@ func _physics_process(delta: float) -> void:
 	# Con entrada de jugador, la locomocion decide velocidad, orientacion y pose. Sin ella (titeres de
 	# prueba, escenarios que fijan la pose a mano) se respetan los valores puestos desde fuera.
 	if input != null:
-		_locomotion.update(_config, input, is_grounded(), get_velocity().x, delta)
+		_apply_jump_action(_jump.update(_config, input, is_grounded(), _balance.is_on_oneway()))
+		_locomotion.update(_config, input, is_grounded(), get_velocity(), delta)
 		move_target_speed = _locomotion.target_speed
 		facing = _locomotion.facing
 		_target_pose = _locomotion.pose
+	_update_oneway()
 	# Orden fijo: limites, musculos y equilibrio.
 	_limits.apply(facing)
 	_muscles.apply(_target_pose, facing, muscle_strength)
 	_balance.apply(muscle_strength, move_target_speed)
+
+
+func _apply_jump_action(action: Jump.Action) -> void:
+	match action:
+		Jump.Action.GROUND_JUMP:
+			_set_vertical_speed(-_config.jump_speed)
+			jumped.emit(false)
+		Jump.Action.AIR_JUMP:
+			_set_vertical_speed(-_config.air_jump_speed)
+			jumped.emit(true)
+		Jump.Action.DROP:
+			_drop_ticks_left = _config.drop_ticks
+			dropped.emit()
+
+
+## Fija la velocidad vertical de los 11 cuerpos a la vez (conservando la horizontal de cada uno):
+## todos salen igual y las articulaciones no se estiran.
+func _set_vertical_speed(speed_y: float) -> void:
+	for segment: Segment in segments:
+		segment.linear_velocity = Vector2(segment.linear_velocity.x, speed_y)
+
+
+## Plataformas atravesables: una plataforma solo es solida para el stickman cuando todo su cuerpo esta
+## por encima de ella. Asi se sube saltando a traves, se camina por debajo sin chocar y, al pedir
+## "bajar", se suelta durante un momento. Usa la plataforma mas cercana bajo la cadera.
+func _update_oneway() -> void:
+	if _drop_ticks_left > 0:
+		_drop_ticks_left -= 1
+		set_oneway_enabled(false)
+		return
+	var distance: float = _balance.get_oneway_distance()
+	if distance == Balance.NO_GROUND:
+		set_oneway_enabled(false)
+		return
+	# Cuanto queda el punto mas bajo del cuerpo por debajo de la parte superior de la plataforma.
+	var depth: float = get_bottom_y() - (get_center().y + distance)
+	if is_oneway_enabled():
+		set_oneway_enabled(depth <= _config.oneway_release_depth)
+	else:
+		var rising: bool = get_velocity().y < ONEWAY_RISING_SPEED
+		set_oneway_enabled(depth <= _config.oneway_rest_tolerance and not rising)
 
 
 ## Verdadero si hay suelo bajo la cadera a la altura de estar de pie.

@@ -17,7 +17,7 @@ func update(
 	config: StickmanConfig,
 	input: PlayerInput,
 	grounded: bool,
-	speed_x: float,
+	velocity: Vector2,
 	delta: float,
 ) -> void:
 	var direction: float = input.move.x
@@ -28,9 +28,10 @@ func update(
 		facing = 1 if direction > 0.0 else -1
 
 	if not grounded:
-		pose = PoseLibrary.fall()
+		# Y negativa = subiendo.
+		pose = PoseLibrary.jump_rise() if velocity.y < 0.0 else PoseLibrary.fall()
 	elif direction != 0.0:
-		_phase = wrapf(_phase + get_cadence(config, speed_x) * TAU * delta, 0.0, TAU)
+		_phase = wrapf(_phase + get_cadence(config, velocity.x) * TAU * delta, 0.0, TAU)
 		pose = PoseLibrary.run(_phase)
 	else:
 		_phase = 0.0

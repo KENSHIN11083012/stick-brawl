@@ -1,8 +1,28 @@
-**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1g terminada. **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
-**Siguiente:** 1h (salto, salto aéreo, control en el aire y plataformas atravesables dentro del stickman).
+**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1h terminada. **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
+**Siguiente:** 1i (knockback, hitstun y levantarse) y después 1j (hito H1: Erick juega 10 minutos).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) para no pasar de 6 archivos por sub-fase.
 
 ## Hecho
+
+- 1h: `Jump` (salto de suelo, coyote, buffer, salto aéreo, bajar de plataforma), control en el aire en `Balance`,
+  regla de plataformas atravesables dentro de `Stickman` (`_update_oneway`), poses de subida y de caída, señales
+  `jumped(air)` y `dropped`. Escenario `jump` (6 fases) y `oneway` reescrito con entrada del jugador. 64 tests.
+
+## Observaciones de 1h
+
+- Ápice 200.1 px con `jump_speed = 652` (con los 626 del cálculo en vacío se quedaba en 184). Vuelve a estar de pie
+  31 ticks después de aterrizar.
+- Coyote: pulsar 8 ticks después de dejar el borde da salto de suelo; 16 después ya es el salto aéreo.
+  Buffer (con el salto aéreo gastado): 12 ticks antes de aterrizar salta; 24 antes no.
+- Una pulsación en el aire con salto aéreo disponible se gasta como salto aéreo, no se guarda en el buffer.
+- Tras saltar, la detección de suelo tarda 2–3 ticks en apagarse: `Jump` ignora el suelo 8 ticks para no repetir.
+- Plataformas: se busca la plataforma atravesable más cercana bajo la cadera (barrido de 300 px). Es sólida solo si
+  todo el cuerpo está por encima; por eso se camina por debajo sin chocar. Sin plataforma debajo, la colisión con
+  esa capa queda apagada.
+- El escenario mide el aterrizaje con una predicción balística; las fases de buffer necesitan 420 ticks porque hacen
+  dos saltos seguidos (con 330 la fase terminaba antes de aterrizar y parecía un fallo del buffer).
+- En el aire solo se dirige mientras el jugador empuja el mando (1400 px/s², la mitad que en suelo); sin entrada se
+  conserva la inercia.
 
 - 1g: `Locomotion` (de `PlayerInput` a velocidad pedida, orientación y pose), `PoseLibrary.run(fase)`,
   `Stickman.input`. Escenario `run` con 3 semillas, controlado por `ScriptInputProvider`. 54 tests.

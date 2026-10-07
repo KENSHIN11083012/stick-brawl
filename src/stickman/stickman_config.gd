@@ -138,6 +138,30 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 ## Control de velocidad horizontal: aceleracion = clamp((objetivo - actual) * gain, +-accel).
 @export var move_gain: float = 12.0
 @export var move_accel_ground: float = 2800.0
+## En el aire se dirige con menos fuerza, y solo mientras el jugador empuja el mando.
+@export var move_accel_air: float = 1400.0
+
+@export_group("Salto")
+## Velocidad vertical al saltar (px/s). En el vacio, 626 daria un apice de 200 px con gravedad 980;
+## medido en 1h hacen falta 652 (con 626 se quedaba en 184).
+@export var jump_speed: float = 652.0
+@export var air_jump_speed: float = 560.0
+## Saltos en el aire por vuelo.
+@export var air_jumps: int = 1
+## Ticks tras dejar un borde en los que aun se puede saltar "desde el suelo" (0.1 s).
+@export var coyote_ticks: int = 12
+## Ticks que una pulsacion de salto sigue valiendo si se aterriza despues (0.15 s).
+@export var jump_buffer_ticks: int = 18
+
+@export_group("Plataformas atravesables")
+## Ticks que abajo + salto apaga la plataforma (0.35 s).
+@export var drop_ticks: int = 42
+## Alcance del barrido que busca una plataforma atravesable bajo la cadera (px).
+@export var oneway_probe_length: float = 300.0
+## Viniendo de abajo, la plataforma se vuelve solida cuando el cuerpo entero esta por encima (con esta holgura)...
+@export var oneway_rest_tolerance: float = 3.0
+## ...y una vez solida solo se suelta si el cuerpo queda mas de esto por debajo de su parte superior.
+@export var oneway_release_depth: float = 24.0
 
 @export_group("Carrera")
 ## Velocidad de carrera (px/s) con el mando a fondo.

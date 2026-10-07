@@ -14,12 +14,13 @@ $scenarios = @(
     @{ Name = 'impulse_stress'; Seconds = 9; Seeds = @(1, 2, 3) },
     @{ Name = 'area_events'; Seconds = 14; Seeds = @(1) },
     @{ Name = 'respawn'; Seconds = 26; Seeds = @(1) },
-    @{ Name = 'oneway'; Seconds = 22; Seeds = @(1, 2, 3) },
+    @{ Name = 'oneway'; Seconds = 26; Seeds = @(1, 2, 3) },
     @{ Name = 'pause'; Seconds = 5; Seeds = @(1) },
     @{ Name = 'teleport'; Seconds = 7; Seeds = @(1) },
     @{ Name = 'perf4'; Seconds = 32; Seeds = @(1) },
     @{ Name = 'stand'; Seconds = 10; Seeds = @(1, 2, 3) },
-    @{ Name = 'run'; Seconds = 8; Seeds = @(1, 2, 3) }
+    @{ Name = 'run'; Seconds = 8; Seeds = @(1, 2, 3) },
+    @{ Name = 'jump'; Seconds = 20; Seeds = @(1) }
 )
 
 function Invoke-Step {

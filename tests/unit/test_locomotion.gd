@@ -13,7 +13,7 @@ func before_each() -> void:
 
 
 func test_no_input_stands_still_facing_right() -> void:
-	_locomotion.update(CONFIG, _input, true, 0.0, DELTA)
+	_locomotion.update(CONFIG, _input, true, Vector2(0.0, 0.0), DELTA)
 	assert_eq(_locomotion.target_speed, 0.0)
 	assert_eq(_locomotion.facing, 1)
 	assert_eq(_locomotion.pose, PoseLibrary.stand())
@@ -21,41 +21,43 @@ func test_no_input_stands_still_facing_right() -> void:
 
 func test_move_sets_speed_and_facing() -> void:
 	_input.move = Vector2.RIGHT
-	_locomotion.update(CONFIG, _input, true, 0.0, DELTA)
+	_locomotion.update(CONFIG, _input, true, Vector2(0.0, 0.0), DELTA)
 	assert_eq(_locomotion.target_speed, CONFIG.run_speed)
 	assert_eq(_locomotion.facing, 1)
 	_input.move = Vector2.LEFT
-	_locomotion.update(CONFIG, _input, true, 0.0, DELTA)
+	_locomotion.update(CONFIG, _input, true, Vector2(0.0, 0.0), DELTA)
 	assert_eq(_locomotion.target_speed, -CONFIG.run_speed)
 	assert_eq(_locomotion.facing, -1)
 
 
 func test_facing_is_kept_after_releasing() -> void:
 	_input.move = Vector2.LEFT
-	_locomotion.update(CONFIG, _input, true, 0.0, DELTA)
+	_locomotion.update(CONFIG, _input, true, Vector2(0.0, 0.0), DELTA)
 	_input.move = Vector2.ZERO
-	_locomotion.update(CONFIG, _input, true, -200.0, DELTA)
+	_locomotion.update(CONFIG, _input, true, Vector2(-200.0, 0.0), DELTA)
 	assert_eq(_locomotion.facing, -1, "sigue mirando a la izquierda")
 	assert_eq(_locomotion.target_speed, 0.0)
 
 
 func test_small_stick_values_are_ignored() -> void:
 	_input.move = Vector2(CONFIG.move_deadzone * 0.5, 0.0)
-	_locomotion.update(CONFIG, _input, true, 0.0, DELTA)
+	_locomotion.update(CONFIG, _input, true, Vector2(0.0, 0.0), DELTA)
 	assert_eq(_locomotion.target_speed, 0.0)
 	assert_eq(_locomotion.pose, PoseLibrary.stand())
 
 
 func test_analog_stick_scales_the_speed() -> void:
 	_input.move = Vector2(0.5, 0.0)
-	_locomotion.update(CONFIG, _input, true, 0.0, DELTA)
+	_locomotion.update(CONFIG, _input, true, Vector2(0.0, 0.0), DELTA)
 	assert_almost_eq(_locomotion.target_speed, CONFIG.run_speed * 0.5, 0.001)
 
 
-func test_airborne_uses_the_fall_pose() -> void:
+func test_airborne_pose_depends_on_vertical_speed() -> void:
 	_input.move = Vector2.RIGHT
-	_locomotion.update(CONFIG, _input, false, 300.0, DELTA)
-	assert_eq(_locomotion.pose, PoseLibrary.fall())
+	_locomotion.update(CONFIG, _input, false, Vector2(300.0, -200.0), DELTA)
+	assert_eq(_locomotion.pose, PoseLibrary.jump_rise(), "subiendo")
+	_locomotion.update(CONFIG, _input, false, Vector2(300.0, 200.0), DELTA)
+	assert_eq(_locomotion.pose, PoseLibrary.fall(), "cayendo")
 	assert_eq(
 		_locomotion.target_speed,
 		CONFIG.run_speed,
@@ -77,10 +79,10 @@ func test_cadence_follows_speed_within_limits() -> void:
 func test_run_cycle_advances_and_resets_when_stopping() -> void:
 	_input.move = Vector2.RIGHT
 	for tick: int in 30:
-		_locomotion.update(CONFIG, _input, true, CONFIG.run_speed, DELTA)
+		_locomotion.update(CONFIG, _input, true, Vector2(CONFIG.run_speed, 0.0), DELTA)
 	assert_gt(_locomotion.get_phase(), 0.0)
 	_input.move = Vector2.ZERO
-	_locomotion.update(CONFIG, _input, true, 0.0, DELTA)
+	_locomotion.update(CONFIG, _input, true, Vector2(0.0, 0.0), DELTA)
 	assert_eq(_locomotion.get_phase(), 0.0)
 
 

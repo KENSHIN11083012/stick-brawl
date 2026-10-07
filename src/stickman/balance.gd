@@ -10,6 +10,7 @@ const LIFT_SEGMENTS: Array[int] = [Segment.Id.HIP, Segment.Id.CHEST, Segment.Id.
 ## Cuerpos que reciben la fuerza horizontal.
 const DRIVE_SEGMENTS: Array[int] = [Segment.Id.HIP, Segment.Id.CHEST]
 const NO_GROUND: float = INF
+const ONEWAY_MATCH_TOLERANCE: float = 2.0
 
 var _config: StickmanConfig = null
 var _segments: Array[Segment] = []
@@ -18,6 +19,7 @@ var _gravity: float = 980.0
 var _query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
 var _grounded: bool = false
 var _ground_distance: float = NO_GROUND
+var _oneway_distance: float = NO_GROUND
 
 
 func setup(config: StickmanConfig, segments: Array[Segment]) -> void:
@@ -37,9 +39,20 @@ func setup(config: StickmanConfig, segments: Array[Segment]) -> void:
 ## Un tick de equilibrio. `target_speed_x`: velocidad horizontal pedida (px/s); 0 = quedarse quieto.
 func apply(strength: float, target_speed_x: float) -> void:
 	var hip: Segment = _segments[Segment.Id.HIP]
-	_ground_distance = _measure_ground(hip)
+	_ground_distance = _measure(hip, hip.collision_mask, _config.ground_cast_length)
+	_oneway_distance = _measure(hip, Layers.WORLD_ONEWAY, _config.oneway_probe_length)
 	_grounded = update_grounded(_config, _grounded, _ground_distance)
-	if not _grounded or strength <= 0.0:
+	if strength <= 0.0:
+		return
+	if not _grounded:
+		# En el aire solo se dirige si el jugador lo pide: sin entrada se conserva la inercia.
+		if target_speed_x != 0.0:
+			var steer: float = clampf(
+				(target_speed_x - hip.linear_velocity.x) * _config.move_gain,
+				-_config.move_accel_air,
+				_config.move_accel_air,
+			)
+			_apply_shared(DRIVE_SEGMENTS, Vector2(_total_mass * steer * strength, 0.0))
 		return
 
 	var lift: float = compute_lift(
@@ -57,6 +70,17 @@ func apply(strength: float, target_speed_x: float) -> void:
 
 func is_grounded() -> bool:
 	return _grounded
+
+
+## Distancia (px) de la cadera a la plataforma atravesable mas cercana que tiene debajo, este o no
+## activa para el stickman; INF si no hay ninguna al alcance.
+func get_oneway_distance() -> float:
+	return _oneway_distance
+
+
+## Verdadero si el suelo sobre el que esta de pie es una plataforma atravesable.
+func is_on_oneway() -> bool:
+	return _grounded and _oneway_distance <= _ground_distance + ONEWAY_MATCH_TOLERANCE
 
 
 ## Distancia (px) de la cadera al suelo que tiene debajo, o INF si no hay suelo al alcance.
@@ -102,12 +126,14 @@ func _apply_shared(targets: Array[int], force: Vector2) -> void:
 		segment.apply_central_force(force * (segment.mass / mass))
 
 
-## Barre un circulo hacia abajo desde la cadera, con la mascara de colision actual del stickman
-## (asi respeta si las plataformas atravesables estan activas para el).
-func _measure_ground(hip: Segment) -> float:
+## Barre un circulo hacia abajo desde la cadera y devuelve la distancia de la cadera a lo primero que
+## toca con esa mascara, o NO_GROUND. Para el suelo se usa la mascara actual del stickman (asi respeta
+## si las plataformas atravesables estan activas para el).
+func _measure(hip: Segment, mask: int, length: float) -> float:
 	_query.transform = Transform2D(0.0, hip.global_position)
-	_query.collision_mask = hip.collision_mask
+	_query.collision_mask = mask
+	_query.motion = Vector2(0.0, length)
 	var result: PackedFloat32Array = hip.get_world_2d().direct_space_state.cast_motion(_query)
 	if result.size() < 2 or result[1] >= 1.0:
 		return NO_GROUND
-	return result[1] * _config.ground_cast_length + _config.ground_cast_radius
+	return result[1] * length + _config.ground_cast_radius
