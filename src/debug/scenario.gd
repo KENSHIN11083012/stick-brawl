@@ -54,20 +54,28 @@ func start_net_from_args() -> bool:
 		if error != OK:
 			finish(false, "no se pudo hostear en el puerto %d (error %d)" % [port, error])
 			return false
-		# Los clientes no se lanzan hasta que existe este archivo.
-		var ready_path: String = CmdArgs.get_string("ready-file")
-		if not ready_path.is_empty():
-			var file: FileAccess = FileAccess.open(ready_path, FileAccess.WRITE)
-			if file == null:
-				finish(false, "no se pudo escribir %s" % ready_path)
-				return false
-			file.store_string("listening")
-			file.close()
-	elif CmdArgs.has_flag("join"):
+		return write_ready_file()
+	if CmdArgs.has_flag("join"):
 		var error: Error = NetManager.join(CmdArgs.get_string("join", "127.0.0.1"), port)
 		if error != OK:
 			finish(false, "no se pudo empezar a conectar (error %d)" % error)
 			return false
+	return true
+
+
+## (Host) Avisa al lanzador de que este proceso ya escucha: los clientes no se lanzan hasta que
+## existe el archivo de --ready-file. Sin ese argumento no hace nada. Si no se puede escribir, cierra
+## el escenario como fallido y devuelve false.
+func write_ready_file() -> bool:
+	var ready_path: String = CmdArgs.get_string("ready-file")
+	if ready_path.is_empty():
+		return true
+	var file: FileAccess = FileAccess.open(ready_path, FileAccess.WRITE)
+	if file == null:
+		finish(false, "no se pudo escribir %s" % ready_path)
+		return false
+	file.store_string("listening")
+	file.close()
 	return true
 
 

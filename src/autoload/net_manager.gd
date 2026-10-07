@@ -9,6 +9,10 @@ extends Node
 ## (retraso y perdida simulados) y se entrega desde _process. Lo local nunca se retrasa.
 ## En modo local Godot usa OfflineMultiplayerPeer (id 1, es "servidor"): el juego local ejecuta
 ## exactamente el mismo codigo que el host.
+##
+## Caidas bruscas (un proceso muere sin despedirse): ademas del aviso del transporte, que con ENet
+## tarda entre 3 y mas de 6 s, SilenceWatch da por caido a quien lleva 4 s sin enviar nada. El host
+## expulsa a ese cliente (peer_left); el cliente cierra la sesion con el motivo host_closed.
 
 enum Mode {
 	OFFLINE,
@@ -30,6 +34,7 @@ enum Route {
 ## La sesion empezo: HOSTING al hostear, CLIENT cuando el host acepto el saludo.
 signal session_started(mode: Mode)
 ## La sesion termino y se volvio al modo local. Motivos: left, connect_failed, host_closed, version_mismatch.
+## host_closed vale tanto si el host cerro la partida como si dejo de responder (no se distinguen).
 signal session_ended(reason: StringName)
 ## (Host) Un peer conecto y su saludo de version es valido.
 signal peer_joined(peer_id: int)
@@ -45,6 +50,10 @@ signal state_received(sender: int, data: PackedByteArray)
 const HOST_PEER_ID: int = 1
 ## Tiempo que tiene un peer recien conectado para enviar un saludo valido antes de ser expulsado.
 const HELLO_TIMEOUT_MS: int = 3000
+## (Cliente) Tiempo maximo desde join() hasta que el host acepta el saludo. Pasado ese tiempo la
+## sesion termina con connect_failed. El transporte tambien se rinde, pero mucho mas tarde: con ENet,
+## conectar a una direccion donde nadie escucha tarda mas de 10 s en fallar.
+const CONNECT_TIMEOUT_MS: int = 8000
 const REASON_LEFT: StringName = &"left"
 const REASON_CONNECT_FAILED: StringName = &"connect_failed"
 const REASON_HOST_CLOSED: StringName = &"host_closed"
@@ -67,6 +76,10 @@ var _net_sim_seed: int = NetSim.DEFAULT_SEED
 var _session_serial: int = 0
 var _sent_bytes_total: int = 0
 var _sent_bytes_mark: int = 0
+## Cuanto lleva callado cada peer del que se espera trafico: los clientes aceptados (host) o el host (cliente).
+var _silence: SilenceWatch = SilenceWatch.new()
+var _last_process_ms: int = 0
+var _connect_started_ms: int = 0
 
 
 func _ready() -> void:
@@ -86,12 +99,18 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var local_ms: int = Time.get_ticks_msec()
+	var elapsed_ms: int = local_ms - _last_process_ms
+	_last_process_ms = local_ms
 	_deliver_due(local_ms)
 	clock.update()
 	if mode == Mode.CLIENT and clock.should_ping(local_ms):
 		_rx_ping.rpc_id(HOST_PEER_ID, local_ms)
 	if mode == Mode.HOSTING:
 		_expel_silent_peers(local_ms)
+	if is_online():
+		_drop_silent_peers(elapsed_ms)
+	elif mode == Mode.CONNECTING and local_ms - _connect_started_ms > CONNECT_TIMEOUT_MS:
+		leave(REASON_CONNECT_FAILED)
 
 
 func _notification(what: int) -> void:
@@ -125,6 +144,7 @@ func join(address: String, port: int = Protocol.DEFAULT_PORT) -> Error:
 		return ERR_CANT_CREATE
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.CONNECTING
+	_connect_started_ms = Time.get_ticks_msec()
 	_begin_session()
 	clock.start_as_follower()
 	return OK
@@ -276,6 +296,8 @@ func _rx_request(kind: int, data: PackedByteArray) -> void:
 	var sender: int = multiplayer.get_remote_sender_id()
 	# Una peticion propia (host o partida local) no viene de la red: se ejecuta en el acto.
 	var from_network: bool = sender != get_local_peer_id()
+	if from_network:
+		_silence.heard(sender)
 	if from_network and _hold(NetSim.Delivery.RELIABLE, Route.REQUEST, sender, kind, 0, data):
 		return
 	_handle_request(sender, kind, data)
@@ -283,6 +305,7 @@ func _rx_request(kind: int, data: PackedByteArray) -> void:
 
 @rpc("authority", "call_local", "reliable", 0)
 func _rx_event(seq: int, kind: int, data: PackedByteArray) -> void:
+	_silence.heard(HOST_PEER_ID)
 	if _hold(NetSim.Delivery.RELIABLE, Route.EVENT, HOST_PEER_ID, seq, kind, data):
 		return
 	_handle_event(seq, kind, data)
@@ -291,6 +314,7 @@ func _rx_event(seq: int, kind: int, data: PackedByteArray) -> void:
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
 func _rx_state_up(data: PackedByteArray) -> void:
 	var sender: int = multiplayer.get_remote_sender_id()
+	_silence.heard(sender)
 	if _hold(NetSim.Delivery.ORDERED, Route.STATE_UP, sender, 0, 0, data):
 		return
 	_handle_state_up(sender, data)
@@ -298,6 +322,7 @@ func _rx_state_up(data: PackedByteArray) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
 func _rx_state_down(data: PackedByteArray) -> void:
+	_silence.heard(HOST_PEER_ID)
 	if _hold(NetSim.Delivery.ORDERED, Route.STATE_DOWN, HOST_PEER_ID, 0, 0, data):
 		return
 	_handle_state_down(data)
@@ -306,6 +331,7 @@ func _rx_state_down(data: PackedByteArray) -> void:
 @rpc("any_peer", "call_remote", "unreliable", 2)
 func _rx_ping(sent_local_ms: int) -> void:
 	var sender: int = multiplayer.get_remote_sender_id()
+	_silence.heard(sender)
 	if _hold(NetSim.Delivery.UNORDERED, Route.PING, sender, sent_local_ms):
 		return
 	_handle_ping(sender, sent_local_ms)
@@ -313,6 +339,7 @@ func _rx_ping(sent_local_ms: int) -> void:
 
 @rpc("authority", "call_remote", "unreliable", 2)
 func _rx_pong(sent_local_ms: int, host_ms: int) -> void:
+	_silence.heard(HOST_PEER_ID)
 	if _hold(NetSim.Delivery.UNORDERED, Route.PONG, HOST_PEER_ID, sent_local_ms, host_ms):
 		return
 	_handle_pong(sent_local_ms, host_ms)
@@ -394,6 +421,7 @@ func _begin_session() -> void:
 	_net_sim.restart(_net_sim_seed + int(mode))
 	_sent_bytes_total = 0
 	_sent_bytes_mark = 0
+	_silence.clear()
 
 
 ## Deja en el simulador un mensaje recien llegado de otro peer. Devuelve false si el simulador esta
@@ -454,6 +482,7 @@ func _handle_hello(sender: int, data: PackedByteArray) -> void:
 		return
 	_pending_peers.erase(sender)
 	_accepted_peers.append(sender)
+	_silence.track(sender)
 	_transport.tune_peer(multiplayer.multiplayer_peer, sender)
 	peer_joined.emit(sender)
 
@@ -468,6 +497,7 @@ func _handle_welcome(data: PackedByteArray) -> void:
 		return
 	_last_event_seq = welcome.last_event_seq
 	mode = Mode.CLIENT
+	_silence.track(HOST_PEER_ID)
 	_transport.tune_peer(multiplayer.multiplayer_peer, HOST_PEER_ID)
 	session_started.emit(mode)
 
@@ -477,6 +507,19 @@ func _expel_silent_peers(local_ms: int) -> void:
 		if local_ms >= _pending_peers[peer_id]:
 			_pending_peers.erase(peer_id)
 			multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+
+
+## Da por caido a quien lleva demasiado sin enviar nada (ver SilenceWatch). El host expulsa a ese
+## cliente y avisa en el acto con peer_left; el transporte confirmara la desconexion mas tarde y ya
+## no hara nada. El cliente que deja de oir al host cierra la sesion igual que si el host se fuera.
+func _drop_silent_peers(elapsed_ms: int) -> void:
+	for peer_id: int in _silence.advance(elapsed_ms):
+		if mode == Mode.CLIENT:
+			leave(REASON_HOST_CLOSED)
+			return
+		if mode == Mode.HOSTING and _accepted_peers.has(peer_id):
+			multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+			_on_peer_disconnected(peer_id)
 
 # --- Senales del sistema de red de Godot ---
 
@@ -492,6 +535,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	# Lo que ese peer tenia en camino se pierde con su conexion.
 	_net_sim.discard_sender(peer_id)
 	_pending_peers.erase(peer_id)
+	_silence.forget(peer_id)
 	var index: int = _accepted_peers.find(peer_id)
 	if index >= 0:
 		_accepted_peers.remove_at(index)

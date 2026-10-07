@@ -200,3 +200,25 @@ Tres comportamientos por defecto rompían la sincronización de ragdolls. Los tr
    Consecuencia: un cliente solo conoce al host (peer 1); todo lo demás lo reenvía el juego, como ya decía el diseño.
 
 No cambiar ninguno de los tres sin repetir `net_sync/basic` y `net_sync/three` varias veces seguidas.
+
+### ADR-006 — Las caídas bruscas las detecta el juego, no solo ENet (2f, 2026-10-07)
+
+**Problema.** El plan pide que, si un cliente muere sin despedirse, el host lo quite en ≤ 6 s. Solo con el tiempo de
+espera de ENet (límite 32, 3000-8000 ms, fijado en 2a) se midió, matando el proceso con `taskkill` en localhost:
+host que pierde a un cliente 5.76-5.90 s (4 ejecuciones); cliente que pierde al host 5.40-5.92 s (4 ejecuciones).
+Pasa, pero con un 2-4 % de margen. Y no es casualidad: ENet reintenta un paquete fiable doblando la espera y solo
+corta en uno de esos reintentos (el sexto, a 63 veces su tiempo de reenvío, que sale del ping medido; o el
+siguiente si aún no pasaron 3 s). Según ese tiempo de reenvío, el corte cae en cualquier punto entre 3 y más de
+6.5 s. (Esto último es lectura del código de ENet, no una medida: solo se midió el caso de localhost.)
+
+**Decisión.** `NetManager` lleva su propia cuenta (`SilenceWatch`): 4 s sin recibir nada de un peer = caído. En
+una sesión siempre hay tráfico (ping cada 0.5 s en cada sentido), así que 4 s son ocho pings seguidos sin llegar.
+Vale igual para cualquier transporte futuro (Steam, EOS). Los ajustes de ENet no se tocan y siguen de respaldo.
+Medido después: 3.99-4.00 s en los dos sentidos (10 ejecuciones), un 33 % por debajo del límite.
+
+Junto a esto, un tope de 8 s para conectar (`CONNECT_TIMEOUT_MS`): sin él, `join` contra una dirección donde nadie
+escucha seguía "conectando" pasados 10 s (medido; no se esperó a ver cuánto más tardaba ENet en rendirse).
+
+**Costes aceptados.** Un proceso que se quede parado más de 4 s en plena partida (carga larga, depurador) pierde la
+sesión; con ENet solo ya la perdía a los pocos segundos. Quien se queda parado no expulsa a los demás al volver (su
+propio parón no cuenta como silencio ajeno). `host_closed` no distingue "cerró" de "dejó de responder".

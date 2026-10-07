@@ -1,6 +1,6 @@
 # Protocolo de red
 
-Version de protocolo: `Protocol.VERSION = 3` (2e1: snapshots de ragdoll por el canal de estado). Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
+Version de protocolo: `Protocol.VERSION = 4` (2f: peticion `RESPAWN`; la 3 fue de 2e1, snapshots de ragdoll por el canal de estado). Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
 
 ## Estado de la implementacion
 
@@ -16,6 +16,9 @@ Version de protocolo: `Protocol.VERSION = 3` (2e1: snapshots de ragdoll por el c
 | Envio, reenvio y reparto de snapshots | `src/net/ragdoll_relay.gd` | 2e1 |
 | Buffer e interpolacion del titere | `src/net/snapshot_buffer.gd`, `src/stickman/puppet_driver.gd` | 2e1 |
 | Retraso de interpolacion adaptativo por titere | `src/net/interp_delay.gd` (lo usa `puppet_driver.gd`) | 2e3 |
+| Vigilante de silencio (caidas bruscas) y tope de conexion | `src/net/silence_watch.gd` (lo aplica `net_manager.gd`) | 2f |
+| Reaparicion a peticion del dueno (`RESPAWN`) | `src/game/spawn_manager.gd` | 2f |
+| Partida manual: `--host` / `--join=IP`, aviso y vuelta a local | `src/game/main.gd`, `host.cmd`, `join.cmd` | 2f |
 | Simulador de mala red (`--net-sim`) | `src/net/net_sim.gd` (lo aplica `net_manager.gd`) | 2e2 |
 | Datos de red en pantalla (F3) | `src/ui/net_debug_overlay.gd` | 2e2 |
 
@@ -63,10 +66,50 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
   (`RagdollRelay.rejected_unspawned`): con retraso, el primero puede adelantarse al evento de aparicion, que viaja
   por otro canal. No es un error. `rejected_life` queda para "vida distinta de la actual".
 
+### Desconexiones y partida manual (2f)
+
+Mensaje nuevo (version 4): `Protocol.Request.RESPAWN` = player_id u8 + vida actual u8 (mismo formato que
+`REMOVE_PLAYER`). Lo envia el dueno de un jugador cuando se sale de la zona de muerte (o con la tecla R de prueba):
+`SpawnManager.request_respawn(pid)`, una sola vez por vida. El host (`SpawnManager._on_request`) lo acepta solo si el
+jugador es de quien lo pide, esta en juego y la vida es la actual; entonces emite `respawn_requested(pid)` y quien
+lleva las reglas (hoy `Main`) lo hace reaparecer con `host_spawn_player` en el punto de aparicion mas alejado de los
+demas. Si no, responde `DENIED` al remitente y lo cuenta (`get_rejected_respawn_count()`), sin `push_error`.
+En local es el mismo camino (remitente 1, en el acto). Cuando exista el KO (Fase 4) lo sustituye `REQ_KO`.
+
+Caida brusca de un proceso (sin despedida):
+
+- **Vigilante de silencio** (`SilenceWatch`, en `NetManager`): quien lleva 4 s sin enviar NADA (peticion, evento,
+  estado, ping o pong; se cuenta al llegar, antes del simulador de mala red) se da por caido. Siempre hay trafico:
+  cada cliente envia un ping cada 0.5 s y el host responde.
+  - Host: expulsa a ese cliente (`disconnect_peer`) y emite `peer_left` en el acto; cuando el transporte confirme
+    la desconexion ya no pasa nada. Lo demas es el camino de siempre: `PlayerRegistry.host_remove_peer` difunde el
+    registro sin sus jugadores y `SpawnManager` difunde su desaparicion. El host sigue hosteando.
+  - Cliente: `leave(host_closed)`. **`host_closed` vale para "el host cerro" y para "el host dejo de responder"**:
+    Godot no los distingue y el juego tampoco. Al terminar la sesion `PlayerRegistry` vacia la tabla y
+    `SpawnManager` vacia el mundo (ya lo hacian), y queda `OfflineMultiplayerPeer`.
+  - El silencio se acumula con el tiempo que este proceso ha estado funcionando (un frame propio de mas de 100 ms
+    cuenta 100 ms): si quien se quedo parado es uno mismo, no expulsa a nadie al volver.
+- **Por que no basta el transporte:** con los ajustes de ENet (limite 32, 3000-8000 ms) la deteccion medida en
+  localhost fue de 5.4-5.9 s, y por como reintenta ENet (63 x su tiempo de reenvio, que depende del ping) puede ir
+  de 3 a mas de 6.5 s (esto ultimo sale de leer como reintenta ENet, no de una medida). El plan pide <= 6 s.
+  Ver ADR-006. Los ajustes de ENet no se tocaron: sigue siendo el respaldo.
+- **Tope de conexion:** un cliente que a los 8 s de `join()` aun no ha sido aceptado termina con `connect_failed`
+  (`NetManager.CONNECT_TIMEOUT_MS`). ENet tarda mas de 10 s en rendirse si nadie escucha en esa direccion.
+- Los clientes no actuan sobre la caida de otro cliente: esperan los eventos del host (registro y desaparicion).
+- Sigue sin hacerse (de la especificacion de abajo): el icono de conexion a los 2 s sin estado de un jugador, y
+  soltar su arma o cerrar la ronda al caer (no hay armas ni rondas todavia).
+
+Partida manual (`Main`, sin `--scenario`): `--host [--port=N] [--bind=IP]` hostea (por defecto en `127.0.0.1`;
+`--bind=*` para todas las interfaces), `--join=IP [--port=N]` se une, sin argumentos es local. Puerto por defecto
+`Protocol.DEFAULT_PORT` (24565). En los tres modos cada proceso pide UN jugador (`ADD_PLAYER`, indice local 0) y
+quien decide hace aparecer a cada jugador registrado, tambien a los que entran mas tarde. Si la sesion termina sin
+que este proceso lo pidiera (`host_closed`, `connect_failed`, `version_mismatch`), `Main` avisa en pantalla y
+vuelve a pedir su jugador, ya en local. `host.cmd` y `join.cmd [IP]` lanzan esos modos y pasan el resto de
+argumentos (`--net-sim=50,10,3`, `--port=...`).
+
 ### Retraso de interpolacion adaptativo (2e3)
 
-Cada `PuppetDriver` tiene su `InterpDelay`. No cambia ningun mensaje (la version de protocolo sigue en 3): todo se
-calcula en quien recibe.
+Cada `PuppetDriver` tiene su `InterpDelay`. No cambia ningun mensaje: todo se calcula en quien recibe.
 
 - **Edad** de un snapshot = hora de red de este proceso al llegar - hora de red del snapshot. Con `50,10,3` mide
   45-65 ms en un tramo (host <-> cliente) y 100-130 ms en dos (cliente -> host -> cliente).
@@ -89,7 +132,7 @@ calcula en quien recibe.
 
 `--net-sim=<lag_ms>,<jitter_ms>,<perdida_%>` (y opcional `--net-sim-seed=<n>`, por defecto 1) en cualquier proceso:
 partida normal o escenario, host o cliente. Sin el argumento no cambia nada: los mensajes se procesan en el mismo
-instante en que llegan, como antes. No cambia el formato de ningun mensaje (la version de protocolo sigue en 3).
+instante en que llegan, como antes. No cambia el formato de ningun mensaje.
 
 - Se aplica al RECIBIR, y solo a lo que llega de otro peer: peticiones, eventos, estado y ping/pong. Lo local
   (partida sin red, peticiones y eventos del propio host) nunca se retrasa.

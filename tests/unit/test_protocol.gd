@@ -107,3 +107,14 @@ func test_player_requests_round_trip_and_reject_bad_data() -> void:
 	assert_eq(target.player_id, 3)
 	assert_eq(target.life_id, 17)
 	assert_false(Protocol.decode_player_ref(PackedByteArray([4, 0])).valid, "player_id fuera de rango")
+
+
+func test_message_kinds_are_unique() -> void:
+	# Dos mensajes con el mismo numero se confundirian al llegar (RESPAWN entro en la version 4).
+	for kinds: Array in [Protocol.Request.values(), Protocol.Event.values()]:
+		var seen: Dictionary[int, bool] = { }
+		for kind: int in kinds:
+			assert_false(seen.has(kind), "numero de mensaje repetido: %d" % kind)
+			seen[kind] = true
+	assert_true(Protocol.Request.values().has(Protocol.Request.RESPAWN))
+	assert_gte(Protocol.VERSION, 4)

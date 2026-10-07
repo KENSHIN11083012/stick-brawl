@@ -7,7 +7,7 @@ extends RefCounted
 ## va dentro de los bytes y sube VERSION.
 
 ## Subir en cada cambio de formato de mensajes, de snapshot o de reglas que deban coincidir.
-const VERSION: int = 3
+const VERSION: int = 4
 const DEFAULT_PORT: int = 24565
 ## Un host y hasta 3 peers remotos (4 jugadores en total).
 const MAX_REMOTE_PEERS: int = 3
@@ -31,6 +31,9 @@ enum Request {
 	ADD_PLAYER = 2,
 	## Quitar un jugador propio: player_id (u8).
 	REMOVE_PLAYER = 3,
+	## Pedir otra vida para un jugador propio (se salio del nivel): player_id (u8) y la vida que
+	## tiene ahora (u8). Con otra vida la peticion llega tarde y se rechaza.
+	RESPAWN = 4,
 }
 
 ## Eventos del host (canal de eventos, fiable). Los numerados forman un unico flujo ordenado.

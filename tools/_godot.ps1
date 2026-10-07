@@ -1,6 +1,7 @@
 # Libreria comun para lanzar Godot desde scripts. Solo ASCII (PowerShell 5.1 lee .ps1 sin BOM como ANSI).
 # Uso: . "$PSScriptRoot\_godot.ps1"; $r = Invoke-Godot -Name 'import' -GodotArgs @('--headless', '--import')
 # Para varios procesos a la vez (host y cliente): Start-Godot por cada uno y luego Complete-Godot.
+# Para probar una caida brusca: Stop-Godot sobre uno de ellos y Complete-KilledGodot para su veredicto.
 
 $script:ProjectDir = Split-Path -Parent $PSScriptRoot
 $script:GodotExe = Join-Path $script:ProjectDir '.tools\godot\Godot_v4.7.2-stable_win64_console.exe'
@@ -86,6 +87,44 @@ function Complete-Godot {
         LogExists  = $logExists
         Errors     = $errors
         SentinelOk = $sentinelOk
+    }
+}
+
+function Stop-Godot {
+    # Mata de golpe (sin despedida) un proceso lanzado con Start-Godot y su arbol, solo por su PID.
+    # Devuelve $true si seguia vivo en ese momento.
+    param([Parameter(Mandatory = $true)]$Handle)
+    $proc = $Handle.Process
+    if ($proc.HasExited) { return $false }
+    & taskkill /PID $proc.Id /T /F | Out-Null
+    $proc.WaitForExit(5000) | Out-Null
+    return $true
+}
+
+function Complete-KilledGodot {
+    # Veredicto de un proceso que el lanzador mato a proposito con Stop-Godot.
+    # Ok = seguia vivo al matarlo AND ya no corre AND sin lineas de error en su log AND sin centinela
+    # (si lo hubiera escrito, es que termino por su cuenta antes de tiempo).
+    param(
+        [Parameter(Mandatory = $true)]$Handle,
+        [Parameter(Mandatory = $true)][bool]$WasAlive,
+        [string]$Sentinel = 'HARNESS_DONE'
+    )
+    $proc = $Handle.Process
+    $log = $Handle.LogPath
+    $logExists = Test-Path -LiteralPath $log
+    $errors = @(Get-LogErrors -LogPath $log)
+    $sentinelFound = $logExists -and [bool](Select-String -LiteralPath $log -SimpleMatch -Pattern $Sentinel -Quiet)
+    $ok = $WasAlive -and $proc.HasExited -and ($errors.Count -eq 0) -and (-not $sentinelFound)
+    return [pscustomobject]@{
+        Name       = $Handle.Name
+        Ok         = $ok
+        ExitCode   = if ($WasAlive) { 'killed' } else { 'gone' }
+        TimedOut   = $false
+        LogPath    = $log
+        LogExists  = $logExists
+        Errors     = $errors
+        SentinelOk = (-not $sentinelFound)
     }
 }
 

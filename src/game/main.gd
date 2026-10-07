@@ -1,17 +1,27 @@
 class_name Main
 extends Node
-## Raiz de la unica escena del juego. De momento arranca una partida local de prueba: el nivel de
-## prueba y un stickman controlado por teclado, con la ayuda en pantalla y los datos de red (F3).
-## Con --scenario no arranca nada: el escenario monta lo que necesita.
+## Raiz de la unica escena del juego. De momento arranca una partida de prueba en el nivel de prueba,
+## con un stickman de teclado por proceso, la ayuda en pantalla y los datos de red (F3):
+##   sin argumentos              partida local
+##   --host [--port=N] [--bind=IP]   hostea (por defecto solo en 127.0.0.1; --bind=* para otros PCs)
+##   --join=IP [--port=N]        se une a un host
+## Con --scenario no arranca nada: el escenario monta lo que necesita (o llama a start_from_args).
 ##
-## El jugador entra por el mismo camino que usara la partida en red: se pide un hueco al registro y
-## el SpawnManager lo hace aparecer.
+## Los tres modos usan el mismo camino: cada proceso pide un hueco al registro para su jugador, y
+## quien decide (el host, o este proceso en local) hace aparecer a cada jugador registrado en un
+## punto de aparicion libre, tambien a los que llegan mas tarde. Para reaparecer (salirse del nivel o
+## tecla R), el dueno del jugador se lo pide al host. Si la sesion se pierde (el host se fue, no se
+## pudo conectar), se avisa en pantalla y se sigue en una partida local.
 ##
 ## Este nodo procesa antes que sus hijos, asi que la entrada del jugador se lee aqui al empezar cada
 ## tick y el stickman ya la encuentra lista.
 
 const LEVEL_SCENE: PackedScene = preload("res://src/levels/level_test.tscn")
-const LOCAL_PLAYER_ID: int = 0
+## Cada proceso aporta un solo jugador: el de teclado.
+const LOCAL_INDEX: int = 0
+## Hostear solo para esta maquina no hace saltar el aviso del Firewall de Windows.
+const DEFAULT_BIND_IP: String = "127.0.0.1"
+const DEFAULT_JOIN_ADDRESS: String = "127.0.0.1"
 const DEBUG_KNOCKBACK: Vector2 = Vector2(900.0, -500.0)
 const DEBUG_HITSTUN_SECONDS: float = 0.6
 
@@ -22,6 +32,10 @@ var _debug_input: DebugInput = DebugInput.new()
 var _overlay: DebugOverlay = null
 var _net_overlay: NetDebugOverlay = null
 var _lives_spawned: int = 0
+## Cuenta las apariciones decididas aqui: reparte los puntos de aparicion por turnos.
+var _spawn_turn: int = 1
+## "ip:puerto" de la sesion pedida, para los avisos.
+var _session_target: String = ""
 
 @onready var _level_slot: Node = $World/LevelSlot
 @onready var _spawn_manager: SpawnManager = $SpawnManager as SpawnManager
@@ -32,8 +46,13 @@ var _lives_spawned: int = 0
 
 func _ready() -> void:
 	_spawn_manager.player_spawned.connect(_on_player_spawned)
+	_spawn_manager.respawn_requested.connect(_on_respawn_requested)
+	PlayerRegistry.player_added.connect(_on_player_added)
+	PlayerRegistry.request_denied.connect(_on_request_denied)
+	NetManager.session_started.connect(_on_session_started)
+	NetManager.session_ended.connect(_on_session_ended)
 	if not CmdArgs.has_flag("scenario"):
-		start_local_game()
+		start_from_args()
 
 
 func _physics_process(_delta: float) -> void:
@@ -49,33 +68,60 @@ func _physics_process(_delta: float) -> void:
 		debug_knockback()
 	var fell_out: bool = not _level.blast_rect.has_point(player.get_center())
 	if _debug_input.just_pressed(DebugInput.KEY_RESPAWN) or fell_out:
-		respawn_player()
+		request_respawn()
 
 
-## Carga el nivel de prueba y crea al jugador de teclado.
+## Arranca la partida que pidan los argumentos: --host, --join=IP o, sin ninguno, local.
+func start_from_args() -> void:
+	var port: int = CmdArgs.get_int("port", Protocol.DEFAULT_PORT)
+	if CmdArgs.has_flag("host"):
+		var bind_ip: String = CmdArgs.get_string("bind")
+		start_host_game(port, bind_ip if not bind_ip.is_empty() else DEFAULT_BIND_IP)
+	elif CmdArgs.has_flag("join"):
+		var address: String = CmdArgs.get_string("join")
+		start_join_game(address if not address.is_empty() else DEFAULT_JOIN_ADDRESS, port)
+	else:
+		start_local_game()
+
+
+## Carga el nivel de prueba y crea al jugador de teclado, sin red.
 func start_local_game() -> void:
-	if _level != null:
-		return
-	_level = LEVEL_SCENE.instantiate() as Level
-	_level.name = "Level"
-	_level_slot.add_child(_level)
-	_camera.frame(_level.get_camera_rect())
-	_overlay = DebugOverlay.new()
-	_overlay.name = "DebugOverlay"
-	_ui.add_child(_overlay)
-	_net_overlay = NetDebugOverlay.create(_relay)
-	_ui.add_child(_net_overlay)
-	PlayerRegistry.request_add_player(0)
-	_spawn_manager.set_player_input(LOCAL_PLAYER_ID, _input)
-	respawn_player()
+	if _load_level():
+		_add_own_player()
 
 
-## Hace aparecer al jugador (otra vez, si ya estaba) en el siguiente punto de aparicion.
-func respawn_player() -> void:
-	var points: Array[SpawnPoint] = _level.get_spawn_points()
-	var point: SpawnPoint = points[(_lives_spawned + 1) % points.size()]
-	_input.clear()
-	_spawn_manager.host_spawn_player(LOCAL_PLAYER_ID, point.global_position)
+## Carga el nivel y hostea. Si no se puede (puerto ocupado), avisa y queda en partida local.
+func start_host_game(port: int, bind_ip: String = DEFAULT_BIND_IP) -> Error:
+	if not _load_level():
+		return ERR_ALREADY_IN_USE
+	_session_target = "%s:%d" % [bind_ip, port]
+	var error: Error = NetManager.host(port, bind_ip)
+	if error == OK:
+		_overlay.show_notice("Hosteando en %s. Los demas entran con join.cmd" % _session_target)
+	else:
+		_overlay.show_notice("No se pudo hostear en %s. Partida local." % _session_target)
+	_add_own_player()
+	return error
+
+
+## Carga el nivel y empieza a conectarse. El jugador propio se pide cuando el host acepta; si la
+## conexion falla, se avisa y se sigue en partida local.
+func start_join_game(address: String, port: int) -> Error:
+	if not _load_level():
+		return ERR_ALREADY_IN_USE
+	_session_target = "%s:%d" % [address, port]
+	var error: Error = NetManager.join(address, port)
+	if error == OK:
+		_overlay.show_notice("Conectando con %s ..." % _session_target, true)
+	else:
+		_overlay.show_notice("No se pudo conectar con %s. Partida local." % _session_target)
+		_add_own_player()
+	return error
+
+
+## Pide otra vida para el jugador de este proceso (se salio del nivel, o tecla R). Decide el host.
+func request_respawn() -> void:
+	_spawn_manager.request_respawn(get_local_player_id())
 
 
 ## Golpe de prueba: lanza al jugador hacia atras y lo aturde.
@@ -87,20 +133,121 @@ func debug_knockback() -> void:
 	player.apply_knockback(launch, DEBUG_HITSTUN_SECONDS, player.get_center())
 
 
+## player_id del jugador de teclado de este proceso, o PlayerRegistry.NO_PLAYER si aun no tiene hueco.
+func get_local_player_id() -> int:
+	return PlayerRegistry.find_player(NetManager.get_local_peer_id(), LOCAL_INDEX)
+
+
+## Stickman del jugador de este proceso, o null si no esta en juego.
 func get_player() -> Stickman:
-	return _spawn_manager.get_stickman(LOCAL_PLAYER_ID)
+	return _spawn_manager.get_stickman(get_local_player_id())
 
 
 func get_level() -> Level:
 	return _level
 
 
+## Apariciones del jugador de este proceso desde que arranco.
 func get_lives_spawned() -> int:
 	return _lives_spawned
 
 
+## Aviso que hay ahora en pantalla, o "" (sin partida arrancada, tambien "").
+func get_notice() -> String:
+	return _overlay.get_notice() if _overlay != null else ""
+
+
+## Nivel, camara y textos en pantalla. Devuelve false si la partida ya estaba arrancada.
+func _load_level() -> bool:
+	if _level != null:
+		return false
+	_level = LEVEL_SCENE.instantiate() as Level
+	_level.name = "Level"
+	_level_slot.add_child(_level)
+	_camera.frame(_level.get_camera_rect())
+	_overlay = DebugOverlay.new()
+	_overlay.name = "DebugOverlay"
+	_ui.add_child(_overlay)
+	_net_overlay = NetDebugOverlay.create(_relay)
+	_ui.add_child(_net_overlay)
+	return true
+
+
+func _add_own_player() -> void:
+	PlayerRegistry.request_add_player(LOCAL_INDEX)
+
+
+## Punto de aparicion mas alejado de los demas jugadores en juego. Sin nadie mas (o a igual
+## distancia) van por turnos, para que reaparecer no caiga siempre en el mismo sitio.
+func _pick_spawn_position(player_id: int) -> Vector2:
+	var points: Array[SpawnPoint] = _level.get_spawn_points()
+	var first: int = _spawn_turn % points.size()
+	_spawn_turn += 1
+	var best: Vector2 = points[first].global_position
+	var best_distance: float = -1.0
+	for offset: int in points.size():
+		var spot: Vector2 = points[(first + offset) % points.size()].global_position
+		var nearest: float = INF
+		for other_id: int in _spawn_manager.get_spawned_ids():
+			if other_id != player_id:
+				var center: Vector2 = _spawn_manager.get_player_center(other_id)
+				nearest = minf(nearest, spot.distance_to(center))
+		if nearest > best_distance:
+			best = spot
+			best_distance = nearest
+	return best
+
+
+## Alguien entro en la partida. Si es el jugador de este proceso, se le enlaza el teclado; y quien
+## decide (host o partida local) lo hace aparecer.
+func _on_player_added(player_id: int) -> void:
+	if _level == null:
+		return
+	if player_id == get_local_player_id():
+		_spawn_manager.set_player_input(player_id, _input)
+	if NetManager.is_host():
+		_spawn_manager.host_spawn_player(player_id, _pick_spawn_position(player_id))
+
+
+## (Host o local) El dueno de un jugador pide otra vida para el: reaparece en un punto libre.
+func _on_respawn_requested(player_id: int) -> void:
+	if _level != null:
+		_spawn_manager.host_spawn_player(player_id, _pick_spawn_position(player_id))
+
+
 func _on_player_spawned(player_id: int, node: Node2D) -> void:
-	if _level == null or player_id != LOCAL_PLAYER_ID:
+	if _level == null or player_id != get_local_player_id():
 		return
 	_lives_spawned += 1
+	_input.clear()
 	_overlay.set_target(node as Stickman)
+
+
+func _on_request_denied(request_kind: int) -> void:
+	if _level != null and request_kind == Protocol.Request.ADD_PLAYER:
+		_overlay.show_notice("La partida esta llena: no hay hueco para otro jugador.")
+
+
+## El host acepto a este proceso: ya puede pedir su jugador.
+func _on_session_started(mode: int) -> void:
+	if _level == null or mode != NetManager.Mode.CLIENT:
+		return
+	_overlay.show_notice("Conectado a %s" % _session_target)
+	_add_own_player()
+
+
+## La sesion termino y ya se esta en modo local, con el registro y el mundo vacios (los vaciaron
+## PlayerRegistry y SpawnManager, que escuchan la misma senal antes que este nodo). Si no fue este
+## proceso quien salio, se avisa y se sigue jugando en local.
+func _on_session_ended(reason: StringName) -> void:
+	if _level == null or reason == NetManager.REASON_LEFT:
+		return
+	if reason == NetManager.REASON_HOST_CLOSED:
+		_overlay.show_notice(
+			"El anfitrion cerro la partida o se perdio la conexion. Sigues en local."
+		)
+	elif reason == NetManager.REASON_VERSION_MISMATCH:
+		_overlay.show_notice("El anfitrion usa otra version del juego. Partida local.")
+	else:
+		_overlay.show_notice("No se pudo conectar con %s. Partida local." % _session_target)
+	_add_own_player()

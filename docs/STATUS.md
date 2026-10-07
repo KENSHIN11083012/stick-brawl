@@ -1,25 +1,36 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 2e3 terminada (retraso de interpolación adaptativo por títere: 100 ms en red local, ~110 ms
-con un tramo de 50 ms y ~175 ms entre dos clientes; con `50,10,3`, host y 2 clientes, todos los títeres van con
-0.5-2.7 % de frames sin datos, también el de un cliente visto por otro, que antes iba al 98 %).
-**Siguiente:** 2f (desconexiones y partida manual con `host.cmd` / `join.cmd`; el export de Windows queda pendiente
-de una descarga). Luego 2g (hito H2).
+**Sub-fase actual:** 2f terminada (un proceso que muere sin despedirse se detecta en 4 s en los dos sentidos;
+partida manual por red con `host.cmd` y `join.cmd`; reaparecer se pide al host). **El export de Windows, que
+también era de 2f, NO está hecho:** necesita descargar las export templates (ver "Pendiente de Erick").
+**Siguiente:** 2g = hito H2, que es tuyo: jugar con dos ventanas y latencia simulada (ver "Hito H2" más abajo).
+Después, Fase 3 (lobby).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); la 2a, en 2a (núcleo) y 2a2 (dos instancias).
 
 ## Pendiente de Erick (no bloquea; se sigue con lo demás)
 
 - El 2026-10-07 Erick fijó el objetivo de la sesión: completar el plan entero, con subagentes, sin OK por sub-fase.
   `CLAUDE.md` sigue diciendo "esperar el OK": si quiere que valga en otras sesiones, lo cambia él.
-- Hito H1 (jugar 10 min `play.cmd`): sin comentarios de sensación todavía. Hito H2 (2 ventanas + latencia): pendiente.
+- Hito H1 (jugar 10 min `play.cmd`): sin comentarios de sensación todavía.
+- **Hito H2 (2 ventanas + latencia): pendiente, y ya se puede probar** con `host.cmd` y `join.cmd`. Qué hacer y
+  qué mirar: sección "Hito H2" más abajo. Las ventanas no las ha visto nadie todavía: todo lo de 2f se probó sin
+  pantalla, con teclas simuladas.
+- **Export de Windows (parte de 2f): sin hacer.** Faltan las export templates de Godot 4.7.2 para Windows
+  (Editor > Manage Export Templates, o dime que las descargue yo: te digo antes nombre, origen y tamaño). Con ellas
+  quedan por hacer `export_presets.cfg`, el script de export y la prueba "el exe exportado se une a un host".
 - ¿Tienes mandos? No hay ninguno conectado: la Fase 3 se prueba con eventos sintéticos hasta que los haya.
 - ¿Apareció el aviso del Firewall de Windows durante las pruebas de red? (no debería: se escucha en 127.0.0.1).
 - Caso de knockback a 2600 px/s: el pico de separación de articulaciones llega a 5.8 px con límite 6 (margen < 20 %).
   ¿Subir ese caso a 8 px o dejarlo?
 - `net_spawn`: el títere debía estar a ≤ 1 px de donde apareció; desde 2e1 se mueve, y el criterio pasó a ≤ 40 px.
-- Descargas que harán falta y no se hacen sin tu OK: export templates de Godot 4.7.2 para Windows (2f, export),
-  clumsy (2g), jsfxr / packs Kenney / fuentes (Fase 10), GodotSteam o EOS (Fase 11).
+- Descargas que harán falta y no se hacen sin tu OK: export templates de Godot 4.7.2 para Windows (export de 2f),
+  clumsy (2g; para H2 no hace falta, vale `--net-sim`), jsfxr / packs Kenney / fuentes (Fase 10), GodotSteam o
+  EOS (Fase 11).
+- **Decisiones de 2f tomadas sin ti**, por si quieres otras: un peer que lleva 4 s callado se da por caído (el plan
+  decía "≤ 6 s" y solo con ENet salían 5.4-5.9 s: ver ADR-006); `join` se rinde a los 8 s; al perder al host el
+  cliente sigue en una partida local en vez de quedarse sin jugador; el motivo `host_closed` sirve tanto para
+  "cerró" como para "se cayó"; cada jugador aparece en el punto de aparición más alejado de los demás.
 - **Retraso de interpolación adaptativo (2e3): valores elegidos sin ti**, por si quieres otros: margen de 40 ms sobre
   la edad de los snapshots, mínimo 100 ms, máximo 300 ms, sube 40 ms/s y baja 10 ms/s. Están en
   `src/net/interp_delay.gd`. Con `--net-sim=50,10,3` lo normal es 0.5-2.7 % de frames sin datos (umbral 5 %); el
@@ -62,6 +73,68 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   el retraso de cada títere, caso `net_sync/three_lag` en M2 (host + 2 clientes con `50,10,3`) y límite de retraso
   propio para los títeres que cruzan dos tramos (`_traces.ps1`: ≤ 150 ms un tramo, ≤ 250 ms dos). Un cliente ya no
   envía ni acepta snapshots hasta tener el reloj sincronizado. El protocolo no cambia. 171 tests.
+
+- 2f: `SilenceWatch` (`src/net/silence_watch.gd`: 4 s sin recibir nada de un peer = caído; el host lo expulsa, el
+  cliente cierra la sesión con `host_closed`) y tope de 8 s para conectar, los dos en `NetManager`. Petición
+  `RESPAWN` (el dueño pide otra vida; el host valida dueño y vida) en `SpawnManager`. `Main` arranca con `--host`
+  / `--join=IP` / nada, hace aparecer a todo el que entra, avisa en pantalla y vuelve a local si pierde la sesión.
+  `host.cmd` y `join.cmd`. `run_net_pair.ps1` puede matar a uno de sus procesos a mitad (`Kill`), escenarios
+  `net_drop` y `net_play` (M1 y 5 casos de M2), ADR-006. Protocolo en versión 4. 183 tests.
+
+## Observaciones de 2f
+
+- **Cliente matado** (`net_drop/client_killed`, host + 2 clientes, `taskkill` al cliente 1 a los 4 s): el host quita
+  a su jugador del registro y del mundo a los 3991-4003 ms de su último snapshot (límite 6000), sigue hosteando,
+  hace reaparecer a su propio jugador y el cliente que queda acaba con el mismo registro, los mismos nodos
+  (`P0_L1` y el suyo) y el mismo número de evento. Sin líneas de error en ningún log. 3 de 3 seguidas.
+- **Host matado** (`net_drop/host_killed`): el cliente termina con `host_closed` a los 3992-4000 ms (límite 10000),
+  registro `0:- 1:- 2:- 3:-`, ningún nodo de jugador, `OfflineMultiplayerPeer`; después da de alta y hace aparecer
+  un jugador en local sin enviar nada. 3 de 3.
+- **Partida manual por el camino de `Main`** (`net_play/basic`): host `P0_L1` (tecla R) y cliente `P1_L2` (una caída
+  fuera del nivel y una tecla R), iguales en los dos procesos; el jugador del cliente reaparece 3-4 ticks después
+  de salirse (25-33 ms en localhost); teclas de mover y K funcionan en los dos; los dos jugadores aparecen a 457 px
+  uno de otro; el host rechaza las 2 peticiones falsas del cliente (jugador ajeno, vida equivocada); los títeres
+  van con 100 ms de retraso. 3 de 3.
+- **Host matado en partida manual** (`net_play/host_killed`): a los 3993-4001 ms el cliente muestra "El anfitrion
+  cerro la partida o se perdio la conexion. Sigues en local." y sigue con su jugador (`P0_L0`, registro
+  `0:p1/0/c0`), que responde al teclado. 4 de 4.
+- **Sin host** (`net_play/no_host`): `join` se rinde a los 8009 ms con `connect_failed`, avisa y queda en local.
+  Antes de poner el tope, a los 10 s seguía "conectando" sin jugador ni aviso.
+- **Solo con ENet no llegaba con margen:** medido antes de añadir el vigilante, 5758-5902 ms (host pierde cliente) y
+  5400-5917 ms (cliente pierde host), 4 ejecuciones de cada. Detalle y motivo en ADR-006.
+- **M1 (sin red):** `net_drop` (2 jugadores locales, uno se da de baja) y `net_play` (partida local por `Main`:
+  correr, caerse, K, R; el jugador acaba en `P0_L2`) pasan sin enviar un byte.
+- **Lo que mide el tiempo:** desde el último paquete de estado recibido del que cae hasta que desaparece (host) o
+  hasta que termina la sesión (cliente). El que cae envía 30 por segundo, así que el error es de un frame.
+- El proceso matado no deja centinela ni volcado; el lanzador comprueba que seguía vivo al matarlo, que no
+  escribió `HARNESS_DONE` y que su log no tiene errores. Las comparaciones entre procesos se hacen solo entre los
+  que quedan.
+- `Main` ya no tiene `LOCAL_PLAYER_ID = 0`: el jugador de cada proceso es "el de índice local 0 de mi peer"
+  (`get_local_player_id()`), que en el cliente es el 1.
+- No hecho de lo que dice la especificación de desconexiones: icono de conexión sobre un jugador que lleva 2 s
+  sin enviar estado (hoy se queda quieto hasta que el host lo quita a los 4 s).
+- `host.cmd` y `join.cmd` no se han lanzado (abren ventanas): se probó su manejo de argumentos con una copia que
+  imprime la línea en vez de lanzarla (IP opcional, `--net-sim=50,10,3` y `--port` pasan intactos).
+- cmd parte los argumentos por `=` y `,`: en un `.cmd`, `%1` de `--net-sim=50,10,3` es solo `--net-sim`. Por eso
+  `join.cmd` pasa `%*` entero y solo le quita la IP del principio.
+
+## Hito H2: qué tiene que probar Erick
+
+1. Doble clic en `host.cmd`: se abre una ventana con tu stickman amarillo y el aviso "Hosteando en 127.0.0.1:24565".
+2. Doble clic en `join.cmd`: segunda ventana, aviso "Conectado a ..." y un segundo stickman (rojo). Cada ventana
+   mueve al suyo con A/D/W cuando tiene el foco; el otro se ve como títere.
+3. Con latencia: cierra las dos y lánzalas desde una consola con `host.cmd --net-sim=50,10,3` y
+   `join.cmd --net-sim=50,10,3` (50 ms de retraso, 10 de variación, 3 % de pérdida en cada sentido; prueba también
+   `100,20,5`). F3 muestra ping, retraso de cada títere y % de frames sin datos.
+4. Tres jugadores: un `host.cmd` y dos `join.cmd`.
+5. Qué mirar: ¿tu personaje responde igual que en `play.cmd`?, ¿el rival se ve fluido o a saltos?, ¿el golpe de
+   prueba (K) y reaparecer (R, o tirarte del nivel) se ven bien desde la otra ventana?
+6. Cierra la ventana del host: en la del cliente debe salir "El anfitrion cerro la partida..." y seguir tú solo.
+   Si en vez de cerrarla la matas desde el Administrador de tareas, lo mismo pero 4 s después.
+
+Para jugar desde otro PC de tu red: en el que hostea, `host.cmd --bind=*` (Windows preguntará por el Firewall:
+permitir en redes privadas; puerto 24565/UDP); en el otro, `join.cmd <IP del host>` (la IP sale de `ipconfig`).
+El otro PC necesita la carpeta del proyecto con `.tools\godot\`, porque todavía no hay exe exportado.
 
 ## Observaciones de 2e3
 
@@ -380,8 +453,12 @@ al correr (fricción de los pies), fuerza del aturdimiento, velocidad de carrera
 
 ## Problemas conocidos
 
-Ninguno abierto. (El de 2e2, "títere de otro cliente con latencia: siempre sin datos", se arregló en 2e3 con el
-retraso adaptativo.)
+- **Si un proceso se queda parado más de 4 s en plena partida, pierde la sesión** (si es el host, se van todos
+  los clientes). Hoy nada tarda tanto, pero una carga de nivel larga (Fase 3 en adelante) tendrá que hacerse sin
+  bloquear, o avisando antes. Solo con ENet ya pasaba a los pocos segundos.
+- Sin exe exportado: para probar en otro PC hay que copiar el proyecto con Godot dentro.
+
+(El de 2e2, "títere de otro cliente con latencia: siempre sin datos", se arregló en 2e3 con el retraso adaptativo.)
 
 ## Tests en cuarentena
 

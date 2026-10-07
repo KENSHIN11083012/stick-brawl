@@ -1,6 +1,7 @@
 # Lanza un host y sus clientes en esta maquina (127.0.0.1) con un escenario de red, espera a que
 # terminen solos, mata lo que quede y da el veredicto. Corre en TIEMPO REAL: nunca --fixed-fps
 # (desacopla la simulacion del reloj y cada proceso iria a su ritmo).
+# Un caso puede pedir que se mate a uno de sus procesos a mitad (caida brusca): ver "Kill" mas abajo.
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\run_net_pair.ps1 -Scenario net_smoke -Case basic
 # -SimSeed <n>: semilla del simulador de mala red (--net-sim-seed); solo cuenta en los casos con --net-sim.
 param(
@@ -24,10 +25,43 @@ $lagSim = '--net-sim=50,10,3'
 # titere, sin calentamiento.
 $lagRelayLimits = @{ MaxMean = 4.0; MaxP95 = 15.0; MaxDelay = 150.0; MaxDelayRelayed = 250.0; MinSamples = 300 }
 
+# Lo que tarda en estar todo en marcha antes de matar a un proceso (segundos desde el ultimo lanzado).
+$killAfterSec = 4
+
 # Casos por escenario: argumentos extra de host y cliente, numero de clientes y codigo de salida esperado.
 # Compare (opcional): medidas del escenario que deben valer lo mismo en todos los procesos.
 # Traces (opcional): limites para cruzar las trazas de pose de todos los procesos.
+# Kill (opcional): 'host' o 'client<n>'. Ese proceso recibe ademas --wait-kill (no termina nunca por su
+#   cuenta) y el lanzador lo mata de golpe, por su PID, KillAfterSec segundos despues de lanzar al ultimo:
+#   no debe dejar centinela. Los demas deben terminar con su veredicto normal, y las medidas de Compare
+#   se comparan solo entre ellos.
+# Show (opcional): medidas que se imprimen de cada proceso que termina, para leerlas sin abrir el volcado.
 $cases = @{
+    # Un cliente muere de golpe a mitad de partida: el host quita a su jugador en <= 6 s (lo comprueba
+    # el escenario) y sigue hosteando; el cliente que queda acaba con el mismo registro y los mismos nodos.
+    'net_drop/client_killed'     = @{ Clients = 2; HostArgs = @('--expect-drops=1')
+        ClientArgs = @('--expect-drops=1', '--players=3'); HostExit = 0; ClientExit = 0
+        Kill = 'client1'; KillAfterSec = $killAfterSec
+        Compare = @('registry', 'player_nodes', 'last_event_seq'); Show = @('drop_detect_ms') }
+    # Muere el host: el cliente termina la sesion con host_closed en <= 10 s (lo comprueba el
+    # escenario), se queda sin jugadores, vuelve al modo local y puede seguir jugando solo.
+    'net_drop/host_killed'       = @{ Clients = 1; HostArgs = @()
+        ClientArgs = @('--expect-end=host_closed', '--players=2'); HostExit = 0; ClientExit = 0
+        Kill = 'host'; KillAfterSec = $killAfterSec
+        Show = @('end_reason', 'host_loss_detect_ms', 'registry_after_loss', 'player_nodes_after_loss') }
+    # Partida manual (el camino de host.cmd y join.cmd, arrancado por Main): cada proceso maneja a su
+    # jugador con teclas simuladas; el del cliente se sale del nivel y reaparece pidiendoselo al host.
+    'net_play/basic'             = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        Compare = @('registry', 'player_nodes', 'last_event_seq'); Show = @('respawn_wait_ticks') }
+    # Lo mismo, pero el host muere: el cliente avisa en pantalla y sigue en una partida local.
+    'net_play/host_killed'       = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--expect-end=host_closed')
+        HostExit = 0; ClientExit = 0; Kill = 'host'; KillAfterSec = $killAfterSec
+        Show = @('end_reason', 'host_loss_detect_ms', 'notice', 'registry', 'player_nodes') }
+    # join.cmd sin nadie hosteando: el "host" de este caso no escucha (--deaf). El cliente debe rendirse
+    # en <= 10 s con el motivo connect_failed, avisar en pantalla y seguir en una partida local.
+    'net_play/no_host'           = @{ Clients = 1; HostArgs = @('--deaf'); ClientArgs = @('--expect-end=connect_failed')
+        HostExit = 0; ClientExit = 0
+        Show = @('end_reason', 'connect_fail_ms', 'notice', 'registry', 'player_nodes') }
     # Ragdolls sincronizados: cada proceso mueve al suyo y ve a los demas como titeres.
     'net_sync/basic'             = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         Traces = $syncLimits }
@@ -73,13 +107,19 @@ $handles = @()
 $expected = @()
 $results = @()
 $dumps = @()
+$roles = @()
+$victim = if ($spec.Kill) { [string]$spec.Kill } else { '' }
+$killedIndex = -1
+$killedAlive = $false
 try {
     $hostOut = (Join-Path $netDir "$label.host.json") -replace '\\', '/'
     $dumps += $hostOut
     $hostArgs = $engineArgs + @('--', "--scenario=$Scenario", '--host', "--port=$port", '--bind=127.0.0.1',
         "--expect-peers=$($spec.Clients)", "--ready-file=$ready", "--out=$hostOut", "--net-sim-seed=$SimSeed") + $spec.HostArgs
+    if ($victim -eq 'host') { $hostArgs += '--wait-kill' }
     $handles += Start-Godot -Name "$label.host" -GodotArgs $hostArgs
     $expected += $spec.HostExit
+    $roles += 'host'
 
     # Los clientes solo se lanzan cuando el host ya escucha.
     $waited = 0
@@ -90,22 +130,46 @@ try {
             $dumps += $clientOut
             $clientArgs = $engineArgs + @('--', "--scenario=$Scenario", '--join=127.0.0.1', "--port=$port",
                 "--out=$clientOut", "--net-sim-seed=$SimSeed") + $spec.ClientArgs
+            if ($victim -eq "client$i") { $clientArgs += '--wait-kill' }
             $handles += Start-Godot -Name "$label.client$i" -GodotArgs $clientArgs
             $expected += $spec.ClientExit
+            $roles += "client$i"
+        }
+        if ($victim) {
+            # Caida brusca: sin despedida, como un cuelgue o un cable desenchufado. Solo por PID.
+            $victimIndex = [array]::IndexOf($roles, $victim)
+            if ($victimIndex -lt 0) {
+                Write-Output "FAIL: el caso pide matar a '$victim' y no existe"
+            } else {
+                Start-Sleep -Seconds $spec.KillAfterSec
+                $killedAlive = Stop-Godot -Handle $handles[$victimIndex]
+                $killedIndex = $victimIndex
+                Write-Output ("  matado a proposito a los {0} s: {1} (seguia vivo: {2})" -f $spec.KillAfterSec, $handles[$victimIndex].Name, $killedAlive)
+            }
         }
     } else {
         Write-Output 'FAIL: el host no llego a escuchar en 15 s'
     }
 } finally {
     for ($i = 0; $i -lt $handles.Count; $i++) {
+        if ($i -eq $killedIndex) {
+            $results += Complete-KilledGodot -Handle $handles[$i] -WasAlive $killedAlive
+            continue
+        }
         # Un proceso que debe salir con error termina con "HARNESS_DONE fail"; los demas, con "ok".
         $sentinel = if ($expected[$i] -eq 0) { 'HARNESS_DONE ok' } else { 'HARNESS_DONE fail' }
         $results += Complete-Godot -Handle $handles[$i] -Deadline $deadline -Sentinel $sentinel -ExpectedExit $expected[$i]
     }
 }
+# Si habia que matar a alguien y no se llego a hacer, el caso no ha probado nada.
+if ($victim -and $killedIndex -lt 0) { Write-Output "FAIL: no se llego a matar a '$victim'" }
+# Los volcados de quienes terminan por su cuenta (el proceso matado no deja ninguno).
+$liveDumps = @()
+for ($i = 0; $i -lt $dumps.Count; $i++) { if ($i -ne $killedIndex) { $liveDumps += $dumps[$i] } }
 
 $failed = 0
 if ($results.Count -ne ($spec.Clients + 1)) { $failed++ }
+if ($victim -and $killedIndex -lt 0) { $failed++ }
 foreach ($r in $results) {
     Write-GodotResult -Result $r
     if (Test-Path -LiteralPath $r.LogPath) {
@@ -113,10 +177,22 @@ foreach ($r in $results) {
     }
     if (-not $r.Ok) { $failed++ }
 }
-# Lo que decide el host debe verse igual en todos los procesos.
+# Medidas sueltas de cada proceso que termino, para leerlas sin abrir el volcado.
+if ($spec.Show) {
+    foreach ($dump in $liveDumps) {
+        if (-not (Test-Path -LiteralPath $dump)) { continue }
+        $shown = (Get-Content -LiteralPath $dump -Raw | ConvertFrom-Json).metrics
+        $parts = @()
+        foreach ($metric in $spec.Show) {
+            if ($shown.PSObject.Properties[$metric]) { $parts += ("{0} = {1}" -f $metric, (@($shown.$metric) -join ',')) }
+        }
+        if ($parts.Count -gt 0) { Write-Output ("  {0}: {1}" -f [System.IO.Path]::GetFileName($dump), ($parts -join ' | ')) }
+    }
+}
+# Lo que decide el host debe verse igual en todos los procesos (en los que quedan, si se mato a uno).
 if ($spec.Compare -and $failed -eq 0) {
     $metricSets = @()
-    foreach ($dump in $dumps) {
+    foreach ($dump in $liveDumps) {
         $metricSets += (Get-Content -LiteralPath $dump -Raw | ConvertFrom-Json).metrics
     }
     foreach ($metric in $spec.Compare) {

@@ -6,9 +6,15 @@ extends Node
 ##
 ## Cada aparicion de un jugador es una "vida" con su numero: los mensajes que hablen de una vida
 ## anterior se descartan. Reaparecer = desaparecer y aparecer con la vida siguiente.
+##
+## Quien simula a un jugador puede pedir otra vida para el (request_respawn: se salio del nivel). El
+## host comprueba que el jugador es de quien lo pide y que habla de su vida actual, y avisa con
+## respawn_requested; donde reaparece lo decide quien lleve las reglas (hoy Main).
 
 signal player_spawned(player_id: int, node: Node2D)
 signal player_despawned(player_id: int)
+## (Host) El dueno de un jugador pide otra vida para el y la peticion es valida.
+signal respawn_requested(player_id: int)
 
 const CONFIG: StickmanConfig = preload("res://data/stickman_config.tres")
 const NO_LIFE: int = -1
@@ -17,11 +23,16 @@ var _nodes: Dictionary[int, Node2D] = { }
 var _life_ids: Dictionary[int, int] = { }
 var _next_life: Dictionary[int, int] = { }
 var _inputs: Dictionary[int, PlayerInput] = { }
+## Vida por la que este proceso ya pidio reaparecer, por jugador: no se repite mientras no cambie.
+var _respawn_asked: Dictionary[int, int] = { }
+## (Host) Peticiones de reaparicion rechazadas: jugador ajeno, fuera de juego o de otra vida.
+var _rejected_respawns: int = 0
 
 @onready var _players_root: Node = get_node("../World/Players")
 
 
 func _ready() -> void:
+	NetManager.request_received.connect(_on_request)
 	NetManager.event_received.connect(_on_event)
 	NetManager.peer_joined.connect(_on_peer_joined)
 	NetManager.session_ended.connect(_on_session_ended)
@@ -58,6 +69,26 @@ func host_despawn_player(player_id: int) -> void:
 		Protocol.Event.DESPAWN_PLAYER,
 		Protocol.encode_player_ref(player_id, _life_ids[player_id]),
 	)
+
+
+## Pide al host otra vida para un jugador de este proceso (se salio del nivel, tecla de prueba). La
+## respuesta llega como una aparicion nueva. Pedirlo otra vez por la misma vida no hace nada.
+func request_respawn(player_id: int) -> void:
+	var life_id: int = get_life_id(player_id)
+	if life_id == NO_LIFE or not PlayerRegistry.is_local(player_id):
+		return
+	if _respawn_asked.get(player_id, NO_LIFE) == life_id:
+		return
+	_respawn_asked[player_id] = life_id
+	NetManager.send_request(
+		Protocol.Request.RESPAWN,
+		Protocol.encode_player_ref(player_id, life_id),
+	)
+
+
+## (Host) Peticiones de reaparicion que no se atendieron.
+func get_rejected_respawn_count() -> int:
+	return _rejected_respawns
 
 
 ## Nodo del jugador (Stickman o StickmanPuppet), o null si no esta en juego.
@@ -104,6 +135,24 @@ func clear_world() -> void:
 	for player_id: int in get_spawned_ids():
 		_remove(player_id)
 	_next_life.clear()
+	_respawn_asked.clear()
+
+
+## (Host) Solo el dueno de un jugador puede pedir otra vida para el, y solo para la vida actual: una
+## peticion repetida o que llega cuando ya reaparecio no vale. Se rechaza sin tratarlo como error.
+func _on_request(sender: int, kind: int, data: PackedByteArray) -> void:
+	if kind != Protocol.Request.RESPAWN:
+		return
+	var target: Protocol.PlayerRef = Protocol.decode_player_ref(data)
+	var valid: bool = (
+		target.valid and PlayerRegistry.get_owner_peer(target.player_id) == sender
+		and _nodes.has(target.player_id) and get_life_id(target.player_id) == target.life_id
+	)
+	if valid:
+		respawn_requested.emit(target.player_id)
+	else:
+		_rejected_respawns += 1
+		NetManager.send_event_to(sender, Protocol.Event.DENIED, PackedByteArray([kind & 0xFF]))
 
 
 func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:
@@ -134,6 +183,7 @@ func _create(player_id: int, life_id: int, hip_position: Vector2) -> void:
 	_players_root.add_child(node)
 	_nodes[player_id] = node
 	_life_ids[player_id] = life_id
+	_respawn_asked.erase(player_id)
 	player_spawned.emit(player_id, node)
 
 
@@ -152,6 +202,7 @@ func _remove(player_id: int) -> void:
 ## Un jugador dejo la partida: el host lo hace desaparecer; su entrada ya no hace falta.
 func _on_player_removed(player_id: int) -> void:
 	_inputs.erase(player_id)
+	_respawn_asked.erase(player_id)
 	if NetManager.is_host():
 		host_despawn_player(player_id)
 	else:

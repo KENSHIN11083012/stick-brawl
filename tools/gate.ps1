@@ -26,7 +26,9 @@ $scenarios = @(
     @{ Name = 'boot_local'; Seconds = 7; Seeds = @(1) },
     @{ Name = 'net_spawn'; Seconds = 4; Seeds = @(1) },
     @{ Name = 'codec_mirror'; Seconds = 6; Seeds = @(1) },
-    @{ Name = 'net_sync'; Seconds = 6; Seeds = @(1) }
+    @{ Name = 'net_sync'; Seconds = 6; Seeds = @(1) },
+    @{ Name = 'net_drop'; Seconds = 6; Seeds = @(1) },
+    @{ Name = 'net_play'; Seconds = 8; Seeds = @(1) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -39,7 +41,12 @@ $netPairs = @(
     @{ Scenario = 'net_sync'; Case = 'basic' },
     @{ Scenario = 'net_sync'; Case = 'three' },
     @{ Scenario = 'net_sync'; Case = 'lag' },
-    @{ Scenario = 'net_sync'; Case = 'three_lag' }
+    @{ Scenario = 'net_sync'; Case = 'three_lag' },
+    @{ Scenario = 'net_drop'; Case = 'client_killed' },
+    @{ Scenario = 'net_drop'; Case = 'host_killed' },
+    @{ Scenario = 'net_play'; Case = 'basic' },
+    @{ Scenario = 'net_play'; Case = 'host_killed' },
+    @{ Scenario = 'net_play'; Case = 'no_host' }
 )
 
 function Invoke-Step {
