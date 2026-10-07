@@ -10,6 +10,8 @@ signal finished(passed: bool, message: String)
 var seed_value: int = 1
 ## Medidas que se vuelcan al JSON de resultado.
 var metrics: Dictionary = { }
+## Codigo de salida del proceso al terminar. -1 = el normal (0 si pasa, 1 si falla).
+var exit_code: int = -1
 
 var _done: bool = false
 

@@ -1,8 +1,9 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 2a terminada (núcleo de red, probado en un solo proceso).
-**Siguiente:** 2a2: lanzador de host + cliente en localhost, escenario `net_smoke` y etapa M2 del gate.
+**Sub-fase actual:** 2a2 terminada (host y cliente reales conectan en localhost; etapa M2 en el gate).
+**Siguiente:** 2b/2c según el plan: registro de jugadores y aparición por eventos del host, con simulador de
+latencia propio (`--net-sim`) y comparación de volcados JSON.
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); la 2a, en 2a (núcleo) y 2a2 (dos instancias).
 
 ## Fase 2 — hecho
@@ -10,6 +11,23 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 - 2a: `Protocol` (versión, canales, tipos de mensaje, saludo), `Transport` + `EnetTransport`, `NetClock`,
   autoload `NetManager` (host / join / leave, 6 RPC con firmas congeladas, saludo de versión, expulsión de peers
   que no saludan en 3 s, señales). 95 tests.
+
+- 2a2: `tools\run_net_pair.ps1 -Scenario <s> -Case <c>` (lanza host y clientes en 127.0.0.1 en tiempo real, espera el
+  archivo "listo" del host, mata lo que quede y da el veredicto), escenario `net_smoke` con 3 casos, etapa M2 en
+  `gate.ps1`, `Start-Godot` / `Complete-Godot` en `_godot.ps1`, código de salida propio por escenario.
+
+## Observaciones de 2a2
+
+- Primera conexión real: saludo aceptado, 5 muestras de reloj, ida y vuelta de 8 ms en localhost (un frame a 120 fps).
+- Versión distinta: el cliente recibe la bienvenida, ve que no coincide y sale con código 11 en 9 ticks; el host
+  sigue hosteando con 0 peers aceptados.
+- Si el host se va, el cliente termina con el motivo `host_closed` en el acto (no espera al tiempo de espera de ENet).
+- El gate completo tarda ~55 s (31 escenarios + 3 pares de red). No quedan procesos de Godot vivos.
+- Los casos de red se definen dentro de `run_net_pair.ps1` (tabla `escenario/caso`), porque pasar arrays como
+  argumentos a `powershell -File` no es fiable.
+- **No meter código PowerShell dentro de un `node -e '…'` de bash**: las comillas simples se pierden y el archivo
+  queda roto (pasó con `_godot.ps1`; se restauró con `git checkout`). Los `.ps1` se escriben con la herramienta Write.
+- En PowerShell las variables no distinguen mayúsculas: `$case` y el parámetro `$Case` son la misma.
 
 ## Observaciones de 2a
 

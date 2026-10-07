@@ -1,4 +1,5 @@
-# Gate de commit: import -> lint -> formato -> tests -> escenarios. Para al primer fallo y sale con 1.
+# Gate de commit: import -> lint -> formato -> tests -> escenarios (M1) -> pares de red (M2).
+# Para al primer fallo y sale con 1.
 # Ningun commit sin gate verde. La ultima linea ("Gate: ...") va en el cuerpo del mensaje de commit.
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\gate.ps1
 
@@ -23,6 +24,14 @@ $scenarios = @(
     @{ Name = 'jump'; Seconds = 20; Seeds = @(1) },
     @{ Name = 'knockback'; Seconds = 21; Seeds = @(1, 2, 3) },
     @{ Name = 'boot_local'; Seconds = 7; Seeds = @(1) }
+)
+
+# Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
+# Los casos estan definidos en run_net_pair.ps1.
+$netPairs = @(
+    @{ Scenario = 'net_smoke'; Case = 'basic' },
+    @{ Scenario = 'net_smoke'; Case = 'version_mismatch' },
+    @{ Scenario = 'net_smoke'; Case = 'host_leaves' }
 )
 
 function Invoke-Step {
@@ -69,6 +78,14 @@ foreach ($sc in $scenarios) {
     }
 }
 $summary += ("M1 {0}/{0}" -f $runs)
+
+$runs = 0
+foreach ($pair in $netPairs) {
+    $r = Invoke-Step 'run_net_pair.ps1' @('-Scenario', $pair.Scenario, '-Case', $pair.Case)
+    if ($r.Code -ne 0) { Stop-Gate ("M2 {0}/{1}" -f $pair.Scenario, $pair.Case) $r }
+    $runs++
+}
+$summary += ("M2 {0}/{0}" -f $runs)
 
 Write-Output ("Gate: " + ($summary -join ' | '))
 exit 0

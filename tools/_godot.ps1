@@ -1,5 +1,6 @@
 # Libreria comun para lanzar Godot desde scripts. Solo ASCII (PowerShell 5.1 lee .ps1 sin BOM como ANSI).
 # Uso: . "$PSScriptRoot\_godot.ps1"; $r = Invoke-Godot -Name 'import' -GodotArgs @('--headless', '--import')
+# Para varios procesos a la vez (host y cliente): Start-Godot por cada uno y luego Complete-Godot.
 
 $script:ProjectDir = Split-Path -Parent $PSScriptRoot
 $script:GodotExe = Join-Path $script:ProjectDir '.tools\godot\Godot_v4.7.2-stable_win64_console.exe'
@@ -29,14 +30,11 @@ function Get-LogErrors {
     return $found
 }
 
-function Invoke-Godot {
-    # Lanza Godot con --path y --log-file absolutos, espera con timeout y mata el arbol de procesos si vence.
-    # Veredicto Ok = sin timeout AND exit 0 AND el log existe AND sin lineas de error AND centinela (si se pide).
+function Start-Godot {
+    # Lanza Godot con --path y --log-file absolutos y vuelve sin esperar. Devuelve un objeto para Complete-Godot.
     param(
         [Parameter(Mandatory = $true)][string]$Name,
-        [Parameter(Mandatory = $true)][string[]]$GodotArgs,
-        [int]$TimeoutSec = 300,
-        [string]$Sentinel = ''
+        [Parameter(Mandatory = $true)][string[]]$GodotArgs
     )
     if (-not (Test-Path -LiteralPath $script:GodotExe)) { throw "No existe $($script:GodotExe)" }
     New-Item -ItemType Directory -Force -Path $script:LogDir | Out-Null
@@ -50,21 +48,37 @@ function Invoke-Godot {
     $proc = Start-Process -FilePath $script:GodotExe -ArgumentList $quoted -PassThru -WindowStyle Hidden `
         -RedirectStandardOutput $stdout -RedirectStandardError $stderr
     $null = $proc.Handle  # necesario para que ExitCode se rellene
-    $timedOut = -not $proc.WaitForExit($TimeoutSec * 1000)
+    return [pscustomobject]@{ Name = $Name; Process = $proc; LogPath = $log }
+}
+
+function Complete-Godot {
+    # Espera a un proceso lanzado con Start-Godot hasta $Deadline, mata su arbol de procesos si vence y
+    # devuelve el veredicto. Ok = sin timeout AND exit esperado AND el log existe AND sin lineas de error
+    # AND centinela (si se pide).
+    param(
+        [Parameter(Mandatory = $true)]$Handle,
+        [Parameter(Mandatory = $true)][datetime]$Deadline,
+        [string]$Sentinel = '',
+        [int]$ExpectedExit = 0
+    )
+    $proc = $Handle.Process
+    $waitMs = [int][Math]::Max(0, ($Deadline - (Get-Date)).TotalMilliseconds)
+    $timedOut = -not $proc.WaitForExit($waitMs)
     if ($timedOut) {
         & taskkill /PID $proc.Id /T /F | Out-Null
         $proc.WaitForExit(5000) | Out-Null
     }
     $exitCode = if ($timedOut) { -1 } else { $proc.ExitCode }
+    $log = $Handle.LogPath
     $logExists = Test-Path -LiteralPath $log
     $errors = @(Get-LogErrors -LogPath $log)
     $sentinelOk = $true
     if ($Sentinel) {
         $sentinelOk = $logExists -and [bool](Select-String -LiteralPath $log -SimpleMatch -Pattern $Sentinel -Quiet)
     }
-    $ok = (-not $timedOut) -and ($exitCode -eq 0) -and $logExists -and ($errors.Count -eq 0) -and $sentinelOk
+    $ok = (-not $timedOut) -and ($exitCode -eq $ExpectedExit) -and $logExists -and ($errors.Count -eq 0) -and $sentinelOk
     return [pscustomobject]@{
-        Name       = $Name
+        Name       = $Handle.Name
         Ok         = $ok
         ExitCode   = $exitCode
         TimedOut   = $timedOut
@@ -73,6 +87,18 @@ function Invoke-Godot {
         Errors     = $errors
         SentinelOk = $sentinelOk
     }
+}
+
+function Invoke-Godot {
+    # Lanza Godot y espera su veredicto (ver Complete-Godot).
+    param(
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][string[]]$GodotArgs,
+        [int]$TimeoutSec = 300,
+        [string]$Sentinel = ''
+    )
+    $handle = Start-Godot -Name $Name -GodotArgs $GodotArgs
+    return Complete-Godot -Handle $handle -Deadline (Get-Date).AddSeconds($TimeoutSec) -Sentinel $Sentinel
 }
 
 function Write-GodotResult {

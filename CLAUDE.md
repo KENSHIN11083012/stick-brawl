@@ -25,7 +25,9 @@ solo Windows, online desde la Fase 2. Especificación completa: `docs/PLAN.md`.
 - **Nunca invocar Godot a mano.** Usar los scripts, siempre así (la política de ejecución bloquea `.ps1` sueltos):
   `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\erick\Documents\stick-brawl\tools\<script>.ps1`
 - Scripts: `import.ps1`, `fmt.ps1 [-Write]`, `check_rules.ps1`, `run_tests.ps1`,
-  `run_scene.ps1 -Scenario <nombre> [-Seconds n] [-Seed n] [-Visual]` y **`gate.ps1`** (los encadena todos).
+  `run_scene.ps1 -Scenario <nombre> [-Seconds n] [-Seed n] [-Visual] [-ShotTick n]`,
+  `run_net_pair.ps1 -Scenario <nombre> -Case <caso>` (host + clientes en 127.0.0.1, tiempo real; los casos se
+  definen dentro del script) y **`gate.ps1`** (los encadena todos: M1 escenarios, M2 pares de red).
   **Ningún commit sin `gate.ps1` en verde**; su última línea (`Gate: …`) va en el cuerpo del commit.
   Cada sub-fase añade sus escenarios a la lista de `gate.ps1` y nunca se quitan.
 - Antes del gate: `fmt.ps1 -Write`. El import no compila scripts sin `class_name`; eso lo detectan los tests.

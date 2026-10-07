@@ -70,7 +70,10 @@ func _start() -> void:
 
 
 func _on_scenario_finished(passed: bool, message: String) -> void:
-	_close(passed, message, EXIT_OK if passed else EXIT_FAIL)
+	var code: int = EXIT_OK if passed else EXIT_FAIL
+	if _scenario.exit_code >= 0:
+		code = _scenario.exit_code
+	_close(passed, message, code)
 
 
 func _close(passed: bool, message: String, exit_code: int) -> void:
