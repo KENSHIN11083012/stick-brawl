@@ -1,7 +1,7 @@
 class_name Main
 extends Node
 ## Raiz de la unica escena del juego. De momento arranca una partida de prueba en el nivel de prueba,
-## con un stickman de teclado por proceso, la ayuda en pantalla y los datos de red (F3):
+## con un stickman de teclado (KB1) por proceso, la ayuda en pantalla y los datos de red (F3):
 ##   sin argumentos              partida local
 ##   --host [--port=N] [--bind=IP]   hostea (por defecto solo en 127.0.0.1; --bind=* para otros PCs)
 ##   --join=IP [--port=N]        se une a un host
@@ -13,11 +13,12 @@ extends Node
 ## tecla R), el dueno del jugador se lo pide al host. Si la sesion se pierde (el host se fue, no se
 ## pudo conectar), se avisa en pantalla y se sigue en una partida local.
 ##
-## Este nodo procesa antes que sus hijos, asi que la entrada del jugador se lee aqui al empezar cada
-## tick y el stickman ya la encuentra lista.
+## La entrada no se lee aqui: InputRouter (primer hijo de este nodo) lee todos los dispositivos al
+## empezar cada tick, antes que los stickmen, y este nodo solo enlaza cada jugador local que entra con
+## la entrada de su dispositivo. Las teclas de prueba (K, R) actuan sobre el jugador de indice local 0.
 
 const LEVEL_SCENE: PackedScene = preload("res://src/levels/level_test.tscn")
-## Cada proceso aporta un solo jugador: el de teclado.
+## El jugador que cada proceso mete al arrancar: el del teclado KB1, con el indice local 0.
 const LOCAL_INDEX: int = 0
 ## Hostear solo para esta maquina no hace saltar el aviso del Firewall de Windows.
 const DEFAULT_BIND_IP: String = "127.0.0.1"
@@ -26,8 +27,6 @@ const DEBUG_KNOCKBACK: Vector2 = Vector2(900.0, -500.0)
 const DEBUG_HITSTUN_SECONDS: float = 0.6
 
 var _level: Level = null
-var _input: PlayerInput = PlayerInput.new()
-var _provider: InputProvider = KeyboardInputProvider.new()
 var _debug_input: DebugInput = DebugInput.new()
 var _overlay: DebugOverlay = null
 var _net_overlay: NetDebugOverlay = null
@@ -37,6 +36,7 @@ var _spawn_turn: int = 1
 ## "ip:puerto" de la sesion pedida, para los avisos.
 var _session_target: String = ""
 
+@onready var _router: InputRouter = $InputRouter as InputRouter
 @onready var _level_slot: Node = $World/LevelSlot
 @onready var _spawn_manager: SpawnManager = $SpawnManager as SpawnManager
 @onready var _relay: RagdollRelay = $RagdollRelay as RagdollRelay
@@ -59,15 +59,18 @@ func _physics_process(_delta: float) -> void:
 	# Los datos de red se pueden mirar aunque no haya jugador (reapareciendo, conectando).
 	if _net_overlay != null and _debug_input.just_pressed(DebugInput.KEY_NET_OVERLAY):
 		_net_overlay.toggle()
-	var player: Stickman = get_player()
-	if _level == null or player == null:
+	if _level == null:
 		return
-	_input.end_tick()
-	_provider.poll(_input, Engine.get_physics_frames())
+	# Cualquier jugador de este proceso que se salga del nivel pide otra vida.
+	for player_id: int in PlayerRegistry.get_local_player_ids():
+		var stickman: Stickman = _spawn_manager.get_stickman(player_id)
+		if stickman != null and not _level.blast_rect.has_point(stickman.get_center()):
+			_spawn_manager.request_respawn(player_id)
+	if get_player() == null:
+		return
 	if _debug_input.just_pressed(DebugInput.KEY_KNOCKBACK):
 		debug_knockback()
-	var fell_out: bool = not _level.blast_rect.has_point(player.get_center())
-	if _debug_input.just_pressed(DebugInput.KEY_RESPAWN) or fell_out:
+	if _debug_input.just_pressed(DebugInput.KEY_RESPAWN):
 		request_respawn()
 
 
@@ -119,7 +122,7 @@ func start_join_game(address: String, port: int) -> Error:
 	return error
 
 
-## Pide otra vida para el jugador de este proceso (se salio del nivel, o tecla R). Decide el host.
+## Pide otra vida para el jugador de teclado de este proceso (tecla R). Decide el host.
 func request_respawn() -> void:
 	_spawn_manager.request_respawn(get_local_player_id())
 
@@ -147,6 +150,10 @@ func get_level() -> Level:
 	return _level
 
 
+func get_router() -> InputRouter:
+	return _router
+
+
 ## Apariciones del jugador de este proceso desde que arranco.
 func get_lives_spawned() -> int:
 	return _lives_spawned
@@ -167,13 +174,17 @@ func _load_level() -> bool:
 	_camera.frame(_level.get_camera_rect())
 	_overlay = DebugOverlay.new()
 	_overlay.name = "DebugOverlay"
+	_overlay.set_router(_router)
 	_ui.add_child(_overlay)
 	_net_overlay = NetDebugOverlay.create(_relay)
 	_ui.add_child(_net_overlay)
 	return true
 
 
+## Pide un hueco para el jugador del teclado KB1 de este proceso.
 func _add_own_player() -> void:
+	if not _router.is_bound(LOCAL_INDEX):
+		_router.bind_device(LOCAL_INDEX, InputRouter.DeviceKind.KB1)
 	PlayerRegistry.request_add_player(LOCAL_INDEX)
 
 
@@ -198,13 +209,14 @@ func _pick_spawn_position(player_id: int) -> Vector2:
 	return best
 
 
-## Alguien entro en la partida. Si es el jugador de este proceso, se le enlaza el teclado; y quien
-## decide (host o partida local) lo hace aparecer.
+## Alguien entro en la partida. Si es un jugador de este proceso, su stickman leera la entrada del
+## dispositivo que tenga enlazado; y quien decide (host o partida local) lo hace aparecer.
 func _on_player_added(player_id: int) -> void:
 	if _level == null:
 		return
-	if player_id == get_local_player_id():
-		_spawn_manager.set_player_input(player_id, _input)
+	var input: PlayerInput = _router.get_player_input(player_id)
+	if input != null:
+		_spawn_manager.set_player_input(player_id, input)
 	if NetManager.is_host():
 		_spawn_manager.host_spawn_player(player_id, _pick_spawn_position(player_id))
 
@@ -216,10 +228,13 @@ func _on_respawn_requested(player_id: int) -> void:
 
 
 func _on_player_spawned(player_id: int, node: Node2D) -> void:
-	if _level == null or player_id != get_local_player_id():
+	if _level == null or not PlayerRegistry.is_local(player_id):
+		return
+	# Empieza sin entrada: lo que tuviera pulsado al aparecer no cuenta hasta que lo suelte.
+	_router.reset_player(player_id)
+	if player_id != get_local_player_id():
 		return
 	_lives_spawned += 1
-	_input.clear()
 	_overlay.set_target(node as Stickman)
 
 

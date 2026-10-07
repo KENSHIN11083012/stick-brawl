@@ -21,6 +21,7 @@ Version de protocolo: `Protocol.VERSION = 4` (2f: peticion `RESPAWN`; la 3 fue d
 | Partida manual: `--host` / `--join=IP`, aviso y vuelta a local | `src/game/main.gd`, `host.cmd`, `join.cmd` | 2f |
 | Simulador de mala red (`--net-sim`) | `src/net/net_sim.gd` (lo aplica `net_manager.gd`) | 2e2 |
 | Datos de red en pantalla (F3) | `src/ui/net_debug_overlay.gd` | 2e2 |
+| Dispositivo de cada jugador local (nunca viaja por red) | `src/input/input_router.gd` | 3a |
 
 Diferencias de lo implementado respecto a la especificacion de abajo:
 - Los metodos publicos son `send_request`, `broadcast_event`, `send_event_to`, `send_state_to_host` y
@@ -65,6 +66,10 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
 - Un snapshot de un jugador que aqui todavia no ha aparecido se tira y se cuenta aparte
   (`RagdollRelay.rejected_unspawned`): con retraso, el primero puede adelantarse al evento de aparicion, que viaja
   por otro canal. No es un error. `rejected_life` queda para "vida distinta de la actual".
+- Enlace de dispositivos (3a): `InputRouter` no crea acciones `p{pid}_*` en el InputMap. Guarda por cada indice
+  local un dispositivo (KB1, KB2, PAD + `device`, SCRIPT) y un `PlayerInput`, y lee teclas y botones directamente.
+  El `player_id` de cada indice local lo saca de `PlayerRegistry` (`find_player(mi peer, indice local)`) cada vez
+  que cambia el registro. Nada de esto se envia: los demas peers solo ven `peer_id` e indice local.
 
 ### Desconexiones y partida manual (2f)
 

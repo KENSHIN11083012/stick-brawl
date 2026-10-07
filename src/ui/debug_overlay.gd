@@ -11,6 +11,7 @@ const NOTICE_MS: int = 8000
 const NEVER_EXPIRES: int = -1
 
 var _target: Stickman = null
+var _router: InputRouter = null
 var _notice: String = ""
 var _notice_until_ms: int = 0
 
@@ -24,6 +25,11 @@ func _ready() -> void:
 
 func set_target(stickman: Stickman) -> void:
 	_target = stickman
+
+
+## De donde sale la linea de dispositivos (que maneja a cada jugador local de este PC).
+func set_router(router: InputRouter) -> void:
+	_router = router
 
 
 ## Muestra un aviso corto bajo la ayuda durante NOTICE_MS; con `fixed`, hasta que llegue otro (para
@@ -61,6 +67,10 @@ func build_text() -> String:
 			state,
 			roundi(Engine.get_frames_per_second()),
 		]
+	if is_instance_valid(_router):
+		lines += "\ndispositivos  %s" % _router.describe()
+		if _router.get_keyboard_device() != InputRouter.NO_DEVICE:
+			lines += "     teclado = dispositivo %d" % _router.get_keyboard_device()
 	var notice: String = get_notice()
 	if not notice.is_empty():
 		lines += "\n\n>> %s" % notice

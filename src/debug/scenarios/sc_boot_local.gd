@@ -1,6 +1,6 @@
 extends Scenario
 ## Arranca la partida local de prueba igual que play.cmd y la maneja con teclas simuladas, sin
-## saltarse ningun paso: tecla fisica -> KeyboardInputProvider -> PlayerInput -> Stickman.
+## saltarse ningun paso: tecla fisica -> InputRouter (KB1) -> PlayerInput -> Stickman.
 ## Comprueba que hay nivel, jugador y ayuda en pantalla, que D corre, que W salta, que el golpe de
 ## prueba aturde, que reaparecer crea un jugador nuevo y que F3 muestra los datos de red.
 

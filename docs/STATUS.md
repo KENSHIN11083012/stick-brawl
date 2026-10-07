@@ -1,11 +1,12 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 2f terminada (un proceso que muere sin despedirse se detecta en 4 s en los dos sentidos;
-partida manual por red con `host.cmd` y `join.cmd`; reaparecer se pide al host). **El export de Windows, que
-también era de 2f, NO está hecho:** necesita descargar las export templates (ver "Pendiente de Erick").
-**Siguiente:** 2g = hito H2, que es tuyo: jugar con dos ventanas y latencia simulada (ver "Hito H2" más abajo).
-Después, Fase 3 (lobby).
+**Sub-fase actual:** 3a terminada (`InputRouter`: cada jugador local tiene su dispositivo — KB1, KB2 o un mando —
+y cada dispositivo mueve solo a su stickman; probado con teclas y mandos simulados, sin ningún mando real).
+**Siguiente:** 3b = unirse y salir pulsando un botón (`DeviceJoin`).
+**Siguen pendientes de la Fase 2 y son tuyos:** el hito H2 (2g: jugar con dos ventanas y latencia simulada, ver
+"Hito H2" más abajo) y el export de Windows de 2f, que necesita descargar las export templates (ver "Pendiente de
+Erick"). Ninguno de los dos bloquea la Fase 3.
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); la 2a, en 2a (núcleo) y 2a2 (dos instancias).
 
 ## Pendiente de Erick (no bloquea; se sigue con lo demás)
@@ -19,7 +20,8 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 - **Export de Windows (parte de 2f): sin hacer.** Faltan las export templates de Godot 4.7.2 para Windows
   (Editor > Manage Export Templates, o dime que las descargue yo: te digo antes nombre, origen y tamaño). Con ellas
   quedan por hacer `export_presets.cfg`, el script de export y la prueba "el exe exportado se une a un host".
-- ¿Tienes mandos? No hay ninguno conectado: la Fase 3 se prueba con eventos sintéticos hasta que los haya.
+- **Mandos: nunca se ha probado uno de verdad.** Todo lo de 3a se probó con eventos sintéticos (ver "Observaciones
+  de 3a" y "Controles"). Cuando tengas un mando, lo que hay que mirar está en "Qué probar con un mando de verdad".
 - ¿Apareció el aviso del Firewall de Windows durante las pruebas de red? (no debería: se escucha en 127.0.0.1).
 - Caso de knockback a 2600 px/s: el pico de separación de articulaciones llega a 5.8 px con límite 6 (margen < 20 %).
   ¿Subir ese caso a 8 px o dejarlo?
@@ -36,6 +38,94 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   `src/net/interp_delay.gd`. Con `--net-sim=50,10,3` lo normal es 0.5-2.7 % de frames sin datos (umbral 5 %); el
   peor caso visto en 12 semillas × 6 títeres fue 3.6 %. Subir el margen a ~75 ms cubriría un snapshot perdido
   entero, a cambio de 35 ms más de retraso visible en cualquier red con latencia.
+
+## Fase 3 — hecho
+
+- 3a: `InputRouter` (nodo `Main/InputRouter`: enlaza cada índice local 0-3 con un dispositivo y su `PlayerInput`, y
+  lee todos los dispositivos al empezar cada tick), `GamepadInputProvider` (mando por `device`, zona muerta 0.25),
+  `KeyboardInputProvider` con dos disposiciones (KB1 y KB2), `ButtonLatch` (ninguna pulsación se pierde aunque dure
+  menos de un tick; lo usan teclado, mando y guion), eventos sintéticos de mando en `DebugInput`. `Main` ya no lee
+  el teclado: enlaza KB1 con el índice local 0 y da a cada jugador local la entrada de su dispositivo. La pantalla
+  de ayuda muestra qué dispositivo lleva cada jugador. Escenario `input_router` (M1) y 35 tests nuevos. 218 tests.
+
+## Controles
+
+| Acción | KB1 | KB2 | Mando (nombres de Xbox) |
+|---|---|---|---|
+| Mover | A / D (W / S arriba y abajo) | flechas | stick izquierdo o cruceta |
+| Saltar | W o Espacio | flecha arriba o Ctrl (cualquiera de los dos) | A |
+| Bajar de una plataforma | S + saltar | flecha abajo + saltar | abajo + A |
+| Atacar | F | numérico 1 | X |
+| Bloquear | G | numérico 2 | B |
+| Habilidad | H | numérico 3 | Y |
+| Lanzar | T | numérico 0 | RB |
+| Apuntar | última dirección de movimiento | última dirección de movimiento | stick derecho; suelto, la última de movimiento |
+
+Zona muerta de los sticks: 0.25 (circular; de ahí al tope la salida va de 0 a 1). Atacar, bloquear, habilidad y
+lanzar ya llegan al `PlayerInput`, pero el stickman todavía no hace nada con ellos (Fases 4, 6 y 7).
+Teclas de prueba (no son del juego, valen con cualquier dispositivo): K golpe de prueba y R reaparecer (las dos
+sobre el jugador de índice local 0), F3 datos de red. Las teclas están en `src/input/keyboard_input_provider.gd`
+y los botones en `src/input/gamepad_input_provider.gd`.
+
+## Qué probar con un mando de verdad (nadie lo ha hecho)
+
+Hasta 3b un mando no puede entrar en la partida de `play.cmd` (solo entra KB1). Cuando se pueda:
+1. ¿Los botones son los de la tabla? (A saltar, X atacar... en un mando de PlayStation: X saltar, cuadrado atacar).
+2. Con el stick suelto, ¿el stickman se queda quieto? Si se mueve solo, la zona muerta (0.25) se queda corta.
+3. ¿Un toque muy rápido de A salta siempre una vez, nunca cero ni dos?
+4. Con `host.cmd` y `join.cmd` en el mismo PC, ¿el mando mueve a su jugador en las DOS ventanas? Es lo esperable:
+   Godot entrega el mando también a la ventana sin foco (el ajuste
+   `input_devices/joypads/ignore_joypad_on_unfocused_application` existe y está apagado; no se ha tocado porque no se
+   puede comprobar sin mando qué hace con los eventos sintéticos de las pruebas).
+5. La línea "dispositivos" de la ayuda en pantalla dice qué `device` tiene cada mando.
+
+## Observaciones de 3a
+
+- **Resultado de `input_router`** (4 jugadores locales en la partida de `Main`; teclas y mandos simulados): cada
+  dispositivo hace avanzar a su stickman 233-235 px en 79 ticks (mínimo 150) mientras los otros tres se mueven como
+  mucho 3.8 px (máximo 25); stick a 0.9: 321 px en 120 ticks; stick a 0.2: 0.0 px en 120 ticks (máximo 25); KB1 y
+  KB2 corriendo en sentidos contrarios a la vez: 234 px cada uno; saltos por jugador 3, 3, 2, 2, igual que las
+  pulsaciones, y cada pulsación fue "recién pulsado" 1 tick exacto, también los 4 toques más cortos que un tick.
+  Nadie reapareció. Con ventana (`-Visual`) salen los mismos números y los mismos 4381 ticks.
+- **La prueba detecta el fallo que busca:** con KB2 leyendo a propósito las teclas de KB1 falla con 11 motivos (el
+  jugador de KB2 se mueve 510 px al correr KB1, salta con él...).
+- **`device` en Godot 4.7.2, comprobado:** existen `InputEvent.DEVICE_ID_EMULATION = -1`, `DEVICE_ID_KEYBOARD = 16`
+  y `DEVICE_ID_MOUSE = 32`. Un `InputEventKey` recién creado ya trae `device = 16` (los de mando traen 0), así que
+  las teclas simuladas también son del 16. Las de verdad, igual: en una corrida con ventana alguien pulsó A, W y D
+  en la ventana del juego y esos eventos llegaron con `device = 16` (y con eventos de repetición `echo`, que el
+  proveedor ignora); un evento de ratón real llegó con 32. Todo el teclado es un solo dispositivo: KB1 y KB2 no se
+  distinguen por `device` sino por tecla física, y el router solo mira `device` en los eventos de mando.
+- **Los eventos sintéticos sirven igual con ventana y sin ella:** `Input.parse_input_event` + `flush_buffered_events`
+  actualiza el estado (`is_physical_key_pressed`, `is_joy_button_pressed`, `get_joy_axis`) y llama a `_input` de los
+  nodos en el acto, también en `--headless`. Sin el `flush` el evento espera al frame siguiente. Un mando simulado
+  no hace falta que exista: `get_connected_joypads()` sigue vacío y el estado se guarda igual.
+- **Trampa: conectar una lambda a una señal de `Input` cuelga Godot al salir** (código -1073741819, sin ninguna
+  línea de error en el log). Con un método de un nodo no pasa. Hará falta en 3b para `joy_connection_changed`.
+- **Por qué `InputRouter` es un nodo de `Main` y no un autoload:** tiene que leer después del escenario de prueba
+  (que inyecta los eventos desde el autoload `DebugHarness`) y antes que los stickmen. Como primer hijo de `Main`
+  ese orden sale solo del árbol; como autoload habría que colocarlo a mano entre los demás. Además recibe los
+  eventos por `_input`, y solo hace falta mientras existe la escena del juego.
+- **Cómo se lee un botón:** el estado se consulta una vez por tick y, además, cada evento de pulsar o soltar deja
+  una marca hasta la lectura siguiente (`ButtonLatch`). Así un toque que baja y sube entre dos ticks se ve pulsado
+  1 tick, y soltar y volver a pulsar se ve suelto 1 tick. Si el estado dice "suelto" sin que haya llegado el evento
+  de soltar (no se ha visto ningún caso), manda el estado: un botón no se puede quedar pegado.
+- **Fallos que ya estaban:** el proveedor de teclado solo consultaba el estado, así que un toque más corto que un
+  tick (a 60 fps hay 2 ticks por frame; con un tirón, más) se perdía; y el proveedor de guion perdía un `press` y un
+  `release` puestos en el mismo tick. Los dos pasan ahora por `ButtonLatch`.
+- **Cambia una cosa al aparecer:** un botón que se tenga pulsado en ese momento no cuenta hasta soltarlo (antes,
+  reaparecer con W pulsada saltaba en el acto). Moverse no se ve afectado.
+- `Main` pide reaparecer para cualquier jugador local que se salga del nivel, no solo para el del teclado.
+- **Medir "los demás no se mueven" exige esperar de verdad:** un stickman que acaba de aterrizar ya figura "en
+  suelo y casi parado" con la cadera 14 px por debajo de su altura de pie, y al acabar de levantarse se desplaza
+  14-18 px sin que nadie lo toque. El escenario espera 60 ticks seguidos con todos por debajo de 10 px/s antes de
+  cada paso. Recién aparecido, un stickman de pie aún se asienta 5-8 px durante un par de segundos.
+- **Dos corridas con ventana fallaron y la tercera pasó.** En la segunda quedó registrado el motivo: teclas reales
+  (A, W, D, con sus repeticiones) mezcladas con las simuladas, o sea, alguien usó el teclado con la ventana de la
+  prueba delante. La primera falló igual (6 saltos de KB1 donde se esperaba 1) pero sin registro de eventos, así
+  que la causa es una suposición. Las corridas con ventana duran 40 s y aceptan el teclado de verdad; el gate corre
+  sin ventana y no le afecta.
+- Sin comprobar por falta de hardware: un mando real (nombres de botones, ruido del stick cerca de la zona muerta),
+  el numérico con Bloq Num apagado, y cuántas teclas a la vez aguanta el teclado con dos jugadores.
 
 ## Fase 2 — hecho
 
@@ -466,4 +556,4 @@ Ninguno.
 
 ## Pendiente de Erick
 
-- ¿Tienes mandos? (antes de 3a)
+Ver la sección del mismo nombre al principio de este archivo.

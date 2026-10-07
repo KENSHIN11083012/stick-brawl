@@ -1,7 +1,8 @@
 class_name ScriptInputProvider
 extends InputProvider
 ## Entrada guionizada por tick de fisica, para escenarios y tests. El estado persiste entre eventos:
-## un boton pulsado sigue pulsado hasta su evento de soltar.
+## un boton pulsado sigue pulsado hasta su evento de soltar. Como en el teclado y el mando, pulsar y
+## soltar en el mismo tick cuenta como una pulsacion de un tick (ButtonLatch).
 ##
 ##   var script := ScriptInputProvider.new()
 ##   script.move(10, Vector2.RIGHT).tap(60, &"jump").move(240, Vector2.ZERO)
@@ -9,6 +10,9 @@ extends InputProvider
 var _events: Array[Event] = []
 var _cursor: int = 0
 var _sorted: bool = true
+## Solo los botones que aparecen en el guion: los demas no se tocan.
+var _latches: Dictionary[StringName, ButtonLatch] = { }
+var _down: Dictionary[StringName, bool] = { }
 
 
 ## Fija la direccion de movimiento a partir del tick dado.
@@ -59,8 +63,18 @@ func poll(into: PlayerInput, tick: int) -> void:
 			Event.Kind.AIM:
 				into.aim = event.vector
 			Event.Kind.BUTTON:
-				into.set_held(event.button, event.pressed)
+				if not _latches.has(event.button):
+					_latches[event.button] = ButtonLatch.new()
+				_latches[event.button].note(event.pressed)
+				_down[event.button] = event.pressed
 		_cursor += 1
+	for button: StringName in _latches:
+		into.set_held(button, _latches[button].sample(_down[button]))
+
+
+func reset() -> void:
+	for button: StringName in _latches:
+		_latches[button].reset(_down[button])
 
 
 func _add(event: Event) -> ScriptInputProvider:
