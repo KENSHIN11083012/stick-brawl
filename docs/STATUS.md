@@ -1,6 +1,7 @@
-**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1j lista, **pendiente del veredicto de Erick (hito H1)**.
-**Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
-**Siguiente:** con el OK de H1, tag `fase-1` y Fase 2 (red). Si algo se siente mal, iterar 1f–1i antes (tope: 3 rondas).
+**Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
+**Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
+Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
+**Siguiente:** Fase 2 (red). Sub-fase 2a: protocolo, transporte ENet, `NetManager` y reloj de red.
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) para no pasar de 6 archivos por sub-fase.
 
 ## Hito H1: qué tiene que probar Erick
