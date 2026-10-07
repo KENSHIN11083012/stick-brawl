@@ -9,16 +9,20 @@ extends Node
 ##
 ## Los tres modos usan el mismo camino: cada proceso pide un hueco al registro para su jugador, y
 ## quien decide (el host, o este proceso en local) hace aparecer a cada jugador registrado en un
-## punto de aparicion libre, tambien a los que llegan mas tarde. Para reaparecer (salirse del nivel o
+## punto de aparicion libre, tambien a los que llegan mas tarde. Durante toda la partida de prueba
+## cualquier otro dispositivo de este PC (KB2, un mando) puede unirse o salir pulsando su boton
+## (DeviceJoin). Para reaparecer (salirse del nivel o
 ## tecla R), el dueno del jugador se lo pide al host. Si la sesion se pierde (el host se fue, no se
 ## pudo conectar), se avisa en pantalla y se sigue en una partida local.
 ##
 ## La entrada no se lee aqui: InputRouter (primer hijo de este nodo) lee todos los dispositivos al
 ## empezar cada tick, antes que los stickmen, y este nodo solo enlaza cada jugador local que entra con
-## la entrada de su dispositivo. Las teclas de prueba (K, R) actuan sobre el jugador de indice local 0.
+## la entrada de su dispositivo. Las teclas de prueba (K, R) actuan sobre el jugador de indice local 0
+## (el del teclado KB1, salvo que haya salido y otro dispositivo ocupe su sitio).
 
 const LEVEL_SCENE: PackedScene = preload("res://src/levels/level_test.tscn")
-## El jugador que cada proceso mete al arrancar: el del teclado KB1, con el indice local 0.
+## Indice local del jugador al que siguen las teclas de prueba y la ayuda en pantalla: el primero de
+## este PC, que al arrancar es el del teclado KB1.
 const LOCAL_INDEX: int = 0
 ## Hostear solo para esta maquina no hace saltar el aviso del Firewall de Windows.
 const DEFAULT_BIND_IP: String = "127.0.0.1"
@@ -37,6 +41,7 @@ var _spawn_turn: int = 1
 var _session_target: String = ""
 
 @onready var _router: InputRouter = $InputRouter as InputRouter
+@onready var _device_join: DeviceJoin = $DeviceJoin as DeviceJoin
 @onready var _level_slot: Node = $World/LevelSlot
 @onready var _spawn_manager: SpawnManager = $SpawnManager as SpawnManager
 @onready var _relay: RagdollRelay = $RagdollRelay as RagdollRelay
@@ -48,7 +53,7 @@ func _ready() -> void:
 	_spawn_manager.player_spawned.connect(_on_player_spawned)
 	_spawn_manager.respawn_requested.connect(_on_respawn_requested)
 	PlayerRegistry.player_added.connect(_on_player_added)
-	PlayerRegistry.request_denied.connect(_on_request_denied)
+	_device_join.join_refused.connect(_on_join_refused)
 	NetManager.session_started.connect(_on_session_started)
 	NetManager.session_ended.connect(_on_session_ended)
 	if not CmdArgs.has_flag("scenario"):
@@ -154,6 +159,10 @@ func get_router() -> InputRouter:
 	return _router
 
 
+func get_device_join() -> DeviceJoin:
+	return _device_join
+
+
 ## Apariciones del jugador de este proceso desde que arranco.
 func get_lives_spawned() -> int:
 	return _lives_spawned
@@ -178,14 +187,14 @@ func _load_level() -> bool:
 	_ui.add_child(_overlay)
 	_net_overlay = NetDebugOverlay.create(_relay)
 	_ui.add_child(_net_overlay)
+	# En la partida de prueba se puede entrar y salir en cualquier momento.
+	_device_join.join_enabled = true
 	return true
 
 
-## Pide un hueco para el jugador del teclado KB1 de este proceso.
+## Mete al teclado KB1 de este proceso sin esperar a que pulse unirse.
 func _add_own_player() -> void:
-	if not _router.is_bound(LOCAL_INDEX):
-		_router.bind_device(LOCAL_INDEX, InputRouter.DeviceKind.KB1)
-	PlayerRegistry.request_add_player(LOCAL_INDEX)
+	_device_join.join_device(InputRouter.DeviceKind.KB1)
 
 
 ## Punto de aparicion mas alejado de los demas jugadores en juego. Sin nadie mas (o a igual
@@ -238,9 +247,13 @@ func _on_player_spawned(player_id: int, node: Node2D) -> void:
 	_overlay.set_target(node as Stickman)
 
 
-func _on_request_denied(request_kind: int) -> void:
-	if _level != null and request_kind == Protocol.Request.ADD_PLAYER:
-		_overlay.show_notice("La partida esta llena: no hay hueco para otro jugador.")
+## Un dispositivo de este PC quiso unirse y no hay sitio (4 jugadores aqui, o el host esta lleno).
+func _on_join_refused(kind: InputRouter.DeviceKind, device_id: int) -> void:
+	if _level != null:
+		_overlay.show_notice(
+			"La partida esta llena: no hay hueco para %s."
+			% InputRouter.device_name(kind, device_id),
+		)
 
 
 ## El host acepto a este proceso: ya puede pedir su jugador.

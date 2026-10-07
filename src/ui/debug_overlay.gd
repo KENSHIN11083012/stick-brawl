@@ -3,7 +3,7 @@ extends Label
 ## Texto de ayuda y estado del jugador para la escena de prueba, mas un aviso temporal (conectando,
 ## el anfitrion cerro la partida...). Solo escucha: no cambia nada del juego.
 
-const HELP: String = "A / D  mover     W o Espacio  saltar (2 veces = salto aereo)     S + salto  bajar de plataforma\nK  golpe de prueba     R  reaparecer     F3  datos de red"
+const HELP: String = "A / D  mover     W o Espacio  saltar (2 veces = salto aereo)     S + salto  bajar de plataforma\nK  golpe de prueba     R  reaparecer     F3  datos de red\nUnirse: Espacio o F (KB1), Enter (KB2: flechas), A o Start (mando)     Salir: Esc, Retroceso, Back"
 const FONT_SIZE: int = 26
 const MARGIN: Vector2 = Vector2(32.0, 24.0)
 ## Lo que dura en pantalla un aviso (salvo los fijos, que duran hasta el siguiente).

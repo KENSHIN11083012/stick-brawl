@@ -78,6 +78,11 @@ $cases = @{
     # Registro de jugadores y aparicion: host y cliente deben acabar con la misma tabla y los mismos nodos.
     'net_spawn/basic'            = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         Compare = @('registry', 'player_nodes') }
+    # Unirse pulsando un boton, por el camino de host.cmd y join.cmd: el cliente entra con su teclado y
+    # tres mandos simulados piden unirse; dos caben, al tercero lo rechaza el host (tabla llena) y uno de
+    # los que entraron se va. Los dos procesos deben acabar con el mismo registro de 3 jugadores.
+    'device_join/basic'          = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        Compare = @('registry', 'player_nodes', 'last_event_seq'); Show = @('bindings', 'refused') }
     'net_smoke/basic'            = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0 }
     # El cliente anuncia otra version de protocolo: debe irse solo con codigo 11 y el host seguir hosteando.
     'net_smoke/version_mismatch' = @{ Clients = 1; HostArgs = @('--expect-peers=0', '--hold-ticks=480')

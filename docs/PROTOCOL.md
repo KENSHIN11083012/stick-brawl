@@ -22,6 +22,7 @@ Version de protocolo: `Protocol.VERSION = 4` (2f: peticion `RESPAWN`; la 3 fue d
 | Simulador de mala red (`--net-sim`) | `src/net/net_sim.gd` (lo aplica `net_manager.gd`) | 2e2 |
 | Datos de red en pantalla (F3) | `src/ui/net_debug_overlay.gd` | 2e2 |
 | Dispositivo de cada jugador local (nunca viaja por red) | `src/input/input_router.gd` | 3a |
+| Unirse y salir pulsando un boton, mando desconectado | `src/input/device_join.gd` | 3b |
 
 Diferencias de lo implementado respecto a la especificacion de abajo:
 - Los metodos publicos son `send_request`, `broadcast_event`, `send_event_to`, `send_state_to_host` y
@@ -70,6 +71,13 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
   local un dispositivo (KB1, KB2, PAD + `device`, SCRIPT) y un `PlayerInput`, y lee teclas y botones directamente.
   El `player_id` de cada indice local lo saca de `PlayerRegistry` (`find_player(mi peer, indice local)`) cada vez
   que cambia el registro. Nada de esto se envia: los demas peers solo ven `peer_id` e indice local.
+- Flujo de union (3b), como en "PlayerRegistry y varios jugadores locales por peer" con estas precisiones:
+  `DeviceJoin` enlaza el dispositivo ANTES de enviar `ADD_PLAYER` (asi una segunda pulsacion no pide otro jugador)
+  y lo suelta si llega `DENIED`. `DENIED` no dice que peticion fue: se atribuye al alta mas antigua sin respuesta
+  de este peer (las respuestas llegan en orden). Con 4 jugadores locales no queda indice local que pedir y el
+  rechazo es local, sin enviar nada. En modo `CONNECTING` no se pide nada. Salir y mando desconectado =
+  `REMOVE_PLAYER` del jugador de ese dispositivo; el dispositivo queda libre cuando el registro confirma la baja.
+  No hay mensajes nuevos: la version de protocolo sigue en 4.
 
 ### Desconexiones y partida manual (2f)
 

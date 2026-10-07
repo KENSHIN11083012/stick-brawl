@@ -77,6 +77,15 @@ static func release_joy(device: int) -> void:
 			simulate_joy_axis(device, axis, 0.0)
 
 
+## Simula que el mando `device` se conecta o se desconecta: emite la senal de Input, que es lo que
+## escucha el juego. Como hace Godot con un mando de verdad, al desconectarlo suelta antes sus
+## botones y centra sus sticks.
+static func simulate_joy_connection(device: int, connected: bool) -> void:
+	if not connected:
+		release_joy(device)
+	Input.joy_connection_changed.emit(device, connected)
+
+
 static func _send(event: InputEvent) -> void:
 	Input.parse_input_event(event)
 	# Sin esto el evento espera en la cola hasta el siguiente frame (y sin ventana, igual).

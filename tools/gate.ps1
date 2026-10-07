@@ -29,7 +29,8 @@ $scenarios = @(
     @{ Name = 'net_sync'; Seconds = 6; Seeds = @(1) },
     @{ Name = 'net_drop'; Seconds = 6; Seeds = @(1) },
     @{ Name = 'net_play'; Seconds = 8; Seeds = @(1) },
-    @{ Name = 'input_router'; Seconds = 50; Seeds = @(1) }
+    @{ Name = 'input_router'; Seconds = 50; Seeds = @(1) },
+    @{ Name = 'device_join'; Seconds = 60; Seeds = @(1) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -47,7 +48,8 @@ $netPairs = @(
     @{ Scenario = 'net_drop'; Case = 'host_killed' },
     @{ Scenario = 'net_play'; Case = 'basic' },
     @{ Scenario = 'net_play'; Case = 'host_killed' },
-    @{ Scenario = 'net_play'; Case = 'no_host' }
+    @{ Scenario = 'net_play'; Case = 'no_host' },
+    @{ Scenario = 'device_join'; Case = 'basic' }
 )
 
 function Invoke-Step {

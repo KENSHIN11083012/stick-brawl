@@ -1,9 +1,10 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 3a terminada (`InputRouter`: cada jugador local tiene su dispositivo — KB1, KB2 o un mando —
-y cada dispositivo mueve solo a su stickman; probado con teclas y mandos simulados, sin ningún mando real).
-**Siguiente:** 3b = unirse y salir pulsando un botón (`DeviceJoin`).
+**Sub-fase actual:** 3b terminada (`DeviceJoin`: en la partida de prueba, un segundo teclado o un mando entra
+pulsando su botón de unirse y sale con el de salir o al desconectarse; cada dispositivo mueve solo a su stickman.
+Probado con teclas y mandos simulados, sin ningún mando real).
+**Siguiente:** 3c = fases de partida y carga de nivel sincronizada.
 **Siguen pendientes de la Fase 2 y son tuyos:** el hito H2 (2g: jugar con dos ventanas y latencia simulada, ver
 "Hito H2" más abajo) y el export de Windows de 2f, que necesita descargar las export templates (ver "Pendiente de
 Erick"). Ninguno de los dos bloquea la Fase 3.
@@ -20,8 +21,16 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 - **Export de Windows (parte de 2f): sin hacer.** Faltan las export templates de Godot 4.7.2 para Windows
   (Editor > Manage Export Templates, o dime que las descargue yo: te digo antes nombre, origen y tamaño). Con ellas
   quedan por hacer `export_presets.cfg`, el script de export y la prueba "el exe exportado se une a un host".
-- **Mandos: nunca se ha probado uno de verdad.** Todo lo de 3a se probó con eventos sintéticos (ver "Observaciones
-  de 3a" y "Controles"). Cuando tengas un mando, lo que hay que mirar está en "Qué probar con un mando de verdad".
+- **Mandos: nunca se ha probado uno de verdad.** Todo lo de 3a y 3b se probó con eventos sintéticos (ver
+  "Observaciones de 3a", "Observaciones de 3b" y "Controles"). Cuando tengas un mando, lo que hay que mirar está en
+  "Qué probar con un mando de verdad". El segundo teclado (flechas) sí lo puedes probar ya: `play.cmd` y Enter.
+- **Decisiones de 3b tomadas sin ti**, por si quieres otras: teclas de salir (Esc en KB1, Retroceso en KB2, Back o
+  B mantenido 0.5 s en mando); en la partida de prueba se puede entrar y salir en cualquier momento (también
+  mantener B medio segundo saca al jugador: con el lobby de 3d solo valdrá en el lobby); un mando que se desconecta
+  pierde a su jugador siempre, también fuera del modo de unirse (en una partida de verdad quizá convenga esperar a
+  que vuelva: se decide con las fases de partida); si se pierde la sesión, solo el teclado KB1 vuelve a entrar solo
+  en la partida local, los demás tienen que pulsar unirse otra vez; todos piden el color 0 y reciben el primero
+  libre (elegir color llega con el lobby).
 - ¿Apareció el aviso del Firewall de Windows durante las pruebas de red? (no debería: se escucha en 127.0.0.1).
 - Caso de knockback a 2600 px/s: el pico de separación de articulaciones llega a 5.8 px con límite 6 (margen < 20 %).
   ¿Subir ese caso a 8 px o dejarlo?
@@ -48,10 +57,19 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   el teclado: enlaza KB1 con el índice local 0 y da a cada jugador local la entrada de su dispositivo. La pantalla
   de ayuda muestra qué dispositivo lleva cada jugador. Escenario `input_router` (M1) y 35 tests nuevos. 218 tests.
 
+- 3b: `DeviceJoin` (nodo `Main/DeviceJoin`: con el modo de unirse activo, un dispositivo libre que pulsa unirse
+  reserva el índice local libre más bajo, queda enlazado y pide hueco al host; el de salir pide la baja; un mando
+  desconectado pierde a su jugador; si el host rechaza el alta, el dispositivo vuelve a quedar libre). `Main` mete
+  a KB1 por ese mismo camino al arrancar y deja el modo de unirse activo toda la partida de prueba. Simulación de
+  conectar y desconectar un mando en `DebugInput`. Escenario `device_join` (M1 y M2 `device_join/basic`) y 21
+  tests nuevos. El protocolo no cambia. 239 tests.
+
 ## Controles
 
 | Acción | KB1 | KB2 | Mando (nombres de Xbox) |
 |---|---|---|---|
+| Unirse (3b) | Espacio o F | Enter (también el del numérico) o numérico 1 | A o Start |
+| Salir (3b) | Esc | Retroceso | Back, o B mantenido 0.5 s |
 | Mover | A / D (W / S arriba y abajo) | flechas | stick izquierdo o cruceta |
 | Saltar | W o Espacio | flecha arriba o Ctrl (cualquiera de los dos) | A |
 | Bajar de una plataforma | S + saltar | flecha abajo + saltar | abajo + A |
@@ -64,20 +82,70 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 Zona muerta de los sticks: 0.25 (circular; de ahí al tope la salida va de 0 a 1). Atacar, bloquear, habilidad y
 lanzar ya llegan al `PlayerInput`, pero el stickman todavía no hace nada con ellos (Fases 4, 6 y 7).
 Teclas de prueba (no son del juego, valen con cualquier dispositivo): K golpe de prueba y R reaparecer (las dos
-sobre el jugador de índice local 0), F3 datos de red. Las teclas están en `src/input/keyboard_input_provider.gd`
-y los botones en `src/input/gamepad_input_provider.gd`.
+sobre el jugador de índice local 0, que al arrancar es el de KB1), F3 datos de red. Las teclas están en
+`src/input/keyboard_input_provider.gd`, los botones en `src/input/gamepad_input_provider.gd` y los de unirse y
+salir en `src/input/device_join.gd`.
+El botón con el que alguien se une no cuenta como acción hasta soltarlo (unirse con A o con Espacio no salta).
+KB1 entra solo al arrancar; si sale con Esc, vuelve con Espacio o F.
 
 ## Qué probar con un mando de verdad (nadie lo ha hecho)
 
-Hasta 3b un mando no puede entrar en la partida de `play.cmd` (solo entra KB1). Cuando se pueda:
+En `play.cmd` (también en `host.cmd` y `join.cmd`), con el mando conectado:
+0. Pulsa A o Start: debe aparecer un segundo stickman de otro color y la línea "dispositivos" de la ayuda debe
+   decir `1:PAD0` (o el `device` que le dé Godot). Mantén B medio segundo, o pulsa Back: desaparece. Desenchufa el
+   mando con el jugador dentro: desaparece también, y el del teclado sigue igual. Al enchufarlo, A lo trae de vuelta.
 1. ¿Los botones son los de la tabla? (A saltar, X atacar... en un mando de PlayStation: X saltar, cuadrado atacar).
 2. Con el stick suelto, ¿el stickman se queda quieto? Si se mueve solo, la zona muerta (0.25) se queda corta.
 3. ¿Un toque muy rápido de A salta siempre una vez, nunca cero ni dos?
-4. Con `host.cmd` y `join.cmd` en el mismo PC, ¿el mando mueve a su jugador en las DOS ventanas? Es lo esperable:
-   Godot entrega el mando también a la ventana sin foco (el ajuste
+4. Con `host.cmd` y `join.cmd` en el mismo PC, ¿el mando se une y mueve a un jugador en las DOS ventanas? Es lo
+   esperable: Godot entrega el mando también a la ventana sin foco (el ajuste
    `input_devices/joypads/ignore_joypad_on_unfocused_application` existe y está apagado; no se ha tocado porque no se
    puede comprobar sin mando qué hace con los eventos sintéticos de las pruebas).
 5. La línea "dispositivos" de la ayuda en pantalla dice qué `device` tiene cada mando.
+6. ¿Godot avisa de verdad al desenchufar? (`Input.joy_connection_changed`: en las pruebas la señal se emite a mano).
+
+## Observaciones de 3b
+
+- **Resultado de `device_join` en local** (partida de `Main`, KB1, KB2 y tres mandos simulados; 3722 ticks, iguales
+  con ventana y sin ella): KB1 entra solo al arrancar; un mando pulsa A y tiene jugador y stickman en 2 ticks como
+  mucho; salen los dos (Esc, Back) y la tabla queda vacía; PAD1, KB2, KB1 y PAD0 pulsan unirse en
+  ese orden y son los jugadores 0, 1, 2 y 3, con colores 0-3; dos pulsaciones seguidas del mismo botón, o las dos
+  teclas de unirse de KB2 a la vez, crean un solo jugador; cada dispositivo hace avanzar a su stickman
+  237-239 px en 80 ticks (mínimo 150) y los demás se mueven como mucho 5.4 px (máximo 25); cada uno salta 1 vez con
+  su botón y 0 con los ajenos, y unirse con A no saltó; el quinto dispositivo (PAD2) es rechazado y sigue libre;
+  sale KB2 y PAD2 entra como jugador 1; B mantenido 30 ticks no saca a nadie, a los 59 sigue dentro y al tick 60
+  sale; al desconectar PAD0 su hueco y su stickman desaparecen en 2 ticks y los otros dos siguen moviendo cada uno
+  al suyo; reconectado, PAD0 pulsa Start y ocupa el primer hueco libre. Nada sale por la red.
+- **En red** (`device_join/basic`, host + 1 cliente por el camino de `host.cmd` y `join.cmd`; 4 de 4 corridas):
+  el cliente entra con su teclado (jugador 1), dos mandos se unen (jugadores 2 y 3), al tercero lo rechaza el host
+  porque la tabla está llena (aviso en pantalla y el mando sigue libre), uno de los mandos sale. Los dos procesos
+  acaban con el mismo registro `0:p1/0/c0 1:p<cliente>/0/c1 2:p<cliente>/1/c2 3:-`, los mismos nodos
+  (`P0_L0 P1_L0 P2_L0`) y el mismo número de evento (10). El host no sabe qué dispositivo lleva cada jugador del
+  cliente: sus enlaces son solo `0:KB1`. Unos 8 s por corrida.
+- **La prueba detecta el fallo que busca:** con `DeviceJoin` atendiendo "conectado" en vez de "desconectado", el
+  escenario falla en el paso de la desconexión (el registro y los enlaces siguen con PAD0).
+- **Dos formas de no caber.** Con 4 jugadores en este PC no queda índice local (0-3) que pedir, así que la petición
+  ni se envía: se rechaza aquí. Con hueco local pero la tabla del host llena, la petición sale, el host responde
+  `DENIED` y el dispositivo se suelta. En los dos casos `DeviceJoin` emite `join_refused` y `Main` avisa en pantalla.
+- **A quién se le rechazó:** `DENIED` solo dice el tipo de petición. Como las respuestas llegan en orden,
+  `DeviceJoin` da por rechazada el alta más antigua que seguía esperando. Si otro código pide un alta por su cuenta
+  mientras un dispositivo espera respuesta, se podría atribuir mal (hoy nadie lo hace: `Main` también entra por
+  `DeviceJoin`).
+- **El enlace de un dispositivo dura lo que su jugador en el registro.** Cuando el jugador sale por lo que sea
+  (pulsó salir, lo quitó el host, se perdió la sesión), el dispositivo queda libre. Por eso, al perder al host, la
+  partida local de después solo tiene a KB1 (que `Main` vuelve a meter): los demás pulsan unirse otra vez.
+- **Los botones se apuntan al llegar y se atienden en el tick de física siguiente, en orden.** Unirse hace
+  aparecer un stickman, y eso no debe pasar a mitad del reparto de eventos. Mientras se está conectando con un
+  host nadie puede unirse (la petición se perdería): se ignora sin dejar nada enlazado.
+- **Un jugador de este PC sin dispositivo ocupa su índice local igualmente** (los guiones de prueba meten
+  jugadores así): `DeviceJoin` se lo salta al buscar el índice libre más bajo.
+- La señal de desconexión de un mando se atiende también con el modo de unirse apagado; los botones de unirse y
+  salir, no (ni se guardan para luego).
+- Las teclas de prueba K y R siguen al jugador de índice local 0: si KB1 sale y un mando ocupa ese índice, actúan
+  sobre el del mando.
+- La pantalla de datos de red (F3) bajó 80 px para dejar sitio a la línea nueva de la ayuda.
+- Sin comprobar por falta de hardware: que Godot emita `joy_connection_changed` al desenchufar un mando real, que
+  suelte sus botones antes, y qué `device` le da al volver a enchufarlo (si le da otro, da igual: se une de nuevo).
 
 ## Observaciones de 3a
 
@@ -100,7 +168,7 @@ Hasta 3b un mando no puede entrar en la partida de `play.cmd` (solo entra KB1). 
   nodos en el acto, también en `--headless`. Sin el `flush` el evento espera al frame siguiente. Un mando simulado
   no hace falta que exista: `get_connected_joypads()` sigue vacío y el estado se guarda igual.
 - **Trampa: conectar una lambda a una señal de `Input` cuelga Godot al salir** (código -1073741819, sin ninguna
-  línea de error en el log). Con un método de un nodo no pasa. Hará falta en 3b para `joy_connection_changed`.
+  línea de error en el log). Con un método de un nodo no pasa (así escucha `DeviceJoin` `joy_connection_changed`).
 - **Por qué `InputRouter` es un nodo de `Main` y no un autoload:** tiene que leer después del escenario de prueba
   (que inyecta los eventos desde el autoload `DebugHarness`) y antes que los stickmen. Como primer hijo de `Main`
   ese orden sale solo del árbol; como autoload habría que colocarlo a mano entre los demás. Además recibe los
@@ -547,6 +615,10 @@ al correr (fricción de los pies), fuerza del aturdimiento, velocidad de carrera
   los clientes). Hoy nada tarda tanto, pero una carga de nivel larga (Fase 3 en adelante) tendrá que hacerse sin
   bloquear, o avisando antes. Solo con ENet ya pasaba a los pocos segundos.
 - Sin exe exportado: para probar en otro PC hay que copiar el proyecto con Godot dentro.
+- **En la partida de prueba, mantener B medio segundo en un mando saca a su jugador** (es el botón de bloquear).
+  Vuelve con A. Dejará de pasar cuando unirse y salir solo valgan en el lobby (3d).
+- **Dos ventanas en el mismo PC y un mando:** lo previsible es que el mando actúe en las dos a la vez (sin
+  comprobar; ver "Qué probar con un mando de verdad").
 
 (El de 2e2, "títere de otro cliente con latencia: siempre sin datos", se arregló en 2e3 con el retraso adaptativo.)
 
