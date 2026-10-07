@@ -1,0 +1,54 @@
+# Corre un escenario (src\debug\scenarios\sc_<nombre>.gd) dentro del juego y devuelve su veredicto.
+# Sin -Visual: headless y determinista (--fixed-fps 120). Con -Visual: abre una ventana 1280x720 unos
+# segundos y guarda un PNG en .out\shots\. El escenario termina solo; --quit-after es red de seguridad.
+# Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\run_scene.ps1 -Scenario empty [-Seconds 10] [-Visual] [-Seed 1]
+param(
+    [Parameter(Mandatory = $true)][string]$Scenario,
+    [int]$Seconds = 10,
+    [int]$Seed = 1,
+    [switch]$Visual
+)
+
+. "$PSScriptRoot\_godot.ps1"
+
+$out = Get-OutDir
+$suffix = if ($Visual) { 'visual' } else { 'headless' }
+$name = "scene_{0}_s{1}_{2}" -f $Scenario, $Seed, $suffix
+$dump = (Join-Path $out "dumps\$name.json") -replace '\\', '/'
+$shot = (Join-Path $out "shots\$name.png") -replace '\\', '/'
+Remove-Item -LiteralPath $dump, $shot -Force -ErrorAction SilentlyContinue
+
+$safetyFrames = $Seconds * 120 + 1200
+$engineArgs = @('--quit-after', "$safetyFrames")
+if ($Visual) {
+    $engineArgs += @('--resolution', '1280x720', '--position', '40,40')
+} else {
+    $engineArgs += @('--headless', '--fixed-fps', '120')
+}
+$userArgs = @('--', "--scenario=$Scenario", "--seed=$Seed", "--out=$dump")
+if ($Visual) { $userArgs += "--shot=$shot" }
+
+$r = Invoke-Godot -Name $name -GodotArgs ($engineArgs + $userArgs) -TimeoutSec (4 * $Seconds + 60) -Sentinel 'HARNESS_DONE ok'
+Write-GodotResult -Result $r
+if (Test-Path -LiteralPath $r.LogPath) {
+    Select-String -LiteralPath $r.LogPath -Pattern '^(SCENARIO_RESULT|HARNESS_DONE)' | ForEach-Object { Write-Output "  $($_.Line)" }
+}
+
+$shotOk = $true
+if ($Visual) {
+    $shotOk = $false
+    if (Test-Path -LiteralPath $shot) {
+        Add-Type -AssemblyName System.Drawing
+        $bmp = New-Object System.Drawing.Bitmap($shot)
+        $px = $bmp.GetPixel([int]($bmp.Width / 2), [int]($bmp.Height / 2))
+        $shotOk = ($bmp.Width -eq 1280) -and ($bmp.Height -eq 720) -and (($px.R + $px.G + $px.B) -gt 0)
+        Write-Output ("shot: {0}x{1} centro=({2},{3},{4}) {5}" -f $bmp.Width, $bmp.Height, $px.R, $px.G, $px.B, $shot)
+        $bmp.Dispose()
+    } else {
+        Write-Output "shot: no se genero $shot"
+    }
+}
+
+if ($r.Ok -and $shotOk) { Write-Output 'SCENE OK'; exit 0 }
+Write-Output 'SCENE FAIL'
+exit 1

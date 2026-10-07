@@ -1,9 +1,12 @@
 # Estado
 
-**Sub-fase actual:** 0b terminada. **Siguiente:** 0c (`debug_harness.gd`, escenarios, captura, `gate.ps1`, `main.tscn`).
+**Sub-fase actual:** 0c terminada. **Siguiente:** 0d (`check_rules.ps1`, `gate.ps1`, `play.cmd`, sondas de error ADR-001).
+La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) para no pasar de 6 archivos por sub-fase.
 
 ## Hecho
 
+- 0c: `src/game/main.tscn` (árbol fijo), autoload `DebugHarness`, clase base `Scenario`, `CmdArgs`, `sc_empty`,
+  `tools\run_scene.ps1` (headless determinista o con ventana y captura). 5 tests.
 - 0b: GUT 9.7.1 en `addons\gut\`, GDScript-formatter 0.27.0 en `.tools\`, `tools\run_tests.ps1` y `tools\fmt.ps1`,
   `tests\unit\test_smoke.gd` (2 tests).
 - 0a: carpeta renombrada a `stick-brawl`, Godot 4.7.2 en `.tools\godot\`, repo git en `main`, `project.godot`,
@@ -26,6 +29,16 @@
 - El plugin de GUT no hace falta activarlo en `project.godot` para la CLI.
 - PowerShell 5.1: una tubería con un solo resultado devuelve un string; al hacer splat (`@var`) se pasa letra a letra.
   Envolver siempre en `@( … )`.
+
+## Observaciones de 0c
+
+- `--headless --fixed-fps 120`: un escenario de 60 ticks termina en menos de 1 s de reloj; 1 iteración = 1 tick de física.
+- El vigilante del harness corta un escenario que no termina (exit 3, `HARNESS_DONE fail`); un escenario inexistente da exit 2.
+- **El import no compila los scripts de `tests\`**: un error de tipos en un test solo aparece al correr `run_tests.ps1`.
+- Con HDR 2D el viewport es lineal y de medio flotante: la captura necesita `convert(RGBA8)` + `linear_to_srgb()`.
+- `Dictionary.get()` devuelve `Variant` y choca con `unsafe_call_argument`; con diccionarios tipados usar `dict[clave]`.
+- GDScript-formatter escribe `{ }` para diccionarios vacíos; correr `tools\fmt.ps1 -Write` antes del gate.
+- La captura abre una ventana real en (40,40); el escenario vacío tarda ~3 s en total.
 
 ## Problemas conocidos
 
