@@ -138,3 +138,25 @@ func _make_snapshot(seed_value: int) -> RagdollCodec.Snapshot:
 		snapshot.pose[id * 3 + 1] = rng.randf_range(-3000.0, 3000.0)
 		snapshot.pose[id * 3 + 2] = rng.randf_range(-10.0, 10.0)
 	return snapshot
+
+
+func test_packet_round_trip() -> void:
+	var first: PackedByteArray = RagdollCodec.encode(_make_snapshot(1))
+	var second: PackedByteArray = RagdollCodec.encode(_make_snapshot(2))
+	var packet: PackedByteArray = RagdollCodec.encode_packet([first, second])
+	assert_eq(packet.size(), 1 + 2 * RagdollCodec.SIZE)
+	assert_eq(RagdollCodec.get_packet_count(packet), 2)
+	assert_eq(packet.slice(1 + RagdollCodec.SIZE), second)
+
+
+func test_bad_packets_count_as_empty() -> void:
+	var one: PackedByteArray = RagdollCodec.encode_packet([RagdollCodec.encode(_make_snapshot(1))])
+	assert_eq(RagdollCodec.get_packet_count(PackedByteArray()), 0, "vacio")
+	assert_eq(RagdollCodec.get_packet_count(PackedByteArray([0])), 0, "sin snapshots")
+	assert_eq(RagdollCodec.get_packet_count(one.slice(0, one.size() - 1)), 0, "cortado")
+	var lying: PackedByteArray = one.duplicate()
+	lying[0] = 2
+	assert_eq(RagdollCodec.get_packet_count(lying), 0, "dice 2 y trae 1")
+	var too_many: PackedByteArray = PackedByteArray([Protocol.MAX_PLAYERS + 1])
+	too_many.resize(1 + (Protocol.MAX_PLAYERS + 1) * RagdollCodec.SIZE)
+	assert_eq(RagdollCodec.get_packet_count(too_many), 0, "mas jugadores de los que existen")

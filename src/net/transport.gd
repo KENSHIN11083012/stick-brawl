@@ -21,6 +21,11 @@ func tune_peer(_peer: MultiplayerPeer, _peer_id: int) -> void:
 	pass
 
 
+## Falso si la conexion con ese peer ya esta cerrada o cerrandose (no se le puede enviar nada).
+func is_peer_connected(_peer: MultiplayerPeer, _peer_id: int) -> bool:
+	return true
+
+
 ## Bytes enviados desde la ultima llamada, contando cabeceras del transporte; -1 si no lo sabe.
 func pop_sent_bytes(_peer: MultiplayerPeer) -> int:
 	return -1

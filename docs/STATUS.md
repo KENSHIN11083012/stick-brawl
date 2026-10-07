@@ -1,9 +1,9 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 2d terminada (códec del snapshot de 74 B; títere movido por poses decodificadas, sin red aún).
-**Siguiente:** 2e: envío de snapshots a 30 Hz, buffer e interpolación del títere con 100 ms de retraso, simulador de
-latencia `--net-sim` y HUD de depuración. Luego 2f (desconexiones y export de Windows) y 2g (hito H2).
+**Sub-fase actual:** 2e1 terminada (los ragdolls se ven moverse en los demás PCs; red limpia en localhost).
+**Siguiente:** 2e2: simulador de latencia propio `--net-sim=<lag>,<jitter>,<pérdida>` y HUD de depuración de red;
+umbrales con `50,10,3`: media ≤ 4 px, p95 ≤ 15 px. Luego 2f (desconexiones y export de Windows) y 2g (hito H2).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); la 2a, en 2a (núcleo) y 2a2 (dos instancias).
 
 ## Fase 2 — hecho
@@ -26,6 +26,25 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 - 2d: `RagdollCodec` (`capture` / `encode` / `decode` / `time_diff_ms`, clase `Snapshot`), escenario
   `codec_mirror` (un stickman corre, salta y recibe un golpe; un títere encima muestra su pose pasada por el códec).
   `stickman.gd` no se tocó: el códec lee su estado con la API que ya había. 120 tests.
+
+- 2e1: `RagdollRelay` (nodo bajo `Main`: envía cada 4 ticks, el host reenvía, reparte a los títeres),
+  `SnapshotBuffer`, `PuppetDriver` (100 ms de retraso), escenario `net_sync` (M1 local, M2 con 1 y con 2 clientes),
+  `tools\_traces.ps1` (cruza las trazas de pose de todos los procesos), ADR-005. Protocolo en versión 3. 134 tests.
+
+## Observaciones de 2e1
+
+- Resultado típico en localhost (títere frente al stickman real a la misma hora de red, peor de los 11 segmentos):
+  error medio 0.4 px, p95 0.8 px, máximo 5-9 px (en el golpe), retraso 97-107 ms, 0 frames sin datos,
+  21.4-22.0 kbps de subida por jugador. Con 2 clientes cada uno ve al otro a través del host con los mismos números.
+- Un cliente envía dos snapshots falsos (jugador del host; vida inexistente): el host los cuenta y los tira.
+- **Tres trampas de ENet/Godot** encontradas y arregladas: ver ADR-005. La primera ejecución perdía 2 de cada 3
+  snapshots del cliente. Sin las sondas (`ENetPacketPeer.get_statistic`) no se habría visto la causa.
+- Una vez (1 de ~25 ejecuciones) hubo un pico aislado de 40 px en un frame con el p95 normal: probablemente un
+  paquete perdido justo en el golpe. No afecta al gate (media y p95); 2e2 medirá la pérdida de paquetes a propósito.
+- `net_spawn` comprobaba que el títere no se movía de su sitio (≤ 1 px): ya no es cierto, ahora sigue a su dueño.
+  La comprobación pasa a "cerca de donde apareció" (≤ 40 px; el dueño está de pie sin moverse).
+- El caso con 2 clientes (`net_sync/three`) se adelantó a esta sub-fase porque es la única forma de probar el reenvío.
+- `Compare-Traces` va en un archivo aparte (`tools\_traces.ps1`) que `run_net_pair.ps1` carga con punto.
 
 ## Observaciones de 2d
 

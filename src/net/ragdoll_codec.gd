@@ -96,6 +96,25 @@ static func decode(data: PackedByteArray, offset: int = 0) -> Snapshot:
 	return snapshot
 
 
+## Junta varios snapshots ya codificados en un paquete: u8 con cuantos son + sus bytes seguidos.
+static func encode_packet(snapshots: Array[PackedByteArray]) -> PackedByteArray:
+	var packet: PackedByteArray = PackedByteArray([snapshots.size()])
+	for snapshot: PackedByteArray in snapshots:
+		packet.append_array(snapshot)
+	return packet
+
+
+## Cuantos snapshots lleva un paquete (el primero empieza en el byte 1), o 0 si el paquete no es
+## valido: vacio, con mas jugadores de los que existen o con un tamano que no cuadra.
+static func get_packet_count(packet: PackedByteArray) -> int:
+	if packet.is_empty():
+		return 0
+	var count: int = packet[0]
+	if count > Protocol.MAX_PLAYERS or packet.size() != 1 + count * SIZE:
+		return 0
+	return count
+
+
 ## Milisegundos de `earlier_ms` a `later_ms` (negativo si en realidad es anterior), con las dos horas
 ## en 16 bits. Vale mientras la diferencia real sea menor de 32 s.
 static func time_diff_ms(later_ms: int, earlier_ms: int) -> int:

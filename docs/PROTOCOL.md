@@ -1,6 +1,6 @@
 # Protocolo de red
 
-Version de protocolo: `Protocol.VERSION = 2` (2c: registro de jugadores y aparicion). Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
+Version de protocolo: `Protocol.VERSION = 3` (2e1: snapshots de ragdoll por el canal de estado). Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
 
 ## Estado de la implementacion
 
@@ -13,6 +13,8 @@ Version de protocolo: `Protocol.VERSION = 2` (2c: registro de jugadores y aparic
 | Registro de jugadores (4 slots, peticiones de alta y baja) | `src/autoload/player_registry.gd` | 2c |
 | Aparicion y desaparicion con `life_id` | `src/game/spawn_manager.gd`, `src/stickman/stickman_puppet.gd` | 2c |
 | Snapshot del ragdoll (74 B) | `src/net/ragdoll_codec.gd` | 2d |
+| Envio, reenvio y reparto de snapshots | `src/net/ragdoll_relay.gd` | 2e1 |
+| Buffer e interpolacion del titere | `src/net/snapshot_buffer.gd`, `src/stickman/puppet_driver.gd` | 2e1 |
 
 Diferencias de lo implementado respecto a la especificacion de abajo:
 - Los metodos publicos son `send_request`, `broadcast_event`, `send_event_to`, `send_state_to_host` y
@@ -34,7 +36,17 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
   las marcas en suelo, mirando a la izquierda y aturdido; las demas quedan a 0 hasta que existan ataques, defensa y
   armas. Valores no finitos se envian como 0. Las horas de 16 bits se comparan con `RagdollCodec.time_diff_ms`.
   El error de 0.125 px es por eje. Todavia no se envia nada por red: eso es 2e.
-- `NetClock` no lee la hora del sistema: recibe el reloj local como parametro (`get_time_ms(local_ms)`);
+- Snapshots en red (2e1): paquete = u8 n + n x 74 B. Cliente -> host: sus jugadores, cada 4 ticks. Host -> cliente:
+  los propios cada 4 ticks, y los de otro cliente reenviados en cuanto llegan (un paquete aparte, no agrupado).
+  El host descarta el snapshot de un jugador que no es de quien lo envia, y todos descartan los de otra vida.
+  El bloque de armas sueltas del paquete host -> cliente llega con las armas (Fase 6).
+- La hora de cada snapshot no es `now_ms()` directo sino `RagdollRelay.get_tick_time_ms()`: avanza 1/120 s por tick
+  y se corrige un 2 % por tick hacia la hora de red (salta si se aleja mas de 50 ms).
+- El titere muestra `now_ms() - 100 ms`, mezclando los dos snapshots vecinos; si faltan datos mantiene el ultimo.
+- No se piden canales a ENet y `server_relay` esta apagado: ver ADR-005 en `docs/DECISIONS.md`. Los bloques de
+  codigo de abajo que usan `CUSTOM_CHANNELS` ya no valen.
+- `broadcast_event` envia solo a los peers aceptados (los que aun no han saludado lo ignoraban de todos modos).
+: recibe el reloj local como parametro (`get_time_ms(local_ms)`);
   `NetManager.now_ms()` lo envuelve.
 
 > Especificacion de partida escrita antes de implementar (sub-fase 2a en adelante). Se actualiza en el mismo commit que cambie el protocolo.

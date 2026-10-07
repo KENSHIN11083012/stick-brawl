@@ -179,3 +179,24 @@ Notas: (1) la prueba de plataformas falló al principio en A por un fallo del es
 cuerpo penetra ~3 px en el tick del primer contacto y la regla "todo el cuerpo por encima" apagaba la plataforma; se
 arregló con histéresis (soltar solo a más de 24 px por debajo). Rapier no penetra. (2) Reasignar `collision_mask` en
 cada tick no hace falta; `set_oneway_enabled` solo actúa al cambiar.
+
+### ADR-005 — Ajustes obligatorios de ENet y de la red de Godot (2e1, 2026-10-07)
+
+Tres comportamientos por defecto rompían la sincronización de ragdolls. Los tres se midieron con sondas en
+`net_sync` y quedan fijados en `src/net/transports/enet_transport.gd` y `src/autoload/net_manager.gd`.
+
+1. **El servidor ENet se crea sin número de canales** (`create_server(port, max_clients)`; el cliente igual).
+   En Godot 4.7.2, pasar el número de canales hace que el servidor anuncie un ancho de banda de entrada de unos pocos
+   bytes por segundo. Cada cliente, durante el segundo siguiente a conectarse, limita sus paquetes no fiables a ~1 de
+   cada 32 (`PEER_PACKET_THROTTLE_LIMIT` = 1). Medido: el host recibía 121 de 152 snapshots y el títere se quedaba
+   104 frames congelado. Sin el argumento, ENet reserva el máximo de canales y el límite no baja de 32.
+2. **Limitador de paquetes no fiables de ENet desactivado** (`throttle_configure(5000, 32, 0)` en cada conexión).
+   ENet descarta paquetes no fiables cuando el tiempo de ida y vuelta empeora; en localhost ese tiempo oscila entre 0 y
+   8 ms con cada frame y el limitador ya había bajado a 30 antes de recibir tráfico. A 30 paquetes de 75 B por
+   segundo no hay nada que proteger.
+3. **`SceneMultiplayer.server_relay = false`** y `NetManager` no envía a peers cuya conexión ya está cerrada
+   (`Transport.is_peer_connected`). Con el reenvío automático, si dos clientes se van en el mismo instante el host
+   intenta avisar al segundo de la salida del primero y Godot registra `Unable to send packet on channel 0`.
+   Consecuencia: un cliente solo conoce al host (peer 1); todo lo demás lo reenvía el juego, como ya decía el diseño.
+
+No cambiar ninguno de los tres sin repetir `net_sync/basic` y `net_sync/three` varias veces seguidas.

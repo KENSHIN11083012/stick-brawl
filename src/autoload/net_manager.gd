@@ -54,6 +54,10 @@ var _rejected_requests: int = 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	clock.start_as_reference(Time.get_ticks_msec())
+	# Estrella pura: los clientes solo conocen al host y todo reenvio lo hace el juego. Con el reenvio
+	# automatico de Godot, el host avisa a cada cliente de las entradas y salidas de los demas, y si
+	# dos se van a la vez intenta avisar al que ya no esta (queda como error en el registro).
+	(multiplayer as SceneMultiplayer).server_relay = false
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
@@ -171,7 +175,10 @@ func broadcast_event(kind: int, data: PackedByteArray = PackedByteArray()) -> vo
 		push_error("NetManager: solo el host difunde eventos")
 		return
 	_last_event_seq += 1
-	_rx_event.rpc(_last_event_seq, kind, data)
+	for peer_id: int in _accepted_peers:
+		if _can_send_to(peer_id):
+			_rx_event.rpc_id(peer_id, _last_event_seq, kind, data)
+	_rx_event(_last_event_seq, kind, data)
 
 
 ## (Host) Envia un evento sin numerar a un solo peer (respuestas directas: bienvenida, denegaciones).
@@ -179,7 +186,10 @@ func send_event_to(peer_id: int, kind: int, data: PackedByteArray = PackedByteAr
 	if not is_host():
 		push_error("NetManager: solo el host envia eventos")
 		return
-	_rx_event.rpc_id(peer_id, Protocol.SEQ_DIRECT, kind, data)
+	if peer_id == get_local_peer_id():
+		_rx_event(Protocol.SEQ_DIRECT, kind, data)
+	elif _can_send_to(peer_id):
+		_rx_event.rpc_id(peer_id, Protocol.SEQ_DIRECT, kind, data)
 
 
 ## (Cliente) Envia estado no fiable al host. En el host o en local no hace nada: no se envia a si mismo.
@@ -194,12 +204,19 @@ func send_state_to_host(data: PackedByteArray) -> void:
 
 ## (Host) Envia estado no fiable a un peer.
 func send_state_to_peer(peer_id: int, data: PackedByteArray) -> void:
-	if mode != Mode.HOSTING or not _accepted_peers.has(peer_id):
+	if mode != Mode.HOSTING or not _accepted_peers.has(peer_id) or not _can_send_to(peer_id):
 		return
 	if data.size() > Protocol.MAX_UNRELIABLE_BYTES:
 		push_error("NetManager: paquete de estado de %d bytes" % data.size())
 		return
 	_rx_state_down.rpc_id(peer_id, data)
+
+
+## Falso si la conexion con ese peer ya se cerro aunque Godot aun no haya avisado. Pasa cuando dos
+## peers se van en el mismo instante: al atender la salida del primero, el segundo sigue en la lista.
+## Enviarle algo no hace dano, pero Godot lo registra como error.
+func _can_send_to(peer_id: int) -> bool:
+	return _transport.is_peer_connected(multiplayer.multiplayer_peer, peer_id)
 
 # --- Los 6 RPC. Firmas congeladas: no cambiarlas nunca; los canales van como literal. ---
 

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://src/game/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://src/game/fixed_camera.gd" id="2_camera"]
 [ext_resource type="Script" path="res://src/game/spawn_manager.gd" id="3_spawn"]
+[ext_resource type="Script" path="res://src/net/ragdoll_relay.gd" id="4_relay"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -19,6 +20,9 @@ script = ExtResource("1_main")
 
 [node name="SpawnManager" type="Node" parent="."]
 script = ExtResource("3_spawn")
+
+[node name="RagdollRelay" type="Node" parent="."]
+script = ExtResource("4_relay")
 
 [node name="CameraRig" type="Camera2D" parent="."]
 script = ExtResource("2_camera")

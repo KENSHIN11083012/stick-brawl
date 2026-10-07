@@ -7,7 +7,7 @@ extends RefCounted
 ## va dentro de los bytes y sube VERSION.
 
 ## Subir en cada cambio de formato de mensajes, de snapshot o de reglas que deban coincidir.
-const VERSION: int = 2
+const VERSION: int = 3
 const DEFAULT_PORT: int = 24565
 ## Un host y hasta 3 peers remotos (4 jugadores en total).
 const MAX_REMOTE_PEERS: int = 3
@@ -15,8 +15,6 @@ const MAX_REMOTE_PEERS: int = 3
 const CHANNEL_EVENTS: int = 0
 const CHANNEL_STATE: int = 1
 const CHANNEL_CLOCK: int = 2
-## Canales que hay que pedir a ENet ademas de los que Godot reserva (1 y 2).
-const CUSTOM_CHANNELS: int = 2
 ## Ningun paquete no fiable puede pasar de este tamano (margen para Tailscale y Steam).
 const MAX_UNRELIABLE_BYTES: int = 1000
 ## Numero de secuencia de un evento enviado a un solo peer, fuera del flujo numerado.

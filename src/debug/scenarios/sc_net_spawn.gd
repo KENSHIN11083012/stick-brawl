@@ -23,6 +23,8 @@ const OFFLINE_PLAYERS: int = 2
 const FLOOR: Rect2 = Rect2(-600.0, 0.0, 1200.0, 48.0)
 const VIEW: Rect2 = Rect2(-640.0, -400.0, 1280.0, 720.0)
 const SPAWN_Y: float = -70.0
+## Aparece 14 px por encima de su altura de pie y puede asentarse unos pixeles a un lado.
+const MAX_PUPPET_OFFSET: float = 40.0
 
 var _spawner: SpawnManager = null
 var _is_client: bool = false
@@ -197,9 +199,9 @@ func _record_final() -> void:
 				_problems.append("el jugador %d no esta de pie en el suelo" % player_id)
 		else:
 			puppets += 1
-			# Un titere todavia no se mueve: sigue donde el host dijo que aparecia.
+			# El titere sigue a su dueno, que esta de pie sin moverse cerca de donde aparecio.
 			var offset: Vector2 = _spawner.get_player_center(player_id) - _spawn_position(player_id)
-			if offset.length() > 1.0:
+			if offset.length() > MAX_PUPPET_OFFSET:
 				_problems.append(
 					"el titere %d esta a %.1f px de su sitio" % [player_id, offset.length()]
 				)

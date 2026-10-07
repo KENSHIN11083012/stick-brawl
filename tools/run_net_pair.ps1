@@ -9,10 +9,21 @@ param(
 )
 
 . "$PSScriptRoot\_godot.ps1"
+. "$PSScriptRoot\_traces.ps1"
+
+# Limites del titere frente al stickman real, a la misma hora de red (ver _traces.ps1).
+$syncLimits = @{ MaxMean = 2.0; MaxP95 = 6.0; MaxDelay = 150.0; MinSamples = 300 }
 
 # Casos por escenario: argumentos extra de host y cliente, numero de clientes y codigo de salida esperado.
 # Compare (opcional): medidas del escenario que deben valer lo mismo en todos los procesos.
+# Traces (opcional): limites para cruzar las trazas de pose de todos los procesos.
 $cases = @{
+    # Ragdolls sincronizados: cada proceso mueve al suyo y ve a los demas como titeres.
+    'net_sync/basic'             = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        Traces = $syncLimits }
+    # Con dos clientes el host ademas reenvia los snapshots de cada uno al otro.
+    'net_sync/three'             = @{ Clients = 2; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        Traces = $syncLimits }
     # Registro de jugadores y aparicion: host y cliente deben acabar con la misma tabla y los mismos nodos.
     'net_spawn/basic'            = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         Compare = @('registry', 'player_nodes') }
@@ -101,6 +112,15 @@ if ($spec.Compare -and $failed -eq 0) {
             $failed++
         }
     }
+}
+# Cada titere debe haber estado donde estaba el stickman real de otro proceso.
+if ($spec.Traces -and $failed -eq 0) {
+    $tracePaths = @($dumps | ForEach-Object { $_ -replace '\.json$', '.trace.json' })
+    $limits = $spec.Traces
+    $traceResult = Compare-Traces -Paths $tracePaths -MaxMean $limits.MaxMean -MaxP95 $limits.MaxP95 `
+        -MaxDelay $limits.MaxDelay -MinSamples $limits.MinSamples
+    $traceResult.Lines | ForEach-Object { Write-Output $_ }
+    $failed += $traceResult.Failed
 }
 # No debe quedar vivo ninguno de los procesos lanzados.
 $alive = @($handles | Where-Object { -not $_.Process.HasExited })
