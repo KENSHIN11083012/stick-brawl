@@ -4,6 +4,8 @@
 # hora del sistema en ms, x0, y0, ... x10, y10].
 # Para cada titere se busca la traza real del mismo jugador en otro proceso y, a la misma hora de red,
 # se mide lo lejos que esta el segmento que peor coincide. El retraso es lo que tardo esa pose en verse.
+# Cada traza dice su papel ("role": host o client). Un titere cuyo dueno y cuyo espectador son los dos
+# clientes cruza dos tramos (cliente -> host -> cliente) y su retraso tiene limite propio (MaxDelayRelayed).
 
 function Get-Percentile {
     param([double[]]$Values, [double]$Fraction)
@@ -21,8 +23,11 @@ function Compare-Traces {
         [double]$MaxMean,
         [double]$MaxP95,
         [double]$MaxDelay,
-        [int]$MinSamples
+        [int]$MinSamples,
+        # Limite de retraso para los titeres que cruzan dos tramos. 0 = el mismo que MaxDelay.
+        [double]$MaxDelayRelayed = 0
     )
+    if ($MaxDelayRelayed -le 0) { $MaxDelayRelayed = $MaxDelay }
     $lines = @()
     $failed = 0
     $traces = @()
@@ -43,9 +48,10 @@ function Compare-Traces {
             $playerId = $entry.Name
             $shown = @($entry.Value)
             $real = $null
+            $ownerRole = ''
             foreach ($candidate in $traces) {
                 $found = $candidate.Data.owned.PSObject.Properties[$playerId]
-                if ($found) { $real = @($found.Value) }
+                if ($found) { $real = @($found.Value); $ownerRole = [string]$candidate.Data.role }
             }
             if ($null -eq $real -or $real.Count -lt 2) {
                 $lines += "FAIL: nadie tiene la traza real del jugador $playerId"
@@ -86,17 +92,24 @@ function Compare-Traces {
             }
             $p95 = Get-Percentile -Values $errs.ToArray() -Fraction 0.95
             $max = Get-Percentile -Values $errs.ToArray() -Fraction 1.0
-            $ok = ($count -ge $MinSamples) -and ($mean -le $MaxMean) -and ($p95 -le $MaxP95) -and ($delay -le $MaxDelay) -and ($delay -gt 0)
+            # Dos tramos solo si ni el dueno ni quien lo ve son el host. Sin papel conocido no se supone nada: falla.
+            $viewerRole = [string]$viewer.Data.role
+            $rolesKnown = ($viewerRole -in 'host', 'client') -and ($ownerRole -in 'host', 'client')
+            $relayed = ($viewerRole -eq 'client') -and ($ownerRole -eq 'client')
+            $delayLimit = if ($relayed) { $MaxDelayRelayed } else { $MaxDelay }
+            $hops = if ($relayed) { '2 tramos' } else { '1 tramo' }
+            $ok = $rolesKnown -and ($count -ge $MinSamples) -and ($mean -le $MaxMean) -and ($p95 -le $MaxP95) -and ($delay -le $delayLimit) -and ($delay -gt 0)
             $state = if ($ok) { 'ok  ' } else { 'FAIL' }
             if (-not $ok) { $failed++ }
-            $format = '  {0} jugador {1} visto en {2}: {3} muestras, error medio {4:N2} px, p95 {5:N2} px, max {6:N2} px, retraso {7:N0} ms'
-            $lines += ($format -f $state, $playerId, $viewer.Name, $count, $mean, $p95, $max, $delay)
+            $format = '  {0} jugador {1} visto en {2}: {3} muestras, error medio {4:N2} px, p95 {5:N2} px, max {6:N2} px, retraso {7:N0} ms ({8}, max {9})'
+            $lines += ($format -f $state, $playerId, $viewer.Name, $count, $mean, $p95, $max, $delay, $hops, $delayLimit)
+            if (-not $rolesKnown) { $lines += "FAIL: la traza no dice su papel (visto en '$viewerRole', dueno '$ownerRole')" }
         }
     }
     if ($pairs -eq 0) {
         $lines += 'FAIL: no hay ningun titere que comparar'
         $failed++
     }
-    $lines += ("  limites: media <= {0} px, p95 <= {1} px, retraso <= {2} ms, muestras >= {3}" -f $MaxMean, $MaxP95, $MaxDelay, $MinSamples)
+    $lines += ("  limites: media <= {0} px, p95 <= {1} px, retraso <= {2} ms (dos tramos: {3} ms), muestras >= {4}" -f $MaxMean, $MaxP95, $MaxDelay, $MaxDelayRelayed, $MinSamples)
     return [pscustomobject]@{ Failed = $failed; Lines = $lines }
 }

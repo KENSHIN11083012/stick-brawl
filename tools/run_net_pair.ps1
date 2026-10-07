@@ -18,6 +18,11 @@ $syncLimits = @{ MaxMean = 2.0; MaxP95 = 6.0; MaxDelay = 150.0; MinSamples = 300
 # Lo mismo con mala red simulada (50 ms +/-10 ms y 3 % de perdida en cada sentido).
 $lagLimits = @{ MaxMean = 4.0; MaxP95 = 15.0; MaxDelay = 150.0; MinSamples = 300 }
 $lagSim = '--net-sim=50,10,3'
+# Tres procesos con mala red: el titere de un cliente visto por OTRO cliente cruza dos tramos
+# (cliente -> host -> cliente, ~115 ms). Su retraso de interpolacion se adapta y tiene limite propio.
+# Los frames sin datos (<= 5 %, lo comprueba el escenario) se cuentan desde el primer frame de cada
+# titere, sin calentamiento.
+$lagRelayLimits = @{ MaxMean = 4.0; MaxP95 = 15.0; MaxDelay = 150.0; MaxDelayRelayed = 250.0; MinSamples = 300 }
 
 # Casos por escenario: argumentos extra de host y cliente, numero de clientes y codigo de salida esperado.
 # Compare (opcional): medidas del escenario que deben valer lo mismo en todos los procesos.
@@ -33,6 +38,9 @@ $cases = @{
     # (misma tabla, mismos nodos, mismo ultimo numero de evento) y el ping sale el doble del retraso.
     'net_sync/lag'               = @{ Clients = 1; HostArgs = @($lagSim); ClientArgs = @($lagSim); HostExit = 0; ClientExit = 0
         Traces = $lagLimits; Compare = @('registry', 'player_nodes', 'last_event_seq') }
+    # Lo mismo con dos clientes: cada uno ve al otro a traves del host, con el doble de latencia.
+    'net_sync/three_lag'         = @{ Clients = 2; HostArgs = @($lagSim); ClientArgs = @($lagSim); HostExit = 0; ClientExit = 0
+        Traces = $lagRelayLimits; Compare = @('registry', 'player_nodes', 'last_event_seq') }
     # Registro de jugadores y aparicion: host y cliente deben acabar con la misma tabla y los mismos nodos.
     'net_spawn/basic'            = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         Compare = @('registry', 'player_nodes') }
@@ -126,8 +134,9 @@ if ($spec.Compare -and $failed -eq 0) {
 if ($spec.Traces -and $failed -eq 0) {
     $tracePaths = @($dumps | ForEach-Object { $_ -replace '\.json$', '.trace.json' })
     $limits = $spec.Traces
+    $relayedDelay = if ($limits.ContainsKey('MaxDelayRelayed')) { $limits.MaxDelayRelayed } else { $limits.MaxDelay }
     $traceResult = Compare-Traces -Paths $tracePaths -MaxMean $limits.MaxMean -MaxP95 $limits.MaxP95 `
-        -MaxDelay $limits.MaxDelay -MinSamples $limits.MinSamples
+        -MaxDelay $limits.MaxDelay -MaxDelayRelayed $relayedDelay -MinSamples $limits.MinSamples
     $traceResult.Lines | ForEach-Object { Write-Output $_ }
     $failed += $traceResult.Failed
 }

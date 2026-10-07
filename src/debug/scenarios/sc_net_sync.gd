@@ -11,6 +11,8 @@ extends Scenario
 ## Con --net-sim (mala red simulada) cambian tres comprobaciones, y solo entonces: se admiten frames
 ## sin datos hasta MAX_UNDERRUN_PERCENT_WITH_SIM, un snapshot falso puede haberse perdido antes de
 ## llegar al host, y el ping del cliente debe corresponder al retraso pedido.
+## Sin --net-sim el retraso de interpolacion de cada titere debe quedarse en su minimo (100 ms).
+## Los frames sin datos se cuentan desde el primer frame de cada titere, sin calentamiento.
 
 enum Phase {
 	GATHER,
@@ -67,6 +69,7 @@ var _inputs: Dictionary[int, PlayerInput] = { }
 var _scripts: Dictionary[int, ScriptInputProvider] = { }
 var _owned: Dictionary[int, Array] = { }
 var _puppets: Dictionary[int, Array] = { }
+var _stats_started: bool = false
 var _stats_start_wall: float = 0.0
 var _invalid_seen: bool = false
 var _problems: PackedStringArray = PackedStringArray()
@@ -185,7 +188,10 @@ func _step_run(tick: int) -> void:
 			_problems.append("el jugador %d tiene un estado no valido" % player_id)
 		var rows: Array = _owned.get_or_add(player_id, [])
 		rows.append(_make_row(time_ms, stickman.get_pose()))
-	if tick == STATS_START_TICK:
+	# La subida se mide desde aqui, pero no antes de que circulen todos los snapshots: un cliente no
+	# envia los suyos hasta tener el reloj sincronizado, y ese rato a cero falsearia la media.
+	if tick >= STATS_START_TICK and not _stats_started and _all_streams_flowing():
+		_stats_started = true
 		NetManager.pop_sent_bytes()
 		_stats_start_wall = _wall_ms()
 	if tick == FORGE_TICK and _is_client:
@@ -197,6 +203,20 @@ func _step_run(tick: int) -> void:
 			_phase = Phase.WAIT_LEAVE
 		elif metrics["role"] == "local":
 			_close()
+
+
+## Verdadero cuando este proceso ya envia snapshots y todos sus titeres ya reciben los suyos (en el
+## host eso significa que ya reenvia los de todos los clientes). En local, siempre.
+func _all_streams_flowing() -> bool:
+	if not NetManager.is_online():
+		return true
+	if _relay.packets_sent == 0:
+		return false
+	for player_id: int in PlayerRegistry.get_player_ids():
+		var driver: PuppetDriver = _relay.get_driver(player_id)
+		if driver != null and driver.snapshots_applied == 0:
+			return false
+	return true
 
 
 ## (Cliente) Dos snapshots que el host no debe aceptar ni reenviar: uno que dice ser el jugador del
@@ -225,6 +245,9 @@ func _measure() -> void:
 	var worst_underrun_percent: float = 0.0
 	var fewest_rendered: int = -1
 	var puppet_count: int = 0
+	var delays: Dictionary[String, int] = { }
+	var min_delay: int = roundi(InterpDelay.MIN_DELAY_MS)
+	var top_delay: int = 0
 	for player_id: int in PlayerRegistry.get_player_ids():
 		if PlayerRegistry.is_local(player_id):
 			continue
@@ -237,11 +260,21 @@ func _measure() -> void:
 		worst_underrun_percent = maxf(worst_underrun_percent, driver.get_underrun_percent())
 		if fewest_rendered < 0 or driver.rendered_frames < fewest_rendered:
 			fewest_rendered = driver.rendered_frames
+		delays[str(player_id)] = driver.get_delay_ms()
+		top_delay = maxi(top_delay, driver.get_delay_ms())
+		if not sim_on and online and driver.get_delay_ms() != min_delay:
+			_problems.append(
+				(
+					"el titere %d va con %d ms de retraso sin mala red (debe quedarse en %d)"
+					% [player_id, driver.get_delay_ms(), min_delay]
+				)
+			)
 	var overlay_text: String = _net_overlay.build_text()
 	var overlay_puppet_lines: int = overlay_text.count("jugador ")
 	metrics["puppets"] = puppet_count
 	metrics["underrun_frames"] = worst_underruns
 	metrics["underrun_percent"] = snappedf(worst_underrun_percent, 0.01)
+	metrics["puppet_delay_ms"] = delays
 	metrics["rendered_frames"] = fewest_rendered
 	metrics["net_sim"] = sim.describe() if sim_on else "apagado"
 	metrics["rtt_ms"] = NetManager.clock.get_rtt_ms()
@@ -262,6 +295,7 @@ func _measure() -> void:
 	metrics["rejected_malformed"] = _relay.rejected_malformed
 	metrics["rejected_owner"] = _relay.rejected_owner
 	metrics["rejected_life"] = _relay.rejected_life
+	metrics["rejected_unsynced"] = _relay.rejected_unsynced
 	if _relay.rejected_malformed > 0:
 		_problems.append("%d paquetes malformados" % _relay.rejected_malformed)
 	if not online:
@@ -273,6 +307,8 @@ func _measure() -> void:
 		_problems.append("no hay ningun titere")
 	if not overlay_text.contains("ping"):
 		_problems.append("la pantalla de red no muestra el ping")
+	if not overlay_text.contains("retraso %d ms" % top_delay):
+		_problems.append("la pantalla de red no muestra el retraso de cada titere")
 	if sim_on:
 		# Con perdida simulada faltan datos a ratos; lo que se limita es cuanto.
 		if worst_underrun_percent > MAX_UNDERRUN_PERCENT_WITH_SIM:
@@ -298,6 +334,8 @@ func _measure() -> void:
 	# Flujos de snapshots que salen de aqui: un cliente sube el suyo; el host envia a cada cliente
 	# el propio y los de los demas clientes.
 	var streams: int = 1 if _is_client else _expect_peers * _expect_peers
+	if not _stats_started:
+		_problems.append("no se envio ningun snapshot")
 	var seconds: float = (_wall_ms() - _stats_start_wall) / 1000.0
 	var kbps: float = NetManager.pop_sent_bytes() * 8.0 / 1000.0 / maxf(seconds, 0.001) / streams
 	metrics["upload_kbps_per_stream"] = snappedf(kbps, 0.1)
@@ -339,7 +377,8 @@ func _check_rejects(sim: NetSim, sim_on: bool, puppet_count: int) -> void:
 		)
 
 
-## Trazas para comparar entre procesos: {"owned": {pid: filas}, "puppets": {pid: filas}}.
+## Trazas para comparar entre procesos: {"role": host o client, "owned": {pid: filas},
+## "puppets": {pid: filas}}.
 ## Fila: [hora de red de la pose (ms), hora del sistema (ms), x0, y0, ... x10, y10].
 func _write_traces() -> void:
 	var out_path: String = CmdArgs.get_string("out")
@@ -350,7 +389,9 @@ func _write_traces() -> void:
 	if file == null:
 		_problems.append("no se pudo escribir %s" % path)
 		return
-	file.store_string(JSON.stringify({ "owned": _owned, "puppets": _puppets }))
+	file.store_string(
+		JSON.stringify({ "role": metrics["role"], "owned": _owned, "puppets": _puppets }),
+	)
 	file.close()
 
 

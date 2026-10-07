@@ -15,6 +15,7 @@ Version de protocolo: `Protocol.VERSION = 3` (2e1: snapshots de ragdoll por el c
 | Snapshot del ragdoll (74 B) | `src/net/ragdoll_codec.gd` | 2d |
 | Envio, reenvio y reparto de snapshots | `src/net/ragdoll_relay.gd` | 2e1 |
 | Buffer e interpolacion del titere | `src/net/snapshot_buffer.gd`, `src/stickman/puppet_driver.gd` | 2e1 |
+| Retraso de interpolacion adaptativo por titere | `src/net/interp_delay.gd` (lo usa `puppet_driver.gd`) | 2e3 |
 | Simulador de mala red (`--net-sim`) | `src/net/net_sim.gd` (lo aplica `net_manager.gd`) | 2e2 |
 | Datos de red en pantalla (F3) | `src/ui/net_debug_overlay.gd` | 2e2 |
 
@@ -44,7 +45,13 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
   El bloque de armas sueltas del paquete host -> cliente llega con las armas (Fase 6).
 - La hora de cada snapshot no es `now_ms()` directo sino `RagdollRelay.get_tick_time_ms()`: avanza 1/120 s por tick
   y se corrige un 2 % por tick hacia la hora de red (salta si se aleja mas de 50 ms).
-- El titere muestra `now_ms() - 100 ms`, mezclando los dos snapshots vecinos; si faltan datos mantiene el ultimo.
+- El titere muestra `now_ms() - retraso`, mezclando los dos snapshots vecinos; si faltan datos mantiene el ultimo.
+  El retraso ya no es fijo (2e3): 100 ms como minimo y mas si los snapshots de ese titere llegan tarde; ver
+  "Retraso de interpolacion adaptativo" mas abajo. `INTERP_DELAY_MS` de los bloques de abajo ya no existe.
+- Un cliente no envia ni acepta snapshots hasta que su reloj esta sincronizado (`NetClock.is_synced()`, 5 muestras,
+  ~0.5 s tras la bienvenida): antes de eso su hora de red no vale y los snapshots saldrian mal fechados. Los
+  paquetes que llegan en ese rato se cuentan en `RagdollRelay.rejected_unsynced`. El host nunca espera (es la
+  referencia del reloj).
 - No se piden canales a ENet y `server_relay` esta apagado: ver ADR-005 en `docs/DECISIONS.md`. Los bloques de
   codigo de abajo que usan `CUSTOM_CHANNELS` ya no valen.
 - `broadcast_event` envia solo a los peers aceptados (los que aun no han saludado lo ignoraban de todos modos).
@@ -55,6 +62,28 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
 - Un snapshot de un jugador que aqui todavia no ha aparecido se tira y se cuenta aparte
   (`RagdollRelay.rejected_unspawned`): con retraso, el primero puede adelantarse al evento de aparicion, que viaja
   por otro canal. No es un error. `rejected_life` queda para "vida distinta de la actual".
+
+### Retraso de interpolacion adaptativo (2e3)
+
+Cada `PuppetDriver` tiene su `InterpDelay`. No cambia ningun mensaje (la version de protocolo sigue en 3): todo se
+calcula en quien recibe.
+
+- **Edad** de un snapshot = hora de red de este proceso al llegar - hora de red del snapshot. Con `50,10,3` mide
+  45-65 ms en un tramo (host <-> cliente) y 100-130 ms en dos (cliente -> host -> cliente).
+- **Retraso pedido** = edad alta + 40 ms, entre 100 ms y 300 ms. La edad alta es la segunda mayor de los ultimos
+  2 s (la mayor se descarta: un snapshot aislado que llega tardisimo no cuenta). Los 40 ms son un intervalo de
+  envio (33 ms: el snapshot actual tiene que durar hasta que llegue el siguiente) mas 7 ms de holgura.
+- **Cambio suave:** el retraso aplicado sigue al pedido subiendo como mucho 40 ms por segundo y bajando como mucho
+  10 ms por segundo, en tiempo real (el titere se ve un 4 % mas lento o un 1 % mas rapido mientras cambia). La hora
+  mostrada nunca retrocede: si el retraso sube mas deprisa de lo que avanza el reloj, el titere espera.
+- **Arranque:** con los 10 primeros snapshots de un titere (0.33 s) el retraso salta directo hacia arriba, usando
+  la edad mayor. El titere acaba de aparecer y no hay movimiento que estropear.
+- Sin snapshots nuevos (el dueno dejo de enviar) el retraso se queda donde estaba.
+- En una red local las edades son de 5-25 ms: el pedido no pasa de 65 ms y el retraso se queda en el minimo de
+  100 ms, igual que en 2e1.
+- F3 muestra el retraso de cada titere (`retraso 175 ms`).
+- Limite conocido: un snapshot perdido sigue dejando un hueco (hasta 27 ms sin datos): el margen cubre el
+  intervalo de envio, no una perdida completa. Cubrirla costaria 33 ms mas de retraso para todos.
 
 ### Simulador de mala red (2e2)
 
@@ -80,7 +109,7 @@ instante en que llegan, como antes. No cambia el formato de ningun mensaje (la v
 - Limites: trabaja por mensaje, no por datagrama (dos mensajes enviados en el mismo tick corren suertes
   distintas), y no simula la desconexion con retraso. Lag y jitter admiten hasta 1000 ms cada uno.
 - F3 en la partida local muestra modo, ping, subida, ajuste del simulador (con mensajes en cola y perdidos) y, por
-  cada titere, su estado, el % de frames sin datos y los snapshots aplicados.
+  cada titere, su estado, su retraso de interpolacion, el % de frames sin datos y los snapshots aplicados.
 
 > Especificacion de partida escrita antes de implementar (sub-fase 2a en adelante). Se actualiza en el mismo commit que cambie el protocolo.
 > Correcciones respecto a los bloques de abajo, segun `docs/PLAN.md`:

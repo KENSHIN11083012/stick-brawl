@@ -7,6 +7,10 @@ extends Node
 ## Paquete: u8 n + n snapshots de 74 bytes (RagdollCodec). Cliente -> host: sus jugadores. Host ->
 ## cliente: los jugadores que no son de ese cliente (los propios del host, y los de otro cliente en
 ## cuanto llegan).
+##
+## Un cliente recien conectado no envia ni acepta snapshots hasta tener el reloj de red sincronizado
+## (NetClock.is_synced, medio segundo): la hora de un snapshot solo vale si los dos lados miden con
+## el mismo reloj, y el retraso de cada titere se calcula con ella.
 
 ## Un snapshot cada 4 ticks de fisica = 30 por segundo.
 const SEND_INTERVAL_TICKS: int = 4
@@ -27,6 +31,8 @@ var rejected_life: int = 0
 ## Snapshots de un jugador que aqui todavia no ha aparecido: se adelantaron al evento de aparicion,
 ## que viaja por otro canal. Con mala red pasa y no es un error; se tiran igual.
 var rejected_unspawned: int = 0
+## Paquetes que llegaron a un cliente que aun no tenia el reloj de red sincronizado: se tiran enteros.
+var rejected_unsynced: int = 0
 
 var _drivers: Dictionary[int, PuppetDriver] = { }
 var _clock_frame: int = -1
@@ -44,6 +50,8 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	var time_ms: float = get_tick_time_ms()
 	if not NetManager.is_online() or Engine.get_physics_frames() % SEND_INTERVAL_TICKS != 0:
+		return
+	if not NetManager.clock.is_synced():
 		return
 	var own: Array[PackedByteArray] = []
 	for player_id: int in PlayerRegistry.get_local_player_ids():
@@ -91,6 +99,9 @@ func get_driver(player_id: int) -> PuppetDriver:
 ## que cada jugador sea de quien lo envia y reenvia los validos a los demas clientes.
 func receive(sender: int, data: PackedByteArray) -> void:
 	packets_received += 1
+	if not NetManager.clock.is_synced():
+		rejected_unsynced += 1
+		return
 	var count: int = RagdollCodec.get_packet_count(data)
 	if count == 0:
 		rejected_malformed += 1

@@ -1,11 +1,11 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 2e2 terminada (simulador de mala red `--net-sim=<lag>,<jitter>,<pérdida>` y datos de red con F3;
-con `50,10,3` y un cliente los títeres aguantan: media 0.6 px, p95 2 px, 1-3 % de frames sin datos).
-**Siguiente:** 2f (desconexiones y export de Windows). Luego 2g (hito H2).
-**Ojo antes de jugar 3 o más por internet:** entre dos clientes el títere va siempre sin datos si cada uno tiene
-≥ 50 ms hasta el host (ver "Problemas conocidos"). Host ↔ cliente no tiene ese problema.
+**Sub-fase actual:** 2e3 terminada (retraso de interpolación adaptativo por títere: 100 ms en red local, ~110 ms
+con un tramo de 50 ms y ~175 ms entre dos clientes; con `50,10,3`, host y 2 clientes, todos los títeres van con
+0.5-2.7 % de frames sin datos, también el de un cliente visto por otro, que antes iba al 98 %).
+**Siguiente:** 2f (desconexiones y partida manual con `host.cmd` / `join.cmd`; el export de Windows queda pendiente
+de una descarga). Luego 2g (hito H2).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); la 2a, en 2a (núcleo) y 2a2 (dos instancias).
 
 ## Pendiente de Erick (no bloquea; se sigue con lo demás)
@@ -20,10 +20,11 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 - `net_spawn`: el títere debía estar a ≤ 1 px de donde apareció; desde 2e1 se mueve, y el criterio pasó a ≤ 40 px.
 - Descargas que harán falta y no se hacen sin tu OK: export templates de Godot 4.7.2 para Windows (2f, export),
   clumsy (2g), jsfxr / packs Kenney / fuentes (Fase 10), GodotSteam o EOS (Fase 11).
-- **Retraso de interpolación (100 ms) entre dos clientes con latencia:** no se tocó (es un valor de juego). Hay que
-  decidir cómo arreglarlo antes de partidas de 3 o más por internet; opciones en "Problemas conocidos".
-- Con `--net-sim=50,10,3` el margen del umbral "≤ 5 % de frames sin datos" es corto: lo normal es 1-3 %, pero el
-  peor caso visto en 25 ejecuciones fue 4.3 %. ¿Se deja el umbral, o se sube el retraso de interpolación?
+- **Retraso de interpolación adaptativo (2e3): valores elegidos sin ti**, por si quieres otros: margen de 40 ms sobre
+  la edad de los snapshots, mínimo 100 ms, máximo 300 ms, sube 40 ms/s y baja 10 ms/s. Están en
+  `src/net/interp_delay.gd`. Con `--net-sim=50,10,3` lo normal es 0.5-2.7 % de frames sin datos (umbral 5 %); el
+  peor caso visto en 12 semillas × 6 títeres fue 3.6 %. Subir el margen a ~75 ms cubriría un snapshot perdido
+  entero, a cambio de 35 ms más de retraso visible en cualquier red con latencia.
 
 ## Fase 2 — hecho
 
@@ -55,6 +56,43 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   `NetDebugOverlay` (F3: modo, ping, subida, simulador y estado de cada títere), caso `net_sync/lag` en M2
   (`--net-sim=50,10,3` en host y cliente) y `run_net_pair.ps1 -SimSeed <n>`. `NetManager.get_sent_bytes_total()`
   (contador que no se pone a cero), `get_last_event_seq()`, `get_net_sim()`. El protocolo no cambia. 152 tests.
+
+- 2e3: `InterpDelay` (`src/net/interp_delay.gd`: retraso de interpolación por títere según lo tarde que llegan sus
+  snapshots; lógica pura, 19 tests), `PuppetDriver` lo usa y no deja que la hora mostrada retroceda, F3 muestra
+  el retraso de cada títere, caso `net_sync/three_lag` en M2 (host + 2 clientes con `50,10,3`) y límite de retraso
+  propio para los títeres que cruzan dos tramos (`_traces.ps1`: ≤ 150 ms un tramo, ≤ 250 ms dos). Un cliente ya no
+  envía ni acepta snapshots hasta tener el reloj sincronizado. El protocolo no cambia. 171 tests.
+
+## Observaciones de 2e3
+
+- **Resultado de `net_sync/three_lag` (semilla 1, 5 ejecuciones seguidas, todas verdes).** Títeres de un tramo
+  (host ↔ cliente): error medio 0.43-0.62 px, p95 0.87-2.24 px, máximo 5.7-15.7 px, retraso medido 103-114 ms.
+  Títeres de dos tramos (cliente visto por cliente): error medio 0.47-0.68 px, p95 1.44-2.54 px, máximo
+  6.1-15.1 px, retraso medido 167-176 ms. Frames sin datos, el peor títere de cada proceso: 0.55-2.65 %.
+  473-550 muestras por títere. Retraso que marca F3: 107-117 ms (un tramo) y 174-181 ms (dos tramos).
+- **Otras 11 semillas (2 a 12), una ejecución cada una:** todas verdes; frames sin datos 0.4-3.4 % (3.6 % el peor
+  si se cuenta desde 1.5 s), retraso de dos tramos 169-187 ms, de un tramo 105-120 ms.
+- **Sin calentamiento:** los frames sin datos se cuentan desde el primer frame de cada títere. Se probó contar
+  desde 1.5 s y no cambiaba nada (0.7-1.4 % frente a 0.7-2.1 %), así que el umbral del 5 % se aplica a todo.
+- **Los casos de antes no empeoran** (2 ejecuciones cada uno): `basic` media 0.41-0.42 px, p95 0.79-0.93 px,
+  0 frames sin datos, retraso medido 98-103 ms; `three` media 0.36-0.43 px, p95 0.70-0.86 px, 0 frames sin datos,
+  96-105 ms; `lag` media 0.49-0.64 px, p95 1.12-1.71 px, 0.9-1.3 % de frames sin datos (antes 1.2-3.3 %),
+  106-113 ms. En `basic` y `three` el escenario exige además que el retraso se quede exactamente en 100 ms.
+- **Fallo que ya estaba y salió al probar otras semillas: un cliente enviaba snapshots antes de tener hora de red.**
+  Si el primer ping o su respuesta se perdía, el cliente aparecía y enviaba sus dos primeros snapshots con el reloj
+  sin sincronizar (130 ms de error en la prueba). Con el retraso fijo no se notaba; con el adaptativo, esos dos
+  snapshots "viejísimos" subían el retraso de ese jugador a 240-300 ms durante 15-20 s (3 de 8 semillas fallaban
+  el límite de retraso). Ahora `RagdollRelay` no envía ni acepta snapshots hasta `NetClock.is_synced()` (5
+  muestras, ~0.5 s): en ese rato el títere se queda de pie donde apareció. La semilla 1 (la del gate) no lo
+  provocaba.
+- El mismo fallo podía dejar un títere congelado varios segundos si el reloj local del cliente iba por delante del
+  de la partida (el buffer rechaza todo lo "anterior" a lo que ya tiene). No se llegó a ver; ya no puede pasar.
+- La medida de subida de `net_sync` empieza cuando ya circulan todos los snapshots (antes, en el tick 60 fijo): si
+  no, el medio segundo de espera del reloj bajaba la media y el límite de 26 kbps comprobaba menos.
+- Un snapshot perdido sigue dejando un hueco corto: el margen (40 ms) cubre el intervalo de envío, no una pérdida
+  entera. De ahí el 0.5-2.7 %.
+- El retraso solo salta de golpe en los 10 primeros snapshots de un títere (0.33 s); después sube 40 ms/s y baja
+  10 ms/s. Si una racha mala lo sube al máximo (300 ms), tarda 20 s en volver a 100.
 
 ## Observaciones de 2e2
 
@@ -342,15 +380,8 @@ al correr (fricción de los pies), fuerza del aturdimiento, velocidad de carrera
 
 ## Problemas conocidos
 
-- **Títere de otro cliente con latencia: siempre sin datos.** Medido en 2e2 con host + 2 clientes y
-  `--net-sim=50,10,3` (prueba puntual, no está en el gate): cada cliente ve al host bien (2 % de frames sin datos)
-  pero al otro cliente con 98-99 % de frames sin datos. El snapshot de un cliente cruza dos tramos (cliente → host →
-  cliente, ~115 ms) y el títere muestra la pose de hace 100 ms: nunca tiene el snapshot siguiente y va a saltos de
-  33 ms sin interpolar. Host ↔ cliente no lo sufre (un solo tramo). Opciones, sin decidir:
-  (a) subir `PuppetDriver.INTERP_DELAY_MS` para todos (p. ej. 150-200 ms: más retraso visible siempre);
-  (b) retraso adaptativo por títere: edad medida de sus snapshots al llegar + un margen, entre 100 y ~300 ms
-  (recomendada); (c) dejarlo y limitar el online a partidas con poca latencia. `net_sync/three` (sin simulador) no
-  lo detecta porque en localhost los dos tramos suman ~10 ms.
+Ninguno abierto. (El de 2e2, "títere de otro cliente con latencia: siempre sin datos", se arregló en 2e3 con el
+retraso adaptativo.)
 
 ## Tests en cuarentena
 

@@ -1,8 +1,9 @@
 class_name NetDebugOverlay
 extends Label
 ## Datos de red en pantalla (F3): modo, ping, subida, simulador de mala red y, por cada jugador de
-## otro PC, como va su titere. Solo lee: no cambia nada del juego. Nace oculto y, mientras lo esta,
-## no hace nada. La tecla la lee quien lo crea (Main, con DebugInput) y llama a toggle().
+## otro PC, como va su titere (estado, retraso de interpolacion, frames sin datos). Solo lee: no
+## cambia nada del juego. Nace oculto y, mientras lo esta, no hace nada. La tecla la lee quien lo
+## crea (Main, con DebugInput) y llama a toggle().
 
 const FONT_SIZE: int = 22
 const MARGIN: Vector2 = Vector2(32.0, 250.0)
@@ -84,10 +85,11 @@ func build_text() -> String:
 		if driver == null:
 			continue
 		lines.append(
-			"jugador %d  %s     sin datos %.1f %%     snapshots %d"
+			"jugador %d  %s     retraso %d ms     sin datos %.1f %%     snapshots %d"
 			% [
 				player_id + 1,
 				STATE_NAMES[int(driver.get_state())],
+				driver.get_delay_ms(),
 				driver.get_underrun_percent(),
 				driver.snapshots_applied,
 			]
