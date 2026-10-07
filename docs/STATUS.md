@@ -1,10 +1,14 @@
 # Estado
 
-**Fase 0 cerrada (tag `fase-0`).** **Siguiente:** 1a (`PlayerInput` + proveedores de teclado y de guion).
+**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1a terminada. **Siguiente:** 1b (nivel de prueba, constantes de
+capas, cámara fija).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) para no pasar de 6 archivos por sub-fase.
 
 ## Hecho
 
+- 1a: `PlayerInput` (move, aim, 5 botones con "recién pulsado" de 1 tick), `InputProvider`, `ScriptInputProvider`
+  (guion por tick) y `KeyboardInputProvider` (KB1: WASD, saltar W/Espacio, F atacar, G bloquear, H habilidad, T lanzar).
+  16 tests. **El proveedor de teclado no tiene test automático**: se prueba a mano en el hito H1 (1j).
 - 0d: `tools\check_rules.ps1` (9 reglas de lint), `tools\gate.ps1`, `play.cmd`, `test_scripts_compile.gd`,
   ADR-001 en `docs/DECISIONS.md` con el resultado de las sondas de error. 6 tests.
 - 0c: `src/game/main.tscn` (árbol fijo), autoload `DebugHarness`, clase base `Scenario`, `CmdArgs`, `sc_empty`,
