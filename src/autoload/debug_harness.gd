@@ -4,6 +4,7 @@ extends Node
 ##   --scenario=<nombre>   carga res://src/debug/scenarios/sc_<nombre>.gd
 ##   --out=<ruta.json>     vuelca el resultado (ruta absoluta)
 ##   --shot=<ruta.png>     guarda una captura al terminar (solo con ventana)
+##   --shot-tick=<n>       toma la captura en ese tick en vez de al terminar (para ver movimiento)
 ##   --seed=<n>            semilla del escenario (por defecto 1)
 ## Salida: una linea "SCENARIO_RESULT {json}" y el centinela "HARNESS_DONE ok" o "HARNESS_DONE fail: <motivo>".
 
@@ -18,6 +19,7 @@ var _scenario: Scenario = null
 var _scenario_name: String = ""
 var _tick: int = 0
 var _closing: bool = false
+var _shot_taken: bool = false
 
 
 func _ready() -> void:
@@ -37,6 +39,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	_tick += 1
 	_scenario.step(_tick)
+	if _tick == CmdArgs.get_int("shot-tick", -1):
+		_shot_taken = true
+		_save_shot(CmdArgs.get_string("shot"))
 	if not _scenario.is_done() and _tick > _scenario.max_ticks() + WATCHDOG_EXTRA_TICKS:
 		_close(false, "watchdog: el escenario no termino", EXIT_WATCHDOG)
 
@@ -84,7 +89,8 @@ func _close(passed: bool, message: String, exit_code: int) -> void:
 	}
 	print("SCENARIO_RESULT ", JSON.stringify(result))
 	_write_json(CmdArgs.get_string("out"), result)
-	await _save_shot(CmdArgs.get_string("shot"))
+	if not _shot_taken:
+		await _save_shot(CmdArgs.get_string("shot"))
 	print("HARNESS_DONE ok" if passed else "HARNESS_DONE fail: %s" % message)
 	get_tree().quit(exit_code)
 

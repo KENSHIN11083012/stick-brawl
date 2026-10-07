@@ -91,9 +91,10 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 ## Espacio del angulo objetivo de cada segmento: 0 = mundo (fuerza "trampa", sin reaccion en el padre),
 ## 1 = relativo al padre (con torque igual y opuesto en el padre).
 @export var muscle_spaces: PackedInt32Array = PackedInt32Array([1, 0, 0, 1, 1, 1, 1, 0, 1, 0, 1])
-## Frecuencia natural del musculo (Hz). A 120 Hz de fisica: extremidades 4-6, torso 6-8.5.
+## Frecuencia natural del musculo (Hz). A 120 Hz de fisica el tope util es ~8.5. Las piernas van a 8
+## para seguir el ciclo de carrera: a 5 Hz el muslo solo alcanzaba 10 de los 38 grados (medido en 1g).
 @export var muscle_freqs_hz: PackedFloat32Array = PackedFloat32Array(
-	[6.0, 8.0, 7.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0]
+	[6.0, 8.0, 7.0, 5.0, 5.0, 5.0, 5.0, 8.0, 8.0, 8.0, 8.0]
 )
 ## Amortiguamiento relativo (1 = critico).
 @export var muscle_zetas: PackedFloat32Array = PackedFloat32Array(
@@ -137,6 +138,17 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 ## Control de velocidad horizontal: aceleracion = clamp((objetivo - actual) * gain, +-accel).
 @export var move_gain: float = 12.0
 @export var move_accel_ground: float = 2800.0
+
+@export_group("Carrera")
+## Velocidad de carrera (px/s) con el mando a fondo.
+@export var run_speed: float = 420.0
+## Por debajo de este valor del mando (0..1) no se mueve.
+@export var move_deadzone: float = 0.2
+## Longitud de una zancada (px): la cadencia del ciclo de piernas es velocidad / zancada...
+@export var run_stride: float = 70.0
+## ...limitada entre estos valores (zancadas por segundo).
+@export var run_cadence_min: float = 0.8
+@export var run_cadence_max: float = 2.4
 
 @export_group("Cuerpo")
 ## Cuanto baja el hombro respecto al extremo superior del pecho (px).

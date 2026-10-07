@@ -15,12 +15,15 @@ var facing: int = 1
 var muscle_strength: float = 1.0
 ## Velocidad horizontal pedida (px/s) mientras hay suelo; 0 = quedarse quieto.
 var move_target_speed: float = 0.0
+## Entrada del jugador que lo controla, o null si nadie lo controla. Es lo unico que lee de fuera.
+var input: PlayerInput = null
 
 var _config: StickmanConfig = null
 var _view: StickmanView = null
 var _muscles: Muscles = null
 var _limits: JointLimits = null
 var _balance: Balance = null
+var _locomotion: Locomotion = Locomotion.new()
 var _target_pose: PackedFloat32Array = PoseLibrary.stand()
 var _total_mass: float = 0.0
 ## Pivote de cada articulacion en coordenadas locales del padre y del hijo, para medir su separacion.
@@ -65,7 +68,14 @@ func _process(_delta: float) -> void:
 	_view.set_pose(get_pose())
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	# Con entrada de jugador, la locomocion decide velocidad, orientacion y pose. Sin ella (titeres de
+	# prueba, escenarios que fijan la pose a mano) se respetan los valores puestos desde fuera.
+	if input != null:
+		_locomotion.update(_config, input, is_grounded(), get_velocity().x, delta)
+		move_target_speed = _locomotion.target_speed
+		facing = _locomotion.facing
+		_target_pose = _locomotion.pose
 	# Orden fijo: limites, musculos y equilibrio.
 	_limits.apply(facing)
 	_muscles.apply(_target_pose, facing, muscle_strength)

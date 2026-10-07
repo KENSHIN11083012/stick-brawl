@@ -6,7 +6,9 @@ param(
     [Parameter(Mandatory = $true)][string]$Scenario,
     [int]$Seconds = 10,
     [int]$Seed = 1,
-    [switch]$Visual
+    [switch]$Visual,
+    # Con -Visual: tick de fisica en el que se toma la captura (0 = al terminar el escenario).
+    [int]$ShotTick = 0
 )
 
 . "$PSScriptRoot\_godot.ps1"
@@ -27,6 +29,7 @@ if ($Visual) {
 }
 $userArgs = @('--', "--scenario=$Scenario", "--seed=$Seed", "--out=$dump")
 if ($Visual) { $userArgs += "--shot=$shot" }
+if ($Visual -and $ShotTick -gt 0) { $userArgs += "--shot-tick=$ShotTick" }
 
 $r = Invoke-Godot -Name $name -GodotArgs ($engineArgs + $userArgs) -TimeoutSec (4 * $Seconds + 60) -Sentinel 'HARNESS_DONE ok'
 Write-GodotResult -Result $r

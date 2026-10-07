@@ -1,8 +1,26 @@
-**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1f terminada. **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
-**Siguiente:** 1g (correr).
+**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1g terminada. **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
+**Siguiente:** 1h (salto, salto aéreo, control en el aire y plataformas atravesables dentro del stickman).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) para no pasar de 6 archivos por sub-fase.
 
 ## Hecho
+
+- 1g: `Locomotion` (de `PlayerInput` a velocidad pedida, orientación y pose), `PoseLibrary.run(fase)`,
+  `Stickman.input`. Escenario `run` con 3 semillas, controlado por `ScriptInputProvider`. 54 tests.
+  El harness admite `--shot-tick=<n>` y `run_scene.ps1 -ShotTick <n>` para capturar a mitad de escenario.
+
+## Observaciones de 1g
+
+- Corre 658 px en 1.7 s (velocidad máxima 430 px/s), frena por debajo de 30 px/s en 22 ticks, y los dos lados
+  difieren un 0.2 %. Pecho a 0.23 rad como mucho.
+- **Las piernas no seguían la pose**: con los músculos de las piernas a 5 Hz y cadencia máxima 3.2 zancadas/s el muslo
+  solo llegaba a 10° hacia delante de los 38° pedidos (el stickman "patinaba"). Con piernas a 8 Hz y cadencia máxima
+  2.4 llega a 24° delante y 34° detrás. El escenario exige ahora al menos 19° (0.33 rad) en ambos sentidos.
+- Con fricción de pie 0.3 el balanceo es completo (38–40°) pero pierde el suelo un 7 % del tiempo y frena peor: se
+  deja en 0.9. Es un candidato a retocar cuando Erick juegue (hito H1).
+- Quien controla un stickman hace `input.end_tick()` y luego `provider.poll(input, tick)` al empezar cada tick, antes
+  de que el stickman procese. En el juego lo hará `InputRouter` (3a).
+- Sin `input` (null) el stickman respeta la pose y la velocidad puestas desde fuera: así siguen funcionando los
+  escenarios anteriores.
 
 - 1f: `Balance` (fuerza de sostén vertical con suelo debajo, control de velocidad horizontal, detección de suelo con
   histéresis por barrido de un círculo), `Stickman.is_grounded()`, `get_ground_distance()`, `move_target_speed`.
