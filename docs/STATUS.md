@@ -1,10 +1,12 @@
 # Estado
 
-**Sub-fase actual:** 0c terminada. **Siguiente:** 0d (`check_rules.ps1`, `gate.ps1`, `play.cmd`, sondas de error ADR-001).
+**Fase 0 cerrada (tag `fase-0`).** **Siguiente:** 1a (`PlayerInput` + proveedores de teclado y de guion).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) para no pasar de 6 archivos por sub-fase.
 
 ## Hecho
 
+- 0d: `tools\check_rules.ps1` (9 reglas de lint), `tools\gate.ps1`, `play.cmd`, `test_scripts_compile.gd`,
+  ADR-001 en `docs/DECISIONS.md` con el resultado de las sondas de error. 6 tests.
 - 0c: `src/game/main.tscn` (árbol fijo), autoload `DebugHarness`, clase base `Scenario`, `CmdArgs`, `sc_empty`,
   `tools\run_scene.ps1` (headless determinista o con ventana y captura). 5 tests.
 - 0b: GUT 9.7.1 en `addons\gut\`, GDScript-formatter 0.27.0 en `.tools\`, `tools\run_tests.ps1` y `tools\fmt.ps1`,

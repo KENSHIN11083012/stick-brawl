@@ -39,4 +39,28 @@ Registro numerado. Una decisión cerrada no se reabre sin que Erick lo pida.
 
 ## Registro de decisiones técnicas (ADR)
 
-Todavía ninguna. Previstas: ADR-001 detección de errores de Godot por CLI (0c), ADR-002 motor de físicas (1e).
+Prevista: ADR-002 motor de físicas (1e).
+
+### ADR-001 — Cómo se detectan los errores de Godot por línea de comandos (0d, 2026-10-07)
+
+Medido con sondas temporales sobre Godot 4.7.2 en `--headless`:
+
+| Caso | Exit code de Godot | Qué sale en el log | Quién lo marca rojo |
+|---|---|---|---|
+| GUT sin `--import` previo | **0** | `ERROR: Some GUT class_names have not been imported` | línea de error + falta `gut.xml` |
+| Test que falla | 1 | `[Failed]` | exit + `failures` en `gut.xml` |
+| Error de parseo en un script cargado en ejecución | **0** | `SCRIPT ERROR: Parse Error: …` y `ERROR: Failed to load script` | línea de error (y el harness sale con 2) |
+| Error en ejecución (método sobre `null`) | el del vigilante (3) | `SCRIPT ERROR: Cannot call method … on a null value` | línea de error; la función se aborta y el escenario no termina |
+| `push_error` con escenario que termina "bien" | **0** | `ERROR: …` | línea de error, aunque haya centinela `HARNESS_DONE ok` |
+| Escena inexistente (`--scene`) | 1 | `ERROR: Failed loading scene` | exit + línea de error; **no** abre diálogo modal ni se cuelga |
+| Proceso que no termina | — | — | timeout del wrapper: `taskkill /PID /T /F`, sin procesos vivos después |
+| Escenario que no llama a `finish()` | 3 | `HARNESS_DONE fail: watchdog` | vigilante del harness a `max_ticks() + 600` |
+
+Consecuencias:
+
+- **El exit code de Godot no sirve como veredicto.** Verde = sin timeout **y** exit 0 **y** log existente **y** ninguna
+  línea `^(SCRIPT ERROR|SHADER ERROR|ERROR):` **y** centinela (`HARNESS_DONE ok`, o `gut.xml` con tests ≥ 1 y fallos = 0).
+- **`--import` no compila los scripts sin `class_name`**: pasa en verde con un error de parseo en `src/`.
+  Lo cubre `tests/unit/test_scripts_compile.gd`, que carga todos los `.gd` de `src/`. Los de `tests/` fallan al correr GUT.
+- `push_error` en código de juego hace fallar el gate: usarlo solo para errores reales, no como aviso.
+- El lint usa comparación sensible a mayúsculas (`-cmatch`); si no, `input.x` casaría con la regla de `Input.`.

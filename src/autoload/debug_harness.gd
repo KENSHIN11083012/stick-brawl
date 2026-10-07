@@ -45,7 +45,11 @@ func _start() -> void:
 		_close(false, "no existe %s" % path, EXIT_BAD_SCENARIO)
 		return
 	var script: GDScript = load(path) as GDScript
-	var node: Scenario = (script.new() as Scenario) if script != null else null
+	# Un script con error de parseo se carga pero no se puede instanciar.
+	if script == null or not script.can_instantiate():
+		_close(false, "%s no compila" % path, EXIT_BAD_SCENARIO)
+		return
+	var node: Scenario = script.new() as Scenario
 	if node == null:
 		_close(false, "%s no hereda de Scenario" % path, EXIT_BAD_SCENARIO)
 		return

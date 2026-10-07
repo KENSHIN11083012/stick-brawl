@@ -1,0 +1,57 @@
+# Gate de commit: import -> lint -> formato -> tests -> escenarios. Para al primer fallo y sale con 1.
+# Ningun commit sin gate verde. La ultima linea ("Gate: ...") va en el cuerpo del mensaje de commit.
+# Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\gate.ps1
+
+# Escenarios deterministas (un proceso, headless). Cada sub-fase anade los suyos y nunca se quitan:
+# el gate es tambien la regresion de todas las fases anteriores.
+$scenarios = @(
+    @{ Name = 'empty'; Seconds = 2; Seeds = @(1) }
+)
+
+function Invoke-Step {
+    # Corre un script de tools\ en un PowerShell hijo y devuelve su salida y su exit code.
+    param([string]$Script, [string[]]$StepArgs = @())
+    $path = Join-Path $PSScriptRoot $Script
+    $output = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $path @StepArgs)
+    return [pscustomobject]@{ Code = $LASTEXITCODE; Output = $output }
+}
+
+$summary = @()
+
+function Stop-Gate {
+    param([string]$Step, $Result)
+    $Result.Output | ForEach-Object { Write-Output "  $_" }
+    Write-Output ("Gate: FAIL en {0} | {1}" -f $Step, ($script:summary -join ' | '))
+    exit 1
+}
+
+$r = Invoke-Step 'import.ps1'
+if ($r.Code -ne 0) { Stop-Gate 'import' $r }
+$summary += 'import OK'
+
+$r = Invoke-Step 'check_rules.ps1'
+if ($r.Code -ne 0) { Stop-Gate 'lint' $r }
+$summary += 'lint OK'
+
+$r = Invoke-Step 'fmt.ps1'
+if ($r.Code -ne 0) { Stop-Gate 'fmt' $r }
+$summary += 'fmt OK'
+
+$r = Invoke-Step 'run_tests.ps1'
+if ($r.Code -ne 0) { Stop-Gate 'gut' $r }
+$gutLine = @($r.Output | Where-Object { $_ -match '^gut: tests=(\d+) failures=(\d+)' })[-1]
+$null = $gutLine -match 'tests=(\d+) failures=(\d+)'
+$summary += ("gut {0}/{0}" -f $Matches[1])
+
+$runs = 0
+foreach ($sc in $scenarios) {
+    foreach ($seed in $sc.Seeds) {
+        $r = Invoke-Step 'run_scene.ps1' @('-Scenario', $sc.Name, '-Seconds', "$($sc.Seconds)", '-Seed', "$seed")
+        if ($r.Code -ne 0) { Stop-Gate ("M1 {0} seed {1}" -f $sc.Name, $seed) $r }
+        $runs++
+    }
+}
+$summary += ("M1 {0}/{0}" -f $runs)
+
+Write-Output ("Gate: " + ($summary -join ' | '))
+exit 0

@@ -24,6 +24,11 @@ solo Windows, online desde la Fase 2. Especificación completa: `docs/PLAN.md`.
   Firewall va ligada a la ruta).
 - **Nunca invocar Godot a mano.** Usar los scripts, siempre así (la política de ejecución bloquea `.ps1` sueltos):
   `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\erick\Documents\stick-brawl\tools\<script>.ps1`
+- Scripts: `import.ps1`, `fmt.ps1 [-Write]`, `check_rules.ps1`, `run_tests.ps1`,
+  `run_scene.ps1 -Scenario <nombre> [-Seconds n] [-Seed n] [-Visual]` y **`gate.ps1`** (los encadena todos).
+  **Ningún commit sin `gate.ps1` en verde**; su última línea (`Gate: …`) va en el cuerpo del commit.
+  Cada sub-fase añade sus escenarios a la lista de `gate.ps1` y nunca se quitan.
+- Antes del gate: `fmt.ps1 -Write`. El import no compila scripts sin `class_name`; eso lo detectan los tests.
 - `tools\import.ps1` es obligatorio tras crear, mover o borrar archivos, tras copiar un addon y antes de tests o escenas.
   El import crea los `.uid` que falten: se commitean. Mover o borrar un `.gd` junto con su `.gd.uid`.
 - No lanzar el import si Erick tiene el editor abierto con el proyecto.
