@@ -20,7 +20,8 @@ $scenarios = @(
     @{ Name = 'perf4'; Seconds = 32; Seeds = @(1) },
     @{ Name = 'stand'; Seconds = 10; Seeds = @(1, 2, 3) },
     @{ Name = 'run'; Seconds = 8; Seeds = @(1, 2, 3) },
-    @{ Name = 'jump'; Seconds = 20; Seeds = @(1) }
+    @{ Name = 'jump'; Seconds = 20; Seeds = @(1) },
+    @{ Name = 'knockback'; Seconds = 21; Seeds = @(1, 2, 3) }
 )
 
 function Invoke-Step {

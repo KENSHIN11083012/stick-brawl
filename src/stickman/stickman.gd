@@ -10,6 +10,8 @@ extends Node2D
 signal jumped(air: bool)
 ## Emitida al dejarse caer a traves de una plataforma atravesable.
 signal dropped
+## Emitida al recibir un knockback, con la velocidad de lanzamiento ya recortada al tope.
+signal knocked_back(launch: Vector2)
 
 ## Por debajo de esta velocidad vertical (px/s, negativa = hacia arriba) el stickman "esta subiendo".
 const ONEWAY_RISING_SPEED: float = -20.0
@@ -34,6 +36,8 @@ var _balance: Balance = null
 var _locomotion: Locomotion = Locomotion.new()
 var _jump: Jump = Jump.new()
 var _drop_ticks_left: int = 0
+var _hitstun_ticks_left: int = 0
+var _recover_ticks_left: int = 0
 var _target_pose: PackedFloat32Array = PoseLibrary.stand()
 var _total_mass: float = 0.0
 ## Pivote de cada articulacion en coordenadas locales del padre y del hijo, para medir su separacion.
@@ -81,7 +85,12 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	# Con entrada de jugador, la locomocion decide velocidad, orientacion y pose. Sin ella (titeres de
 	# prueba, escenarios que fijan la pose a mano) se respetan los valores puestos desde fuera.
-	if input != null:
+	var stunned: bool = _hitstun_ticks_left > 0
+	if stunned:
+		# Aturdido: la entrada del jugador se ignora por completo (tampoco se guarda en el buffer de salto).
+		move_target_speed = 0.0
+		_target_pose = PoseLibrary.stand()
+	elif input != null:
 		_apply_jump_action(_jump.update(_config, input, is_grounded(), _balance.is_on_oneway()))
 		_locomotion.update(_config, input, is_grounded(), get_velocity(), delta)
 		move_target_speed = _locomotion.target_speed
@@ -89,9 +98,81 @@ func _physics_process(delta: float) -> void:
 		_target_pose = _locomotion.pose
 	_update_oneway()
 	# Orden fijo: limites, musculos y equilibrio.
+	var strength: float = get_effective_strength()
 	_limits.apply(facing)
-	_muscles.apply(_target_pose, facing, muscle_strength)
-	_balance.apply(muscle_strength, move_target_speed)
+	_muscles.apply(_target_pose, facing, strength)
+	_balance.apply(strength, move_target_speed)
+	if stunned:
+		_hitstun_ticks_left -= 1
+		if _hitstun_ticks_left == 0:
+			_recover_ticks_left = _config.hitstun_recover_ticks
+	elif _recover_ticks_left > 0:
+		_recover_ticks_left -= 1
+
+
+## Lanza al stickman (knockback) y lo deja aturdido `hitstun_seconds`.
+## Todos los cuerpos salen con la misma velocidad, asi las articulaciones no se estiran y el resultado
+## depende solo del golpe: `velocity` (recortada al tope) mas una pequena parte de la que ya llevaba.
+## El cuerpo mas cercano a `hit_point` recibe un extra y el torso un giro, para que se note donde dio.
+func apply_knockback(
+	velocity: Vector2,
+	hitstun_seconds: float,
+	hit_point: Vector2 = Vector2.INF,
+) -> void:
+	var launch: Vector2 = velocity.limit_length(_config.max_launch_speed)
+	# Un golpe hacia abajo a alguien que esta en el suelo rebota hacia arriba, amortiguado (como en Smash).
+	# Lanzar un cuerpo contra el suelo que ya pisa lo hunde en el y el motor lo expulsa con mas velocidad
+	# de la que traia (medido en 1i: salia a 2310 px/s hacia arriba).
+	if launch.y > 0.0 and is_grounded():
+		launch.y = -launch.y * _config.knockback_ground_bounce
+	var base: Vector2 = launch + get_velocity() * _config.knockback_carry
+	var spin: float = _config.knockback_spin * (1.0 if launch.x >= 0.0 else -1.0)
+	for segment: Segment in segments:
+		segment.linear_velocity = base
+		segment.angular_velocity = 0.0
+	segments[Segment.Id.CHEST].angular_velocity = spin
+	segments[Segment.Id.HIP].angular_velocity = spin
+	if hit_point.is_finite():
+		get_nearest_segment(hit_point).linear_velocity += launch * _config.knockback_hit_bonus
+	_hitstun_ticks_left = maxi(roundi(hitstun_seconds * Engine.physics_ticks_per_second), 0)
+	_recover_ticks_left = 0
+	knocked_back.emit(launch)
+
+
+func is_stunned() -> bool:
+	return _hitstun_ticks_left > 0
+
+
+## Fuerza muscular que se aplica de verdad en este tick: la base, reducida por el aturdimiento.
+func get_effective_strength() -> float:
+	return compute_strength(_config, muscle_strength, _hitstun_ticks_left, _recover_ticks_left)
+
+
+## Aturdido: fuerza minima. Al terminar, sube en rampa lineal hasta la base durante `hitstun_recover_ticks`.
+static func compute_strength(
+	config: StickmanConfig,
+	base: float,
+	hitstun_ticks_left: int,
+	recover_ticks_left: int,
+) -> float:
+	var stunned: float = minf(base, config.hitstun_strength)
+	if hitstun_ticks_left > 0:
+		return stunned
+	if recover_ticks_left <= 0 or config.hitstun_recover_ticks <= 0:
+		return base
+	var progress: float = 1.0 - float(recover_ticks_left) / config.hitstun_recover_ticks
+	return lerpf(stunned, base, progress)
+
+
+## Segmento cuyo centro esta mas cerca de un punto del mundo.
+func get_nearest_segment(point: Vector2) -> Segment:
+	var nearest: Segment = segments[0]
+	for segment: Segment in segments:
+		if segment.global_position.distance_squared_to(point) < nearest \
+				.global_position \
+				.distance_squared_to(point):
+			nearest = segment
+	return nearest
 
 
 func _apply_jump_action(action: Jump.Action) -> void:

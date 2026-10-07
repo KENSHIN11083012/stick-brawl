@@ -239,7 +239,8 @@ RUN: φ avanza `2π·clamp(|v|/70, 0.8, 3.2)` por segundo. PUÑO: 0.07 s prepara
 - **Aplicación** (en el dueño de la víctima, un solo tick): a cada cuerpo
   `apply_central_impulse(m·(v_launch + 0.2·v_com − v_i))` y giro ±6 rad/s en el torso; +15 % en el cuerpo más cercano al
   impacto. Todos los cuerpos salen con la misma velocidad → los joints no se estiran.
-- **Hitstun**: `fuerza = 0.1` e input bloqueado `clamp(KB·0.4/60, 0.1, 0.9)` s; rampa a 1.0 en 0.25 s. KB < 30 solo "flinch".
+  Un lanzamiento hacia abajo a un stickman que está en el suelo rebota hacia arriba al 80 % (añadido en 1i).
+- **Hitstun**: `fuerza = 0.02` (0.1 en el plan original: no se desplomaba; corregido en 1i) e input bloqueado `clamp(KB·0.4/60, 0.1, 0.9)` s; rampa a 1.0 en 0.25 s. KB < 30 solo "flinch".
 - **Ataques sin arma** (`data/attacks/*.tres`):
   - Jab (toque): 5 %, bkb 20, kbg 40, 30°, alcance 60 px, activo 6 ticks, cooldown 0.30 s.
   - Golpe fuerte (mantener ≥ 0.30 s): 13 %, bkb 30, kbg 100, 40°, alcance 70 px, activo 8 ticks, cooldown 0.60 s.

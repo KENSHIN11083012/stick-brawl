@@ -80,6 +80,12 @@ Medido con Godot Physics 2D a 120 Hz, ragdoll pasivo cayendo 150 px sobre el sue
 Consecuencias: el mismo criterio (6 px de pico) se usa en la prueba de knockback de 1i y en la matriz del spike 1e,
 donde se mide también con Rapier 2D. Si Rapier lo baja de forma clara, cuenta como desempate, no como obligatorio.
 
+**Anexo de 1i (2026-10-07), con Rapier 2D.** En el escenario `knockback`, lanzado al tope de velocidad (2600 px/s)
+contra una pared o contra el suelo, el pico varía entre 1 y 5.8 px según la semilla (más de 70 corridas, siempre
+por debajo de 6). No depende de forma clara de las iteraciones del solver, del extra de impacto, del giro ni de
+bajar el tope a 1800–2200 px/s. A 1080 px/s el pico es ≤ 1.4 px. El criterio se cumple, pero con menos del 20 % de
+margen en el caso extremo; pendiente de que Erick diga si prefiere subir el umbral de ese caso a 8 px.
+
 ### ADR-004 — Músculos y límites con PD implícito (1d, 2026-10-07)
 
 **Problema.** El plan pedía un PD explícito (`τ = Kp·error − Kd·velocidad`) con ganancias normalizadas por la inercia

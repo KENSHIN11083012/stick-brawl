@@ -180,6 +180,24 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 @export var max_linear_speed: float = 3250.0
 @export var max_angular_speed: float = 40.0
 
+@export_group("Knockback y aturdimiento")
+## Tope de la velocidad de lanzamiento (px/s). Por debajo del tope de seguridad de cada cuerpo.
+@export var max_launch_speed: float = 2600.0
+## Parte de la velocidad que llevaba el stickman que se conserva al ser lanzado.
+@export var knockback_carry: float = 0.2
+## Giro (rad/s) que se da al torso al ser lanzado.
+@export var knockback_spin: float = 6.0
+## Extra de velocidad (fraccion del lanzamiento) para el cuerpo mas cercano al punto de impacto.
+@export var knockback_hit_bonus: float = 0.15
+## Un lanzamiento hacia abajo a un stickman que esta en el suelo sale hacia arriba con esta fraccion.
+@export var knockback_ground_bounce: float = 0.8
+## Fuerza muscular mientras dura el aturdimiento (0 = trapo, 1 = normal). Con 0.1 (el valor del plan) el
+## stickman seguia de pie: el PD implicito sostiene la pose aunque se reduzca la ganancia. Con 0.02 se
+## desploma (cadera a 10-28 px del suelo) y se levanta en menos de 1 s (medido en 1i).
+@export var hitstun_strength: float = 0.02
+## Ticks que tarda la fuerza en volver a la normal al terminar el aturdimiento (0.25 s).
+@export var hitstun_recover_ticks: int = 30
+
 @export_group("Dibujo")
 @export var line_width: float = 8.0
 

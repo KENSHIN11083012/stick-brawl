@@ -1,8 +1,29 @@
-**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1h terminada. **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
-**Siguiente:** 1i (knockback, hitstun y levantarse) y después 1j (hito H1: Erick juega 10 minutos).
+**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1i terminada. **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
+**Siguiente:** 1j (hito H1: escena para jugar con teclado y que Erick la pruebe 10 minutos).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) para no pasar de 6 archivos por sub-fase.
 
 ## Hecho
+
+- 1i: `Stickman.apply_knockback(velocidad, segundos de aturdimiento, punto de impacto)`, `is_stunned()`,
+  `get_effective_strength()`, señal `knocked_back`. Aturdido ignora la entrada, se desploma y al terminar recupera la
+  fuerza en 30 ticks y se levanta solo. Escenario `knockback` (4 casos × 3 semillas). 74 tests.
+
+## Observaciones de 1i
+
+- **Fuerza durante el aturdimiento: 0.02, no el 0.1 del plan.** Con 0.1 el stickman seguía de pie junto a la pared: el
+  PD implícito sostiene la pose aunque se reduzca la ganancia. Con 0.02 la cadera baja a 10–28 px del suelo y se
+  levanta en 41–93 ticks. Se vio en la captura, no en las métricas: el escenario mide ahora cuánto cae.
+- **Golpe hacia abajo a alguien en el suelo: rebota hacia arriba al 80 %** (`knockback_ground_bounce`). Sin esa regla,
+  lanzar a 2600 px/s contra el suelo a un stickman que ya lo pisa lo hundía y Rapier lo expulsaba a 2310 px/s hacia
+  arriba (subía 1800 px). El choque real contra el suelo se prueba con el golpe recibido en el aire.
+- Separación de articulaciones al tope de velocidad (2600 px/s): entre 1 y 5.8 px según la semilla y sin relación
+  clara con ningún ajuste (iteraciones de Rapier, extra de impacto, giro, tope más bajo). Siempre por debajo de 6,
+  pero **sin el 20 % de margen** que pide la estrategia de pruebas. A 1080 px/s el pico es ≤ 1.4 px.
+  Los resultados del gate son deterministas (semillas fijas), así que no es un test intermitente. Ver ADR-003.
+- Los ajustes de Rapier viven en `physics/rapier/solver/*` (`num_iterations`, `num_internal_pgs_iterations`) y se
+  pueden probar con `override.cfg`. Subir `num_iterations` de 4 a 8 cuesta un 3 % de CPU y baja la mayoría de los
+  picos, pero no todos: se dejó en 4.
+- Stickman dentro del árbol en los tests que usan posiciones globales (`add_child_autofree`).
 
 - 1h: `Jump` (salto de suelo, coyote, buffer, salto aéreo, bajar de plataforma), control en el aire en `Balance`,
   regla de plataformas atravesables dentro de `Stickman` (`_update_oneway`), poses de subida y de caída, señales
