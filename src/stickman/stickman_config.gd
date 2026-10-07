@@ -87,6 +87,34 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 	[0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.9, 0.4, 0.9]
 )
 
+@export_group("Musculos (por segmento, orden de Segment.Id)")
+## Espacio del angulo objetivo de cada segmento: 0 = mundo (fuerza "trampa", sin reaccion en el padre),
+## 1 = relativo al padre (con torque igual y opuesto en el padre).
+@export var muscle_spaces: PackedInt32Array = PackedInt32Array([1, 0, 0, 1, 1, 1, 1, 0, 1, 0, 1])
+## Frecuencia natural del musculo (Hz). A 120 Hz de fisica: extremidades 4-6, torso 6-8.5.
+@export var muscle_freqs_hz: PackedFloat32Array = PackedFloat32Array(
+	[6.0, 8.0, 7.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0]
+)
+## Amortiguamiento relativo (1 = critico).
+@export var muscle_zetas: PackedFloat32Array = PackedFloat32Array(
+	[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+)
+## Parte de la amortiguacion que queda con la fuerza muscular a 0 (para que el ragdoll flojo no gire sin freno).
+@export var muscle_base_damp: float = 0.15
+## El error angular se satura a este valor (rad) para que un objetivo lejano no dispare el torque.
+@export var muscle_max_error: float = 1.0
+
+@export_group("Limites (por articulacion, orden de Joint)")
+## Rango del angulo del hijo respecto al padre, en grados y con "hacia delante" positivo.
+@export var limit_min_deg: PackedFloat32Array = PackedFloat32Array(
+	[-20.0, -35.0, -60.0, 0.0, -60.0, 0.0, -35.0, -140.0, -35.0, -140.0]
+)
+@export var limit_max_deg: PackedFloat32Array = PackedFloat32Array(
+	[35.0, 35.0, 175.0, 145.0, 175.0, 145.0, 110.0, 0.0, 110.0, 0.0]
+)
+## Rigidez del resorte de limite como multiplo de la del musculo de esa articulacion.
+@export var limit_stiffness_factor: float = 3.0
+
 @export_group("Cuerpo")
 ## Cuanto baja el hombro respecto al extremo superior del pecho (px).
 @export var shoulder_drop: float = 2.0
@@ -116,6 +144,40 @@ func get_pivot_offsets() -> PackedVector2Array:
 	for joint: int in JOINT_COUNT:
 		pivots[joint] = _pivot_from(joint, centers)
 	return pivots
+
+
+## Articulacion de la que cuelga un segmento, o -1 para la cadera (raiz).
+func get_parent_joint(segment: int) -> int:
+	return JOINT_CHILD.find(segment)
+
+
+## Segmento padre de un segmento, o -1 para la cadera.
+func get_parent_segment(segment: int) -> int:
+	var joint: int = get_parent_joint(segment)
+	return JOINT_PARENT[joint] if joint >= 0 else -1
+
+
+## Signo que convierte "hacia delante positivo" en rotacion de Godot para un personaje que mira a la derecha.
+## En Godot 2D la rotacion positiva es horaria: un hueso que cuelga hacia abajo va hacia delante con
+## rotacion negativa, y uno que apunta hacia arriba (cadera, pecho, cabeza), con rotacion positiva.
+func get_forward_sign(segment: int) -> float:
+	var joint: int = get_parent_joint(segment)
+	if joint < 0:
+		return 1.0
+	return -JOINT_CHILD_DIR[joint]
+
+
+## Convierte un angulo objetivo en grados "hacia delante" a radianes de Godot. facing: +1 derecha, -1 izquierda.
+func to_godot_angle(segment: int, forward_degrees: float, facing: int) -> float:
+	return deg_to_rad(forward_degrees) * get_forward_sign(segment) * facing
+
+
+## Rango permitido (x = minimo, y = maximo, en radianes de Godot) del angulo del hijo respecto al padre.
+func get_limit_range(joint: int, facing: int) -> Vector2:
+	var sign_value: float = get_forward_sign(JOINT_CHILD[joint]) * facing
+	var low: float = deg_to_rad(limit_min_deg[joint])
+	var high: float = deg_to_rad(limit_max_deg[joint])
+	return Vector2(low, high) if sign_value > 0.0 else Vector2(-high, -low)
 
 
 ## Momento de inercia de un segmento respecto a su centro (capsula aproximada como varilla gruesa;
@@ -164,14 +226,23 @@ func validate() -> PackedStringArray:
 		"capsule_heights": capsule_heights,
 		"angular_damps": angular_damps,
 		"frictions": frictions,
+		"muscle_freqs_hz": muscle_freqs_hz,
+		"muscle_zetas": muscle_zetas,
 	}
 	for key: String in arrays:
 		if arrays[key].size() != Segment.COUNT:
 			problems.append(
 				"%s tiene %d valores; hacen falta %d" % [key, arrays[key].size(), Segment.COUNT]
 			)
+	if muscle_spaces.size() != Segment.COUNT:
+		problems.append("muscle_spaces tiene %d valores" % muscle_spaces.size())
+	if limit_min_deg.size() != JOINT_COUNT or limit_max_deg.size() != JOINT_COUNT:
+		problems.append("los limites deben tener %d valores" % JOINT_COUNT)
 	if not problems.is_empty():
 		return problems
+	for joint: int in JOINT_COUNT:
+		if limit_min_deg[joint] > limit_max_deg[joint]:
+			problems.append("%s: limite minimo mayor que el maximo" % JOINT_NAMES[joint])
 	var lightest: float = INF
 	var heaviest: float = 0.0
 	for segment: int in Segment.COUNT:

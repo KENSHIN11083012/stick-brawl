@@ -1,5 +1,5 @@
 extends Scenario
-## Deja caer un ragdoll pasivo (sin musculos) sobre el nivel de prueba y comprueba que no se rompe:
+## Deja caer un ragdoll flojo (fuerza muscular 0) sobre el nivel de prueba y comprueba que no se rompe:
 ## las articulaciones no se separan mas de lo acordado, no hay valores no finitos, sus cuerpos no chocan entre si
 ## y ninguno atraviesa el suelo. La semilla elige el punto de aparicion y el empujon inicial.
 
@@ -53,6 +53,8 @@ func setup() -> void:
 	var start: Vector2 = point.global_position + Vector2(0.0, -DROP_HEIGHT)
 	_stickman = Stickman.create(CONFIG, 0, start, Color(1.0, 0.85, 0.2))
 	_stickman.name = "P0_L0"
+	# Ragdoll flojo: sin fuerza muscular (los limites de articulacion siguen activos).
+	_stickman.muscle_strength = 0.0
 	for segment: Segment in _stickman.segments:
 		# Solo para medir: avisa de con que cuerpos choca cada segmento.
 		segment.contact_monitor = true

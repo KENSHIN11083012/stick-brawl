@@ -3,6 +3,11 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) p
 
 ## Hecho
 
+- 1d: `Muscles` (PD implícito por segmento, espacio mundo o relativo al padre), `JointLimits` (resorte implícito fuera
+  de rango), `PoseLibrary` (STAND, JUMP_RISE, FALL), `Stickman.facing`, `muscle_strength`, `set_target_pose`,
+  `get_pose_error`. Escenario `pose_hold` con 3 semillas. 37 tests.
+  `ragdoll_drop` corre ahora con fuerza muscular 0 (flojo) y límites activos.
+
 - 1c: stickman pasivo construido por código: `Segment` (11 ids fijos), `StickmanConfig` + `data/stickman_config.tres`,
   `StickmanBuilder`, `StickmanView` (`set_pose` de 33 números), `Stickman` (`get_center`, `get_velocity`, `get_pose`,
   medidor de separación de articulaciones). Escenario `ragdoll_drop` con 3 semillas. 24 tests.
@@ -59,6 +64,16 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) p
 - `override.cfg` en la raíz del proyecto SÍ se aplica a `physics/2d/solver/*` (sirve para el spike 1e).
 - Los resultados de un escenario con `--fixed-fps 120` y la misma semilla se repiten exactamente entre corridas.
 - Operador ternario con dos tipos distintos (`Line2D`/`Polygon2D`): usar `if/else` para no perder el tipo.
+
+## Observaciones de 1d
+
+- El PD explícito del plan diverge con el cuerpo en el aire; se sustituyó por un PD implícito (ADR-004).
+- Convención de signos: en Godot la rotación positiva es horaria. Un hueso que cuelga va hacia delante con rotación
+  negativa; uno que apunta hacia arriba (cadera, pecho, cabeza), con positiva. Lo resuelve
+  `StickmanConfig.get_forward_sign()`; las poses se escriben siempre con "hacia delante" positivo.
+- La "inercia efectiva" coincide con los valores del plan (rodilla 188, muslo 696, codo 85, hombro 302, cuello 150,
+  cintura 3124, cadera 627).
+- Con la fuerza muscular a 0 queda el 15 % de la amortiguación y los límites: el ragdoll flojo ya no se pliega del todo.
 
 ## Problemas conocidos
 

@@ -5,6 +5,8 @@
 > - Los titeres remotos NO tienen cuerpos fisicos ni joints (la prueba T10 y las filas "titere remoto" no aplican).
 > - No existe la capa 13 "reflector": el reflejo lo decide el PC de la victima al recibir el golpe.
 > - La vista (`stickman_view.gd`) se mueve con `set_pose`, no cuelga de los cuerpos.
+> - El torque de los músculos y de los límites se calcula con el PD implícito de `docs/DECISIONS.md` ADR-004,
+>   no con la fórmula explícita del bloque `stickman.gd` de abajo (esa diverge con el personaje en el aire).
 > - El orden de las sub-fases de la Fase 1 es el de `docs/PLAN.md` (1a a 1j); la matriz del spike corre en 1e.
 
 ## Especificación del stickman (geometría, inercias y PD)

@@ -9,9 +9,16 @@ extends Node2D
 var player_id: int = -1
 var segments: Array[Segment] = []
 var joints: Array[PinJoint2D] = []
+## Hacia donde mira: +1 derecha, -1 izquierda. Voltear espeja la pose objetivo; los cuerpos no se tocan.
+var facing: int = 1
+## Fuerza de los musculos: 1 = normal, 0 = ragdoll flojo (hitstun, KO). Los limites no dependen de ella.
+var muscle_strength: float = 1.0
 
 var _config: StickmanConfig = null
 var _view: StickmanView = null
+var _muscles: Muscles = null
+var _limits: JointLimits = null
+var _target_pose: PackedFloat32Array = PoseLibrary.stand()
 var _total_mass: float = 0.0
 ## Pivote de cada articulacion en coordenadas locales del padre y del hijo, para medir su separacion.
 var _anchors_parent: PackedVector2Array = PackedVector2Array()
@@ -33,6 +40,10 @@ static func create(
 	stickman.segments = StickmanBuilder.build_segments(stickman, config, p_player_id)
 	stickman.joints = StickmanBuilder.build_joints(stickman, config, stickman.segments)
 	stickman._store_anchors()
+	stickman._muscles = Muscles.new()
+	stickman._muscles.setup(config, stickman.segments)
+	stickman._limits = JointLimits.new()
+	stickman._limits.setup(config, stickman.segments, stickman._muscles)
 
 	stickman._view = StickmanView.new()
 	stickman._view.name = "View"
@@ -47,6 +58,38 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_view.set_pose(get_pose())
+
+
+func _physics_process(_delta: float) -> void:
+	# Orden fijo: primero los limites, luego los musculos.
+	_limits.apply(facing)
+	_muscles.apply(_target_pose, facing, muscle_strength)
+
+
+## Fija la pose objetivo (11 angulos de PoseLibrary). Los musculos tiran hacia ella en cada tick.
+func set_target_pose(pose: PackedFloat32Array) -> void:
+	if pose.size() != Segment.COUNT:
+		push_error("Stickman: la pose necesita %d angulos" % Segment.COUNT)
+		return
+	_target_pose = pose
+
+
+## Error angular medio (rad) entre la pose actual y la objetivo.
+func get_pose_error() -> float:
+	return _muscles.get_mean_error(_target_pose, facing)
+
+
+## Mayor exceso (rad) de una articulacion fuera de su rango permitido.
+func get_max_limit_excess() -> float:
+	return _limits.get_max_excess(facing)
+
+
+## Velocidad angular media (rad/s, en valor absoluto) de los segmentos.
+func get_mean_angular_speed() -> float:
+	var total: float = 0.0
+	for segment: Segment in segments:
+		total += absf(segment.angular_velocity)
+	return total / segments.size()
 
 
 ## Posicion del personaje: el centro de la cadera.

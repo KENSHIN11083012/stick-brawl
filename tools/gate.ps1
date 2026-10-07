@@ -7,7 +7,8 @@
 $scenarios = @(
     @{ Name = 'empty'; Seconds = 2; Seeds = @(1) },
     @{ Name = 'level_smoke'; Seconds = 2; Seeds = @(1) },
-    @{ Name = 'ragdoll_drop'; Seconds = 6; Seeds = @(1, 2, 3) }
+    @{ Name = 'ragdoll_drop'; Seconds = 6; Seeds = @(1, 2, 3) },
+    @{ Name = 'pose_hold'; Seconds = 7; Seeds = @(1, 2, 3) }
 )
 
 function Invoke-Step {

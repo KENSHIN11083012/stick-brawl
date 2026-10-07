@@ -79,3 +79,33 @@ Medido con Godot Physics 2D a 120 Hz, ragdoll pasivo cayendo 150 px sobre el sue
 
 Consecuencias: el mismo criterio (6 px de pico) se usa en la prueba de knockback de 1i y en la matriz del spike 1e,
 donde se mide también con Rapier 2D. Si Rapier lo baja de forma clara, cuenta como desempate, no como obligatorio.
+
+### ADR-004 — Músculos y límites con PD implícito (1d, 2026-10-07)
+
+**Problema.** El plan pedía un PD explícito (`τ = Kp·error − Kd·velocidad`) con ganancias normalizadas por la inercia
+efectiva `I_eff` (el hueso más todo lo que cuelga de él) y daba por estable `S = ωn²·dt² + 4·ζ·ωn·dt ≤ 2`.
+Medido en `pose_hold` (sin gravedad): el stickman diverge en menos de 1 s (37 rad/s de giro medio, articulaciones
+separadas 380 px). La cuenta de estabilidad supone que el cuerpo que recibe el torque tiene inercia `I_eff`, pero su
+inercia propia es mucho menor (muslo 90.7 frente a 696; pecho 363 frente a 3124) y las articulaciones de pivote no
+acoplan la rotación: flotando o en el aire la ganancia real del lazo es hasta 8 veces la calculada.
+
+**Decisión.** Mismas ganancias (`Kp = I_eff·ωn²`, `Kd = 2·ζ·I_eff·ωn`), pero el torque se resuelve de forma implícita
+para un tick, usando como respuesta instantánea la inercia propia del cuerpo (más la del padre si recibe la reacción):
+
+```
+g      = (Kd·dt + Kp·dt²) · invI          invI = 1/I_hijo (+ 1/I_padre)
+ω_fin  = (ω + Kp·error·dt·invI) / (1 + g)
+τ      = (ω_fin − ω) / (dt · invI)
+```
+
+Con ganancias bajas equivale al PD clásico; con ganancias altas se convierte en un servo de velocidad con constante de
+tiempo `2·ζ/ωn` (64 ms a 5 Hz). Es estable con cualquier ganancia (test con ×1, ×100 y ×10000).
+El resorte de límite usa la misma fórmula con amortiguamiento crítico propio, activo solo fuera del rango.
+
+**Resultado** (3 semillas, giro inicial aleatorio de hasta 6 rad/s por segmento): error medio 0.05 rad en el tick 120,
+velocidad angular media 0.02 rad/s en reposo, 0.003 rad en la pose de pie, exceso máximo de límite 0.08 rad,
+separación de articulaciones 0.42 px.
+
+**Consecuencias.** `S` se conserva como comprobación de diseño (frecuencia alcanzable a 120 Hz), no como garantía de
+estabilidad. Esto se parece al "plan B por velocidad angular" del plan, pero conserva la respuesta de PD cuando el
+personaje está apoyado. `docs/TUNING.md` describe todavía la fórmula explícita en su bloque de código: manda este ADR.
