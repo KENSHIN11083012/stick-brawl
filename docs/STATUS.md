@@ -1,8 +1,29 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Siguiente:** Fase 2 (red). Sub-fase 2a: protocolo, transporte ENet, `NetManager` y reloj de red.
-La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) para no pasar de 6 archivos por sub-fase.
+**Sub-fase actual:** 2a terminada (núcleo de red, probado en un solo proceso).
+**Siguiente:** 2a2: lanzador de host + cliente en localhost, escenario `net_smoke` y etapa M2 del gate.
+La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); la 2a, en 2a (núcleo) y 2a2 (dos instancias).
+
+## Fase 2 — hecho
+
+- 2a: `Protocol` (versión, canales, tipos de mensaje, saludo), `Transport` + `EnetTransport`, `NetClock`,
+  autoload `NetManager` (host / join / leave, 6 RPC con firmas congeladas, saludo de versión, expulsión de peers
+  que no saludan en 3 s, señales). 95 tests.
+
+## Observaciones de 2a
+
+- Confirmado en Godot 4.7.2: con `OfflineMultiplayerPeer`, `rpc_id(1, …)` y `.rpc(…)` de un método `call_local` se
+  ejecutan en el acto, una sola vez, y `get_remote_sender_id()` devuelve 1. El modo local usa el mismo camino que el host.
+- **Lo que NO está probado todavía**: nada que cruce la red de verdad (saludo entre dos procesos, ping/pong, canales
+  no fiables, desconexiones). Eso es 2a2.
+- Eventos: los difundidos van numerados desde 1 sin huecos; los enviados a un solo peer llevan `seq = 0`. La
+  bienvenida lleva el último número emitido para que el cliente empiece a contar desde ahí.
+- El saludo se responde siempre, también si la versión no coincide: quien se va es el cliente, para poder mostrar
+  qué versión tiene el host.
+- GDScript: `-1 << 30` no compila (desplazar un negativo); `Dictionary[String, Variant]` como resultado obliga a
+  copiar cada valor a una variable tipada: mejor una clase interna (`Protocol.Hello`, `Protocol.Welcome`).
+- Hostear en `127.0.0.1` dentro de un test no dispara el aviso del Firewall de Windows.
 
 ## Hito H1: qué tiene que probar Erick
 

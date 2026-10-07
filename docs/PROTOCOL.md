@@ -2,6 +2,24 @@
 
 Version de protocolo: `PROTOCOL_VERSION = 1`. Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
 
+## Estado de la implementacion
+
+| Pieza | Archivo | Desde |
+|---|---|---|
+| Version, canales, tipos de mensaje, saludo | `src/net/protocol.gd` | 2a |
+| Transporte ENet | `src/net/transport.gd`, `src/net/transports/enet_transport.gd` | 2a |
+| Reloj de red | `src/net/net_clock.gd` | 2a |
+| Sesion y los 6 RPC | `src/autoload/net_manager.gd` | 2a |
+
+Diferencias de lo implementado respecto a la especificacion de abajo:
+- Los metodos publicos son `send_request`, `broadcast_event`, `send_event_to`, `send_state_to_host` y
+  `send_state_to_peer`; los `_rx_*` no se llaman nunca desde fuera.
+- `REQ_HELLO` es `Protocol.Request.HELLO` y `EV_WELCOME` es `Protocol.Event.WELCOME`; la bienvenida lleva tambien el
+  ultimo numero de secuencia emitido.
+- Los eventos a un solo peer llevan `seq = 0` (`Protocol.SEQ_DIRECT`).
+- `NetClock` no lee la hora del sistema: recibe el reloj local como parametro (`get_time_ms(local_ms)`);
+  `NetManager.now_ms()` lo envuelve.
+
 > Especificacion de partida escrita antes de implementar (sub-fase 2a en adelante). Se actualiza en el mismo commit que cambie el protocolo.
 > Correcciones respecto a los bloques de abajo, segun `docs/PLAN.md`:
 > - El arbol de escena es `Main/World/{LevelSlot, Players, Entities, Fx}` (no `game.tscn` con `World/Weapons` y `World/Projectiles`).
