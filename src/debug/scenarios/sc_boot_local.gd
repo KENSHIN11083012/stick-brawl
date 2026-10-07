@@ -1,0 +1,99 @@
+extends Scenario
+## Arranca la partida local de prueba igual que play.cmd y la maneja con teclas simuladas, sin
+## saltarse ningun paso: tecla fisica -> KeyboardInputProvider -> PlayerInput -> Stickman.
+## Comprueba que hay nivel, jugador y ayuda en pantalla, que D corre, que W salta, que el golpe de
+## prueba aturde y que reaparecer crea un jugador nuevo.
+
+const SETTLE_TICK: int = 120
+const RUN_START_TICK: int = 130
+const RUN_END_TICK: int = 250
+const JUMP_TICK: int = 320
+const KNOCK_TICK: int = 440
+const RESPAWN_TICK: int = 640
+const END_TICK: int = 780
+const KEY_HOLD_TICKS: int = 4
+const MIN_RUN_DISTANCE: float = 250.0
+
+var _main: Main = null
+var _first_player: Stickman = null
+var _stood_at_start: bool = false
+var _run_start_x: float = 0.0
+var _run_distance: float = 0.0
+var _jumps: int = 0
+var _stunned_after_knock: bool = false
+
+
+func max_ticks() -> int:
+	return END_TICK
+
+
+func setup() -> void:
+	_main = get_tree().current_scene as Main
+	_main.start_local_game()
+	_first_player = _main.get_player()
+	_first_player.jumped.connect(
+		func(_air: bool) -> void:
+			_jumps += 1,
+	)
+
+
+func step(tick: int) -> void:
+	var player: Stickman = _main.get_player()
+	if tick == SETTLE_TICK:
+		_stood_at_start = player.is_grounded() and player.get_velocity().length() < 30.0
+	elif tick == RUN_START_TICK:
+		_run_start_x = player.get_center().x
+		DebugInput.simulate_key(KEY_D, true)
+	elif tick == RUN_END_TICK:
+		_run_distance = player.get_center().x - _run_start_x
+		DebugInput.simulate_key(KEY_D, false)
+	elif tick == JUMP_TICK:
+		DebugInput.simulate_key(KEY_W, true)
+	elif tick == JUMP_TICK + KEY_HOLD_TICKS:
+		DebugInput.simulate_key(KEY_W, false)
+	elif tick == KNOCK_TICK:
+		DebugInput.simulate_key(KEY_K, true)
+	elif tick == KNOCK_TICK + KEY_HOLD_TICKS:
+		DebugInput.simulate_key(KEY_K, false)
+		_stunned_after_knock = player.is_stunned()
+	elif tick == RESPAWN_TICK:
+		DebugInput.simulate_key(KEY_R, true)
+	elif tick == RESPAWN_TICK + KEY_HOLD_TICKS:
+		DebugInput.simulate_key(KEY_R, false)
+	elif tick == END_TICK:
+		_report(player)
+
+
+func _report(player: Stickman) -> void:
+	var overlay: DebugOverlay = _main.get_node_or_null("UI/DebugOverlay") as DebugOverlay
+	var has_help: bool = overlay != null and overlay.text.contains("saltar")
+	var respawned: bool = player != _first_player and _main.get_lives_spawned() == 2
+	var standing_again: bool = player.is_grounded() and player.get_velocity().length() < 30.0
+	metrics["level_loaded"] = _main.get_level() != null
+	metrics["help_on_screen"] = has_help
+	metrics["stood_at_start"] = _stood_at_start
+	metrics["run_distance_px"] = snappedf(_run_distance, 0.1)
+	metrics["jumps"] = _jumps
+	metrics["stunned_after_knock"] = _stunned_after_knock
+	metrics["respawned"] = respawned
+	metrics["standing_at_end"] = standing_again
+	var problems: PackedStringArray = PackedStringArray()
+	if _main.get_level() == null:
+		problems.append("no se cargo el nivel")
+	if not has_help:
+		problems.append("no hay ayuda en pantalla")
+	if not _stood_at_start:
+		problems.append("el jugador no esta de pie al empezar")
+	if _run_distance < MIN_RUN_DISTANCE:
+		problems.append(
+			"con la tecla D recorre %.0f px (min %.0f)" % [_run_distance, MIN_RUN_DISTANCE]
+		)
+	if _jumps != 1:
+		problems.append("con la tecla W hay %d saltos (se esperaba 1)" % _jumps)
+	if not _stunned_after_knock:
+		problems.append("la tecla K no aturde")
+	if not respawned:
+		problems.append("la tecla R no crea un jugador nuevo")
+	if not standing_again:
+		problems.append("el jugador nuevo no acaba de pie")
+	finish(problems.is_empty(), "; ".join(problems))

@@ -1,8 +1,31 @@
-**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1i terminada. **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
-**Siguiente:** 1j (hito H1: escena para jugar con teclado y que Erick la pruebe 10 minutos).
+**Fase 0 cerrada (tag `fase-0`). Sub-fase actual:** 1j lista, **pendiente del veredicto de Erick (hito H1)**.
+**Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
+**Siguiente:** con el OK de H1, tag `fase-1` y Fase 2 (red). Si algo se siente mal, iterar 1f–1i antes (tope: 3 rondas).
 La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas) para no pasar de 6 archivos por sub-fase.
 
+## Hito H1: qué tiene que probar Erick
+
+`play.cmd` abre el nivel de prueba con un stickman amarillo. A/D mover, W o Espacio saltar (otra vez en el aire =
+salto aéreo), S + salto bajar de una plataforma, K golpe de prueba, R reaparecer. Diez minutos y tres respuestas:
+¿responde al control?, ¿se cae solo?, ¿el salto se siente bien? Candidatos conocidos a retocar: balanceo de piernas
+al correr (fricción de los pies), fuerza del aturdimiento, velocidad de carrera y de salto. Todo está en
+`data/stickman_config.tres`.
+
 ## Hecho
+
+- 1j: `Main` (`src/game/main.gd`) arranca la partida local de prueba cuando no hay `--scenario`: nivel, cámara,
+  jugador de teclado, reaparición al salir de la zona de muerte. `DebugInput` (teclas K y R, y simulación de teclas
+  para pruebas), `DebugOverlay` (ayuda y estado en pantalla). Escenario `boot_local`, que maneja el juego con teclas
+  simuladas de punta a punta.
+
+## Observaciones de 1j
+
+- `Input.parse_input_event` + `Input.flush_buffered_events()` con un `InputEventKey` (con `physical_keycode`) sí
+  actualiza `Input.is_physical_key_pressed` en `--headless`: el camino del teclado se puede probar sin persona.
+- `Main` procesa antes que sus hijos: lee la entrada al empezar el tick y el stickman ya la encuentra lista.
+- GDScript-formatter no es estable con un ternario anidado partido en varias líneas (formatea y luego `--check`
+  falla): usar `if/elif`.
+- Arranque normal sin escenario en headless: sin errores en el log.
 
 - 1i: `Stickman.apply_knockback(velocidad, segundos de aturdimiento, punto de impacto)`, `is_stunned()`,
   `get_effective_strength()`, señal `knocked_back`. Aturdido ignora la entrada, se desploma y al terminar recupera la
