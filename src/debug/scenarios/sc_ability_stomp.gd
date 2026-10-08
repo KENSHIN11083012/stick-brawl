@@ -23,11 +23,11 @@ const B_JUMP_MS: int = 2700
 const C_PRESS_MS: int = 6400
 const C_PLACE_MS: int = 8500
 const D_NEAR_MS: int = 11900
-const D_FAR_MS: int = 13300
-const D_ABOVE_MS: int = 14700
-const D_PLATFORM_MS: int = 16100
-const E_FORGE_MS: int = 17500
-const END_MS: int = 18000
+const D_FAR_MS: int = 13800
+const D_ABOVE_MS: int = 15700
+const D_PLATFORM_MS: int = 17600
+const E_FORGE_MS: int = 19500
+const END_MS: int = 20000
 ## Ticks entre el salto y el pisoton del paso B (va subiendo, a unos 170 px del suelo).
 const JUMP_DELAY_TICKS: int = 40
 ## Ms entre que reaparece en el aire y el pisoton.
@@ -244,7 +244,7 @@ func _dive(label: String, stand_y: float, mash: bool) -> void:
 	var speed_at: int = -1
 	var drift: float = 0.0
 	var ticks: int = 0
-	while controller.active and ticks < DIVE_TIMEOUT_TICKS:
+	while controller.active and ticks < DIVE_TIMEOUT_TICKS and is_instance_valid(user):
 		ticks += 1
 		if speed_at < 0 and user.get_velocity().y >= _stomp.dive_speed * 0.95:
 			speed_at = ticks
@@ -260,12 +260,16 @@ func _dive(label: String, stand_y: float, mash: bool) -> void:
 	var dip: float = 0.0
 	for after: int in UPRIGHT_TICKS:
 		await stepped
+		if not is_instance_valid(user):
+			# Reaparecio antes de tiempo (en red lo decide el host): se mide lo que dio tiempo.
+			break
 		dip = maxf(dip, user.get_center().y - stand_y)
 		if upright_at < 0 and is_upright(user, stand_y):
 			upright_at = after + 1
 	_upright_ticks.append(upright_at)
 	_dips.append(dip)
-	_stats_set("%s_land_y" % label, snappedf(user.get_center().y, 0.1))
+	if is_instance_valid(user):
+		_stats_set("%s_land_y" % label, snappedf(user.get_center().y, 0.1))
 
 
 ## En todos: tras la primera onda el rival tiene 8.0 % exactos; en su proceso, salio lanzado hacia

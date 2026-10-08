@@ -20,6 +20,8 @@ extends Node2D
 ##   pisoton     unas rayas hacia arriba mientras cae; al aterrizar, un arco bajo que se abre a
 ##               ras de suelo hasta el alcance de la onda (dibujado aqui, por codigo), dos
 ##               bocanadas de polvo y su sonido
+##   onda        tres arcos finos que se abren en cono hacia donde se apunto, hasta su alcance
+##               (dibujados aqui), y su sonido
 ##
 ## Los contadores publicos son para las pruebas (cuentan igual sin pantalla ni audio).
 
@@ -36,6 +38,17 @@ const COUNT_TRAIL: StringName = &"trail"
 const COUNT_BLINK: StringName = &"blink"
 const COUNT_STOMP: StringName = &"stomp"
 const COUNT_STOMP_IMPACT: StringName = &"stomp_impact"
+const COUNT_WAVE: StringName = &"wave"
+## La onda de choque: lo que dura (s), a que parte del alcance llega cada uno de sus arcos, de
+## que parte de su radio sale cada arco, su grosor (px) y su opacidad al nacer.
+const CONE_SECONDS: float = 0.2
+const CONE_ARCS: Array[float] = [0.45, 0.72, 1.0]
+const CONE_START_RATIO: float = 0.3
+const CONE_WIDTH: float = 2.5
+const CONE_ALPHA: float = 0.8
+const CONE_POINTS: int = 14
+## De donde salen los arcos de la onda, respecto a la cadera (el centro del torso).
+const CONE_OFFSET: Vector2 = Vector2(0.0, -16.0)
 ## Ticks entre dos rafagas de la estela de la caida del pisoton.
 const DIVE_TRAIL_INTERVAL_TICKS: int = 4
 ## La onda del pisoton: lo que dura (s), de que radio parte (px), lo alto que es el arco
@@ -91,6 +104,10 @@ class Show:
 class Shape:
 	extends RefCounted
 
+	## Verdadero: un cono hacia `direction` (la onda de choque). Falso: la onda del pisoton.
+	var cone: bool = false
+	var direction: Vector2 = Vector2.RIGHT
+	var half_angle: float = 0.0
 	var at: Vector2 = Vector2.ZERO
 	var radius: float = 0.0
 	var color: Color = Color.WHITE
@@ -143,7 +160,10 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	for shape: Shape in _shapes:
-		_draw_ring(shape)
+		if shape.cone:
+			_draw_cone(shape)
+		else:
+			_draw_ring(shape)
 
 # --- Consultas (pruebas) ---
 
@@ -166,11 +186,12 @@ func get_waiting_count() -> int:
 ## Los efectos empezados, por tipo, en una linea igual en todos los procesos que vieron los mismos
 ## usos: "dash=2". (Las rafagas de cada estela no entran: dependen de los frames de cada proceso.)
 func describe() -> String:
-	return "dash=%d blink=%d stomp=%d/%d" % [
+	return "dash=%d blink=%d stomp=%d/%d wave=%d" % [
 		get_count(COUNT_DASH),
 		get_count(COUNT_BLINK),
 		get_count(COUNT_STOMP),
 		get_count(COUNT_STOMP_IMPACT),
+		get_count(COUNT_WAVE),
 	]
 
 
@@ -247,6 +268,8 @@ func _begin(show: Show) -> void:
 				_begin_stomp_impact(show)
 			else:
 				_begin_stomp_dive(show)
+		Ability.Id.SHOCKWAVE:
+			_begin_wave(show)
 
 
 func _step_running() -> void:
@@ -339,6 +362,46 @@ func _begin_stomp_impact(show: Show) -> void:
 			Vector2(side, -0.4),
 		)
 	_play(AbilitySfx.STOMP, at.x)
+
+
+## Onda de choque: tres arcos que se abren en cono hacia donde se apunto, y su sonido.
+func _begin_wave(show: Show) -> void:
+	var wave: AbilityShockwave = show.ability as AbilityShockwave
+	if wave == null:
+		return
+	_count(COUNT_WAVE)
+	var cone: Shape = Shape.new()
+	cone.cone = true
+	cone.at = show.use.origin + CONE_OFFSET
+	cone.direction = show.use.vector
+	cone.half_angle = deg_to_rad(wave.half_angle_degrees)
+	cone.radius = wave.cone_range
+	cone.color = StickmanView.boost(PlayerRegistry.get_color(show.use.player_id))
+	cone.span = CONE_SECONDS
+	_shapes.append(cone)
+	queue_redraw()
+	_play(AbilitySfx.WAVE, show.use.origin.x)
+
+
+## El cono: arcos finos, cada uno hasta una parte del alcance, que avanzan y se apagan.
+func _draw_cone(shape: Shape) -> void:
+	var progress: float = clampf(shape.age / shape.span, 0.0, 1.0)
+	var eased: float = 1.0 - (1.0 - progress) * (1.0 - progress)
+	var tint: Color = shape.color.lerp(Color.WHITE, 0.6)
+	var middle: float = shape.direction.angle()
+	for reach: float in CONE_ARCS:
+		var radius: float = shape.radius * reach * lerpf(CONE_START_RATIO, 1.0, eased)
+		tint.a = CONE_ALPHA * (1.0 - progress) * reach
+		draw_arc(
+			shape.at,
+			radius,
+			middle - shape.half_angle,
+			middle + shape.half_angle,
+			CONE_POINTS,
+			tint,
+			lerpf(CONE_WIDTH, 1.0, progress),
+			true,
+		)
 
 
 ## La onda: un arco bajo, pegado al suelo, que se abre hasta su radio y se apaga.

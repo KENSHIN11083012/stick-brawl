@@ -480,6 +480,44 @@ por codigo (`AbilityFx`: se abre de 20 a 150 px de radio en 0.26 s, con un 30 % 
 bocanadas de polvo a 34 px a cada lado y el sonido `ability_stomp` (golpe grave de 230 ms, 120 a 38 Hz, con
 ruido sordo; pico 0.45). El golpe es "fuerte" para `HitFeel` (8 %): pausa de golpe, destello y sacudida.
 
+### Onda de choque (azul) - `data/abilities/shockwave.tres` y `shockwave_attack.tres`
+
+Sustituye a la "burbuja reflectora" del plan 5.7 (el escudo de todos ya hace eso). **Pendiente de la opinion
+de Erick.**
+
+| Campo | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `cooldown_ticks` | 960 (8.0 s) | de una onda a la siguiente | |
+| `cone_range` | 170 px | largo del cono, de la cadera del que empuja a la cadera del golpeado | |
+| `half_angle_degrees` | 35 | medio angulo del cono a cada lado del apuntado (70 en total) | |
+| `lift` | 0.35 | cuanto se levanta el lanzamiento sobre el apuntado: se suma (0, -0.35) a la direccion unitaria. Apuntando en horizontal sale a 19.3 grados | con 0.6 (31 grados) vuela mas y el resultado fue peor: 230-1150 px segun el caso |
+| `active_ticks` | 18 (0.15 s) | lo que la onda sigue "viva" para el gancho de los proyectiles | hoy no lo usa nadie |
+| `hit_window_ticks` | 60 (0.5 s) | (host) desde la hora del uso, lo que valen sus golpes | |
+| ataque: `damage` | 5 % | poco: la onda es para mover, no para danar | |
+| ataque: `base_knockback` | 114 | casi todo el empuje. KB 120.1 al 0 % = 432.5 px/s | ver el barrido de abajo: +-1 cambia la distancia hasta 40 px |
+| ataque: `knockback_growth` | 30 | lo poco que crece con el %: KB 142 al 150 % (512 px/s, un 18 % mas) | con 100 mataria desde el centro a % alto |
+| ataque: `angle_degrees` | 19 | no manda (el host lanza hacia el apuntado); es lo que usa `HitFeel` para orientar las chispas adelantadas | |
+| ataque: `reach` | 170 px | solo para la comprobacion de distancia del host (igual al largo del cono) | no bajarlo del largo |
+
+Barrido del empuje base (rival al 0 %, de pie a 100 px delante, en el centro de la plataforma; distancia a la
+que acaba, en px; "espalda" = el rival mira hacia el otro lado, semillas impares; "cara" = mira al que
+empuja, semillas pares):
+
+| `base_knockback` | 110 | 111 | 112 | 113 | **114** | 115 | 116 | 117 | 118 | 121 | 157 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| espalda | 271 | 298 | 324 | 289 | **285** | 299 | 341 | 299 | 313 | 391 | 490 |
+| cara | 283 | 264 | 260 | 266 | **273** | 273 | 284 | 326 | 363 | 425 | |
+
+No es monotono: el vuelo si (a mas velocidad, mas lejos), pero lo que resbala el ragdoll al caer aturdido
+(0.8 s sin control con este KB) cambia con cualquier cosa. El objetivo era 250-350 px; con 114 da 273-285
+(tres semillas) y 283-285 en red. **Hay que volver a barrerlo al integrar** (ragdoll mas blando y
+`LAUNCH_FACTOR` 3.9 en `main`): para la misma velocidad de salida harian falta unos 105.
+
+Efectos: tres arcos finos dibujados por codigo (`AbilityFx`: al 45 %, 72 % y 100 % del largo, abriendose desde
+el 30 % de su radio en 0.2 s y apagandose; salen del centro del torso) y el sonido `ability_wave` (ruido que
+se abre de 700 a 2400 Hz en 200 ms, con un grave de 95 a 60 Hz; pico 0.45). El golpe es "flojo" para
+`HitFeel` (5 % < 8 %): chispas pequenas y sonido de golpe suave, sin pausa ni sacudida.
+
 ## Matriz del spike A/B (Fase 1d)
 
 Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.

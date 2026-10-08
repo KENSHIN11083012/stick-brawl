@@ -587,7 +587,7 @@ snapshot (byte 5) empieza a usarse.
 Numeros reservados (los de habilidades empiezan en 90): `Request.ABILITY = 90`, `Event.ABILITY = 90`,
 `Event.ABILITY_DENIED = 91`. Ids de habilidad (`Ability.Id`, un byte): 1 embestida, 2 blink, 3 pisoton, 4 onda.
 Ids de ataque de las habilidades (`ContentDB`, del 20 en adelante; del 3 al 19 quedan para las armas): 20
-embestida, 21 pisoton.
+embestida, 21 pisoton, 22 onda de choque.
 
 Uso de una habilidad (`AbilityMessage`, 26 bytes; la peticion y el evento llevan lo mismo):
 
@@ -679,6 +679,18 @@ numero de ataque) solo valen tras ese `IMPACT` aceptado y durante 500 ms desde s
 `ABILITY_UNUSED`. A quien alcanza la onda lo decide el PC del que pisa con lo que ve al aterrizar (los demas,
 como titeres); el host comprueba lo de siempre (vidas, duplicados, distancia <= 150 + 250 px). El lado hacia
 el que sale cada golpeado va en el campo `facing` de la peticion: hacia fuera del punto de impacto.
+
+Onda de choque (7d). Ataque 22. Un solo mensaje (`START`): origen = la cadera del que empuja, vector = la
+direccion unitaria del apuntado. Quien esta dentro del cono (170 px, 35 grados a cada lado, de cadera a
+cadera) lo decide el PC del que empuja con lo que ve en ese tick, y propone un golpe por cada uno
+(`Request.HIT`, ataque 22, todos con el mismo numero de ataque). En el host valen durante 500 ms desde la hora
+del uso aceptado (`ABILITY_UNUSED` si no), y es la unica habilidad que cambia el lanzamiento
+(`host_get_launch`): la rapidez es la de la formula de siempre (KB del ataque x `LAUNCH_K`) y la direccion,
+la del vector del USO ACEPTADO (no nada que diga la peticion del golpe) con (0, -0.35) sumado y normalizada.
+El escudo responde `PARRIED` como a cualquier golpe.
+Gancho para los proyectiles (aun sin usar): `AbilityAuthority.find_shockwave_at(punto, hora)` devuelve el
+jugador cuya onda cubre ese punto (mismo cono, durante 150 ms desde la hora del uso), o -1; vale en cualquier
+proceso, porque sale de los eventos `ABILITY`.
 
 ## 5.6 - Transporte, canales y los 6 RPC (sustituye a 'Transporte' y 'Estado/Eventos' en 5.6)
 

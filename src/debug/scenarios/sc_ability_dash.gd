@@ -280,7 +280,12 @@ func _dash_once(label: String, direction: int, watch_upright: bool) -> void:
 	var top_y: float = user.get_center().y
 	for waited: int in _dash.duration_ticks - 1:
 		await stepped
+		if not is_instance_valid(user):
+			# Reaparecio antes de tiempo (en red lo decide el host): se mide lo que dio tiempo.
+			break
 		top_y = minf(top_y, user.get_center().y)
+	if not is_instance_valid(user):
+		return
 	_stats_set("%s_distance_px" % label, snappedf((user.get_center().x - from.x) * direction, 0.1))
 	# Lo que sube la cadera y lo que tarda en volver a estar de pie, hasta 1.5 s despues.
 	var upright_at: int = -1
@@ -288,6 +293,9 @@ func _dash_once(label: String, direction: int, watch_upright: bool) -> void:
 		if not watch_upright and waited >= RISE_WATCH_TICKS:
 			break
 		await stepped
+		if not is_instance_valid(user):
+			# Reaparecio antes de tiempo (en red lo decide el host): se mide lo que dio tiempo.
+			break
 		top_y = minf(top_y, user.get_center().y)
 		if upright_at < 0 and is_upright(user):
 			upright_at = _dash.duration_ticks + waited + 1
@@ -451,6 +459,9 @@ func _air_dash() -> void:
 		if waited == _dash.duration_ticks - 1:
 			_stats_set("air_distance_px", snappedf((user.get_center().x - from.x) * side, 0.1))
 		await stepped
+		if not is_instance_valid(user):
+			# Reaparecio antes de tiempo (en red lo decide el host): se mide lo que dio tiempo.
+			break
 		top_y = minf(top_y, user.get_center().y)
 	_stats_set("air_height_gain_px", snappedf(apex_y - top_y, 0.1))
 

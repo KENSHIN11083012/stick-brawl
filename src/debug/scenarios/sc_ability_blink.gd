@@ -244,8 +244,9 @@ func _blink_once(label: String, aim: Vector2, watch: bool) -> void:
 	if watch:
 		_watch_left = WATCH_TICKS
 		await wait(WATCH_TICKS)
-		_stats_set("%s_bottom_y" % label, snappedf(user.get_bottom_y(), 0.1))
-		_stats_set("%s_upright" % label, is_upright(user))
+		if is_instance_valid(user):
+			_stats_set("%s_bottom_y" % label, snappedf(user.get_bottom_y(), 0.1))
+			_stats_set("%s_upright" % label, is_upright(user))
 
 
 ## (Corrutina) A mitad del cooldown: pulsar no hace nada; y una peticion falsa.

@@ -28,10 +28,12 @@ const ATTACKS: Array[AttackData] = [
 ## armas). Los recursos estan en data/abilities/, junto a su habilidad (ver AbilityDB).
 const ATTACK_DASH: int = 20
 const ATTACK_STOMP: int = 21
-const ABILITY_ATTACK_IDS: Array[int] = [ATTACK_DASH, ATTACK_STOMP]
+const ATTACK_SHOCKWAVE: int = 22
+const ABILITY_ATTACK_IDS: Array[int] = [ATTACK_DASH, ATTACK_STOMP, ATTACK_SHOCKWAVE]
 const ABILITY_ATTACKS: Array[AttackData] = [
 	preload("res://data/abilities/dash_attack.tres"),
 	preload("res://data/abilities/stomp_attack.tres"),
+	preload("res://data/abilities/shockwave_attack.tres"),
 ]
 ## Numeros del escudo: tiempos, cobertura y castigo al atacante (ver ShieldData).
 const SHIELD: ShieldData = preload("res://data/shield.tres")

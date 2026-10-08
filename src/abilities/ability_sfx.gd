@@ -8,9 +8,10 @@ extends RefCounted
 const DASH: StringName = &"ability_dash"
 const BLINK: StringName = &"ability_blink"
 const STOMP: StringName = &"ability_stomp"
+const WAVE: StringName = &"ability_wave"
 
 ## Todos, en orden fijo (el indice entra en la semilla de cada uno).
-const NAMES: Array[StringName] = [DASH, BLINK, STOMP]
+const NAMES: Array[StringName] = [DASH, BLINK, STOMP, WAVE]
 const PEAK: float = 0.45
 const SEED_BASE: int = 7001
 
@@ -24,6 +25,8 @@ static func get_recipe(sound: StringName) -> SfxSynth.Recipe:
 			return _blink()
 		STOMP:
 			return _stomp()
+		WAVE:
+			return _wave()
 	return null
 
 
@@ -80,6 +83,17 @@ static func _stomp() -> SfxSynth.Recipe:
 	dust.attack_ms = 1.0
 	dust.cutoff_from = 1800.0
 	dust.cutoff_to = 200.0
+	return recipe
+
+
+## Onda de choque: un empujon de aire que se abre, con un grave corto debajo.
+static func _wave() -> SfxSynth.Recipe:
+	var recipe: SfxSynth.Recipe = _recipe()
+	var push: SfxSynth.Layer = recipe.add(SfxSynth.Wave.NOISE, 0.0, 200.0, 6000.0, 6000.0, 1.0, 1.3)
+	push.attack_ms = 10.0
+	push.cutoff_from = 700.0
+	push.cutoff_to = 2400.0
+	recipe.add(SfxSynth.Wave.SINE, 0.0, 180.0, 95.0, 60.0, 0.8, 1.5)
 	return recipe
 
 

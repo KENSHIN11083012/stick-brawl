@@ -414,6 +414,24 @@ $cases = @{
         Show = @('dive_speed_ticks', 'dive_drift_px', 'dive_landed', 'upright_ticks', 'hip_dip_px',
             'platform_land_y', 'cooldown_gap_ms', 'launch', 'fx_late_ms', 'fx_delay_ms', 'denials',
             'discards', 'peak_separation_px') }
+    # Onda de choque (azul): el que empuja es del host. Cono hacia donde se apunta: dentro, +5.0 % exactos
+    # en los dos procesos y lanzado a lo largo del apuntado en el del rival; fuera (detras, a 45 grados, a
+    # 220 px), nada; el escudo de frente lo bloquea. Misma lista de usos y de golpes.
+    'ability_shockwave/user_host' = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90
+        Compare = @('percents', 'commit_log', 'ability_log', 'ability_fx', 'registry', 'colors',
+            'last_event_seq')
+        Show = @('center_push_end_px', 'center_push_far_px', 'center_end_upright', 'edge_off_platform',
+            'launch_speed', 'launch_angle_error_deg', 'cooldown_gap_ms', 'commits_after', 'fx_late_ms',
+            'fx_delay_ms', 'denials', 'discards', 'peak_separation_px') }
+    # Al reves: empuja el jugador del cliente y el rival es del host.
+    'ability_shockwave/user_client' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = @('percents', 'commit_log', 'ability_log', 'ability_fx', 'registry', 'colors',
+            'last_event_seq')
+        Show = @('center_push_end_px', 'center_push_far_px', 'center_end_upright', 'edge_off_platform',
+            'launch_speed', 'launch_angle_error_deg', 'cooldown_gap_ms', 'commits_after', 'fx_late_ms',
+            'fx_delay_ms', 'denials', 'discards', 'peak_separation_px') }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

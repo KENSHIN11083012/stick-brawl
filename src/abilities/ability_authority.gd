@@ -264,6 +264,34 @@ func host_get_launch(request: Protocol.HitRequest, velocity: Vector2) -> Vector2
 		return velocity
 	return ability.host_get_launch(entry, request, velocity)
 
+# --- Gancho para los proyectiles (lo usaran las armas) ---
+
+
+## Jugador cuya onda de choque cubre ese punto del mundo a la hora de red `now_ms`, o -1 si no
+## hay ninguna. Una onda cubre su cono (AbilityShockwave.is_in_cone, desde donde se uso y
+## hacia donde se apunto) durante sus `active_ticks`. Vale en cualquier proceso: sale de los
+## usos que anuncio el host. Pensado para que un proyectil que entre en una onda se desvie o
+## se destruya; hoy nadie lo llama.
+func find_shockwave_at(point: Vector2, now_ms: int) -> int:
+	for player_id: int in PlayerRegistry.get_player_ids():
+		var entry: AbilityLedger.Entry = _get_seen_entry(player_id)
+		if entry == null:
+			continue
+		var wave: AbilityShockwave = AbilityDB.get_by_id(entry.ability_id) as AbilityShockwave
+		if wave == null:
+			continue
+		var age_ms: int = now_ms - entry.time_ms
+		if age_ms < -AbilityLedger.MAX_FUTURE_MS or age_ms > wave.get_active_ms():
+			continue
+		if wave.covers_point(entry, point):
+			return player_id
+	return -1
+
+
+## Verdadero si ese punto del mundo esta dentro de la onda de choque de alguien ahora.
+func is_point_in_shockwave(point: Vector2, now_ms: int) -> bool:
+	return find_shockwave_at(point, now_ms) >= 0
+
 # --- Host: validar y difundir ---
 
 

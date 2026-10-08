@@ -131,6 +131,11 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   `src/net/interp_delay.gd`. Con `--net-sim=50,10,3` lo normal es 0.5-2.7 % de frames sin datos (umbral 5 %); el
   peor caso visto en 12 semillas × 6 títeres fue 3.6 %. Subir el margen a ~75 ms cubriría un snapshot perdido
   entero, a cambio de 35 ms más de retraso visible en cualquier red con latencia.
+- **Habilidades (Fase 7, copia `abilities`): la del azul NO es la del plan.** La "burbuja reflectora" del plan
+  hacía lo mismo que el escudo que ya tienen todos, así que el azul lleva una **onda de choque** (un empujón
+  en cono, poco daño y mucho empuje). Es una propuesta: hay que jugarla y decidir si se queda, se cambia de
+  números o se sustituye por otra. Eso y el resto de decisiones de las cuatro habilidades, en "Habilidades
+  por color", casi al final de este archivo.
 
 ## Fase 4 — hecho
 
@@ -2152,6 +2157,16 @@ todos los números en `docs/TUNING.md` ("Habilidades por color").
   debajo, también una plataforma atravesable. Si no encuentra suelo en 2 s (se cayó del nivel), no hay
   onda. Se anuncia en dos tiempos (la caída y el impacto) y la onda solo cuenta tras el impacto que el
   anfitrión acepta. (`AbilityStomp`.)
+- **Onda de choque del azul (7d): sustituye a la burbuja del plan, pendiente de tu opinión.** Un empujón
+  instantáneo en cono hacia donde se apunta (170 px de largo, 35° a cada lado): a todos los demás que estén
+  dentro les hace 5 % y los lanza lejos a lo largo del apuntado, un poco levantados. 8 s de cooldown. El
+  empuje casi no crece con el %: al 0 % ya manda a un rival unos 275-285 px más allá, así que saca de la
+  plataforma a quien esté cerca del borde y no mata desde el centro. El escudo de frente la bloquea (y el que
+  empuja se queda con el castigo). Funciona hacia cualquier dirección (también hacia arriba o hacia abajo
+  desde una plataforma). Para las armas queda el gancho de los proyectiles
+  (`AbilityAuthority.find_shockwave_at` / `is_point_in_shockwave`): hoy nadie lo llama, así que la onda
+  todavía no desvía nada. (`AbilityShockwave`.)
+- **Con esto las cuatro están:** amarillo blink, rojo embestida, verde pisotón, azul onda.
 
 ### Lo medido: embestida (`ability_dash`: local con 4 semillas; en red con el que embiste en el host, en el cliente, con mala red y "sin habilidades")
 
@@ -2235,6 +2250,37 @@ desde 300 px con el rival colocado.
 | Los efectos en el títere, tras la hora de cada uso | (no hay títeres) | 112-113 ms (retraso 100) | retraso + 100 ms |
 | Lista de usos y efectos | 12 mensajes (6 caídas y 6 impactos), 6 ondas, 6 sonidos | idéntica en los dos procesos | igual |
 
+### Lo medido: onda de choque (`ability_shockwave`: local con 3 semillas; en red con el que empuja en el host y en el cliente)
+
+Diez ondas por corrida; antes de casi todas reaparecen los dos jugadores (0 % y de pie en su sitio).
+
+| Qué | Local | Red | Límite |
+|---|---|---|---|
+| Rival al 0 %, a 100 px delante, en el centro | +5.0 %; sale a 432.5 px/s; acaba 272.9-285.5 px más allá, de pie y en la plataforma | +5.0 %; 283.3-284.5 px | exacto; 250-350 px; sobrevive |
+| Hacia dónde sale lanzado (5 golpes) | a 0.00° del apuntado levantado | 0.00° | 2° |
+| Rival a 150 px del borde, empujado hacia fuera | acaba fuera de la plataforma (y pierde esa vida) | igual | fuera |
+| Fuera del cono: detrás, a 45° del apuntado, a 220 px | 0 golpes en los tres | 0 | 0 |
+| Dentro con un 10 % de margen: a 153 px y a 31.5° | 1 golpe cada uno, +5.0 % | igual | exactamente 1 |
+| Rival de frente con escudo | `PARRIED`, 0.0 %, 1 castigo al que empuja | igual | exacto |
+| Desde una plataforma, recto hacia abajo, al rival del suelo (160 px) | le da: +5.0 % | igual | (dirección vertical) |
+| Pulsar a mitad del cooldown / siguiente onda | nada / a los 960-961 ticks (8000-8008 ms) | nada / 8007-8008 ms | 8.0 s ± 2 ticks |
+| Petición falsa antes de tiempo | `COOLDOWN:1` | igual | rechazada |
+| Pico de separación de articulaciones | 0.64 px | 0.62-0.64 | 6 px |
+| Los arcos en el títere, tras la hora del uso | (no hay títeres) | 108-115 ms (retraso 100) | retraso + 100 ms |
+| Lista de usos, golpes y efectos | 10 usos; `HIT` ×4, `PARRIED`, `HIT`; 10 ondas dibujadas, 10 sonidos | idéntica en los dos procesos | igual |
+
+- **La distancia del empujón es caprichosa.** El vuelo es balístico, pero lo que resbala el ragdoll al caer
+  aturdido cambia mucho con poco: barriendo el empuje base de 110 a 118 la distancia fue 271, 298, 324,
+  289, 285, 299, 341, 299 y 313 px empujando a un rival que le da la espalda al que empuja (semillas
+  impares), y 283, 264, 260, 266, 273, 273, 284, 326 y 363 px a uno que lo mira (pares). Se eligió 114, que
+  queda dentro de
+  250-350 en los dos casos y con sus dos vecinos (113 y 115) también dentro, pero el margen es corto (23 px
+  por abajo). **Con el ragdoll más blando y el lanzamiento más fuerte de `main` hay que volver a medirlo:**
+  a igualdad de todo lo demás, para conservar la misma velocidad de salida con `LAUNCH_FACTOR` 3.9 el
+  empuje base tendría que bajar de 114 a unos 105.
+- El cono se mide de cadera a cadera. La geometría (8 direcciones, bordes, detrás) va en
+  `test_ability_shockwave`.
+
 ### Decisiones tomadas sin ti, por si quieres otras
 
 - **Reaparecer deja la habilidad lista** (cada vida empieza sin cooldown).
@@ -2258,11 +2304,41 @@ desde 300 px con el rival colocado.
   `min_clearance`, pero el sensor de suelo solo ve 84 px).
 - **`input_router` y `aim_punch` juegan "sin habilidades":** pulsan la tecla de habilidad solo para ver que
   llega a la entrada, y una embestida o un blink de verdad movería a quien no debe.
+- **Onda de choque (toda ella es una decisión sin ti).** Además de existir en vez de la burbuja: es
+  instantánea (sin preparación ni pose: el azul no hace ningún gesto, solo se ven los arcos); el cono sale
+  de la cadera y cuenta la cadera del rival; lanza hacia donde se apunta levantado unos 19° (apuntando en
+  horizontal), para que despegue del suelo; apuntando hacia abajo a alguien que está en el suelo, rebota
+  hacia arriba (la regla de siempre); el empuje casi no depende del % (5 %, base 114, crecimiento 30);
+  **el que empuja no retrocede**; 8 s de cooldown, el más largo de los cuatro.
+
+### Qué mirar jugando (lo que no dicen los números)
+
+- **Rojo:** ¿250 px se queda corto o largo?, ¿se echa de menos poder embestir en diagonal?, ¿molesta no
+  poder atacar durante 0.2 s?
+- **Amarillo:** ¿se nota raro quedarse con solo el 30 % de la velocidad?, ¿el blink a ras de suelo al apuntar
+  un poco hacia abajo es lo que esperas?, ¿debería cruzar paredes finas?
+- **Verde:** ¿el pisotón desde un saltito mínimo es demasiado fácil?, ¿8 % y ese lanzamiento son poco?,
+  ¿se entiende el alcance con el arco que se dibuja?
+- **Azul:** lo primero, si la onda te gusta como habilidad. Después: ¿empuja demasiado para costar 5 %?,
+  ¿8 s es mucho?, ¿hace falta un gesto del personaje?
+- **Todos:** el aro de cooldown sobre la cabeza (¿se ve?, ¿estorba?), los cuatro sonidos (nadie los ha oído)
+  y si H en el lobby se encuentra.
 
 ### Sin probar o pendiente
 
-- Nadie las ha jugado ni oído: capturas y números. Los sonidos entran en `play.cmd --sfx-demo`, detrás de los
-  14 de siempre. Captura de la embestida: `.out\shots\scene_ability_dash_s1_visual.png`.
+- Nadie las ha jugado ni oído: capturas y números. Los cuatro sonidos entran en `play.cmd --sfx-demo`, detrás
+  de los 14 de siempre. Una captura de cada una, hechas sin nadie delante
+  (`.out\shots\scene_ability_<dash|blink|stomp|shockwave>_s1_visual.png`; se repiten con
+  `tools\run_scene.ps1 -Scenario ability_<nombre> -Visual -ShotTick <n> -Extra 'plan=shot'`, con n = 716, 706,
+  723 y 708). Lo que se ve, sin adornar: la embestida, el rojo inclinado con una estela de rayitas rojas
+  detrás; el blink, un anillo de seis puntos amarillos con un disco gris translúcido en el origen y en el
+  destino (el disco se ve algo sucio sobre el fondo oscuro); el pisotón, un arco bajo y pálido abriéndose a
+  ras de suelo, dos bocanadas de polvo y el verde recién caído en una postura rara (una pierna estirada
+  hacia delante) durante unos frames; la onda, tres arcos finos y pálidos hacia el rival y el azul quieto,
+  sin gesto. Todo es pequeño y apagado, acorde con `docs/ESTILO.md`; nada de ello se ha visto en movimiento.
+- La onda de choque todavía no hace nada con proyectiles (no existen en esta copia): solo está el gancho.
+- Dos teletransportes en el mismo tick no se suman (el segundo parte de la posición de antes): hoy nadie lo
+  hace.
 - Con mucha latencia, un golpe dado justo al final de la embestida puede quedar en el límite de distancia que
   comprueba el anfitrión (`docs/PROTOCOL.md`).
 - Lo que pasa después de aterrizar depende de lo blando que sea el ragdoll (lo cambia la copia de
