@@ -93,6 +93,16 @@ Tras esto los 11 cuerpos llevan la misma velocidad y los joints no reciben tensi
 | El mismo golpe con p=120 | 1071 px/s, cruza x=1260 en ~1.5 s | misma trayectoria, ~1.3 s |
 | Avance por tick a V_MAX | 21.7 px | 21.7 px |
 
+**Implementado en 4a** (`src/combat/knockback.gd`, funciones puras; `tests/unit/test_knockback.gd`):
+`Knockback.compute(p, d, w, kbg, bkb)`, `get_launch_speed(kb, tope, g)`, `get_launch_direction(angulo, facing)`,
+`get_launch_velocity(...)`, `get_hitstun_seconds(kb)`, `is_flinch(kb)` y `resolve(kb, angulo, facing, tope, g)`, que
+devuelve velocidad, aturdimiento y si es flinch. El angulo del ataque va en grados sobre la horizontal (90 = hacia
+arriba, negativo = hacia abajo) y `facing` es hacia donde mira el ATACANTE (+1 derecha, -1 izquierda).
+Flinch (KB < 30): no lanza; velocidad cero y aturdimiento minimo (0.1 s).
+Constantes de la formula (no son de tuning, estan en el codigo): 7.2 px/s por KB, 0.4/60 s de aturdimiento por KB,
+limites 0.1-0.9 s, flinch por debajo de 30, peso normal 100. Lo que si se afina con datos: el tope de lanzamiento
+(`max_launch_speed` en `data/stickman_config.tres`) y los numeros de cada ataque (`data/attacks/*.tres`, 4b).
+
 Hitstun sin cambios: clamp(KB*0.4/60, 0.1, 0.9) s. Con KB 150 se satura en 0.9 s y la víctima sigue en el aire (el vuelo dura ~1.4 s), así que 'se levanta en <= 3 s' se mide desde el primer contacto con el suelo posterior al fin del hitstun.
 
 ## Matriz del spike A/B (Fase 1d)

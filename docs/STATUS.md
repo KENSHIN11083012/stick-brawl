@@ -1,12 +1,13 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 3d terminada, y con ella la Fase 3 (sin tag `fase-3` todavía: lo pones tú, o me lo pides).
+**Sub-fase actual:** 4a terminada (fórmula de knockback: solo el cálculo, en el juego todavía no cambia nada).
+La Fase 3 quedó terminada sin tag `fase-3` (lo pones tú, o me lo pides).
 El juego arranca en un menú (Jugar en este PC, Crear partida, Unirse por IP, Salir) y de ahí a un lobby con 4
 huecos donde cada dispositivo entra, elige color y se marca listo; el anfitrión empieza, se juega, y al acabar
 se vuelve al lobby con los mismos jugadores. Probado con 3 stickmen (2 en el host + 1 en un cliente) y con
 teclas y mandos simulados; las pantallas son de depuración (el acabado es de la Fase 9).
-**Siguiente:** Fase 4 = combate Smash, empezando por 4a (fórmula de knockback).
+**Siguiente:** 4b = datos de los ataques (`AttackData`) y registro de contenido (`ContentDB`).
 **Siguen pendientes de la Fase 2 y son tuyos:** el hito H2 (2g: jugar con dos ventanas y latencia simulada, ver
 "Hito H2" más abajo) y el export de Windows de 2f, que necesita descargar las export templates (ver "Pendiente de
 Erick"). Ninguno de los dos bloquea la Fase 3.
@@ -68,6 +69,45 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   `src/net/interp_delay.gd`. Con `--net-sim=50,10,3` lo normal es 0.5-2.7 % de frames sin datos (umbral 5 %); el
   peor caso visto en 12 semillas × 6 títeres fue 3.6 %. Subir el margen a ~75 ms cubriría un snapshot perdido
   entero, a cambio de 35 ms más de retraso visible en cualquier red con latencia.
+
+## Fase 4 — hecho
+
+- 4a: `Knockback` (`src/combat/knockback.gd`, funciones puras): KB de un golpe, velocidad y dirección de
+  lanzamiento, segundos de aturdimiento y la regla de "flinch". Nadie lo usa todavía. 14 tests nuevos
+  (`test_knockback.gd`, con la tabla del plan). 301 tests.
+
+## Observaciones de 4a
+
+- **La tabla del plan sale exacta** (6 filas, tolerancia 0.05): 26.4, 56.4, 90.0, 148.8, 160.0 y 59.4. El KB crece
+  estrictamente con el % de 0 a 300, tanto con el golpe de referencia como con el jab (que crece poco: 0.196 de
+  KB por cada 1 %).
+- **Qué es un "flinch"** (el plan solo decía "KB < 30 solo flinch"): el golpe no lanza. `Knockback.resolve()`
+  devuelve velocidad cero, `flinch = true` y el aturdimiento mínimo (0.1 s). Cómo se ve sobre el ragdoll lo
+  decide 4e; ojo ahí: `Stickman.apply_knockback` con velocidad cero deja al stickman con el 20 % de la
+  velocidad que llevaba y le da el giro del torso, así que el flinch seguramente necesite su propio camino.
+- **Números de los dos ataques sin arma, sobre el papel** (peso 100; % de la víctima ANTES del golpe → KB,
+  velocidad de lanzamiento, aturdimiento):
+
+  | % antes | Jab (5 %, bkb 20, kbg 40, 30°) | Golpe fuerte (13 %, bkb 30, kbg 100, 40°) |
+  |---|---|---|
+  | 0 | 28.2 → flinch | 61.7 → 444 px/s, 0.41 s |
+  | 10 | 30.1 → 217 px/s, 0.20 s | 72.2 → 519 px/s, 0.48 s |
+  | 50 | 38.0 → 273 px/s, 0.25 s | 114.2 → 822 px/s, 0.76 s |
+  | 100 | 47.8 → 344 px/s, 0.32 s | 166.7 → 1200 px/s, 0.90 s |
+  | 150 | 57.6 → 415 px/s, 0.38 s | 219.2 → 1578 px/s, 0.90 s |
+  | 200 | 67.4 → 485 px/s, 0.45 s | 271.7 → 1956 px/s, 0.90 s |
+
+  El jab deja de ser flinch cuando la víctima llega al 14.3 % (contando ya el golpe): los dos primeros jabs a
+  alguien al 0 % solo encogen, el tercero ya lanza.
+- **Aviso para 4e (KO del golpe fuerte entre 90 % y 160 %):** según la tabla de `docs/TUNING.md`, un KO lateral
+  directo en el nivel de prueba pide KB ≈ 121, y el golpe fuerte llega a 121 con la víctima al 56.5 % antes del
+  golpe. Sobre el papel mata antes del 90 %. Esa cuenta es balística pura y a 40° fijos; lo que valga de verdad
+  (rozamiento al aterrizar, el giro, el 20 % de velocidad previa) se mide en 4e, y si hay que retocar los
+  números del ataque es ahí, con tu OK.
+- El tope de 2600 px/s se alcanza con KB 361: con el golpe fuerte, por encima del 280 %.
+- La gravedad entra como parámetro (`LAUNCH_K = 7.2·√(g/980)`): quien llame pasa la del proyecto, hoy 980.
+- El peso (`w`) es un parámetro de la fórmula y vale 100 para todos (`Knockback.DEFAULT_WEIGHT`). Cuando haya que
+  guardarlo en algún sitio irá en `data/stickman_config.tres`.
 
 ## Fase 3 — hecho
 
