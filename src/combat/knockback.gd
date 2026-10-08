@@ -25,8 +25,10 @@ const BASE_GRAVITY: float = 980.0
 ## Velocidad de lanzamiento (px/s) por unidad de KB, con la gravedad base. Es el mando principal de
 ## "a que % mata un golpe": afinado en 4e (el plan partia de 7.2) para que, en el nivel de
 ## referencia, el golpe fuerte empiece a matar hacia el 115 % a una victima en el centro de la
-## plataforma (docs/TUNING.md tiene la tabla medida). Con 7.2 mataba desde el 60 %.
-const LAUNCH_FACTOR: float = 3.6
+## plataforma (docs/TUNING.md tiene la tabla medida). Con 7.2 mataba desde el 60 %. Era 3.6 hasta que
+## se ablandaron los cuerpos ("Cuerpos de gelatina"): el golpeado cae encogido y ya no rebota sobre las
+## piernas estiradas, asi que resbala menos y con 3.6 empezaba a morir al 130-140 %.
+const LAUNCH_FACTOR: float = 3.9
 ## Segundos de aturdimiento por unidad de KB (0.4 frames de 60 Hz).
 const HITSTUN_PER_KB: float = 0.4 / 60.0
 const HITSTUN_MIN: float = 0.1

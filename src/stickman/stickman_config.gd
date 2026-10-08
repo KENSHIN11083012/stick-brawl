@@ -21,6 +21,7 @@ enum Joint {
 
 const JOINT_COUNT: int = 10
 const MAX_ATTACK_MUSCLE_SPEED: float = 4.0
+const MAX_SOFT_STRENGTH: float = 4.0
 const JOINT_NAMES: Array[StringName] = [
 	&"Waist",
 	&"Neck",
@@ -94,17 +95,60 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 @export var muscle_spaces: PackedInt32Array = PackedInt32Array([1, 0, 0, 1, 1, 1, 1, 0, 1, 0, 1])
 ## Frecuencia natural del musculo (Hz). A 120 Hz de fisica el tope util es ~8.5. Las piernas van a 8
 ## para seguir el ciclo de carrera: a 5 Hz el muslo solo alcanzaba 10 de los 38 grados (medido en 1g).
+## Ojo: es la frecuencia NOMINAL. El PD implicito (ADR-004) responde mas despacio, y mas cuanto mas
+## amortiguado esta el musculo: los brazos, a 5 Hz nominales, oscilan a unos 2 Hz (docs/TUNING.md).
 @export var muscle_freqs_hz: PackedFloat32Array = PackedFloat32Array(
 	[6.0, 8.0, 7.0, 5.0, 5.0, 5.0, 5.0, 8.0, 8.0, 8.0, 8.0]
 )
-## Amortiguamiento relativo (1 = critico).
+## Amortiguamiento relativo (1 = critico). La cabeza y los brazos van poco amortiguados (0.3): cuelgan,
+## siguen el movimiento del cuerpo con retraso y oscilan un par de veces antes de parar ("cuerpos de
+## gelatina", docs/ESTILO.md). Torso y piernas siguen en 1: sostienen al personaje.
 @export var muscle_zetas: PackedFloat32Array = PackedFloat32Array(
-	[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+	[0.3, 1.0, 1.0, 0.3, 0.3, 0.3, 0.3, 1.0, 1.0, 1.0, 1.0]
 )
-## Parte de la amortiguacion que queda con la fuerza muscular a 0 (para que el ragdoll flojo no gire sin freno).
+## Amortiguamiento relativo que le queda a un musculo con la fuerza a 0 (para que el ragdoll flojo no
+## gire sin freno). No depende del `muscle_zetas` del musculo.
 @export var muscle_base_damp: float = 0.15
+## Lo mismo para los musculos en espacio mundo (pecho, cadera y muslos). Su amortiguacion frena el giro
+## respecto al mundo, no respecto al padre: con el mismo 0.15 un cuerpo lanzado no podia girar en el
+## aire (el giro del lanzamiento se paraba en menos de 0.1 s y volaba tieso y derecho; medido en 4e).
+@export var muscle_base_damp_world: float = 0.0
 ## El error angular se satura a este valor (rad) para que un objetivo lejano no dispare el torque.
 @export var muscle_max_error: float = 1.0
+
+@export_group("Blandura")
+## "Blandura": un valor de 0 a 1 que sube de golpe cuando el stickman recibe un golpe (tambien, mas
+## flojo, al aterrizar o al acabar un ataque propio) y vuelve a 0 en rampa. Con blandura 1 la rigidez
+## de cada musculo (por segmento, orden de Segment.Id) se multiplica por `soft_strengths` y su
+## amortiguamiento relativo por `soft_zeta_scales`; entre 0 y 1 se interpola. El pecho cede y casi no
+## se amortigua (se dobla y vuelve pasandose); la cabeza y los brazos se amortiguan menos y los brazos
+## ademas se tensan (x3) para oscilar mas deprisa; la cadera y las piernas no cambian: estar de pie
+## manda. Un cuerpo flojo por un lanzamiento no la usa hasta que empieza a levantarse.
+@export var soft_strengths: PackedFloat32Array = PackedFloat32Array(
+	[1.0, 0.6, 1.0, 3.0, 3.0, 3.0, 3.0, 1.0, 1.0, 1.0, 1.0]
+)
+@export var soft_zeta_scales: PackedFloat32Array = PackedFloat32Array(
+	[0.3, 0.04, 1.0, 0.3, 0.3, 0.3, 0.3, 1.0, 1.0, 1.0, 1.0]
+)
+## Con la blandura de un flinch a 1, el freno horizontal de quien esta quieto se multiplica por esto:
+## el cuerpo cede unos px y vuelve en vez de quedarse clavado. En cuanto el jugador pide moverse, o
+## si la blandura viene de otra cosa, el freno es el de siempre.
+@export var soft_brake_scale: float = 0.05
+## Ticks que la blandura se queda en su maximo antes de empezar a bajar.
+@export var soft_hold_ticks: int = 12
+## Ticks que tarda la blandura en bajar de 1 a 0 (baja siempre a ese ritmo: una de 0.5 tarda la mitad).
+@export var soft_recover_ticks: int = 60
+## Blandura que da un flinch (un lanzamiento da siempre 1, que empieza a bajar al acabar el aturdimiento).
+@export var flinch_softness: float = 1.0
+## Blandura que se da el propio atacante cuando su golpe deja de detectar, haya dado o no...
+@export var attack_recoil_softness: float = 0.9
+## ...y empujon (px/s) que recibe entonces su pecho hacia atras (la cadera, el contrario).
+@export var attack_recoil_speed: float = 100.0
+## Blandura al aterrizar: 0 cayendo a `land_soft_min_speed` px/s o menos, `land_softness` cayendo a
+## `land_soft_full_speed` o mas (un salto entero aterriza a unos 620 px/s).
+@export var land_softness: float = 0.6
+@export var land_soft_min_speed: float = 200.0
+@export var land_soft_full_speed: float = 600.0
 
 @export_group("Limites (por articulacion, orden de Joint)")
 ## Rango del angulo del hijo respecto al padre, en grados y con "hacia delante" positivo.
@@ -130,6 +174,10 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 @export var stand_weight_support: float = 0.9
 ## Tope de la fuerza de sosten, en multiplos del peso.
 @export var stand_max_weights: float = 4.0
+## Lo mas que el resorte de sosten "ve" que le falta a la cadera para llegar a su altura (px). Con la
+## cadera muy baja (tumbado tras un golpe) el resorte tiraba con todo y el cuerpo salia despedido
+## hacia arriba; con el tope sube a velocidad limitada (unos 11 px/s por px de tope: 150 px/s).
+@export var stand_max_rise_error: float = 14.0
 ## Barrido de suelo: un circulo de este radio que baja desde la cadera esta distancia.
 @export var ground_cast_radius: float = 6.0
 @export var ground_cast_length: float = 78.0
@@ -192,15 +240,42 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 @export var knockback_hit_bonus: float = 0.15
 ## Un lanzamiento hacia abajo a un stickman que esta en el suelo sale hacia arriba con esta fraccion.
 @export var knockback_ground_bounce: float = 0.8
-## Empujon (px/s) que reciben el pecho y la cabeza en un flinch (un golpe que no lanza); la cadera
-## recibe el contrario, asi que el personaje se dobla sin desplazarse.
-@export var flinch_recoil_speed: float = 45.0
-## Fuerza muscular mientras dura el aturdimiento (0 = trapo, 1 = normal). Con 0.1 (el valor del plan) el
-## stickman seguia de pie: el PD implicito sostiene la pose aunque se reduzca la ganancia. Con 0.02 se
-## desploma (cadera a 10-28 px del suelo) y se levanta en menos de 1 s (medido en 1i).
-@export var hitstun_strength: float = 0.02
-## Ticks que tarda la fuerza en volver a la normal al terminar el aturdimiento (0.25 s).
-@export var hitstun_recover_ticks: int = 30
+## Empujon (px/s) que recibe el pecho en un flinch (un golpe que no lanza); la cadera recibe el
+## contrario, asi que el personaje se dobla sin desplazarse. Era 45 cuando el flinch dejaba el cuerpo
+## flojo; ahora el cuerpo sigue sosteniendose y hace falta mas para que el pecho se incline lo mismo
+## (0.11 rad; el tope de las pruebas es 0.15).
+@export var flinch_recoil_speed: float = 360.0
+## Velocidad (px/s) con la que salen los antebrazos en un flinch, hacia el lado contrario al pecho.
+@export var flinch_arm_fling_speed: float = 150.0
+## Fuerza de los musculos de las articulaciones (cuello, hombros, codos, rodillas) mientras dura el
+## aturdimiento de un lanzamiento: lo justo para que el cuerpo se encoja hacia PoseLibrary.TUMBLE sin
+## dejar de ser un trapo. Era 0.02 cuando tambien decidia si el aturdido se tenia de pie; de eso se
+## encarga ahora `hitstun_upright_strength`.
+@export var hitstun_strength: float = 0.15
+## Fuerza, mientras dura el aturdimiento de un lanzamiento fuerte, de lo que mantiene derecho al
+## stickman: los musculos en espacio mundo (pecho, cadera, muslos) y la fuerza de sosten. Con 0 el
+## cuerpo gira y cae como un trapo; con 0.02 (lo de antes) volaba derecho y caia de pie (4e).
+@export var hitstun_upright_strength: float = 0.0
+## Lo mismo para un lanzamiento flojo: a `limp_min_speed` px/s o menos el aturdido se queda con esta
+## fuerza para mantenerse derecho (se tambalea de pie); de ahi baja hasta `hitstun_upright_strength`
+## en un lanzamiento a `limp_full_speed` px/s o mas (cae al suelo). El golpe fuerte lanza a mas de
+## 220 px/s ya al 0 %: tumba siempre. Un jab lanza a 118 px/s al 10 % y a 225 al 150 %.
+@export var hitstun_light_upright: float = 0.06
+@export var limp_min_speed: float = 110.0
+@export var limp_full_speed: float = 220.0
+## Ticks que tarda la fuerza en volver a la normal al terminar el aturdimiento de un lanzamiento que
+## lo dejo flojo del todo: tiene que levantarse del suelo (0.6 s; eran 30 y salia despedido)...
+@export var hitstun_recover_ticks: int = 72
+## ...y los que tarda tras uno que solo lo hizo tambalearse (entre los dos se interpola).
+@export var hitstun_light_recover_ticks: int = 30
+## Mientras se recupera de un lanzamiento, el error angular de cada musculo se satura a este valor
+## (rad) en vez de a `muscle_max_error`: limita lo deprisa que el cuerpo vuelve a su pose (unos 3 rad/s).
+## Con 1 rad el pecho giraba a mas de 15 rad/s y algun cuerpo llegaba a 1567 px/s (medido en 4e). En
+## la segunda mitad de la recuperacion sube hasta el normal.
+@export var recover_max_error: float = 0.15
+## Tope (px/s^2) del freno horizontal justo al acabar el aturdimiento de un lanzamiento; sube en rampa
+## hasta `move_accel_ground` durante la recuperacion.
+@export var recover_brake_accel: float = 1000.0
 
 @export_group("Ataques")
 ## Durante la pose de golpe, la frecuencia de los musculos del brazo que golpea se multiplica por
@@ -208,6 +283,14 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 ## con el brazo a medio camino; con 3 gira 5 grados por tick y llega estirado a los ticks activos
 ## (medido en 4c). Solo afecta a ese brazo y solo mientras golpea.
 @export var attack_muscle_speed: float = 3.0
+## Frecuencia (Hz) y amortiguamiento relativo de los musculos del brazo que golpea mientras dura la
+## pose de golpe, antes de multiplicar por `attack_muscle_speed`. Son los que tenia el brazo en 4c
+## (5 Hz, critico): el golpe no depende de lo blando que este el brazo en reposo, ni de la blandura.
+@export var attack_muscle_freq_hz: float = 5.0
+@export var attack_muscle_zeta: float = 1.0
+## Ticks, despues de acabar un ataque, en los que los dos brazos siguen con esos musculos (sin
+## multiplicar): vuelven a su sitio sin oscilar antes de volver a ser blandos.
+@export var attack_firm_ticks: int = 40
 
 @export_group("Dibujo")
 @export var line_width: float = 8.0
@@ -316,6 +399,8 @@ func validate() -> PackedStringArray:
 		"frictions": frictions,
 		"muscle_freqs_hz": muscle_freqs_hz,
 		"muscle_zetas": muscle_zetas,
+		"soft_strengths": soft_strengths,
+		"soft_zeta_scales": soft_zeta_scales,
 	}
 	for key: String in arrays:
 		if arrays[key].size() != Segment.COUNT:
@@ -340,6 +425,22 @@ func validate() -> PackedStringArray:
 			problems.append("%s: la capsula es mas corta que su diametro" % Segment.NAMES[segment])
 		lightest = minf(lightest, masses[segment])
 		heaviest = maxf(heaviest, masses[segment])
+	for segment: int in Segment.COUNT:
+		if soft_strengths[segment] < 0.0 or soft_strengths[segment] > MAX_SOFT_STRENGTH:
+			problems.append(
+				"soft_strengths de %s fuera de [0, %s]"
+				% [Segment.NAMES[segment], MAX_SOFT_STRENGTH]
+			)
+		if soft_zeta_scales[segment] <= 0.0 or soft_zeta_scales[segment] > 1.0:
+			problems.append("soft_zeta_scales de %s fuera de (0, 1]" % Segment.NAMES[segment])
+		if muscle_zetas[segment] <= 0.0 or muscle_freqs_hz[segment] <= 0.0:
+			problems.append("%s: frecuencia o amortiguamiento no positivo" % Segment.NAMES[segment])
+	if soft_recover_ticks <= 0 or soft_hold_ticks < 0:
+		problems.append("soft_recover_ticks debe ser positivo y soft_hold_ticks no negativo")
+	if recover_max_error <= 0.0 or stand_max_rise_error <= 0.0:
+		problems.append("recover_max_error y stand_max_rise_error deben ser positivos")
+	if attack_muscle_freq_hz <= 0.0 or attack_muscle_zeta <= 0.0:
+		problems.append("attack_muscle_freq_hz y attack_muscle_zeta deben ser positivos")
 	if not (attack_muscle_speed >= 1.0 and attack_muscle_speed <= MAX_ATTACK_MUSCLE_SPEED):
 		problems.append(
 			"attack_muscle_speed %s fuera de [1, %s]"

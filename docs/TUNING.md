@@ -373,4 +373,218 @@ Medidor de separación: en _ready, por joint, guardar la_j = body_a.to_local(joi
 
 Decisión: A pasa todas las obligatorias -> Godot Physics, aunque B también pase. A falla alguna tras 2 sesiones de tuning y B las pasa todas -> Rapier. Ambos fallan T1-T4 -> control por velocidad angular (GAIN 25, W_MAX 20 rad/s, BLEND 0.5) y se repite solo en A. Resultado en docs/spike_fisicas.md.
 
+## Cuerpos de gelatina (pase de sensacion, 2026-10-08)
 
+> Seccion nueva. Donde contradiga a las de arriba (sobre todo a "Knockback sobre el ragdoll, afinado (4e)"), manda
+> esta: los valores y las tablas de 4e son los de antes de ablandar los cuerpos y se conservan como referencia.
+> Lo que pidio Erick esta en `docs/ESTILO.md` ("Cuerpos de gelatina"). Se mide con el escenario `jelly`.
+
+### Que cambia, en una frase cada cosa
+
+- **Brazos y cabeza poco amortiguados** (zeta 1 -> 0.3): siguen el movimiento del cuerpo con retraso y oscilan un
+  par de veces antes de parar. Torso y piernas siguen con zeta 1.
+- **Blandura**: un valor de 0 a 1 que sube al recibir un golpe (y, mas flojo, al aterrizar o al acabar un golpe
+  propio) y vuelve a 0 en rampa (12 ticks en su maximo y 60 de bajada). Con blandura, el pecho cede (rigidez x0.6) y
+  casi no se amortigua, la cabeza y los brazos se amortiguan menos y los brazos se tensan (x3) para oscilar mas
+  deprisa. La cadera y las piernas no cambian.
+- **Flinch** (golpe que no lanza): ya no deja el cuerpo flojo 0.1 s. Empuja el pecho hacia atras (360 px/s) y los
+  antebrazos hacia delante (150 px/s), la cadera compensa (el centro de masas no se mueve), la cabeza va detras
+  con retraso, y el cuerpo queda blando: se dobla, se bambolea y vuelve. El freno horizontal se afloja mientras
+  dura (x0.05) para que ceda unos px. Sigue aturdiendo 12 ticks (sin control).
+- **Lanzamiento**: lo flojo que queda el golpeado depende de la velocidad del golpe. A 220 px/s o mas (cualquier
+  golpe fuerte) pierde lo que lo mantiene derecho (musculos en espacio mundo y fuerza de sosten a 0, sin
+  amortiguacion respecto al mundo): gira, se encoge hacia la pose `PoseLibrary.TUMBLE` (rodillas dobladas) y cae
+  como un trapo. A 110 px/s o menos (un jab al 10 %) conserva un 6 % y se tambalea de pie. Entre medias, se
+  interpola.
+- **Levantarse**: al acabar el aturdimiento el freno horizontal vuelve entero pero con tope (1000 px/s2, que sube
+  al normal), el error angular de cada musculo se satura a 0.15 rad (vuelve a su pose a unos 3 rad/s) y el resorte
+  de sosten solo "ve" 14 px de lo que le falta a la cadera (sube a unos 150 px/s). La fuerza vuelve en 72 ticks si
+  estaba flojo del todo y en 30 si solo se tambaleo.
+- **Quien golpea**: al apagarse el hitbox, su pecho recibe 100 px/s hacia atras y el cuerpo blandura 0.9. Los dos
+  brazos van "firmes" (los musculos de 4c, sin blandura) durante el ataque y 40 ticks mas.
+- **Aterrizar**: blandura de hasta 0.6 segun la velocidad de caida (0 a 200 px/s, entera a 600).
+- **Amortiguacion con la fuerza baja**: `lerp(base, zeta, fuerza)` en vez de `zeta * (base + (1 - base) * fuerza)`.
+  Con zeta 1 es lo mismo; con zeta 0.3 el ragdoll flojo conserva toda la amortiguacion base (ver "Conflictos").
+
+El PD implicito (ADR-004), el tick, el motor, las masas, la geometria y el tope de 2600 px/s no cambian. Nada
+viaja por la red: los titeres reproducen las poses.
+
+### Lo que no dice la formula: frecuencia nominal y frecuencia real
+
+`muscle_freqs_hz` es la frecuencia NOMINAL. El PD implicito divide el torque por `1 + g`, con
+`g = (Kd*dt + Kp*dt^2) / I_propia`, y `g` crece con el amortiguamiento: un musculo mas amortiguado es tambien
+mas lento. Medido: los brazos a 5 Hz nominales oscilan a ~2.1 Hz tras un flinch (zeta 0.3 y blandura) y a ~2.5 Hz
+con zeta 0.1 (sonda: empujon a una articulacion, de pie); a 8 Hz nominales y zeta 0.1, a ~3 Hz. Por eso los
+brazos se quedan en 5 Hz nominales: bajar la zeta ya los hace mas vivos, y bajar tambien la frecuencia (4 Hz)
+daba vaivenes demasiado lentos.
+
+Otra cosa medida: lo que frena el bamboleo de la cabeza y los brazos no es su propio musculo, es el del pecho. El
+pecho va en espacio mundo y su amortiguacion se come la reaccion de lo que cuelga de el: con la cabeza a zeta
+0.02 seguia amortiguada (0.3-0.5 efectivo); con el pecho a zeta 0.05, bajaba a 0.15. Por eso la blandura baja la
+amortiguacion del pecho (x0.04) y no solo la de brazos y cabeza.
+
+### Valores (`data/stickman_config.tres` salvo el ultimo)
+
+| Valor | Antes | Ahora | Que es |
+|---|---|---|---|
+| `muscle_zetas` cabeza y los 4 de los brazos | 1 | **0.3** | amortiguamiento relativo; pecho, cadera y piernas siguen en 1 |
+| `muscle_freqs_hz` | 6, 8, 7, 5 x4, 8 x4 | sin cambios | |
+| `muscle_base_damp_world` | (0.15, el de todos) | **0.0** | amortiguacion que le queda a pecho, cadera y muslos con la fuerza a 0 |
+| `soft_strengths` (cabeza, pecho, cadera, brazos x4, piernas x4) | no existia | **1, 0.6, 1, 3 x4, 1 x4** | rigidez con blandura 1 |
+| `soft_zeta_scales` | no existia | **0.3, 0.04, 1, 0.3 x4, 1 x4** | amortiguamiento con blandura 1 |
+| `soft_brake_scale` | no existia | **0.05** | freno horizontal de quien esta quieto, con la blandura de un flinch |
+| `soft_hold_ticks` / `soft_recover_ticks` | no existian | **12 / 60** | ticks en el maximo y ticks de bajada |
+| `flinch_softness` | no existia | **1.0** | |
+| `flinch_recoil_speed` | 45 (pecho y cabeza) | **360** (solo el pecho) | el cuerpo ya no esta flojo: hace falta mas para doblarlo lo mismo |
+| `flinch_arm_fling_speed` | no existia | **150** | antebrazos, hacia el lado contrario |
+| `attack_recoil_softness` / `attack_recoil_speed` | no existian | **0.9 / 100** | retroceso de quien golpea |
+| `land_softness`, `land_soft_min_speed`, `land_soft_full_speed` | no existian | **0.6, 200, 600** | |
+| `stand_max_rise_error` | sin tope | **14** px | lo que "ve" el resorte de sosten al levantarse |
+| `hitstun_strength` | 0.02 | **0.15** | ahora solo las articulaciones (cuello, hombros, codos, rodillas) |
+| `hitstun_upright_strength` | (0.02, el mismo) | **0.0** | lo que mantiene derecho, tras un lanzamiento fuerte |
+| `hitstun_light_upright` | no existia | **0.06** | lo mismo, tras un lanzamiento flojo |
+| `limp_min_speed` / `limp_full_speed` | no existian | **110 / 220** px/s | de "se tambalea" a "cae como un trapo" |
+| `hitstun_recover_ticks` | 30 | **72** | recuperacion tras quedar flojo del todo |
+| `hitstun_light_recover_ticks` | no existia | **30** | recuperacion tras tambalearse |
+| `recover_max_error` | (1.0, `muscle_max_error`) | **0.15** rad | tope del error angular al recuperarse |
+| `recover_brake_accel` | (2800, con la fuerza en rampa) | **1000** px/s2 | tope del freno al acabar el aturdimiento |
+| `attack_muscle_freq_hz` / `attack_muscle_zeta` | (5 Hz y 1: los del brazo) | **5.0 / 1.0** | musculos del brazo al golpear: no cambian aunque el brazo sea blando |
+| `attack_firm_ticks` | no existia | **40** | ticks tras un ataque con los brazos firmes |
+| `Knockback.LAUNCH_FACTOR` (`src/combat/knockback.gd`) | 3.6 | **3.9** | ver "Tabla de KO" |
+
+`PoseLibrary.TUMBLE` (grados, mismo orden que las demas poses): 15, 10, 0, 55, 70, -35, 55, 35, -80, -15, -55.
+
+### Como se mide: escenario `jelly` (M1, 3 semillas)
+
+Siete fases con un stickman nuevo en cada una. Los umbrales se fijaron antes de afinar. "Vaiven" = cambio de
+sentido de un angulo relativo (antebrazo o cabeza respecto al pecho) tras recorrer al menos 0.05 rad en el
+sentido anterior; es mas exigente que contar cambios de signo de la velocidad (con eso, la cabeza de antes ya
+daba 3).
+
+| Medida | Umbral | Antes | Ahora |
+|---|---|---|---|
+| Flinch: vaivenes del antebrazo en 0.6 s | >= 3 | 1 | 3 (el tercero, en el tick 55 de 72) |
+| Flinch: vaivenes de la cabeza en 0.6 s | >= 3 | 2 | 4 |
+| Flinch: recorrido del antebrazo / de la cabeza (rad) | >= 0.25 | 0.50-0.52 / 0.26-0.27 | 0.47-0.52 / 0.50-0.51 |
+| Flinch: lo que se mueve la cadera (px) | <= 20 | 8.5 | 5.0 |
+| Flinch: inclinacion maxima del pecho (rad) | (0.15 en `knockback_sweep`) | 0.106-0.109 | 0.115-0.116 |
+| Flinch: de pie 1 s despues (altura, pecho) | <= 5 px, <= 0.15 rad | 0.8 px, 0.003 | 1.1 px, 0.002 |
+| Correr: RMS del codo respecto a su media (rad) | >= 0.39 (el doble) | 0.195-0.196 | 0.439-0.440 |
+| Parar en seco: vaivenes del antebrazo en 0.8 s | >= 3 | 2 | 3 (el tercero, en el tick 79 de 96) |
+| Salto: lo que cede la cadera al aterrizar (px) | >= 8 | 12.2-12.3 | 13.9 |
+| Salto: ticks en volver a su altura / ticks de rebote | <= 60 / 0 | 20 / 0 | 21 / 0 |
+| Salto: pecho pasados 0.6 s (rad) | <= 0.15 | 0.022 | 0.026 |
+| Vuelo: cambio medio de los 10 angulos de articulacion (rad), al 20 / 60 / 100 % | >= 0.25 | 0.063 / 0.078 / 0.088 | 0.47 / 0.56 / 0.62-0.63 |
+| Vuelo: giro del pecho (rad), dato | - | 0.04 / 0.04 / 0.05 | 0.34 / 0.47 / 0.62 |
+| Aterriza aturdido: vuelve a separarse del suelo (px) | <= 20 | 49-50 / 34-41 / 19 | 0.1-0.2 / 0.4 / 4.1-5.1 |
+| Fin del aturdimiento: lo que acelera un cuerpo en 30 ticks (px/s) | <= 150 | 164-175 / 414-438 / 287-292 | 75-89 / 21-23 / 38-50 |
+| Lo mismo hasta estar de pie (px/s) | <= 300 | 103-108 / 334-359 / 254-259 | 39 / 0 / 0 |
+| Acaba a (px) de donde estaba al acabar el aturdimiento | <= 60 | 57-58 / 74-90 / 70 | 3.5-5.8 / 6.1-6.9 / 27-31 |
+| Ticks en levantarse (desde que aterriza y se le pasa) | <= 360 | 87-89 / 46-57 / 38 | 75-76 / 76 / 83 |
+| Quien golpea: vaivenes de la cabeza en 0.6 s | >= 3 | 2 | 3 (el tercero, en el tick 53 de 72) |
+| Quien golpea: lo que se echa atras el pecho (rad) | >= 0.066 (el doble) | 0.033 | 0.082-0.084 |
+| Separacion de articulaciones, pico en todo el escenario (px) | <= 6 | 0.30 | 0.45 |
+
+El aterrizaje del salto ya cedia 12 px y volvia sin rebotar antes de tocar nada: ahi el umbral solo vigila que
+no empeore. Lo que rebotaba era el golpeado, que caia con las piernas estiradas (fila "Aterriza aturdido").
+Con 8 semillas (5 mas que las del gate) pasan las 8, con estos peores valores: 89 px/s en la fila de los 30
+ticks, 39 px/s hasta estar de pie, 31 px de reposo y 83 ticks en levantarse.
+
+La captura final de `jelly` con `-Visual` es una tira de 18 siluetas (el flinch, el vuelo al 60 % y como se
+levanta, una cada 8 ticks): `.out\shots\jelly\before_strip_s1.png` y `after_strip_s1.png`.
+
+### Tabla de KO re-medida: golpe fuerte (13 %, bkb 30, kbg 100, 40 grados)
+
+Con los cuerpos blandos y `LAUNCH_FACTOR` en 3.6 el golpe fuerte empezaba a matar al 140, 140 y 130 % en las tres
+semillas (fuera de 120 +- 10): el golpeado cae encogido, ya no rebota sobre las piernas estiradas y, al acabarse
+el aturdimiento, se frena en vez de salir despedido; al 100 % acababa a 441-448 px en vez de a 508-543. Con
+**3.9** (un 8 % mas de velocidad de lanzamiento) vuelve a 120 %. `knockback_sweep`, 3 semillas:
+
+| % antes | KB | Lanzamiento (px/s) | Recorre (px) | Sube (px) | Acaba a (px) | Resultado (3 semillas) | Aturdimiento (ticks) | Se levanta en (ticks) |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 61.7 | 240 | 60 | 11 | 81-82 | se levanta | 49 | 70 |
+| 20 | 82.7 | 322 | 107 | 20 | 141 | se levanta | 66 | 73 |
+| 40 | 103.7 | 404 | 164 | 32 | 235 | se levanta | 83 | 77-78 |
+| 60 | 124.7 | 486 | 231-245 | 47-51 | 293-300 | se levanta | 100 | 81-107 |
+| 80 | 145.7 | 568 | 330-331 | 70-71 | 394-395 | se levanta | 117 | 80 |
+| 90 | 156.2 | 609 | 377 | 81-82 | 444-450 | se levanta | 125 | 81-104 |
+| 100 | 166.6 | 650 | 422-426 | 92-93 | 500-503 | se levanta | 133 | 104-107 |
+| 110 | 177.2 | 691 | 473-477 | 104-105 | 558-564 | se levanta | 142 | 106-108 |
+| 120 | 187.6 | 732 | 527-531 | 117 | sale | **KO indirecto** | 144 | - |
+| 130 | 198.1 | 773 | 571 | 121 | sale | KO indirecto | 144 | - |
+| 140 | 208.6 | 814 | sale (1086-1087) | 134 | sale | **KO directo** | 144 | - |
+| 150 | 219.1 | 855 | sale (1123-1126) | 148 | sale | KO (roza una plataforma alta) | 144 | - |
+| 160 | 229.6 | 896 | sale (1238-1239) | 163 | sale | KO directo | 144 | - |
+| 170 | 240.1 | 937 | sale (1255-1260) | 178 | sale | KO directo | 144 | - |
+| 180 | 250.6 | 978 | sale (1253-1262) | 194 | sale | KO directo | 144 | - |
+| 200 | 271.6 | 1059 | sale (1254-1260) | 228 | sale | KO directo | 144 | - |
+
+- **Empieza a matar: 120 % en las tres semillas del gate.** Antes de ablandar: 110, 120 y 110. En ellas nunca
+  mata al 110 % o menos; primer KO directo, al 140 % (antes al 160 %). En otras tres semillas que probe (4, 5 y
+  6): 120, 110 y 120; en la 5 el golpeado al 110 % resbalo hasta salir (685 px). Sigue dentro de 120 +- 10.
+- Lo de despues de aterrizar es mucho menos caprichoso: en las tres semillas del gate "acaba a" difiere 1-7 px
+  (antes, hasta 160 px en la misma fila). Al 110 % se queda a 558-564 px (el borde esta a 600: 36-42 px de margen) y al 120 % sale por
+  mas de 200 px. Con 3.85 (una version anterior del afinado) los margenes eran 43-46 px por dentro y solo 22 por
+  fuera en una semilla.
+- Sanidad fisica en los 81 golpes: pico de separacion de articulaciones 0.70 px (antes 1.55), ningun estado no
+  finito, ningun cuerpo dentro de la plataforma. El cuerpo mas rapido de los que se quedan en el nivel, 759 px/s
+  (antes 1567, por el salto al levantarse).
+- Se levanta entre 70 y 108 ticks despues de aterrizar y acabar el aturdimiento (antes 10-115): tarda mas y
+  tarda parecido siempre, porque ahora se levanta desde el suelo.
+
+### Jab (5 %, bkb 20, kbg 40, 30 grados)
+
+| % antes | KB | Lanzamiento (px/s) | Se mueve en 60 ticks (px) | Pecho, inclinacion maxima (rad) | Cadera a los 60 ticks (px de su altura) | Se levanta en (ticks) |
+|---|---|---|---|---|---|---|
+| 0 | 28.2 | flinch | 0.9-2.4 | 0.107-0.110 | 0.7-0.8 | 0 |
+| 5 | 29.2 | flinch | 0.7-0.8 | 0.108 | 0.7 | 0 |
+| 10 | 30.1 | 118 | 22.5 | 0.077 | 2.1 | 9 |
+| 50 | 38.0 | 148 | 36.7 | 0.153-0.155 | 0.3 | 14 |
+| 100 | 47.8 | 186 | 64.0-64.3 | 0.086-0.109 | 12.7-13.1 | 42-43 |
+| 150 | 57.6 | 225 | 87.9-89.1 | 0.66-0.70 | 25.5-27.3 | 79-80 |
+| 195 | 66.4 | 259 | 107.9-108.3 | 0.67-0.68 | 31.0-31.6 | 80-81 |
+
+Un jab hasta el 50 % mueve lo mismo que antes (19 y 33 px) y el golpeado sigue de pie; **al 100 % se queda a
+medio caer y desde el 150 % cae al suelo** (lanza a mas de 220 px/s). Antes no caia con ningun jab. En un flinch
+la cadera se mueve 1-2 px (antes 8) y el pecho se inclina lo mismo (0.11 rad): ya no se hunde, se sacude.
+
+### Conflictos con umbrales que ya existian (ninguno se ha tocado)
+
+- **Pecho <= 0.15 rad en un flinch** (`knockback_sweep`, el mismo numero que `stand`): es lo que limita lo que
+  se dobla el torso con un golpe flojo. Esta en 0.107-0.116 rad (23-29 % de margen). Con `flinch_recoil_speed`
+  400 llegaba a 0.128. Para que el torso se doble de forma evidente (0.25 rad, unos 14 grados) habria que
+  aceptar subir ese limite solo para el flinch.
+- **`punch`: el que golpea no puede moverse mas de 1.5 px entre que se coloca al rival y pulsa** (8 ticks; el
+  siguiente golpe llega 34-42 ticks despues del retroceso). Antes se movia 0.49 px (semilla 1). Con los brazos blandos
+  tambien al atacar y blandura 0.8, 1.33-1.40 px; con blandura 0.9, falla. Por eso los dos brazos van firmes
+  durante el ataque y 40 ticks mas y el retroceso se queda en blandura 0.9 y 100 px/s: 1.07-1.09 px (27 % de
+  margen; con el titere, 1.79-1.91 de 2.5). El retroceso de quien golpea es por tanto pequeno: el pecho se
+  echa atras 0.08 rad y la cabeza se bambolea; los brazos no.
+- **`punch`: el puno debe adelantarse 27 px con el hitbox activo.** Con el brazo que golpea blando, lo que se
+  estiraba dependia de por donde iba la oscilacion del golpe anterior: de 17 a 44 px. Con el brazo firme: 32.3-44
+  (antes 32.7-44.3).
+- **`run`: el muslo debe ir 0.33 rad hacia delante.** Los brazos blandos se lo quitan: de 0.409-0.414 baja a
+  0.383-0.392 (16-19 % de margen). Con los brazos a 6 Hz y zeta 0.2 bajaba a 0.356 (8 %); por eso no son mas
+  blandos.
+- **`impulse_stress`: separacion de articulaciones <= 6 px.** Con la formula de amortiguacion de antes y los
+  brazos a zeta 0.25-0.3, un choque a 2600 px/s contra la pared subia de 3.6 a 4.4-5.9 px (con la fuerza a 0.1
+  los brazos quedaban casi sin freno). Con `lerp(base, zeta, fuerza)` vuelve a 3.56-3.65, igual que antes.
+- **`knockback`: el caso de 2600 px/s contra el suelo sigue con poco margen** (5.26, 4.57 y 0.92 px en las tres
+  semillas; antes 5.09, 0.98 y 3.64; limite 6). Es el margen escaso que ya estaba anotado en ADR-003, no ha
+  mejorado ni empeorado.
+- `jump`: vuelve a estar de pie 34 ticks despues de aterrizar (antes 31; maximo 120). Apice 200.6 px (antes 200.1).
+
+### Lo que se probo y no se quedo
+
+- Bajar tambien la frecuencia de los brazos (4 Hz): mas retraso al correr (RMS 0.43-0.61) pero vaivenes a
+  ~2.2 Hz, que se leen como un balanceo lento, no como gelatina.
+- Dejar el flinch flojo como antes (fuerza 0.02 durante 12 ticks): el cuerpo se hunde y vuelve despacio (1
+  vaiven del brazo, 2 de la cabeza). Es lo que habia.
+- Empujar tambien la cabeza en el flinch (como en 4e): va con el pecho y no se bambolea; sin empujarla, da el
+  latigazo sola.
+- Freno horizontal en rampa al acabar el aturdimiento (15-30 ticks): con 15 o 22, tres semillas de ocho daban
+  un latigazo de 237-284 px/s en un brazo al 100 %; con 30, un cuerpo aceleraba hasta 142 px/s al 20 % (5 % de
+  margen). El freno entero desde el primer tick pero con tope de 1000 px/s2 da lo mejor de los dos.
+- Retroceso de quien golpea al soltar la pose (6 ticks despues): el pecho se echa atras mas (0.084-0.094 rad)
+  pero el vaiven dura hasta el golpe siguiente y `punch` falla por la tolerancia de 1.5 px.
+- `LAUNCH_FACTOR` 3.85: umbral de KO en 120 % tambien, pero con solo 22 px de margen por fuera en una semilla.

@@ -3,7 +3,8 @@ extends RefCounted
 ## Mantiene al stickman de pie con fuerzas externas "trampa", como hace Stick Fight: no se equilibra
 ## con torques realistas en los tobillos, sino que una fuerza sostiene el torso a su altura mientras
 ## haya suelo debajo. Tambien frena o empuja en horizontal hacia la velocidad pedida.
-## Todo se multiplica por la fuerza muscular: con 0 (hitstun, KO) el stickman se desploma.
+## Todo se multiplica por la fuerza de "mantenerse derecho" (la de los musculos en espacio mundo): con 0
+## (aturdido por un lanzamiento, KO) el stickman se desploma.
 
 ## Cuerpos que reciben la fuerza de sosten, repartida segun su masa.
 const LIFT_SEGMENTS: Array[int] = [Segment.Id.HIP, Segment.Id.CHEST, Segment.Id.HEAD]
@@ -11,6 +12,15 @@ const LIFT_SEGMENTS: Array[int] = [Segment.Id.HIP, Segment.Id.CHEST, Segment.Id.
 const DRIVE_SEGMENTS: Array[int] = [Segment.Id.HIP, Segment.Id.CHEST]
 const NO_GROUND: float = INF
 const ONEWAY_MATCH_TOLERANCE: float = 2.0
+
+## Blandura de este tick (0 = normal, 1 = recien golpeado): afloja el freno horizontal de quien esta
+## quieto (`soft_brake_scale`), para que un golpe lo haga ceder y volver en vez de clavarlo en el sitio.
+var softness: float = 0.0
+## Fuerza del control de velocidad horizontal en este tick. Negativa = la misma que la de sosten
+## (`strength` de apply).
+var brake_strength: float = -1.0
+## Tope extra (px/s^2) del control de velocidad horizontal en este tick.
+var drive_limit: float = INF
 
 var _config: StickmanConfig = null
 var _segments: Array[Segment] = []
@@ -44,6 +54,7 @@ func apply(strength: float, target_speed_x: float) -> void:
 	_grounded = update_grounded(_config, _grounded, _ground_distance)
 	if strength <= 0.0:
 		return
+	var drive_strength: float = brake_strength if brake_strength >= 0.0 else strength
 	if not _grounded:
 		# En el aire solo se dirige si el jugador lo pide: sin entrada se conserva la inercia.
 		if target_speed_x != 0.0:
@@ -52,7 +63,7 @@ func apply(strength: float, target_speed_x: float) -> void:
 				-_config.move_accel_air,
 				_config.move_accel_air,
 			)
-			_apply_shared(DRIVE_SEGMENTS, Vector2(_total_mass * steer * strength, 0.0))
+			_apply_shared(DRIVE_SEGMENTS, Vector2(_total_mass * steer * drive_strength, 0.0))
 		return
 
 	var lift: float = compute_lift(
@@ -65,7 +76,11 @@ func apply(strength: float, target_speed_x: float) -> void:
 	_apply_shared(LIFT_SEGMENTS, Vector2(0.0, -lift * strength))
 
 	var acceleration: float = compute_drive(_config, target_speed_x, hip.linear_velocity.x)
-	_apply_shared(DRIVE_SEGMENTS, Vector2(_total_mass * acceleration * strength, 0.0))
+	acceleration = clampf(acceleration, -drive_limit, drive_limit)
+	if target_speed_x == 0.0:
+		# Solo el freno: en cuanto el jugador pide moverse, el empuje es el de siempre.
+		acceleration *= lerpf(1.0, _config.soft_brake_scale, clampf(softness, 0.0, 1.0))
+	_apply_shared(DRIVE_SEGMENTS, Vector2(_total_mass * acceleration * drive_strength, 0.0))
 
 
 func is_grounded() -> bool:
@@ -99,7 +114,9 @@ static func compute_lift(
 ) -> float:
 	var ws: float = TAU * config.stand_freq_hz
 	var acceleration: float = config.stand_weight_support * gravity
-	acceleration += ws * ws * (config.stand_height - height)
+	# Con la cadera muy por debajo de su altura (tumbado) el resorte solo ve `stand_max_rise_error`:
+	# el cuerpo sube a velocidad limitada en vez de salir despedido.
+	acceleration += ws * ws * minf(config.stand_height - height, config.stand_max_rise_error)
 	acceleration -= 2.0 * config.stand_zeta * ws * upward_speed
 	return clampf(total_mass * acceleration, 0.0, config.stand_max_weights * total_mass * gravity)
 

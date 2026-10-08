@@ -1607,6 +1607,90 @@ cuando el golpe ya va de camino.
 - El escudo contra proyectiles (Fase 6): solo está el gancho.
 - No hay sonido ni partículas del bloqueo (señales listas, sin cablear).
 
+## Pase de sensación: cuerpos de gelatina (2026-10-08)
+
+Hecho en una copia aparte (`stick-brawl-wt\feel`), en un solo commit. Lo que pidió Erick está en `docs/ESTILO.md`
+("Cuerpos de gelatina"); los valores, las tablas de antes y después y los conflictos, en `docs/TUNING.md`
+("Cuerpos de gelatina (pase de sensacion)").
+
+- **Qué cambia al jugar:**
+  - Los brazos y la cabeza cuelgan y van con retraso: al correr los codos se mueven el doble (RMS 0.44 rad frente a
+    0.20) y al parar en seco el brazo da 3 vaivenes en vez de 2.
+  - Un golpe flojo (flinch) ya no hunde el cuerpo: lo sacude. El pecho se dobla hacia atrás (0.11 rad, como
+    antes), los antebrazos salen hacia delante, la cabeza da un latigazo, y todo se bambolea medio segundo (el
+    antebrazo da 3 vaivenes en 0.6 s frente a 1; la cabeza, 4 frente a 2).
+  - Un golpe fuerte tumba de verdad: el golpeado gira, se encoge en el aire (los ángulos de sus articulaciones
+    cambian 0.5-0.6 rad de media; antes 0.06-0.09, volaba como un maniquí), cae hecho un ovillo sin rebotar (se
+    separa del suelo 0-5 px tras tocar; antes 19-50) y se queda en el suelo hasta que se le pasa.
+  - **Al levantarse ya no sale despedido.** Cuando se acaba el aturdimiento se frena, se incorpora a velocidad
+    limitada y queda a 4-31 px de donde estaba (antes 57-90); ningún cuerpo acelera más de 89 px/s en los 30 ticks
+    siguientes (antes 164-438). A cambio tarda más: 70-108 ticks desde que aterriza y se le pasa (antes 10-115).
+  - Un jab hasta el 50 % hace tambalearse de pie, como antes. **Al 100 % el golpeado se queda a medio caer y
+    desde el 150 % cae al suelo** (antes ningún jab tumbaba).
+  - Quien golpea se echa un poco hacia atrás al acabar (el pecho, 0.08 rad) y le baila la cabeza. Es pequeño a
+    propósito (ver conflictos).
+  - Al aterrizar de un salto el cuerpo queda blando un momento (la cadera ya cedía 12 px antes; ahora 14).
+- **El golpe fuerte sigue empezando a matar al 120 %** (las tres semillas del gate; antes 110, 120 y 110; en
+  otras tres que probé, 120, 110 y 120), pero para
+  eso hubo que subir `Knockback.LAUNCH_FACTOR` de 3.6 a 3.9: el golpeado, al caer encogido y no salir despedido
+  al levantarse, resbala menos. Con 3.6 empezaba a matar al 130-140 %. Efectos: todos los lanzamientos son un 8 %
+  más rápidos y el primer KO sin volver a tocar la plataforma baja del 160 al 140 %.
+- **Nuevo en el gate:** escenario `jelly` (M1, 3 semillas) y 13 tests (`test_softness.gd`). 601 tests.
+- **Tests de antes que cambian, y por qué:** `test_hitstun` (en un flinch la cabeza ya no recibe el empujón y los
+  antebrazos sí, hacia el otro lado), `test_knockback` (el 3.6 escrito pasa a 3.9) y `test_muscles` (el ejemplo de
+  5 Hz y zeta 1 se comprueba con los músculos del brazo al golpear, que siguen siendo esos). Ningún umbral de
+  ningún escenario cambió.
+
+### Lo que Erick tiene que juzgar jugando
+
+- **¿Se nota el flinch?** En las siluetas (`.out\shots\jelly\before_strip_s1.png` y `after_strip_s1.png`, fila de
+  arriba) se ve el antebrazo salir y el torso doblarse un poco; es un cambio visible pero modesto. Lo que impide
+  doblar más el torso es el límite de 0.15 rad de las pruebas (ver abajo).
+- **¿Tumbar con cada golpe fuerte es lo que quieres?** Ahora el golpeado acaba en el suelo y tarda unos 0.6-0.9 s
+  en estar de pie desde que se le pasa el aturdimiento (se puede mover y saltar antes, pero arranca despacio:
+  el empuje va en rampa mientras se levanta). Si se hace largo, los mandos son `hitstun_recover_ticks` (72),
+  `recover_max_error` (0.15) y `stand_max_rise_error` (14), con el riesgo de que vuelva el tirón.
+- **¿Que un jab tumbe a partir del 150 % está bien?** Se regula con `limp_min_speed` y `limp_full_speed`.
+- **Los brazos al correr** se mueven bastante más. Si parecen descontrolados: `muscle_zetas` de los brazos
+  (0.3; con 1 era lo de antes).
+- **Los lanzamientos son un 8 % más rápidos** (por el KO al 120 %). La alternativa es dejar 3.6 y aceptar que el
+  golpe fuerte empiece a matar al 130-140 %.
+
+### Conflictos con umbrales de antes (no se tocó ninguno; detalle en `docs/TUNING.md`)
+
+- Pecho ≤ 0.15 rad en un flinch (`knockback_sweep`): el torso se dobla 0.107-0.116 rad. Para que se doble de
+  forma evidente (unos 0.25 rad) habría que subir ese límite solo para el flinch.
+- `punch` no deja que quien golpea se mueva más de 1.5 px entre un golpe y el siguiente: por eso los dos brazos
+  van firmes mientras se ataca (y 40 ticks más) y el retroceso es pequeño (se mueve 1.07-1.09 px; antes 0.49).
+- `run` exige 0.33 rad de zancada hacia delante: con los brazos blandos baja de 0.41 a 0.38-0.39. Más blandos
+  (zeta 0.2) la dejaban en 0.356.
+- El caso de 2600 px/s contra el suelo de `knockback` sigue con poco margen (5.26 px de 6; antes 5.09).
+
+### Para los otros frentes (lo que hay y dónde se engancha)
+
+- `Stickman.add_softness(nivel)` / `get_softness()`: cualquier efecto puede ablandar el cuerpo un momento
+  (escudo roto, explosión, aterrizar sobre un rebote...). Baja sola.
+- `Stickman.apply_flinch` y `apply_knockback` tienen la misma firma. El flinch ya no afloja; el lanzamiento
+  decide lo flojo que deja por su velocidad (`Stickman.compute_limpness`).
+- `stickman.gd` lee de `AttackController` solo `is_hitbox_active()`, `is_attacking()` y `get_attack()` (para el
+  retroceso y para saber cuándo van firmes los brazos). Si el frente de controles cambia cuándo o cómo se
+  golpea, la fase `jab` de `jelly` (cabeza y pecho de quien golpea) hay que volver a medirla: depende de la pose
+  de golpe.
+- Los brazos firmes al atacar son los cuatro segmentos de los dos brazos (`Stickman.ARM_SEGMENTS`); el brazo que
+  golpea sigue acelerado por `AttackController.get_muscle_scales`, sobre `attack_muscle_freq_hz` (5 Hz) y no
+  sobre la frecuencia en reposo.
+- `src/combat/knockback.gd` solo cambia en `LAUNCH_FACTOR` (y su comentario).
+- En red no viaja nada nuevo. `knockback_net` y los casos de M2 pasan sin tocar nada.
+
+### Sin resolver o sin probar
+
+- No lo he visto moverse: solo capturas de siluetas y números. La sensación la tiene que juzgar Erick.
+- A un rival tumbado sigue sin poder pegársele (el hitbox va a la altura del pecho), y ahora pasa más tiempo
+  tumbado.
+- Con la víctima de espaldas al atacante no he medido nada (las tablas son cara a cara, como en 4e).
+- El retroceso de quien golpea se dispara al apagarse el hitbox, dé o no dé: no distingue un golpe que conecta
+  de uno al aire.
+
 ## Tests en cuarentena
 
 Ninguno.

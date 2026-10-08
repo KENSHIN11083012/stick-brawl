@@ -35,9 +35,17 @@ func test_every_muscle_is_stable_at_the_physics_tick() -> void:
 
 
 func test_five_hertz_muscle_matches_the_worked_example() -> void:
-	# Ejemplo de docs/TUNING.md: un musculo a 5 Hz y zeta 1 -> S = 1.12 (los brazos van a 5 Hz).
-	assert_almost_eq(CONFIG.muscle_freqs_hz[Segment.Id.UPPER_ARM_NEAR], 5.0, 0.001)
-	assert_almost_eq(Muscles.get_stability(CONFIG, Segment.Id.UPPER_ARM_NEAR, false), 1.12, 0.01)
+	# Ejemplo de docs/TUNING.md: un musculo a 5 Hz y zeta 1 -> S = 1.12. Asi iban los brazos hasta el
+	# pase de "cuerpos de gelatina" y asi sigue yendo el brazo que golpea (antes de acelerarlo).
+	var config: StickmanConfig = CONFIG.duplicate() as StickmanConfig
+	# Los arrays empaquetados se comparten al duplicar: copias propias para no tocar la configuracion real.
+	config.muscle_freqs_hz = CONFIG.muscle_freqs_hz.duplicate()
+	config.muscle_zetas = CONFIG.muscle_zetas.duplicate()
+	config.muscle_freqs_hz[Segment.Id.UPPER_ARM_NEAR] = config.attack_muscle_freq_hz
+	config.muscle_zetas[Segment.Id.UPPER_ARM_NEAR] = config.attack_muscle_zeta
+	assert_almost_eq(config.attack_muscle_freq_hz, 5.0, 0.001)
+	assert_almost_eq(config.attack_muscle_zeta, 1.0, 0.001)
+	assert_almost_eq(Muscles.get_stability(config, Segment.Id.UPPER_ARM_NEAR, false), 1.12, 0.01)
 
 
 func test_implicit_torque_matches_classic_pd_for_low_gains() -> void:

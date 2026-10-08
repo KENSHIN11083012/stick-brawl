@@ -68,7 +68,8 @@ func test_more_damage_growth_and_base_give_more_knockback() -> void:
 
 func test_launch_factor_is_the_tuned_one() -> void:
 	# Afinado en 4e (docs/TUNING.md): el plan partia de 7.2 y el golpe fuerte mataba desde el 60 %.
-	assert_almost_eq(Knockback.LAUNCH_FACTOR, 3.6, 0.0001)
+	# Reafinado de 3.6 a 3.9 al ablandar los cuerpos: el golpeado resbala menos tras aterrizar.
+	assert_almost_eq(Knockback.LAUNCH_FACTOR, 3.9, 0.0001)
 	assert_almost_eq(Knockback.BASE_GRAVITY, 980.0, 0.0001)
 
 

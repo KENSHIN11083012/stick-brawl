@@ -91,7 +91,10 @@ $scenarios = @(
     # atacante. Semilla par: el atacante a la derecha (todo espejado).
     @{ Name = 'shield'; Seconds = 45; Seeds = @(1, 2) },
     # Lo que se ve y se oye al golpear: chispas, sonidos, pausa de golpe, destello y sacudida, contados.
-    @{ Name = 'hit_feel'; Seconds = 45; Seeds = @(1) }
+    @{ Name = 'hit_feel'; Seconds = 45; Seeds = @(1) },
+    # Cuerpos de gelatina: vaivenes tras un flinch, brazos con retraso, aterrizaje, vuelo y levantarse
+    # sin tirones. Semillas pares: el golpe llega desde la derecha.
+    @{ Name = 'jelly'; Seconds = 45; Seeds = @(1, 2, 3) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.

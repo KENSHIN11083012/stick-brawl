@@ -24,6 +24,10 @@ const JUMP_RISE: Array[float] = [
 	-35.0,
 ]
 const FALL: Array[float] = [0.0, 5.0, 0.0, 70.0, 40.0, 70.0, 40.0, 20.0, -40.0, -20.0, -40.0]
+## Lanzado y aturdido: encogido y suelto, con las rodillas dobladas. Con la fuerza del aturdimiento los
+## musculos apenas tiran hacia ella, pero basta para que no vuele tieso ni caiga con las piernas
+## estiradas (asi rebotaba en ellas como en una pertiga; medido en 4e).
+const TUMBLE: Array[float] = [15.0, 10.0, 0.0, 55.0, 70.0, -35.0, 55.0, 35.0, -80.0, -15.0, -55.0]
 
 ## Columnas de poses de ataque: cada una tiene una pose de preparacion y otra de golpe. AttackData
 ## guarda cual usa por su numero, asi que el orden no se cambia: solo se anade al final.
@@ -114,6 +118,10 @@ static func jump_rise() -> PackedFloat32Array:
 
 static func fall() -> PackedFloat32Array:
 	return PackedFloat32Array(FALL)
+
+
+static func tumble() -> PackedFloat32Array:
+	return PackedFloat32Array(TUMBLE)
 
 
 ## Pone una pose de ataque encima de la pose de base (la de estar de pie, correr o saltar). Torso y

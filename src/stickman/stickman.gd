@@ -40,7 +40,16 @@ const ARM_CHAMBERED_DEGREES: float = 4.0
 const SHOULDER_GAP_CENTER_DEGREES: float = -122.5
 ## Cuerpos que un flinch empuja hacia atras (y la cadera, hacia delante, lo que haga falta para que
 ## el conjunto no se desplace): el golpe se nota arriba y el personaje no se mueve del sitio.
-const FLINCH_SEGMENTS: Array[int] = [Segment.Id.CHEST, Segment.Id.HEAD]
+const FLINCH_SEGMENTS: Array[int] = [Segment.Id.CHEST]
+## Los dos brazos: van "firmes" (sin blandura) mientras dura un ataque y un poco despues.
+const ARM_SEGMENTS: Array[int] = [
+	Segment.Id.UPPER_ARM_NEAR,
+	Segment.Id.FOREARM_NEAR,
+	Segment.Id.UPPER_ARM_FAR,
+	Segment.Id.FOREARM_FAR,
+]
+## Cuerpos que un flinch lanza hacia el lado contrario: las manos se quedan atras respecto al pecho.
+const FLING_SEGMENTS: Array[int] = [Segment.Id.FOREARM_NEAR, Segment.Id.FOREARM_FAR]
 
 var player_id: int = -1
 ## Vida del jugador a la que pertenece este nodo (la pone SpawnManager). Sus hurtbox la llevan.
@@ -80,6 +89,25 @@ var _shield_direction: Vector2 = Vector2.RIGHT
 var _drop_ticks_left: int = 0
 var _hitstun_ticks_left: int = 0
 var _recover_ticks_left: int = 0
+## Ticks que dura la recuperacion en curso (mas corta tras un lanzamiento flojo).
+var _recover_total: int = 0
+## Verdadero si el aturdimiento en curso es el de un lanzamiento (cuerpo flojo); un flinch aturde sin aflojar.
+var _stun_limp: bool = false
+## Lo flojo que deja el ultimo lanzamiento (0 = se tambalea de pie, 1 = cae como un trapo): sale de la
+## velocidad del golpe y vale tambien mientras se recupera de el.
+var _stun_limpness: float = 1.0
+## Blandura actual (0..1, ver StickmanConfig "Blandura") y ticks que le quedan en su maximo.
+var _softness: float = 0.0
+var _soft_hold_left: int = 0
+## Parte de la blandura que viene de un flinch: solo esa afloja el freno horizontal (el cuerpo cede y
+## vuelve). Baja al mismo ritmo que la blandura.
+var _sway: float = 0.0
+## Segmentos que van "firmes" (los brazos, al atacar) y ticks que les quedan tras acabar el ataque.
+var _firm_segments: Array[int] = []
+var _firm_ticks_left: int = 0
+var _soft_was_grounded: bool = false
+var _soft_was_hitting: bool = false
+var _soft_fall_speed: float = 0.0
 var _target_pose: PackedFloat32Array = PoseLibrary.stand()
 var _total_mass: float = 0.0
 ## Pivote de cada articulacion en coordenadas locales del padre y del hijo, para medir su separacion.
@@ -142,6 +170,8 @@ func _physics_process(delta: float) -> void:
 		# Aturdido: la entrada del jugador se ignora por completo (tampoco se guarda en el buffer de salto).
 		move_target_speed = 0.0
 		_target_pose = PoseLibrary.stand()
+		if _stun_limp and _stun_limpness >= 0.5:
+			_target_pose = PoseLibrary.tumble()
 	elif input != null:
 		_apply_jump_action(_jump.update(_config, input, is_grounded(), _balance.is_on_oneway()))
 		_locomotion.update(_config, input, is_grounded(), get_velocity(), delta)
@@ -152,17 +182,31 @@ func _physics_process(delta: float) -> void:
 	_update_shield(stunned)
 	_update_attack(stunned, standing_still)
 	_update_oneway()
+	_update_softness(stunned)
 	# Orden fijo: limites, musculos y equilibrio.
 	var strength: float = get_effective_strength()
+	var upright: float = get_upright_strength()
 	_limits.apply(facing)
+	# Flojo por un lanzamiento, la blandura no cuenta: el cuerpo ya esta suelto. Vuelve al levantarse.
+	_muscles.softness = 0.0 if stunned and _stun_limp else _softness
+	_muscles.upright_strength = upright
+	_muscles.max_error = get_recover_max_error()
+	_muscles.firm_segments = _update_firm_segments()
 	_muscles.apply(_target_pose, facing, strength, _attack.get_muscle_scales(_config))
-	_balance.apply(strength, move_target_speed)
+	# El freno solo se afloja por un flinch; recuperandose de un lanzamiento vuelve antes que el resto.
+	_balance.softness = minf(_sway, _softness) if _recover_ticks_left <= 0 else 0.0
+	_balance.brake_strength = get_brake_strength()
+	_balance.drive_limit = get_drive_limit()
+	_balance.apply(upright, move_target_speed)
 	if not stunned:
 		_drive_striking_arm()
 	if stunned:
 		_hitstun_ticks_left -= 1
 		if _hitstun_ticks_left == 0:
-			_recover_ticks_left = _config.hitstun_recover_ticks
+			if _stun_limp:
+				_recover_total = compute_recover_ticks(_config, _stun_limpness)
+				_recover_ticks_left = _recover_total
+			_stun_limp = false
 	elif _recover_ticks_left > 0:
 		_recover_ticks_left -= 1
 
@@ -193,28 +237,42 @@ func apply_knockback(
 		get_nearest_segment(hit_point).linear_velocity += launch * _config.knockback_hit_bonus
 	_hitstun_ticks_left = maxi(roundi(hitstun_seconds * Engine.physics_ticks_per_second), 0)
 	_recover_ticks_left = 0
+	_stun_limp = _hitstun_ticks_left > 0
+	_stun_limpness = compute_limpness(_config, launch.length())
+	add_softness(1.0)
 	knocked_back.emit(launch)
 
 
 ## Golpe flojo ("flinch", KB por debajo de Knockback.FLINCH_KB): no lanza. El stickman conserva la
 ## velocidad que llevaba (ni se frena ni sale despedido) y el torso no gira como en un lanzamiento.
-## Solo se dobla un momento: el pecho y la cabeza reciben un empujon corto hacia `direction` (+1
-## derecha, -1 izquierda: hacia donde miraba el atacante) y la cadera el contrario, repartido por
-## masa para que el centro de masas no se mueva. Queda aturdido `hitstun_seconds` (el minimo). Un
-## flinch no acorta un aturdimiento mas largo que ya estuviera en curso.
+## Solo se dobla un momento: el pecho recibe un empujon corto hacia `direction` (+1 derecha, -1
+## izquierda: hacia donde miraba el atacante), los antebrazos salen hacia el lado contrario y la
+## cadera recibe lo que haga falta para que el centro de masas no se mueva; la cabeza va detras con
+## retraso (ver _bend). Queda aturdido `hitstun_seconds` (el minimo): sin
+## control, pero NO flojo como en un lanzamiento; el cuerpo se pone blando (`flinch_softness`) y se
+## bambolea hasta recuperar la forma. Un flinch no acorta un aturdimiento mas largo que ya estuviera
+## en curso, ni le quita lo flojo, ni interrumpe una recuperacion.
 func apply_flinch(direction: int, hitstun_seconds: float) -> void:
 	var side: int = -1 if direction < 0 else 1
-	var push: Vector2 = Vector2(side * _config.flinch_recoil_speed, 0.0)
-	var pushed_mass: float = 0.0
-	for id: int in FLINCH_SEGMENTS:
-		segments[id].linear_velocity += push
-		pushed_mass += segments[id].mass
-	var hip: Segment = segments[Segment.Id.HIP]
-	hip.linear_velocity -= push * (pushed_mass / hip.mass)
+	_bend(side, _config.flinch_recoil_speed, _config.flinch_arm_fling_speed)
 	var ticks: int = maxi(roundi(hitstun_seconds * Engine.physics_ticks_per_second), 0)
 	_hitstun_ticks_left = maxi(_hitstun_ticks_left, ticks)
-	_recover_ticks_left = 0
+	add_softness(_config.flinch_softness)
+	_sway = maxf(_sway, clampf(_config.flinch_softness, 0.0, 1.0))
 	flinched.emit(side)
+
+
+## Sube la blandura del cuerpo a `level` (0..1) si no estaba ya mas alta; despues baja sola en rampa.
+func add_softness(level: float) -> void:
+	if level <= 0.0:
+		return
+	_softness = maxf(_softness, minf(level, 1.0))
+	_soft_hold_left = _config.soft_hold_ticks
+
+
+## Blandura actual del cuerpo (0 = normal, 1 = recien golpeado).
+func get_softness() -> float:
+	return _softness
 
 
 func is_stunned() -> bool:
@@ -542,9 +600,151 @@ func _build_combat(config: StickmanConfig) -> void:
 	_shield.setup(ContentDB.get_shield())
 
 
-## Fuerza muscular que se aplica de verdad en este tick: la base, reducida por el aturdimiento.
+## Fuerza muscular que se aplica de verdad en este tick: la base, reducida por el aturdimiento de un
+## lanzamiento (un flinch no afloja).
 func get_effective_strength() -> float:
-	return compute_strength(_config, muscle_strength, _hitstun_ticks_left, _recover_ticks_left)
+	return ramp_strength(
+		muscle_strength,
+		_config.hitstun_strength,
+		_get_limp_ticks(),
+		_recover_ticks_left,
+		_recover_total,
+	)
+
+
+## Fuerza de lo que mantiene derecho al stickman en este tick (musculos en espacio mundo y sosten).
+## Como la muscular, pero aturdido por un lanzamiento cae a `hitstun_upright_strength` si el golpe fue
+## fuerte, a `hitstun_light_upright` si fue flojo, y a algo intermedio entre los dos.
+func get_upright_strength() -> float:
+	return ramp_strength(
+		muscle_strength,
+		lerpf(_config.hitstun_light_upright, _config.hitstun_upright_strength, _stun_limpness),
+		_get_limp_ticks(),
+		_recover_ticks_left,
+		_recover_total,
+	)
+
+
+## Lo flojo que deja un lanzamiento a `launch_speed` px/s: 0 hasta `limp_min_speed`, 1 desde
+## `limp_full_speed`. Un jab que apenas lanza hace tambalearse; un golpe fuerte tumba.
+static func compute_limpness(config: StickmanConfig, launch_speed: float) -> float:
+	var span: float = config.limp_full_speed - config.limp_min_speed
+	if span <= 0.0:
+		return 1.0
+	return clampf((launch_speed - config.limp_min_speed) / span, 0.0, 1.0)
+
+
+## Ticks que tarda en recuperarse de un lanzamiento que lo dejo `limpness` de flojo: de
+## `hitstun_light_recover_ticks` (se tambaleo de pie) a `hitstun_recover_ticks` (tiene que levantarse).
+static func compute_recover_ticks(config: StickmanConfig, limpness: float) -> int:
+	return roundi(
+		lerpf(
+			config.hitstun_light_recover_ticks,
+			config.hitstun_recover_ticks,
+			clampf(limpness, 0.0, 1.0),
+		)
+	)
+
+
+## Fuerza del freno horizontal (y del empuje al correr) en este tick. Aturdido por un lanzamiento es
+## la de mantenerse derecho (nada); en cuanto se le pasa vuelve entera, sin rampa: quien sigue
+## resbalando se frena primero y se levanta despues. Lo que va en rampa es su tope (get_drive_limit).
+func get_brake_strength() -> float:
+	if _get_limp_ticks() > 0:
+		return minf(muscle_strength, _config.hitstun_upright_strength)
+	return muscle_strength
+
+
+## Tope (px/s^2) del freno y del empuje horizontal en este tick. Mientras se recupera de un
+## lanzamiento sube en rampa de `recover_brake_accel` al normal: frenar de golpe a un cuerpo tumbado
+## le daba un latigazo en brazos y piernas.
+func get_drive_limit() -> float:
+	if _recover_ticks_left <= 0 or _recover_total <= 0:
+		return _config.move_accel_ground
+	var progress: float = 1.0 - float(_recover_ticks_left) / _recover_total
+	return lerpf(_config.recover_brake_accel, _config.move_accel_ground, progress)
+
+
+## Tope del error angular de los musculos en este tick. Mientras se recupera de un lanzamiento vale
+## `recover_max_error` (el cuerpo vuelve a su pose a velocidad limitada, sin tirones) y solo en la
+## segunda mitad de la recuperacion sube, cada vez mas deprisa, hasta el normal.
+func get_recover_max_error() -> float:
+	if _get_limp_ticks() > 0:
+		return _config.recover_max_error
+	if _recover_ticks_left <= 0 or _recover_total <= 0:
+		return INF
+	var progress: float = 1.0 - float(_recover_ticks_left) / _recover_total
+	var late: float = clampf(progress * 2.0 - 1.0, 0.0, 1.0)
+	return lerpf(_config.recover_max_error, _config.muscle_max_error, late * late)
+
+
+## Un tick de blandura: sube al aterrizar con fuerza y al acabar de golpear, se mantiene mientras
+## dura el aturdimiento de un lanzamiento y, si no, baja en rampa.
+func _update_softness(stunned: bool) -> void:
+	var grounded: bool = is_grounded()
+	if grounded and not _soft_was_grounded and not stunned:
+		var span: float = _config.land_soft_full_speed - _config.land_soft_min_speed
+		var impact: float = (_soft_fall_speed - _config.land_soft_min_speed) / maxf(span, 1.0)
+		add_softness(_config.land_softness * clampf(impact, 0.0, 1.0))
+	_soft_was_grounded = grounded
+	_soft_fall_speed = get_velocity().y
+	var hitting: bool = _attack.is_hitbox_active()
+	if _soft_was_hitting and not hitting and not stunned:
+		# Retroceso de quien golpea, al apagarse el hitbox (haya dado o no): el pecho hacia atras y el
+		# cuerpo, blando un momento.
+		_bend(-facing, _config.attack_recoil_speed, 0.0)
+		add_softness(_config.attack_recoil_softness)
+	_soft_was_hitting = hitting
+	if stunned and _stun_limp:
+		_softness = 1.0
+		_soft_hold_left = _config.soft_hold_ticks
+	elif _soft_hold_left > 0:
+		_soft_hold_left -= 1
+	else:
+		_softness = maxf(_softness - 1.0 / _config.soft_recover_ticks, 0.0)
+		_sway = maxf(_sway - 1.0 / _config.soft_recover_ticks, 0.0)
+
+
+## Un tick de los segmentos "firmes" (sin blandura, con los musculos de 4c): los dos brazos, durante
+## todo el ataque y `attack_firm_ticks` mas. Asi vuelven a su sitio sin quedarse oscilando y el golpe
+## siguiente sale igual que antes de ablandarlos. Con los brazos blandos, lo que se estiraba el puno
+## dependia de por donde iba la oscilacion (medido: de 17 a 44 px) y el vaiven del otro brazo movia
+## al que golpea mas de lo que admite la prueba de punetazos (1.5 px entre un golpe y el siguiente).
+func _update_firm_segments() -> Array[int]:
+	var attack: AttackData = _attack.get_attack()
+	if attack != null and _attack.is_attacking():
+		_firm_segments = ARM_SEGMENTS
+		_firm_ticks_left = _config.attack_firm_ticks
+	elif _firm_ticks_left > 0:
+		_firm_ticks_left -= 1
+	else:
+		_firm_segments = PoseLibrary.NO_SEGMENTS
+	return _firm_segments
+
+
+## Dobla el cuerpo sin desplazarlo: el pecho recibe `speed` px/s hacia `side` (+1 derecha, -1
+## izquierda), los antebrazos `arm_speed` hacia el lado contrario (se quedan atras y salen despedidos
+## hacia delante) y la cadera lo que haga falta para que el centro de masas no se mueva. La cabeza no
+## recibe nada: va detras del pecho con retraso, como un latigazo.
+func _bend(side: int, speed: float, arm_speed: float) -> void:
+	if speed == 0.0 and arm_speed == 0.0:
+		return
+	var momentum: Vector2 = Vector2.ZERO
+	for id: int in FLINCH_SEGMENTS:
+		var push: Vector2 = Vector2(side * speed, 0.0)
+		segments[id].linear_velocity += push
+		momentum += push * segments[id].mass
+	for id: int in FLING_SEGMENTS:
+		var fling: Vector2 = Vector2(-side * arm_speed, 0.0)
+		segments[id].linear_velocity += fling
+		momentum += fling * segments[id].mass
+	var hip: Segment = segments[Segment.Id.HIP]
+	hip.linear_velocity -= momentum / hip.mass
+
+
+## Ticks de aturdimiento "flojo" que quedan: los de un lanzamiento. El de un flinch no cuenta.
+func _get_limp_ticks() -> int:
+	return _hitstun_ticks_left if _stun_limp else 0
 
 
 ## Aturdido: fuerza minima. Al terminar, sube en rampa lineal hasta la base durante `hitstun_recover_ticks`.
@@ -554,12 +754,30 @@ static func compute_strength(
 	hitstun_ticks_left: int,
 	recover_ticks_left: int,
 ) -> float:
-	var stunned: float = minf(base, config.hitstun_strength)
+	return ramp_strength(
+		base,
+		config.hitstun_strength,
+		hitstun_ticks_left,
+		recover_ticks_left,
+		config.hitstun_recover_ticks,
+	)
+
+
+## La rampa de compute_strength con el suelo del aturdimiento (`floor_strength`) y la duracion de la
+## recuperacion como parametros. El aturdimiento nunca sube una fuerza base mas baja.
+static func ramp_strength(
+	base: float,
+	floor_strength: float,
+	hitstun_ticks_left: int,
+	recover_ticks_left: int,
+	recover_ticks: int,
+) -> float:
+	var stunned: float = minf(base, floor_strength)
 	if hitstun_ticks_left > 0:
 		return stunned
-	if recover_ticks_left <= 0 or config.hitstun_recover_ticks <= 0:
+	if recover_ticks_left <= 0 or recover_ticks <= 0:
 		return base
-	var progress: float = 1.0 - float(recover_ticks_left) / config.hitstun_recover_ticks
+	var progress: float = 1.0 - float(recover_ticks_left) / recover_ticks
 	return lerpf(stunned, base, progress)
 
 

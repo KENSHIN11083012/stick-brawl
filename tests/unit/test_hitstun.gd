@@ -85,7 +85,15 @@ func test_flinch_bends_the_torso_without_moving_the_whole_body() -> void:
 	var head: Segment = _stickman.segments[Segment.Id.HEAD]
 	var hip: Segment = _stickman.segments[Segment.Id.HIP]
 	assert_almost_eq(chest.linear_velocity.x, 120.0 + recoil, 0.01, "el pecho, hacia atras")
-	assert_almost_eq(head.linear_velocity.x, 120.0 + recoil, 0.01)
+	# Desde el pase de "cuerpos de gelatina" la cabeza no recibe el empujon: va detras del pecho con
+	# retraso (latigazo). Los antebrazos salen hacia el lado contrario.
+	assert_almost_eq(head.linear_velocity.x, 120.0, 0.01, "la cabeza se queda atras")
+	assert_almost_eq(
+		_stickman.segments[Segment.Id.FOREARM_NEAR].linear_velocity.x,
+		120.0 - CONFIG.flinch_arm_fling_speed,
+		0.01,
+		"los antebrazos, al lado contrario",
+	)
 	assert_lt(hip.linear_velocity.x, 120.0, "la cadera, al reves")
 	assert_almost_eq(
 		_stickman.segments[Segment.Id.SHIN_NEAR].linear_velocity.x,
