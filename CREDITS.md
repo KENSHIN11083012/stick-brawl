@@ -19,4 +19,17 @@ propio juego al arrancar, con el sintetizador del proyecto (`src/fx/sfx_synth.gd
 `src/fx/sfx_library.gd`). No hay archivos de sonido ni assets de terceros, y no se ha usado ninguna herramienta
 externa ni IA generativa de audio para crearlos.
 
-Arte y música: nada todavía.
+**Arte:** todo lo que se ve lo dibuja el propio juego por código, sin imágenes, texturas ni archivos de fuente
+de terceros y sin IA generativa de imagen: los stickmen (`src/stickman/stickman_view.gd`), las plataformas
+(`src/levels/level.gd`), el fondo de cada nivel —una viñeta oscura con un matiz por nivel—
+(`src/fx/backdrop_design.gd`, `src/fx/backdrop.gd`), las partículas, cuya única "textura" es un disco degradado
+creado al arrancar (`src/fx/fx_particles.gd`), y el resplandor, que es el glow del motor (`src/fx/fx_rig.gd`).
+El estilo (fondo azul marino con viñeta, figuras finas y planas, rótulos en mayúsculas condensadas) sigue como
+referencia visual las capturas de un juego comercial que aportó Erick; no se ha copiado ningún recurso suyo.
+
+**Fuentes:** no hay ningún archivo de fuente en el repo. Los rótulos grandes (cuenta atrás, fin de ronda) usan
+`UiTheme.get_title_font()` (`src/ui/ui_theme.gd`), que pide al sistema la primera fuente instalada de Impact,
+Haettenschweiler o Arial Black (vienen con Windows; no se redistribuyen con el juego). Si no hay ninguna, y para
+el resto de textos, se usa la fuente por defecto de Godot (Open Sans, incluida en el motor; SIL OFL 1.1).
+
+Música: nada todavía.

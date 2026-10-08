@@ -30,8 +30,8 @@ const PAD_DEVICE: int = 0
 const DB_EXACT: float = 0.01
 const HALF_DB: float = -6.0
 const HALF_DB_TOLERANCE: float = 1.0
-const DEFAULT_TEXT: String = "master_volume=80 sfx_volume=100 music_volume=70 fullscreen=0 vsync=1 screen_shake=100 show_help=1"
-const FINAL_TEXT: String = "master_volume=65 sfx_volume=90 music_volume=85 fullscreen=0 vsync=0 screen_shake=70 show_help=0"
+const DEFAULT_TEXT: String = "master_volume=80 sfx_volume=100 music_volume=70 fullscreen=0 vsync=1 screen_shake=100 show_help=1 glow=1"
+const FINAL_TEXT: String = "master_volume=65 sfx_volume=90 music_volume=85 fullscreen=0 vsync=0 screen_shake=70 show_help=0 glow=1"
 const MENU_OPTION: String = "Opciones"
 const DOWNS_TO_OPTIONS: int = 3
 const FALLBACK_FILE: String = "settings/options_scenario.cfg"

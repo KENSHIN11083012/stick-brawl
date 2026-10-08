@@ -54,7 +54,9 @@ $scenarios = @(
     # Barrido de % (golpe fuerte y jab) sobre el nivel de prueba: tabla de KO, flinch y aturdimiento.
     # Semillas pares: el atacante a la derecha.
     @{ Name = 'knockback_sweep'; Seconds = 150; Seeds = @(1, 2, 3) },
-    @{ Name = 'knockback_net'; Seconds = 40; Seeds = @(1) }
+    @{ Name = 'knockback_net'; Seconds = 40; Seeds = @(1) },
+    # Glow, fondos, particulas y cuenta atras en una partida de 4 (lo que se comprueba sin pantalla).
+    @{ Name = 'fx_showcase'; Seconds = 90; Seeds = @(1) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.

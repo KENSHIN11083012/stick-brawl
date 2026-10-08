@@ -11,6 +11,7 @@ extends RefCounted
 ##   screen_shake                              intensidad de la sacudida de camara (solo se guarda;
 ##                                             la camara lo lee con get_screen_shake_scale)
 ##   show_help                                 mostrar la ayuda en pantalla (solo se guarda)
+##   glow                                      resplandor suave de lo claro (lo lee FxRig)
 ##
 ## Archivo: ConfigFile en user://settings.cfg, o el de --settings-file=<ruta absoluta>. Con
 ## --scenario y sin --settings-file no hay archivo: los ajustes viven en memoria (las pruebas no
@@ -32,6 +33,7 @@ const FULLSCREEN: StringName = &"fullscreen"
 const VSYNC: StringName = &"vsync"
 const SCREEN_SHAKE: StringName = &"screen_shake"
 const SHOW_HELP: StringName = &"show_help"
+const GLOW: StringName = &"glow"
 
 ## Todos los ajustes, en el orden en que se muestran.
 const KEYS: Array[StringName] = [
@@ -42,8 +44,9 @@ const KEYS: Array[StringName] = [
 	VSYNC,
 	SCREEN_SHAKE,
 	SHOW_HELP,
+	GLOW,
 ]
-const TOGGLES: Array[StringName] = [FULLSCREEN, VSYNC, SHOW_HELP]
+const TOGGLES: Array[StringName] = [FULLSCREEN, VSYNC, SHOW_HELP, GLOW]
 const DEFAULTS: Dictionary[StringName, int] = {
 	MASTER_VOLUME: 80,
 	SFX_VOLUME: 100,
@@ -52,6 +55,7 @@ const DEFAULTS: Dictionary[StringName, int] = {
 	VSYNC: 1,
 	SCREEN_SHAKE: 100,
 	SHOW_HELP: 1,
+	GLOW: 1,
 }
 const SECTIONS: Dictionary[StringName, String] = {
 	MASTER_VOLUME: "audio",
@@ -61,6 +65,7 @@ const SECTIONS: Dictionary[StringName, String] = {
 	VSYNC: "video",
 	SCREEN_SHAKE: "game",
 	SHOW_HELP: "game",
+	GLOW: "video",
 }
 const PERCENT_MAX: int = 100
 
@@ -212,6 +217,10 @@ static func get_screen_shake_scale() -> float:
 
 static func is_help_shown() -> bool:
 	return get_flag(SHOW_HELP)
+
+
+static func is_glow_enabled() -> bool:
+	return get_flag(GLOW)
 
 
 ## Todos los ajustes en una linea, en orden: "master_volume=80 sfx_volume=100 ..." (pruebas).

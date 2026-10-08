@@ -1306,6 +1306,23 @@ traen a `main` con `git cherry-pick -n`, se pasa el gate completo aquí y se con
     volver a pulsar. "Salir al lobby" tarda ~1 s (acorta el fin de partida solo para esa salida).
   - `RoundFlow` sigue rotando niveles si `rounds_per_match > 1` (solo lo usan los tests).
   - Protocolo en versión 7. Sin probar: mando real, ratón sobre los botones nuevos.
+- **Fase 10 (parte) — aspecto: brillo, fondo, partículas y cuenta atrás** (`src/fx/fx_rig.gd`, `fx_particles.gd`,
+  `backdrop.gd`, `backdrop_design.gd`, `src/ui/countdown_overlay.gd`, `src/ui/ui_theme.gd`, `src/debug/shot_image.gd`;
+  escenario `fx_showcase`). Sigue `docs/ESTILO.md`: fondo azul marino con viñeta (un tinte distinto por nivel),
+  stickman fino de color plano con halo suave, plataformas sobrias, textos grandes en Impact
+  (`UiTheme.get_title_font()`, fuente del sistema, sin descargas).
+  - Partículas en juego normal: polvo (4) al saltar desde el suelo y al aterrizar, humo blanco (4) en el puño al
+    atacar, un anillo (8) al reaparecer. Nada al correr, girar o en saltos aéreos. Tope 160 vivas; en un minuto con
+    4 jugadores hubo 24 a la vez como mucho. **Chispas de golpe y estallido de KO no son automáticos:** el combate
+    tiene que llamar a `FxRig.spawn_burst(&"hit_light" | &"hit_heavy" | &"ko", posicion, color)` (queda para 5b).
+  - Brillo: ajuste `Settings.GLOW` ("Brillo (glow)" en Opciones) y `--no-glow`. La interfaz también brilla (capas
+    de lienzo hasta la 2).
+  - Rendimiento en ventana (RTX 4050 del portátil, 4 jugadores, ráfagas artificiales): media 1.6 ms por frame,
+    p95 2.9 ms, máximo 6.9 ms. El objetivo del plan era p95 < 8.3 ms.
+  - Las capturas del harness ya no salen a bandas en escenas oscuras (`ShotImage.to_srgb8`).
+  - **A juicio de Erick:** el humo del ataque es muy pequeño (quizá no se note); los textos grandes son blancos y
+    brillantes, no gris apagado como el rótulo de fondo de su referencia; nadie lo ha visto en movimiento.
+    Capturas en `.out\shots\estilo\`.
 - **Estilo y sensación pedidos por Erick el 2026-10-07:** ver `docs/ESTILO.md` (manda sobre el plan en esos puntos).
 - **Aviso sobre las copias de trabajo:** borrar una con `git worktree remove` sigue el enlace `.tools` y borra el
   formateador de la copia principal (pasó el 2026-10-07; se restauró de `%TEMP%\stick-brawl-setup\gdfmt\`, mismo

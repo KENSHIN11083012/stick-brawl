@@ -27,6 +27,7 @@ const LABELS: Dictionary[StringName, String] = {
 	Settings.VSYNC: "Sincronizacion vertical",
 	Settings.SCREEN_SHAKE: "Sacudida de pantalla",
 	Settings.SHOW_HELP: "Ayuda en pantalla",
+	Settings.GLOW: "Brillo (glow)",
 	BACK: "Volver",
 }
 ## Cuanto cambia cada porcentaje con una pulsacion.

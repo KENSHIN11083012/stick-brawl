@@ -119,10 +119,10 @@ func _save_shot(path: String) -> void:
 	await RenderingServer.frame_post_draw
 	var image: Image = get_viewport().get_texture().get_image()
 	# Con HDR 2D el viewport guarda color lineal: sin convertir, el PNG sale mucho mas oscuro que la pantalla.
-	# linear_to_srgb() solo acepta RGB8/RGBA8 y el viewport HDR entrega medio flotante.
+	# La conversion va en medio flotante (ShotImage): pasar antes a 8 bits lineales aplasta los tonos
+	# oscuros y el fondo sale a bandas.
 	if get_viewport().use_hdr_2d:
-		image.convert(Image.FORMAT_RGBA8)
-		image.linear_to_srgb()
+		image = ShotImage.to_srgb8(image)
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var err: Error = image.save_png(path)
 	if err != OK:

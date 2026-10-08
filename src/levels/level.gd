@@ -1,7 +1,9 @@
 class_name Level
 extends Node2D
 ## Raiz de un nivel. La geometria son StaticBody2D con CollisionShape2D rectangulares sin rotar;
-## el nivel se dibuja a si mismo a partir de esas formas (arte de caja gris).
+## el nivel se dibuja a si mismo a partir de esas formas, plano y sobrio: los solidos como bloques
+## lisos con una linea algo mas clara arriba y las atravesables como un liston fino y mas claro
+## (set_look pone los colores; por defecto, grises).
 ## Un nivel nunca se mueve ni se escala despues de entrar al arbol.
 ##
 ## Piezas: solidos (capa world_solid) y plataformas atravesables (capa world_oneway, sin
@@ -45,6 +47,12 @@ const CAMERA_MARGIN_BOTTOM: float = 150.0
 const MAX_CAMERA_SIZE: Vector2 = Vector2(2844.0, 1600.0)
 const COLOR_SOLID: Color = Color(0.62, 0.62, 0.68)
 const COLOR_ONEWAY: Color = Color(0.42, 0.55, 0.72)
+## Dibujo: linea de arriba de un solido y liston de una atravesable (px), y lo poco que se ve del
+## resto del rectangulo de una atravesable (lo que choca cuando se esta encima).
+const EDGE_HEIGHT: float = 4.0
+const ONEWAY_SLAB_HEIGHT: float = 14.0
+const ONEWAY_BODY_ALPHA: float = 0.07
+const MARKER_FONT_SIZE: int = 22
 
 ## Nombre que se ensena al jugador.
 @export var display_name: String = ""
@@ -56,6 +64,11 @@ var debug_draw_markers: bool = false:
 	set(value):
 		debug_draw_markers = value
 		queue_redraw()
+
+## Colores del dibujo (ver set_look). Sin tema, la caja gris de siempre.
+var _fill_color: Color = COLOR_SOLID
+var _edge_color: Color = COLOR_SOLID.lightened(0.3)
+var _oneway_color: Color = COLOR_ONEWAY
 
 
 ## Un rectangulo de la geometria con lo que hace falta saber de el.
@@ -72,18 +85,54 @@ class Piece:
 
 func _draw() -> void:
 	for piece: Piece in get_pieces():
-		var color: Color = COLOR_ONEWAY if piece.oneway else COLOR_SOLID
-		draw_rect(Rect2(to_local(piece.rect.position), piece.rect.size), color)
+		var rect: Rect2 = Rect2(to_local(piece.rect.position), piece.rect.size)
+		if piece.oneway:
+			_draw_oneway(rect)
+		else:
+			_draw_solid(rect)
 	if not debug_draw_markers:
 		return
+	# Solo en pruebas y capturas: donde iran las trampas (aun sin comportamiento) y las apariciones.
+	var font: Font = ThemeDB.fallback_font
 	for anchor: HazardAnchor in get_hazard_anchors():
 		var rect: Rect2 = anchor.get_rect()
 		var local: Rect2 = Rect2(to_local(rect.position), rect.size)
 		var color: Color = HazardAnchor.get_color_of(anchor.kind)
-		draw_rect(local, Color(color, 0.25))
-		draw_rect(local, color, false, 4.0)
+		draw_rect(local, Color(color, 0.12))
+		draw_rect(local, Color(color, 0.7), false, 3.0)
+		draw_string(
+			font,
+			local.position + Vector2(6.0, -8.0),
+			anchor.get_kind_name(),
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1.0,
+			MARKER_FONT_SIZE,
+			Color(color, 0.8),
+		)
 	for point: SpawnPoint in get_spawn_points():
-		draw_circle(to_local(point.global_position), 10.0, Color(0.3, 1.0, 0.4), false, 3.0)
+		draw_circle(to_local(point.global_position), 10.0, Color(0.3, 1.0, 0.4, 0.8), false, 3.0)
+
+
+## Colores con que se dibuja el nivel: relleno y borde de los solidos y color de las plataformas
+## atravesables. Solo cambia el dibujo. Los pone quien pinta el fondo, para que casen con el.
+func set_look(fill: Color, edge: Color, oneway: Color) -> void:
+	_fill_color = fill
+	_edge_color = edge
+	_oneway_color = oneway
+	queue_redraw()
+
+
+## Solido: bloque liso, con una linea fina algo mas clara arriba (es donde se pisa).
+func _draw_solid(rect: Rect2) -> void:
+	draw_rect(rect, _fill_color)
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x, EDGE_HEIGHT)), _edge_color)
+
+
+## Atravesable: lo que se ve es un liston fino y mas claro arriba; el resto del rectangulo (que es
+## lo que choca cuando se esta encima) casi no se ve, para que quede claro que se cruza.
+func _draw_oneway(rect: Rect2) -> void:
+	draw_rect(rect, Color(_oneway_color, ONEWAY_BODY_ALPHA))
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x, ONEWAY_SLAB_HEIGHT)), _oneway_color)
 
 
 func get_spawn_points() -> Array[SpawnPoint]:
