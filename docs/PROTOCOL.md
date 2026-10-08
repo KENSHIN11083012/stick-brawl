@@ -578,11 +578,17 @@ instante en que llegan, como antes. No cambia el formato de ningun mensaje.
 > - Las capas de colision son las de `docs/PLAN.md` seccion 5.2.
 > - El script del par de pruebas escribe en `.out\`, no en `logs\`.
 
-### Habilidades de color (Fase 7; pendiente de integrar)
+### Habilidades de color (Fase 7; `Protocol.VERSION` = 12)
 
-**Hay que subir `Protocol.VERSION` al integrar esto** (en la copia de trabajo `abilities` no se ha tocado):
+**Con esto `Protocol.VERSION` pasa de 11 a 12** (subido al poner la copia de trabajo `abilities` encima de
+la sala de entrada, `faff515`; los cuatro commits de las habilidades no lo tocan, lo sube el quinto):
 hay dos mensajes nuevos, las opciones del lobby pasan de 1 a 2 bytes y el contador de teletransportes del
 snapshot (byte 5) empieza a usarse.
+
+Con las reglas de partida no viaja nada mas: un golpe de habilidad contra un jugador invencible lo descarta el
+host como cualquier otro (`INVINCIBLE`; la puerta de las habilidades se mira antes, asi que un golpe de
+habilidad sin uso aceptado sigue contando como `ABILITY_UNUSED`), y la vida nueva de quien reaparece llega
+con `SPAWN_PLAYER`, que es lo que deja su habilidad lista en todos los procesos.
 
 Numeros reservados (los de habilidades empiezan en 90): `Request.ABILITY = 90`, `Event.ABILITY = 90`,
 `Event.ABILITY_DENIED = 91`. Ids de habilidad (`Ability.Id`, un byte): 1 embestida, 2 blink, 3 pisoton, 4 onda.

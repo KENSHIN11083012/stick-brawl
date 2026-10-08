@@ -2112,10 +2112,16 @@ siguen en el código, pero solo se usan con `--classic-menu` y en las pruebas au
   el aviso "Hosteando en ...": lo dice el rótulo) y `device_join.gd` (`_read_join_stick` y `PadState`).
 ## Habilidades por color (copia `abilities`, 2026-10-08; pendiente de integrar)
 
-Fase 7 del plan, hecha en una copia de trabajo aparte. **Al integrarla hay que subir `Protocol.VERSION`**
-(aquí no se ha tocado): mensajes nuevos (90 y 91), las opciones del lobby pasan a 2 bytes y el snapshot empieza
-a usar su contador de teletransportes. Detalle del cable en `docs/PROTOCOL.md` ("Habilidades de color") y
-todos los números en `docs/TUNING.md` ("Habilidades por color").
+Fase 7 del plan, hecha en una copia de trabajo aparte y puesta después encima de la sala de entrada
+(`faff515`; antes, sobre las reglas de partida `2492a21`). **`Protocol.VERSION` sube a 12** (lo sube el quinto
+commit, el de la puesta al día): mensajes nuevos (90 y 91), las opciones del lobby pasan a 2 bytes y el
+snapshot empieza a usar su contador de teletransportes. Detalle del cable en `docs/PROTOCOL.md` ("Habilidades
+de color") y todos los números en `docs/TUNING.md` ("Habilidades por color").
+
+**Las tablas de "Lo medido" de más abajo son de antes de esa puesta al día** (ragdoll rígido,
+`LAUNCH_FACTOR` 3.6, sin reglas de partida). Lo que cambió al medir otra vez, y lo nuevo (línea de cooldown en
+el HUD, invencibilidad, reaparición), está en "Sobre las reglas de partida y los cuerpos de gelatina", al
+final de esta sección.
 
 - **Qué hay (7a): el marco y la embestida del rojo.** El color decide la habilidad (los colores son únicos).
   Tecla: **Q** (teclado 1), **N** (teclado 2), **Y** (mando). La embestida sale en el mismo tick en que se

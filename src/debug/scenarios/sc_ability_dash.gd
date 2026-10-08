@@ -18,6 +18,11 @@ extends AbilityScenario
 ##   F  (reaparece) el rival de frente con el escudo levantado: bloqueado, 0 %, y el que embiste se
 ##      queda con el castigo de un golpe bloqueado.
 ##   G  (reaparece) en el aire, subiendo: no gana altura sobre la que ya llevaba y recorre menos.
+##   R  las reglas de la partida. (reaparece) Embiste, y acto seguido sale de la zona de muerte: el
+##      arbitro le quita una vida y lo hace reaparecer 1.5 s despues. Vuelve con la embestida lista
+##      (cada vida empieza sin cooldown) y la usa al momento, sin que el host la rechace. Despues es
+##      el rival el que pierde una vida y reaparece invencible: la embestida le pasa por encima, el
+##      host descarta el golpe (INVINCIBLE), se queda en 0.0 % y no sale lanzado.
 ##   H  (reaparece) con el cooldown acortado a 0.5 s en todos los procesos, diez embestidas seguidas
 ##      machacando el boton: ninguna rechazada, y el cooldown del dueno y el del host no se separan.
 ##   I  termina la ronda y llega una peticion mas: rechazada (fuera de juego).
@@ -44,10 +49,21 @@ const F_BLOCK_MS: int = 14000
 const F_DASH_MS: int = 14100
 const G_SPAWN_MS: int = 15400
 const G_JUMP_MS: int = 16600
-const H_SPAWN_MS: int = 18200
-const H_START_MS: int = 19400
-const H_END_MS: int = 25300
-const I_END_MS: int = 25600
+const R_SPAWN_MS: int = 18200
+const R_DASH_MS: int = 19300
+## Para cuando empieza el paso H, el R (dos KO de verdad con sus reapariciones) ya ha acabado.
+const H_SPAWN_MS: int = 27000
+const H_START_MS: int = 28200
+const H_END_MS: int = 34100
+const I_END_MS: int = 34400
+## Lo mas tarde que puede acabar el paso R (ms antes de que empiece el H).
+const R_MARGIN_MS: int = 800
+## Ticks que se deja asentarse al rival invencible, ya colocado, antes de embestirlo, y ticks que
+## se le mira despues.
+const INVINCIBLE_SETTLE_TICKS: int = 60
+const INVINCIBLE_WATCH_TICKS: int = 60
+## Lo mas que puede moverse en ese rato un rival al que la embestida no le ha hecho nada.
+const MAX_INVINCIBLE_MOVE: float = 10.0
 const OFF_PLACE_MS: int = 1200
 const OFF_PRESS_MS: int = 1900
 const OFF_END_MS: int = 2800
@@ -79,7 +95,7 @@ const MAX_DRIFT_MS: int = 9
 const MAX_TRAIL_EXTRA_MS: int = 100
 const MIN_LAUNCH_SPEED: float = 100.0
 const FRACTION_TOLERANCE: float = 0.05
-const TOTAL_USES: int = 6 + DRIFT_USES
+const TOTAL_USES: int = 9 + DRIFT_USES
 
 var _off: bool = false
 var _dash: AbilityDash = null
@@ -96,7 +112,7 @@ var _first_life: int = 0
 
 
 func max_ticks() -> int:
-	return 4800
+	return 5900
 
 
 func get_user_color() -> int:
@@ -234,6 +250,14 @@ func _run_normal() -> void:
 	place(rival_id, Vector2(520.0 * side, STAND_Y))
 	await until_ms(G_JUMP_MS)
 	await _air_dash()
+	# R: las reglas de la partida (KO de verdad, reaparicion e invencibilidad).
+	await until_ms(R_SPAWN_MS)
+	await _rules_step()
+	metrics["r_end_ms"] = now_ms()
+	expect(
+		now_ms() <= H_SPAWN_MS - R_MARGIN_MS,
+		"el paso R acabo a los %d ms: se echa encima del H (%d)" % [now_ms(), H_SPAWN_MS],
+	)
 	# H: diez seguidas con el cooldown acortado.
 	await until_ms(H_SPAWN_MS)
 	_dash.cooldown_ticks = SHORT_COOLDOWN_TICKS
@@ -351,8 +375,9 @@ func _check_cooldown_view() -> void:
 	)
 	expect(
 		abilities.get_ability_cooldown_fraction(rival_id) == 1.0,
-		"el rival, que no tiene habilidad, no esta al 1.0",
+		"el rival, que no ha usado su habilidad, no esta al 1.0",
 	)
+	_check_hud_line(fraction)
 	var view: AbilityCooldownView = abilities.get_cooldown_view()
 	var shown: float = view.get_shown_fraction(user_id)
 	metrics["indicator_fraction"] = snappedf(shown, 0.001)
@@ -365,6 +390,48 @@ func _check_cooldown_view() -> void:
 	else:
 		expect(shown < 0.0, "el indicador de un jugador de otro PC se ve aqui")
 	expect(view.get_shown_fraction(rival_id) < 0.0, "el rival tiene indicador")
+
+
+## En todos los procesos, a mitad del cooldown: la linea del HUD del que embiste va por donde va su
+## cooldown y esta en el borde de abajo de su panel; la del rival (que no ha usado la suya), llena.
+func _check_hud_line(fraction: float) -> void:
+	var hud: Hud = main_node.get_hud()
+	var lines: AbilityHudView = abilities.get_hud_view()
+	if hud == null or lines == null:
+		problems.append("no hay HUD o no tiene las lineas de cooldown")
+		return
+	lines.refresh()
+	var shown: float = lines.get_shown_fraction(user_id)
+	metrics["hud_line_fraction"] = snappedf(shown, 0.001)
+	metrics["hud_lines"] = lines.get_shown_count()
+	expect(
+		absf(shown - fraction) <= FRACTION_TOLERANCE,
+		"la linea del HUD ensena %.3f (cooldown %.3f)" % [shown, fraction],
+	)
+	expect(lines.get_shown_count() == PLAYERS, "lineas en el HUD: %d" % lines.get_shown_count())
+	expect(
+		lines.get_shown_fraction(rival_id) == 1.0,
+		"la linea del rival ensena %.3f (1.0: lista)" % lines.get_shown_fraction(rival_id),
+	)
+	var ids: PackedInt32Array = hud.get_panel_ids()
+	var rects: Array[Rect2] = hud.get_panel_rects()
+	var index: int = ids.find(user_id)
+	if index < 0 or index >= rects.size():
+		problems.append("el que embiste no tiene panel en el HUD")
+		return
+	var panel: Rect2 = rects[index]
+	var line: Rect2 = lines.get_shown_rect(user_id)
+	metrics["hud_line_rect"] = "%.0f,%.0f %.0fx%.0f" % [
+		line.position.x - panel.position.x,
+		line.position.y - panel.position.y,
+		line.size.x,
+		line.size.y,
+	]
+	expect(
+		line.has_area() and panel.encloses(line) and is_equal_approx(line.end.y, panel.end.y)
+		and is_equal_approx(line.size.y, AbilityHudView.BAR_HEIGHT),
+		"la linea del HUD esta en %s y el panel en %s" % [line, panel],
+	)
 
 
 ## (Corrutina) Machaca el boton hasta que sale una embestida hacia el rival: debe ser a los 5.0 s
@@ -464,6 +531,88 @@ func _air_dash() -> void:
 			break
 		top_y = minf(top_y, user.get_center().y)
 	_stats_set("air_height_gain_px", snappedf(apex_y - top_y, 0.1))
+
+
+## (Corrutina) El paso R: lo que pasa con la embestida cuando las reglas de la partida quitan una
+## vida, primero al que embiste y despues al rival.
+func _rules_step() -> void:
+	await respawn(user_id, Vector2(-200.0 * side, SPAWN_HEIGHT))
+	place(rival_id, Vector2(450.0 * side, STAND_Y))
+	await until_ms(R_DASH_MS)
+	var before_ms: int = await _quick_dash("before_ko", side)
+	# El que embiste pierde una vida de verdad, con el cooldown recien empezado.
+	await real_ko(user_id)
+	expect(
+		abilities.get_ability_cooldown_fraction(user_id) == 1.0,
+		"recien reaparecido, este proceso le cuenta cooldown: %.3f"
+		% abilities.get_ability_cooldown_fraction(user_id),
+	)
+	var controller: AbilityController = get_controller(user_id)
+	if controller != null:
+		_stats_set("ko_cooldown_left_ms", controller.get_cooldown_left_ms())
+	# Donde lo dejo el arbitro puede haber una plataforma encima: al suelo, lejos del rival.
+	place(user_id, Vector2(-200.0 * side, STAND_Y))
+	await wait(INVINCIBLE_SETTLE_TICKS)
+	var after_ms: int = await _quick_dash("after_ko", side)
+	if owns(user_id):
+		_stats_set("ko_reuse_gap_ms", after_ms - before_ms)
+	await wait(INVINCIBLE_WATCH_TICKS)
+	# Ahora el rival: reaparece invencible y la embestida no le hace nada.
+	await real_ko(rival_id)
+	await respawn(user_id, Vector2(-150.0 * side, SPAWN_HEIGHT))
+	place(rival_id, Vector2(0.0, STAND_Y))
+	await wait(INVINCIBLE_SETTLE_TICKS)
+	var rival: Stickman = get_stickman(rival_id)
+	var from: Vector2 = get_center(rival_id)
+	var applied_before: int = applied_attacks.size()
+	var commits_before: int = commit_log.size()
+	var proposals_before: int = _user_proposals()
+	metrics["invincible_left_ms"] = get_invincible_left_ms(rival_id)
+	expect(
+		MatchState.is_invincible(rival_id, NetManager.now_ms()),
+		"al embestirlo el rival ya no era invencible",
+	)
+	await _quick_dash("invincible", side)
+	await wait(INVINCIBLE_WATCH_TICKS)
+	expect(
+		commit_log.size() == commits_before,
+		"la embestida contra el invencible dejo %d golpes" % (commit_log.size() - commits_before),
+	)
+	expect(
+		MatchState.get_percent_tenths(rival_id) == 0,
+		"el invencible quedo con %.1f %%" % MatchState.get_percent(rival_id),
+	)
+	if owns(user_id):
+		_stats_set("invincible_proposed", _user_proposals() - proposals_before)
+	if rival != null and is_instance_valid(rival):
+		var moved: float = rival.get_center().distance_to(from)
+		_stats_set("invincible_move_px", snappedf(moved, 0.1))
+		_stats_set("invincible_applied", applied_attacks.size() - applied_before)
+		expect(
+			moved <= MAX_INVINCIBLE_MOVE and applied_attacks.size() == applied_before,
+			"el invencible se movio %.1f px y recibio %d lanzamientos"
+			% [moved, applied_attacks.size() - applied_before],
+		)
+	# Fuera del camino de las diez embestidas del paso H.
+	place(rival_id, Vector2(520.0 * side, STAND_Y))
+
+
+## (Corrutina) Una embestida sin medir nada mas que si salio. Devuelve la hora de red del uso (en
+## el proceso del dueno; en los demas, 0).
+func _quick_dash(label: String, direction: int) -> int:
+	var controller: AbilityController = get_controller(user_id)
+	if controller == null:
+		await wait(_dash.duration_ticks + 1)
+		return 0
+	var uses_before: int = controller.uses
+	set_aim(user_id, Vector2(direction, 0.0))
+	set_held(user_id, BUTTON_ABILITY, true)
+	await stepped
+	set_held(user_id, BUTTON_ABILITY, false)
+	expect(controller.uses == uses_before + 1, "%s: la embestida no salio" % label)
+	var time_ms: int = controller.get_last_use_ms()
+	await wait(_dash.duration_ticks)
+	return time_ms
 
 
 ## (Corrutina) Machaca el boton, cambiando de lado tras cada embestida, hasta juntar DRIFT_USES.
@@ -593,8 +742,9 @@ func _record_normal(sounds: int) -> void:
 			abilities.describe_denials() == "PHASE:1 LIFE:1 WRONG_ABILITY:1 COOLDOWN:1",
 			"el host rechazo '%s'" % abilities.describe_denials(),
 		)
+		# El golpe falso (sin embestida aceptada) y el de la embestida contra el rival invencible.
 		expect(
-			combat.describe_discards() == "ABILITY_UNUSED:1",
+			combat.describe_discards() == "INVINCIBLE:1 ABILITY_UNUSED:1",
 			"el host descarto los golpes '%s'" % combat.describe_discards(),
 		)
 		expect(
@@ -658,6 +808,21 @@ func _record_user(fx: AbilityFx) -> void:
 		air > 40.0 and air < distance,
 		"en el aire recorrio %.1f px (suelo %.1f)" % [air, distance],
 	)
+	# R: reaparecer por las reglas deja la embestida lista, y contra un invencible propone el golpe
+	# (el host es quien lo descarta).
+	var ko_left: int = _stats.get("ko_cooldown_left_ms", -1)
+	var ko_gap: int = _stats.get("ko_reuse_gap_ms", -1)
+	expect(ko_left == 0, "recien reaparecido le quedaban %d ms de cooldown" % ko_left)
+	expect(
+		ko_gap > 0 and ko_gap < cooldown_ms,
+		"la embestida tras reaparecer salio a los %d ms de la anterior (cooldown %d)"
+		% [ko_gap, cooldown_ms],
+	)
+	var invincible_proposed: int = _stats.get("invincible_proposed", -1)
+	expect(
+		invincible_proposed == 1,
+		"contra el invencible se propusieron %d golpes (1)" % invincible_proposed,
+	)
 	var drift_uses: int = _stats.get("drift_uses", 0)
 	var drift_denied: int = _stats.get("drift_denied", -1)
 	var drift_ms: int = _stats.get("drift_ms", 999)
@@ -708,6 +873,13 @@ func _record_off(sounds: int) -> void:
 		"con las habilidades apagadas hay cooldown",
 	)
 	expect(abilities.get_cooldown_view().get_shown_count() == 0, "se ve un indicador de cooldown")
+	var lines: AbilityHudView = abilities.get_hud_view()
+	if lines != null:
+		lines.refresh()
+	expect(
+		lines != null and lines.get_shown_count() == 0,
+		"con las habilidades apagadas el HUD ensena lineas de cooldown",
+	)
 	if owns(user_id):
 		var move: float = _stats.get("off_move_px", 999.0)
 		var uses: int = _stats.get("off_uses", -1)

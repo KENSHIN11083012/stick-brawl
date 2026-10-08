@@ -4,16 +4,22 @@ extends AbilityScenario
 ##
 ## Guion (ms de red desde el inicio de la ronda). Antes de casi todos los pasos reaparecen los dos
 ## (habilidad lista, 0 % y de pie en su sitio):
-##   A  en el centro de la plataforma, el rival a 100 px delante: +5.0 % exactos en todos, sale
-##      lanzado a lo largo del apuntado (un poco levantado) y acaba 250-350 px mas alla, todavia
-##      sobre la plataforma.
+##   A  en el centro de la plataforma, el rival a 100 px delante y de cara al que empuja: +5.0 %
+##      exactos en todos, sale lanzado a lo largo del apuntado (un poco levantado) y acaba 250-350 px
+##      mas alla, todavia sobre la plataforma.
 ##   B  a mitad del cooldown: pulsar no hace nada (una peticion falsa se rechaza); machacando, la
 ##      siguiente onda sale a los 8.0 s de la primera.
-##   C  el rival a 150 px del borde de la plataforma, empujado hacia fuera: acaba fuera.
+##   C  el rival a 150 px del borde de la plataforma, empujado hacia fuera: acaba fuera, pierde una
+##      vida y el arbitro lo hace reaparecer, invencible. Recien reaparecido recibe otra onda (del
+##      que empuja, que tambien reaparece para tenerla lista): el host la descarta (INVINCIBLE), se
+##      queda en 0.0 % y no se mueve.
 ##   D  fuera del cono no le da: detras, a 45 grados del apuntado y a 220 px. Dentro, con un 10 %
 ##      de margen, si: a 153 px (el 90 % del largo) y a 31.5 grados (el 90 % del medio angulo).
 ##   E  el rival de frente con el escudo levantado: bloqueado, 0 %, y castigo al que empuja.
 ##   F  desde una plataforma, apuntando recto hacia abajo al rival que esta en el suelo: le da.
+##   G  como A, pero el rival de espaldas al que empuja (la onda le llega por detras): le da, y
+##      sigue sobre la plataforma. Cuanto se aleja no se acota por arriba: con los cuerpos blandos, el
+##      que cae de cara a veces rebota y llega bastante mas lejos (se mide y se informa).
 ## Las listas de usos y de golpes deben ser iguales en todos los procesos (las cruza
 ## tools\run_net_pair.ps1).
 
@@ -23,20 +29,32 @@ const B_PRESS_MS: int = 5900
 const B_MASH_MS: int = 9500
 const C_SPAWN_MS: int = 10900
 const C_FIRE_MS: int = 11900
-const D_FIRST_MS: int = 15200
+## Para cuando empieza el paso D, el C (el KO, la reaparicion y la onda contra el invencible) ya ha
+## acabado y al rival ya se le ha pasado la invencibilidad.
+const D_FIRST_MS: int = 19000
 const D_PERIOD_MS: int = 1600
 const D_FIRE_AFTER_MS: int = 1000
-const E_SPAWN_MS: int = 23200
-const E_BLOCK_MS: int = 24150
-const E_FIRE_MS: int = 24200
-const F_SPAWN_MS: int = 25200
-const F_FIRE_MS: int = 26300
-const END_MS: int = 27400
+const E_SPAWN_MS: int = 27000
+const E_BLOCK_MS: int = 27950
+const E_FIRE_MS: int = 28000
+const F_SPAWN_MS: int = 29000
+const F_FIRE_MS: int = 30100
+const G_SPAWN_MS: int = 31200
+const G_FIRE_MS: int = 32300
+const END_MS: int = 35600
 const SPAWN_HEIGHT: float = -70.0
 ## Altura de aparicion bajo una plataforma atravesable: de pie, sin tocarla con la cabeza.
 const LOW_SPAWN_HEIGHT: float = -58.0
 ## Ticks que se sigue al rival tras cada golpe para ver donde acaba.
 const PUSH_WATCH_TICKS: int = 360
+## Ticks que se deja asentarse al rival invencible, ya colocado, antes de soltarle la onda, y ticks
+## que se le mira despues.
+const INVINCIBLE_SETTLE_TICKS: int = 60
+const INVINCIBLE_WATCH_TICKS: int = 60
+## Lo mas que puede moverse en ese rato un rival al que la onda no le ha hecho nada.
+const MAX_INVINCIBLE_MOVE: float = 10.0
+## Lo mas tarde que puede acabar el paso C (ms antes de que empiece el D).
+const C_MARGIN_MS: int = 800
 const BLOCK_TICKS: int = 72
 const MASH_TIMEOUT_TICKS: int = 1200
 const FLOOR_HALF_WIDTH: float = 600.0
@@ -47,8 +65,8 @@ const MAX_LAUNCH_ANGLE_ERROR_DEG: float = 2.0
 const COOLDOWN_TOLERANCE_TICKS: int = 2
 const COOLDOWN_SLACK_MS: int = 100
 const MAX_FX_EXTRA_MS: int = 100
-const TOTAL_USES: int = 10
-## Golpes esperados, en orden: A, C, los dos de dentro del cono, el del escudo y F.
+const TOTAL_USES: int = 12
+## Golpes esperados, en orden: A, C, los dos de dentro del cono, el del escudo, F y G.
 const EXPECTED_RESULTS: Array[int] = [
 	Protocol.HitResult.HIT,
 	Protocol.HitResult.HIT,
@@ -56,7 +74,10 @@ const EXPECTED_RESULTS: Array[int] = [
 	Protocol.HitResult.HIT,
 	Protocol.HitResult.PARRIED,
 	Protocol.HitResult.HIT,
+	Protocol.HitResult.HIT,
 ]
+## Lanzamientos que recibe el rival: todos los golpes menos el bloqueado.
+const EXPECTED_LAUNCHES: int = 6
 
 var _wave: AbilityShockwave = null
 var _first_use_tick: int = 0
@@ -67,9 +88,9 @@ var _stats: Dictionary = { }
 var _push_from: Vector2 = Vector2.ZERO
 ## Donde estaba el rival en el tick anterior (de ahi sale cada golpe).
 var _rival_before: Vector2 = Vector2.ZERO
-## Vida del rival al empezar la ronda.
-var _rival_first_life: int = 0
 var _push_ticks_left: int = 0
+## Vida del rival cuando recibio el ultimo golpe.
+var _push_life: int = 0
 var _push_far: float = 0.0
 var _push_off_platform: bool = false
 var _applied_seen: int = 0
@@ -80,7 +101,7 @@ var _commits_after: Dictionary = { }
 
 
 func max_ticks() -> int:
-	return 4900
+	return 5900
 
 
 func get_user_color() -> int:
@@ -119,10 +140,14 @@ func on_tick() -> void:
 		_applied_seen = applied_attacks.size()
 		# El lanzamiento se aplico en el tick anterior: se mide desde donde estaba antes de el.
 		_push_from = _rival_before
+		_push_life = spawner.get_life_id(rival_id)
 		_push_ticks_left = PUSH_WATCH_TICKS
 		_push_far = 0.0
 		_push_off_platform = false
 	_rival_before = at
+	if spawner.get_life_id(rival_id) != _push_life:
+		# Ya es otra vida (perdio la anterior): lo que haga ahora no es del golpe.
+		_push_ticks_left = 0
 	if _push_ticks_left <= 0:
 		return
 	_push_ticks_left -= 1
@@ -132,11 +157,11 @@ func on_tick() -> void:
 
 
 func run_plan() -> void:
-	_rival_first_life = spawner.get_life_id(rival_id)
 	# A: en el centro, el rival a 100 px.
 	await until_ms(A_PLACE_MS)
 	place(user_id, Vector2(0.0, STAND_Y))
 	place(rival_id, Vector2(100.0 * side, STAND_Y))
+	_face(rival_id, -side)
 	await until_ms(A_FIRE_MS)
 	await wait(seed_value % 5)
 	await _fire("center", Vector2(side, 0.0), true)
@@ -153,8 +178,15 @@ func run_plan() -> void:
 	await respawn(rival_id, Vector2(450.0 * side, LOW_SPAWN_HEIGHT))
 	await until_ms(C_FIRE_MS)
 	await _fire("edge", Vector2(side, 0.0), true)
-	await wait(PUSH_WATCH_TICKS)
+	# Sale de la zona de muerte: el arbitro le quita una vida y lo hace reaparecer, invencible.
+	await wait_real_respawn(rival_id)
 	_record_push("edge")
+	await _fire_at_invincible()
+	metrics["c_end_ms"] = now_ms()
+	expect(
+		now_ms() <= D_FIRST_MS - C_MARGIN_MS,
+		"el paso C acabo a los %d ms: se echa encima del D (%d)" % [now_ms(), D_FIRST_MS],
+	)
 	# D: fuera y dentro del cono. Cada paso: donde esta el rival respecto al que empuja y hacia
 	# donde se apunta.
 	var inside_angle: float = deg_to_rad(_wave.half_angle_degrees * 0.9)
@@ -204,8 +236,17 @@ func run_plan() -> void:
 	if user != null:
 		_stats_set("down_user_y", snappedf(user.get_center().y, 0.1))
 	await _fire("down", Vector2.DOWN, true)
-	await until_ms(END_MS)
+	await until_ms(G_SPAWN_MS)
 	_commits_after["down"] = commit_log.size()
+	# G: como A, con el rival de espaldas.
+	await respawn(user_id, Vector2(-100.0 * side, SPAWN_HEIGHT))
+	await respawn(rival_id, Vector2(0.0, SPAWN_HEIGHT))
+	_face(rival_id, side)
+	await until_ms(G_FIRE_MS)
+	await _fire("back", Vector2(side, 0.0), true)
+	await wait(PUSH_WATCH_TICKS)
+	_record_push("back")
+	await until_ms(END_MS)
 
 
 ## (Corrutina) Un paso del cono: reaparecen los dos, el rival a `offset` del que empuja (que esta
@@ -228,6 +269,51 @@ func _cone_step(index: int, label: String, offset: Vector2, aim: Vector2, hits: 
 	_commits_after[label] = commit_log.size()
 
 
+## Pone a un jugador de este proceso mirando hacia ese lado (+1 derecha, -1 izquierda).
+func _face(player_id: int, direction: int) -> void:
+	var stickman: Stickman = get_stickman(player_id)
+	if stickman != null:
+		stickman.set_facing(direction)
+
+
+## (Corrutina) El rival acaba de reaparecer por las reglas de la partida y es invencible. El que
+## empuja reaparece a su lado (para tener la onda lista) y se la suelta: no le hace nada.
+func _fire_at_invincible() -> void:
+	await respawn(user_id, Vector2(0.0, SPAWN_HEIGHT))
+	place(rival_id, Vector2(100.0 * side, STAND_Y))
+	_face(rival_id, -side)
+	await wait(INVINCIBLE_SETTLE_TICKS)
+	var rival: Stickman = get_stickman(rival_id)
+	var from: Vector2 = get_center(rival_id)
+	var applied_before: int = applied_attacks.size()
+	var commits_before: int = commit_log.size()
+	metrics["invincible_left_ms"] = get_invincible_left_ms(rival_id)
+	expect(
+		MatchState.is_invincible(rival_id, NetManager.now_ms()),
+		"al soltar la onda el rival ya no era invencible",
+	)
+	await _fire("invincible", Vector2(side, 0.0), false)
+	await wait(INVINCIBLE_WATCH_TICKS)
+	_commits_after["invincible"] = commit_log.size()
+	expect(
+		commit_log.size() == commits_before,
+		"la onda contra el invencible dejo %d golpes" % (commit_log.size() - commits_before),
+	)
+	expect(
+		MatchState.get_percent_tenths(rival_id) == 0,
+		"el invencible quedo con %.1f %%" % MatchState.get_percent(rival_id),
+	)
+	if rival != null and is_instance_valid(rival):
+		var moved: float = rival.get_center().distance_to(from)
+		_stats_set("invincible_move_px", snappedf(moved, 0.1))
+		_stats_set("invincible_applied", applied_attacks.size() - applied_before)
+		expect(
+			moved <= MAX_INVINCIBLE_MOVE and applied_attacks.size() == applied_before,
+			"el invencible se movio %.1f px y recibio %d lanzamientos"
+			% [moved, applied_attacks.size() - applied_before],
+		)
+
+
 ## (Corrutina) Suelta la onda hacia `aim`. En el proceso del dueno comprueba que salio y cuantos
 ## golpes propuso.
 func _fire(label: String, aim: Vector2, hits: bool) -> void:
@@ -247,7 +333,7 @@ func _fire(label: String, aim: Vector2, hits: bool) -> void:
 	var proposed: int = controller.hits_proposed - proposed_before
 	_stats_set("%s_proposed" % label, proposed)
 	expect(
-		proposed == (1 if hits or label == "shield" else 0),
+		proposed == (1 if hits or label == "shield" or label == "invincible" else 0),
 		"%s: la onda propuso %d golpes" % [label, proposed],
 	)
 	if label == "center":
@@ -263,13 +349,16 @@ func _record_push(label: String) -> void:
 		return
 	_stats_set("%s_push_far_px" % label, snappedf(_push_far, 0.1))
 	_stats_set("%s_off_platform" % label, _push_off_platform)
-	if rival != null:
+	var life: int = spawner.get_life_id(rival_id)
+	_stats_set("%s_rival_life" % label, life)
+	_stats_set("%s_survived" % label, life == _push_life)
+	# Donde acaba solo se mira si sigue en la misma vida (si no, este es el que reaparecio).
+	if rival != null and life == _push_life:
 		_stats_set(
 			"%s_push_end_px" % label,
 			snappedf(absf(rival.get_center().x - _push_from.x), 0.1),
 		)
 		_stats_set("%s_end_upright" % label, is_upright(rival))
-	_stats_set("%s_rival_life" % label, spawner.get_life_id(rival_id))
 
 
 ## (Corrutina) A mitad del cooldown: pulsar no hace nada; y una peticion falsa.
@@ -332,7 +421,7 @@ func record() -> void:
 	)
 	expect(
 		commit_results == EXPECTED_RESULTS,
-		"golpes: %s (se esperaba HIT x4, PARRIED y HIT)" % " ".join(commit_log),
+		"golpes: %s (se esperaba HIT x4, PARRIED y HIT x2)" % " ".join(commit_log),
 	)
 	# Cada golpe que entra suma 5.0 % a un rival recien reaparecido; el bloqueado, nada.
 	for index: int in commit_log.size():
@@ -343,6 +432,7 @@ func record() -> void:
 	var wanted_after: Dictionary = {
 		"center": 1,
 		"edge": 2,
+		"invincible": 2,
 		"behind": 2,
 		"off45": 2,
 		"far": 2,
@@ -350,6 +440,7 @@ func record() -> void:
 		"near_angle": 4,
 		"shield": 5,
 		"down": 6,
+		"back": 7,
 	}
 	for label: String in wanted_after:
 		var seen: int = _commits_after.get(label, -1)
@@ -367,9 +458,10 @@ func record() -> void:
 			abilities.describe_denials() == "COOLDOWN:1",
 			"el host rechazo '%s'" % abilities.describe_denials(),
 		)
+		# El unico golpe que el host no deja pasar: el de la onda contra el rival invencible.
 		expect(
-			combat.get_total_discards() == 0,
-			"el host descarto '%s'" % combat.describe_discards(),
+			combat.describe_discards() == "INVINCIBLE:1",
+			"el host descarto '%s' (INVINCIBLE:1)" % combat.describe_discards(),
 		)
 		expect(abilities.uses_accepted == TOTAL_USES, "el host acepto %d" % abilities.uses_accepted)
 
@@ -408,7 +500,10 @@ func _record_user() -> void:
 ## El proceso que simula al rival: hacia donde salio lanzado cada vez y donde acabo.
 func _record_rival() -> void:
 	metrics["launches"] = applied_launches.size()
-	expect(applied_launches.size() == 5, "lanzamientos aplicados: %d (5)" % applied_launches.size())
+	expect(
+		applied_launches.size() == EXPECTED_LAUNCHES,
+		"lanzamientos aplicados: %d (%d)" % [applied_launches.size(), EXPECTED_LAUNCHES],
+	)
 	var errors: Array[float] = []
 	for index: int in mini(applied_launches.size(), _hit_aims.size()):
 		var wanted: Vector2 = AbilityShockwave.get_launch_direction(_hit_aims[index], _wave.lift)
@@ -421,7 +516,7 @@ func _record_rival() -> void:
 			"el lanzamiento %d se desvia %.2f grados del apuntado" % [index, errors[index]],
 		)
 	var push: float = _stats.get("center_push_end_px", 0.0)
-	var survived: bool = _stats.get("center_rival_life", -1) == _rival_first_life
+	var survived: bool = _stats.get("center_survived", false)
 	var off_center: bool = _stats.get("center_off_platform", true)
 	expect(
 		push >= MIN_PUSH and push <= MAX_PUSH,
@@ -431,6 +526,20 @@ func _record_rival() -> void:
 	expect(survived and not off_center, "desde el centro el rival no sobrevivio")
 	var off_edge: bool = _stats.get("edge_off_platform", false)
 	expect(off_edge, "a 150 px del borde, empujado hacia fuera, el rival sigue en la plataforma")
+	var edge_survived: bool = _stats.get("edge_survived", true)
+	expect(
+		not edge_survived,
+		"a 150 px del borde, empujado hacia fuera, el rival no perdio la vida",
+	)
+	# G: de espaldas. Le da, se aleja al menos lo mismo y sigue sobre la plataforma.
+	var back_push: float = _stats.get("back_push_end_px", 0.0)
+	var back_survived: bool = _stats.get("back_survived", false)
+	var back_off: bool = _stats.get("back_off_platform", true)
+	expect(
+		back_push >= MIN_PUSH,
+		"de espaldas, al 0 %%, el rival acaba a %.1f px (%.0f o mas)" % [back_push, MIN_PUSH],
+	)
+	expect(back_survived and not back_off, "de espaldas, desde el centro, el rival no sobrevivio")
 	expect(combat.hits_parried == 1, "el rival bloqueo %d golpes (1)" % combat.hits_parried)
 
 

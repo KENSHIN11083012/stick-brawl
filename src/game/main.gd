@@ -407,6 +407,7 @@ func _begin() -> void:
 	# El HUD y el resultado, por debajo de la ayuda de prueba y del menu de la partida.
 	_hud = Hud.new()
 	_ui.add_child(_hud)
+	_abilities.attach_hud(_hud)
 	_results = ResultsOverlay.new()
 	_ui.add_child(_results)
 	_overlay = DebugOverlay.new()

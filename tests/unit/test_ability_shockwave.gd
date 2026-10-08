@@ -224,7 +224,9 @@ func test_projectile_hook_tells_whose_wave_covers_a_point() -> void:
 	assert_eq(_abilities.find_shockwave_at(Vector2(100.0, -56.0), now_ms), -1, "sin onda")
 	assert_false(_abilities.is_point_in_shockwave(Vector2(100.0, -56.0), now_ms))
 	_press(Vector2.RIGHT)
-	now_ms = NetManager.now_ms()
+	# Todo se cuenta desde la hora del uso que acepto el host, no desde el reloj de ahora (entre
+	# una cosa y otra puede pasar un milisegundo, y el ultimo instante de la onda es justo).
+	now_ms = _abilities.get_last_use(BLUE).time_ms
 	assert_eq(_abilities.find_shockwave_at(Vector2(100.0, -56.0), now_ms), BLUE, "delante, dentro")
 	assert_true(_abilities.is_point_in_shockwave(Vector2(160.0, -100.0), now_ms))
 	assert_eq(_abilities.find_shockwave_at(Vector2(-100.0, -56.0), now_ms), -1, "detras")

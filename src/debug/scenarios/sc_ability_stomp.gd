@@ -13,6 +13,9 @@ extends AbilityScenario
 ##      16.0 %), a 210 px (no), sobre una plataforma un piso mas arriba (no), y el ultimo cae sobre
 ##      la plataforma atravesable (aterriza en ella) con el rival debajo, en el suelo (no).
 ##   E  peticiones falsas: un segundo tiempo sin pisoton y un golpe de onda sin impacto.
+##   F  las reglas de la partida: el rival sale de la zona de muerte, pierde una vida y el arbitro lo
+##      hace reaparecer, invencible. Un pisoton a 100 px de el (como el del paso B): el host descarta
+##      el golpe (INVINCIBLE), se queda en 0.0 % y no sale lanzado.
 ## El que pisa nunca recibe dano. Las listas de usos y de golpes deben ser iguales en todos los
 ## procesos (las cruza tools\run_net_pair.ps1).
 
@@ -27,7 +30,17 @@ const D_FAR_MS: int = 13800
 const D_ABOVE_MS: int = 15700
 const D_PLATFORM_MS: int = 17600
 const E_FORGE_MS: int = 19500
-const END_MS: int = 20000
+const F_KO_MS: int = 20000
+const END_MS: int = 25000
+## Lo mas tarde que puede acabar el paso F (ms antes del final).
+const F_MARGIN_MS: int = 500
+## Ticks que se deja asentarse al rival invencible, ya colocado; ticks que se le mira desde que el
+## otro empieza a caer (la caida dura unos 18), y lo mas que puede moverse en ese rato.
+const INVINCIBLE_SETTLE_TICKS: int = 60
+const INVINCIBLE_WATCH_TICKS: int = 60
+const MAX_INVINCIBLE_MOVE: float = 10.0
+## Lo menos que le debe quedar de invencible al rival cuando el que pisa empieza a caer.
+const MIN_INVINCIBLE_LEFT_MS: int = 700
 ## Ticks entre el salto y el pisoton del paso B (va subiendo, a unos 170 px del suelo).
 const JUMP_DELAY_TICKS: int = 40
 ## Ms entre que reaparece en el aire y el pisoton.
@@ -46,7 +59,7 @@ const MAX_IDLE_MOVE: float = 10.0
 const COOLDOWN_TOLERANCE_TICKS: int = 2
 const COOLDOWN_SLACK_MS: int = 100
 const MAX_RING_EXTRA_MS: int = 100
-const DIVES: int = 6
+const DIVES: int = 7
 
 var _stomp: AbilityStomp = null
 var _first_use_tick: int = 0
@@ -60,10 +73,15 @@ var _landed: Array[bool] = []
 var _upright_ticks: Array[int] = []
 var _dips: Array[float] = []
 var _forged: int = 0
+## (Quien simula al rival) Seguimiento del rival invencible desde que el otro empieza a caer: de
+## donde partia, ticks que quedan por mirar y lo mas que se ha alejado.
+var _still_from: Vector2 = Vector2.ZERO
+var _still_ticks_left: int = 0
+var _still_moved: float = 0.0
 
 
 func max_ticks() -> int:
-	return 3600
+	return 4300
 
 
 func get_user_color() -> int:
@@ -89,6 +107,15 @@ func run_shot() -> void:
 	await wait_tick(SHOT_ACTION_TICK)
 	await press(user_id, BUTTON_ABILITY)
 	await wait(150)
+
+
+func on_tick() -> void:
+	if _still_ticks_left <= 0:
+		return
+	_still_ticks_left -= 1
+	var rival: Stickman = get_stickman(rival_id)
+	if rival != null:
+		_still_moved = maxf(_still_moved, rival.get_center().distance_to(_still_from))
 
 
 func run_plan() -> void:
@@ -151,7 +178,69 @@ func run_plan() -> void:
 		NetManager.send_request(Protocol.Request.ABILITY, AbilityMessage.encode(impact))
 		forge_hit(user_id, rival_id, ContentDB.ATTACK_STOMP)
 		_forged += 2
+	# F: contra el rival recien reaparecido por las reglas de la partida.
+	await until_ms(F_KO_MS)
+	_check_second_hit()
+	await _dive_at_invincible()
+	metrics["f_end_ms"] = now_ms()
+	expect(
+		now_ms() <= END_MS - F_MARGIN_MS,
+		"el paso F acabo a los %d ms: no cabe antes del final (%d)" % [now_ms(), END_MS],
+	)
 	await until_ms(END_MS)
+
+
+## (Corrutina) El rival pierde una vida de verdad y reaparece invencible. El que pisa reaparece en
+## el aire (para tener el pisoton listo) y cae a 100 px de el: la onda no le hace nada.
+func _dive_at_invincible() -> void:
+	await real_ko(rival_id)
+	# El rival, a su sitio y quieto antes de que el otro aparezca en el aire.
+	place(rival_id, Vector2(100.0 * side, STAND_Y))
+	await wait(INVINCIBLE_SETTLE_TICKS)
+	await respawn(user_id, Vector2(0.0, AIR_SPAWN_HEIGHT))
+	await wait(roundi(AIR_DELAY_MS / TICK_MS))
+	var applied_before: int = applied_attacks.size()
+	var commits_before: int = commit_log.size()
+	var proposals_before: int = combat.proposals_seen
+	# La caida dura menos de 0.2 s: con esto de sobra, la onda le llega siendo aun invencible.
+	var left_ms: int = get_invincible_left_ms(rival_id)
+	metrics["invincible_left_ms"] = left_ms
+	expect(
+		left_ms >= MIN_INVINCIBLE_LEFT_MS,
+		"al pisar al rival le quedaban %d ms de invencible: no se probaria nada" % left_ms,
+	)
+	# La caida y la onda caben de sobra en lo que se mira al rival (un golpe lo sacaria de ahi).
+	_still_from = get_center(rival_id)
+	_still_moved = 0.0
+	_still_ticks_left = INVINCIBLE_WATCH_TICKS if owns(rival_id) else 0
+	await _dive("invincible", STAND_Y, false)
+	await wait(INVINCIBLE_WATCH_TICKS)
+	expect(
+		commit_log.size() == commits_before,
+		"el pisoton junto al invencible dejo %d golpes" % (commit_log.size() - commits_before),
+	)
+	expect(
+		MatchState.get_percent_tenths(rival_id) == 0,
+		"el invencible quedo con %.1f %%" % MatchState.get_percent(rival_id),
+	)
+	if owns(user_id):
+		_stats_set("invincible_proposed", combat.proposals_seen - proposals_before)
+	if owns(rival_id):
+		_stats_set("invincible_move_px", snappedf(_still_moved, 0.1))
+		_stats_set("invincible_applied", applied_attacks.size() - applied_before)
+		expect(
+			_still_moved <= MAX_INVINCIBLE_MOVE and applied_attacks.size() == applied_before,
+			"el invencible se movio %.1f px y recibio %d lanzamientos"
+			% [_still_moved, applied_attacks.size() - applied_before],
+		)
+
+
+## En todos, antes del paso F: los dos golpes de onda dejaron al rival con 16.0 % exactos.
+func _check_second_hit() -> void:
+	expect(
+		MatchState.get_percent_tenths(rival_id) == 160,
+		"tras los dos golpes el rival tiene %.1f %% (16.0)" % MatchState.get_percent(rival_id),
+	)
 
 
 ## (Corrutina) De pie en el suelo: pulsar no hace nada y el cooldown no empieza.
@@ -322,9 +411,10 @@ func record() -> void:
 		confirmed_attacks == [ContentDB.ATTACK_STOMP, ContentDB.ATTACK_STOMP],
 		"ataques aceptados: %s" % [confirmed_attacks],
 	)
+	# El rival tenia 16.0 % (se comprueba antes del paso F) y despues perdio una vida: vuelve a 0.
 	expect(
-		MatchState.get_percent_tenths(rival_id) == 160,
-		"el rival acaba con %.1f %% (16.0)" % MatchState.get_percent(rival_id),
+		MatchState.get_percent_tenths(rival_id) == 0,
+		"el rival acaba con %.1f %% (0.0: reaparecio)" % MatchState.get_percent(rival_id),
 	)
 	expect(MatchState.get_percent_tenths(user_id) == 0, "el que pisa recibio dano")
 	if owns(user_id):
@@ -336,8 +426,9 @@ func record() -> void:
 			abilities.describe_denials() == "COOLDOWN:1 NO_START:1",
 			"el host rechazo '%s'" % abilities.describe_denials(),
 		)
+		# El golpe falso (sin impacto aceptado) y el de la onda contra el rival invencible.
 		expect(
-			combat.describe_discards() == "ABILITY_UNUSED:1",
+			combat.describe_discards() == "INVINCIBLE:1 ABILITY_UNUSED:1",
 			"el host descarto los golpes '%s'" % combat.describe_discards(),
 		)
 		expect(abilities.uses_accepted == DIVES * 2, "el host acepto %d" % abilities.uses_accepted)
@@ -364,7 +455,7 @@ func _record_user() -> void:
 		"en el suelo: %d usos, %d negadas, %d peticiones, cooldown %d ms, %.1f px"
 		% [ground_uses, ground_refused, ground_requests, ground_left, ground_move],
 	)
-	# Las seis caidas.
+	# Las siete caidas.
 	expect(
 		_speed_ticks.size() == DIVES,
 		"pisotones medidos: %d (%d)" % [_speed_ticks.size(), DIVES],
@@ -408,7 +499,13 @@ func _record_user() -> void:
 			absi(gap_ticks - _stomp.cooldown_ticks) <= COOLDOWN_TOLERANCE_TICKS,
 			"el segundo pisoton salio a los %d ticks (%d)" % [gap_ticks, _stomp.cooldown_ticks],
 		)
-	expect(combat.proposals_seen == 2, "golpes propuestos: %d (2)" % combat.proposals_seen)
+	# Los dos que entran y el de la onda contra el invencible (lo descarta el host, no el dueno).
+	expect(combat.proposals_seen == 3, "golpes propuestos: %d (3)" % combat.proposals_seen)
+	var invincible_proposed: int = _stats.get("invincible_proposed", -1)
+	expect(
+		invincible_proposed == 1,
+		"contra el invencible se propusieron %d golpes (1)" % invincible_proposed,
+	)
 
 
 ## Un proceso que ve al que pisa como titere: cada efecto sale poco despues de que el titere llegue

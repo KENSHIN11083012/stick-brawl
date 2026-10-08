@@ -87,6 +87,7 @@ var _seen: AbilityLedger = AbilityLedger.new()
 var _controllers: Dictionary[int, AbilityController] = { }
 var _fx: AbilityFx = null
 var _cooldown_view: AbilityCooldownView = null
+var _hud_view: AbilityHudView = null
 ## Para preguntar al motor de fisicas si un rectangulo del mundo esta libre de geometria solida.
 var _probe_shape: RectangleShape2D = RectangleShape2D.new()
 var _probe_query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
@@ -208,6 +209,20 @@ func get_fx() -> AbilityFx:
 
 func get_cooldown_view() -> AbilityCooldownView:
 	return _cooldown_view
+
+
+## Pone en el HUD de la partida la linea de cooldown de cada jugador (ver AbilityHudView). La llama
+## quien crea el HUD (Main), una vez.
+func attach_hud(hud: Hud) -> void:
+	if hud == null or _hud_view != null:
+		return
+	_hud_view = AbilityHudView.create(self, hud)
+	hud.add_child(_hud_view)
+
+
+## Las lineas de cooldown del HUD, o null si aun no hay HUD.
+func get_hud_view() -> AbilityHudView:
+	return _hud_view
 
 
 ## (Host) Peticiones de uso rechazadas por ese motivo en esta sesion.

@@ -49,6 +49,8 @@ const SHOT_FRAME: Rect2 = Rect2(-320.0, -270.0, 640.0, 360.0)
 const UPRIGHT_HIP_TOLERANCE: float = 10.0
 const UPRIGHT_CHEST_RADIANS: float = 0.35
 const UPRIGHT_SPEED: float = 80.0
+## Lo que se hunde bajo la zona de muerte al jugador al que el guion le da un KO de verdad.
+const KO_DEPTH: float = 150.0
 
 var main_node: Main = null
 var spawner: SpawnManager = null
@@ -215,6 +217,11 @@ func _run() -> void:
 		PlayerRegistry.request_set_ready(player_id, true)
 	if role != "client":
 		await wait_until(_all_ready.bind(PLAYERS), WAIT_TICKS, "los jugadores listos en el lobby")
+		if not is_shot_plan():
+			# Los guiones dan mas KO de los que aguanta una partida normal, y no van contra el
+			# reloj. La captura se queda con las reglas de siempre (asi sale el HUD de verdad).
+			main_node.get_referee().stocks_per_player = Protocol.MAX_STOCKS
+			main_node.get_referee().time_limit_s = 0
 		expect(flow.host_start_match(), "el host no pudo empezar la partida")
 	await wait_until(is_phase.bind(MatchState.Phase.PLAYING), WAIT_TICKS, "que empiece la ronda")
 	start_ms = MatchState.start_time_ms
@@ -317,6 +324,46 @@ func respawn(player_id: int, hip: Vector2) -> void:
 		WAIT_TICKS,
 		"que reaparezca el jugador %d" % player_id,
 	)
+
+
+## (Corrutina) KO de verdad, por las reglas de la partida: quien simula al jugador lo saca de la
+## zona de muerte, el arbitro (MatchReferee) le quita una vida y lo hace reaparecer
+## MatchRules.RESPAWN_DELAY_MS despues, invencible MatchRules.INVINCIBLE_MS. Todos los procesos
+## esperan a verlo en su vida nueva y ya invencible. Reaparece donde decide el arbitro.
+func real_ko(player_id: int) -> void:
+	_expected_lives[player_id] = (_expected_lives.get(player_id, 0) + 1) % 256
+	if owns(player_id):
+		var blast: Rect2 = main_node.get_referee().get_blast_rect()
+		place(player_id, Vector2(blast.get_center().x, blast.end.y + KO_DEPTH))
+	await wait_until(
+		is_back_invincible.bind(player_id, _expected_lives[player_id]),
+		WAIT_TICKS,
+		"que el arbitro haga reaparecer al jugador %d" % player_id,
+	)
+
+
+## (Corrutina) El arbitro va a hacer reaparecer a un jugador que acaba de salir de la zona de
+## muerte por su cuenta (lo lanzaron): todos esperan a verlo en su vida nueva y ya invencible.
+func wait_real_respawn(player_id: int) -> void:
+	_expected_lives[player_id] = (_expected_lives.get(player_id, 0) + 1) % 256
+	await wait_until(
+		is_back_invincible.bind(player_id, _expected_lives[player_id]),
+		WAIT_TICKS,
+		"que el arbitro haga reaparecer al jugador %d" % player_id,
+	)
+
+
+## Verdadero si el jugador ya esta en esa vida (o en una posterior) y es invencible ahora.
+func is_back_invincible(player_id: int, life_id: int) -> bool:
+	return (
+		has_reached_life(player_id, life_id)
+		and MatchState.is_invincible(player_id, NetManager.now_ms())
+	)
+
+
+## Ms que le quedan de invencible a un jugador (0 si no lo es).
+func get_invincible_left_ms(player_id: int) -> int:
+	return maxi(MatchState.get_invincible_until_ms(player_id) - NetManager.now_ms(), 0)
 
 
 ## Verdadero si el jugador esta en juego y en esa vida o en una posterior.
