@@ -18,6 +18,11 @@ extends Node
 ## en cada tick. Donde esta el jugador no lo sabe este nodo: se lo pregunta a `aim_origin_source`,
 ## que pone Main. Mientras el raton no se haya movido nunca (o el jugador no este en juego), KB1
 ## apunta como KB2: hacia la ultima direccion de movimiento.
+##
+## Mandos: en cada tick, antes de leer a nadie, PadCalibration ve una lectura de todos los mandos
+## (asi aprende el reposo de un stick con desvio); el primer boton de un mando y su enlace con un
+## jugador son los momentos en que lo aprende. Con --scenario y sin --real-pads los mandos de verdad
+## se silencian y sus eventos se descartan: solo cuentan los simulados (ver PadState).
 
 enum DeviceKind {
 	NONE,
@@ -69,6 +74,14 @@ func _init() -> void:
 
 func _ready() -> void:
 	PlayerRegistry.changed.connect(_sync_player_ids)
+	PadState.mute_real_pads()
+	# Con un metodo, no con una lambda: una lambda conectada a una senal de Input cuelga Godot al salir.
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+
+
+func _exit_tree() -> void:
+	if Input.joy_connection_changed.is_connected(_on_joy_connection_changed):
+		Input.joy_connection_changed.disconnect(_on_joy_connection_changed)
 
 
 func _physics_process(_delta: float) -> void:
@@ -76,6 +89,10 @@ func _physics_process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if not PadState.accepts(event):
+		return
+	if event is InputEventJoypadButton and event.is_pressed():
+		PadCalibration.note_button(event.device)
 	if event is InputEventKey:
 		_keyboard_device = event.device
 	var mouse_event: InputEventMouse = event as InputEventMouse
@@ -103,7 +120,11 @@ func bind_device(local_index: int, kind: DeviceKind, device_id: int = 0) -> bool
 	var id: int = device_id if kind == DeviceKind.PAD else 0
 	if find_device(kind, id) != NO_INDEX:
 		return false
-	return _bind(local_index, kind, id, provider)
+	if not _bind(local_index, kind, id, provider):
+		return false
+	if kind == DeviceKind.PAD:
+		PadCalibration.note_join(id)
+	return true
 
 
 ## Enlaza un guion de test (o cualquier otro proveedor) con un indice local.
@@ -185,6 +206,7 @@ func reset_player(player_id: int) -> void:
 ## Lee todos los dispositivos enlazados para el tick `tick`. Lo llama _physics_process; los tests
 ## pueden llamarlo a mano.
 func poll_tick(tick: int) -> void:
+	PadCalibration.observe_all()
 	for binding: Binding in _bindings:
 		if binding == null:
 			continue
@@ -265,6 +287,17 @@ func describe() -> String:
 	return " ".join(parts)
 
 
+## Reposo aprendido de los sticks de un mando (0 donde no hay): izquierdo X e Y, derecho X e Y.
+func get_rest_bias(device_id: int) -> PackedFloat32Array:
+	return PadCalibration.get_rest_bias(device_id)
+
+
+## Los mandos con desvio, en texto: "PAD0 reposo -0.81 0.00 0.00 0.00" ("?" = eje que aun no es de
+## fiar y vale 0). "" si no hay ninguno.
+func describe_pads() -> String:
+	return PadCalibration.describe_all()
+
+
 static func device_name(kind: DeviceKind, device_id: int = 0) -> String:
 	match kind:
 		DeviceKind.KB1:
@@ -306,6 +339,12 @@ func _aim_with_mouse(input: PlayerInput) -> void:
 	var offset: Vector2 = get_mouse_world_position() - origin
 	if offset.length() >= MOUSE_AIM_DEADZONE:
 		input.aim = offset.normalized()
+
+
+## Se conecto un mando: en las pruebas sin mandos de verdad, se silencia como los demas.
+func _on_joy_connection_changed(_device: int, connected: bool) -> void:
+	if connected:
+		PadState.mute_real_pads()
 
 
 ## El registro cambio: cada entrada apunta al player_id que tiene ahora su indice local.

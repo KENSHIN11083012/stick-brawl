@@ -103,7 +103,12 @@ $scenarios = @(
     @{ Name = 'oneway_probe'; Seconds = 15; Seeds = @(1) },
     # Dos plataformas atravesables una sobre otra (a 150, 180, 220 y 300 px): bajar, andar por debajo,
     # subir saltando y 8 lanzamientos por semilla.
-    @{ Name = 'oneway_stack'; Seconds = 120; Seeds = @(1, 2, 3) }
+    @{ Name = 'oneway_stack'; Seconds = 120; Seeds = @(1, 2, 3) },
+    # Mando simulado con desvio en el stick (-0.88): no se une ni corre solo, al unirse se aprende y se
+    # guarda su reposo, y la cruceta lo mueve. Semilla 2: otro proceso encuentra el reposo guardado (va
+    # siempre despues de la 1). Semilla 3: el eje desviado no da senal hasta despues de unirse.
+    # Con un mando de verdad es 'pad_live' (manual, con ventana; no va aqui).
+    @{ Name = 'pad_drift'; Seconds = 45; Seeds = @(1, 2, 3) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.

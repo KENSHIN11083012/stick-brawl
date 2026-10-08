@@ -2,10 +2,13 @@ class_name Options
 extends Control
 ## Pantalla de opciones (interfaz de depuracion, como el menu y el lobby: el acabado llega en la
 ## Fase 9). Una fila por ajuste de Settings, una fila "Controles" (abre encima la tabla de teclas y
-## botones, ControlsScreen, que es hija de esta pantalla) y una ultima fila "Volver". Todo con el
-## foco de Godot:
+## botones, ControlsScreen, que es hija de esta pantalla), una fila "Calibrar mando" (con los sticks
+## sueltos, toma lo que marcan como su reposo: PadCalibration; a su derecha dice como fue) y una
+## ultima fila "Volver". Todo con el foco de Godot:
 ##   arriba / abajo (flechas o cruceta)       cambiar de fila
 ##   izquierda / derecha                      bajar o subir un porcentaje; alternar un interruptor
+##                                            (flechas o cruceta; el stick no cambia valores: uno
+##                                            con desvio los cambiaria solo)
 ##   Enter, Espacio o A                       alternar un interruptor; en "Volver", salir
 ##   Esc o B                                  salir
 ##   raton                                    clic izquierdo sube o alterna, clic derecho baja
@@ -21,6 +24,8 @@ signal value_changed(key: StringName)
 const BACK: StringName = &"back"
 ## Clave de la fila "Controles" (tampoco es un ajuste): abre la tabla de controles.
 const CONTROLS: StringName = &"controls"
+## Clave de la fila "Calibrar mando" (tampoco es un ajuste): aprende el reposo de los sticks.
+const CALIBRATE: StringName = &"calibrate_pad"
 const TITLE: String = "OPCIONES"
 const HINT: String = "Arriba / abajo: moverse     Izquierda / derecha: cambiar     Enter o A: alternar     Esc o B: volver"
 const LABELS: Dictionary[StringName, String] = {
@@ -32,6 +37,8 @@ const LABELS: Dictionary[StringName, String] = {
 	Settings.SCREEN_SHAKE: "Sacudida de pantalla",
 	Settings.SHOW_HELP: "Ayuda en pantalla",
 	Settings.GLOW: "Brillo (glow)",
+	Settings.PAD_DEADZONE: "Zona muerta del mando",
+	CALIBRATE: "Calibrar mando",
 	CONTROLS: "Controles",
 	BACK: "Volver",
 }
@@ -41,10 +48,19 @@ const STEPS: Dictionary[StringName, int] = {
 	Settings.SFX_VOLUME: 5,
 	Settings.MUSIC_VOLUME: 5,
 	Settings.SCREEN_SHAKE: 10,
+	Settings.PAD_DEADZONE: 5,
 }
 const TEXT_ON: String = "Si"
 const TEXT_OFF: String = "No"
-const ROW_SIZE: Vector2 = Vector2(1040.0, 68.0)
+## Lo que dice la fila "Calibrar mando": antes de pulsarla y segun como haya ido.
+const TEXT_CALIBRATE_HINT: String = "Suelta los sticks y acepta"
+const TEXT_CALIBRATE_DONE: String = "Hecho: %d"
+const TEXT_CALIBRATE_MOVING: String = "Suelta los sticks y repite"
+const TEXT_CALIBRATE_NO_PADS: String = "No hay ningun mando"
+## Alto: lo justo para el texto de una fila (63 px). Con 12 filas y 6 px entre ellas la columna mide
+## 1024 px, y en una pantalla de 1080 caben 1032 (24 px de margen arriba y abajo).
+const ROW_SIZE: Vector2 = Vector2(1040.0, 63.0)
+const ROW_GAP: int = 6
 const VALUE_MARGIN: float = 36.0
 ## Tamano y colores de las filas: los del tema (las filas ya no los fijan una a una).
 const FONT_SIZE: int = UiTheme.SIZE_ROW
@@ -68,10 +84,11 @@ func _init() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var column: VBoxContainer = VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
+	column.add_theme_constant_override("separation", ROW_GAP)
 	center.add_child(column)
 	column.add_child(UiTheme.make_title(TITLE))
 	var keys: Array[StringName] = Settings.KEYS.duplicate()
+	keys.append(CALIBRATE)
 	keys.append(CONTROLS)
 	keys.append(BACK)
 	for key: StringName in keys:
@@ -131,6 +148,7 @@ func _notification(what: int) -> void:
 ## Muestra la pantalla con el foco en la primera fila.
 func open() -> void:
 	refresh()
+	_set_calibrate_text(TEXT_CALIBRATE_HINT)
 	visible = true
 	_last_row = 0
 	_rows[0].button.grab_focus()
@@ -208,9 +226,23 @@ func get_controls() -> ControlsScreen:
 	return _controls
 
 
-## Falso para las filas que no son un ajuste de Settings ("Controles" y "Volver").
+## Falso para las filas que no son un ajuste de Settings ("Controles", "Calibrar mando" y "Volver").
 static func is_setting(key: StringName) -> bool:
-	return key != BACK and key != CONTROLS
+	return key != BACK and key != CONTROLS and key != CALIBRATE
+
+
+## Verdadero para las filas con un texto a la derecha: los ajustes y "Calibrar mando".
+static func has_value(key: StringName) -> bool:
+	return is_setting(key) or key == CALIBRATE
+
+
+## Lo que dice la fila "Calibrar mando" tras PadCalibration.calibrate_all().
+static func format_calibration(result: Dictionary[StringName, int]) -> String:
+	if result[&"pads"] == 0:
+		return TEXT_CALIBRATE_NO_PADS
+	if result[&"moving"] > 0:
+		return TEXT_CALIBRATE_MOVING
+	return TEXT_CALIBRATE_DONE % result[&"pads"]
 
 
 ## Godot 4.7 trae ui_accept y ui_cancel solo con teclas (Enter, Espacio, Esc): un mando mueve el
@@ -287,6 +319,8 @@ func _on_row_pressed(index: int) -> void:
 		_leave()
 	elif key == CONTROLS:
 		_controls.open()
+	elif key == CALIBRATE:
+		_set_calibrate_text(format_calibration(PadCalibration.calibrate_all()))
 	elif Settings.is_toggle(key):
 		_step(index, 1)
 
@@ -296,6 +330,9 @@ func _on_row_input(event: InputEvent, index: int) -> void:
 	if not is_setting(key):
 		# "Controles" y "Volver" son botones normales: no hay valor que cambiar, y aceptar aqui el
 		# clic impediria pulsarlos con el raton.
+		return
+	if event is InputEventJoypadMotion:
+		# Un stick con desvio manda eventos de "izquierda" sin parar: los valores, con la cruceta.
 		return
 	var direction: int = 0
 	if event.is_action_pressed(&"ui_left", true):
@@ -317,6 +354,12 @@ func _on_row_input(event: InputEvent, index: int) -> void:
 
 func _on_row_focused(index: int) -> void:
 	_last_row = index
+
+
+func _set_calibrate_text(text: String) -> void:
+	for row: RowView in _rows:
+		if row.key == CALIBRATE:
+			row.value.text = text
 
 
 ## Se cerro la tabla de controles: el foco vuelve a su fila.
@@ -342,7 +385,7 @@ class RowView:
 		button.name = "Row_%s" % key
 		button.text = Options.LABELS[key]
 		button.custom_minimum_size = Options.ROW_SIZE
-		if not Options.is_setting(key):
+		if not Options.has_value(key):
 			return
 		button.theme_type_variation = UiTheme.TYPE_ROW
 		# Alineado a la izquierda, con el mismo margen que el valor tiene a la derecha.

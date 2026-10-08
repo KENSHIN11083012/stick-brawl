@@ -86,6 +86,9 @@ func build_text() -> String:
 		lines += "\ndispositivos  %s" % _router.describe()
 		if _router.get_keyboard_device() != InputRouter.NO_DEVICE:
 			lines += "     teclado = dispositivo %d" % _router.get_keyboard_device()
+		var pads: String = _router.describe_pads()
+		if not pads.is_empty():
+			lines += "\nsticks  %s" % pads
 	lines += "\n%s" % build_match_line()
 	var damage: String = build_damage_line()
 	if not damage.is_empty():

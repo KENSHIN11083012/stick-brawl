@@ -6,7 +6,9 @@ extends RefCounted
 ## Tambien fabrica eventos de teclado, de mando y de raton para las pruebas: entran por
 ## Input.parse_input_event, asi que recorren el mismo camino que los de un dispositivo de verdad
 ## (estado de Input y _input de los nodos), con ventana o sin ella. Un mando simulado no hace falta
-## que exista ni que este conectado.
+## que exista ni que este conectado. Cada evento simulado lleva una marca y, si es de mando, queda
+## apuntado en PadState: con --scenario los proveedores leen solo eso y el router descarta los eventos
+## de mando sin marca, asi que un mando de verdad enchufado no cambia el resultado de una prueba.
 ##
 ## Raton: las posiciones se dan en coordenadas de pantalla del viewport (las de
 ## Viewport.get_visible_rect()) o del mundo. El evento se fabrica en coordenadas de ventana, que es
@@ -21,12 +23,6 @@ const KEY_NET_OVERLAY: Key = KEY_F3
 ## (Anfitrion) Cerrar la ronda y cerrar la partida. Empezarla es un boton del lobby (DeviceJoin).
 const KEY_END_ROUND: Key = KEY_F6
 const KEY_END_MATCH: Key = KEY_F7
-const STICK_AXES: Array[JoyAxis] = [
-	JOY_AXIS_LEFT_X,
-	JOY_AXIS_LEFT_Y,
-	JOY_AXIS_RIGHT_X,
-	JOY_AXIS_RIGHT_Y,
-]
 
 var _was_pressed: Dictionary[Key, bool] = { }
 
@@ -124,20 +120,19 @@ static func release_mouse(viewport: Viewport, screen_position: Vector2) -> void:
 
 ## Suelta todo lo que un mando simulado tenga pulsado y centra sus sticks.
 static func release_joy(device: int) -> void:
-	for button: int in JOY_BUTTON_MAX:
-		if Input.is_joy_button_pressed(device, button as JoyButton):
-			simulate_joy_button(device, button as JoyButton, false)
-	for axis: JoyAxis in STICK_AXES:
-		if Input.get_joy_axis(device, axis) != 0.0:
-			simulate_joy_axis(device, axis, 0.0)
+	for button: JoyButton in PadState.get_pressed_buttons(device):
+		simulate_joy_button(device, button, false)
+	for axis: JoyAxis in PadState.get_moved_axes(device):
+		simulate_joy_axis(device, axis, 0.0)
 
 
 ## Simula que el mando `device` se conecta o se desconecta: emite la senal de Input, que es lo que
 ## escucha el juego. Como hace Godot con un mando de verdad, al desconectarlo suelta antes sus
-## botones y centra sus sticks.
+## botones y centra sus sticks. Un mando simulado que se desconecta se olvida (tambien su identidad).
 static func simulate_joy_connection(device: int, connected: bool) -> void:
 	if not connected:
 		release_joy(device)
+		PadState.forget(device)
 	Input.joy_connection_changed.emit(device, connected)
 
 
@@ -153,6 +148,8 @@ static func _place_mouse_event(
 
 
 static func _send(event: InputEvent) -> void:
+	PadState.tag(event)
+	PadState.note_synthetic(event)
 	Input.parse_input_event(event)
 	# Sin esto el evento espera en la cola hasta el siguiente frame (y sin ventana, igual).
 	Input.flush_buffered_events()

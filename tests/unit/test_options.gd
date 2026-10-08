@@ -28,7 +28,7 @@ func after_each() -> void:
 
 func test_rows_are_the_settings_plus_back() -> void:
 	var keys: Array[StringName] = _options.get_row_keys()
-	assert_eq(keys.size(), Settings.KEYS.size() + 2)
+	assert_eq(keys.size(), Settings.KEYS.size() + 3)
 	for index: int in Settings.KEYS.size():
 		assert_eq(keys[index], Settings.KEYS[index])
 		assert_true(Options.LABELS.has(keys[index]), "%s tiene nombre" % keys[index])

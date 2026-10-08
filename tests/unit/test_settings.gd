@@ -2,7 +2,7 @@ extends GutTest
 ## Settings: valores por defecto, guardar y leer, archivos rotos y el volumen de los buses.
 ## Los archivos de prueba van a .out/tests/settings/ (nunca a la carpeta del usuario).
 
-const DEFAULT_TEXT: String = "master_volume=80 sfx_volume=100 music_volume=70 fullscreen=0 vsync=1 screen_shake=100 show_help=1 glow=1"
+const DEFAULT_TEXT: String = "master_volume=80 sfx_volume=100 music_volume=70 fullscreen=0 vsync=1 screen_shake=100 show_help=1 glow=1 pad_deadzone=25"
 const CHANGED: Dictionary[StringName, int] = {
 	Settings.MASTER_VOLUME: 35,
 	Settings.SFX_VOLUME: 0,
@@ -12,6 +12,7 @@ const CHANGED: Dictionary[StringName, int] = {
 	Settings.SCREEN_SHAKE: 40,
 	Settings.SHOW_HELP: 0,
 	Settings.GLOW: 0,
+	Settings.PAD_DEADZONE: 40,
 }
 
 var _folder: String = ""
@@ -53,7 +54,7 @@ func test_defaults_without_boot_file() -> void:
 
 
 func test_every_key_has_default_section_and_kind() -> void:
-	assert_eq(Settings.KEYS.size(), 8)
+	assert_eq(Settings.KEYS.size(), 9)
 	for key: StringName in Settings.KEYS:
 		assert_true(Settings.DEFAULTS.has(key), "%s tiene valor por defecto" % key)
 		assert_true(Settings.SECTIONS.has(key), "%s tiene seccion" % key)

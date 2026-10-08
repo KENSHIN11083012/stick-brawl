@@ -12,6 +12,10 @@ extends RefCounted
 ##                                             la camara lo lee con get_screen_shake_scale)
 ##   show_help                                 mostrar la ayuda en pantalla (solo se guarda)
 ##   glow                                      resplandor suave de lo claro (lo lee FxRig)
+##   pad_deadzone                              zona muerta de los sticks del mando, 10-50 (la
+##                                             lee GamepadInputProvider con get_pad_deadzone)
+## Aparte, en la seccion [pad_rest], el reposo aprendido de los sticks de cada mando con desvio
+## (PadCalibration): una clave por mando y eje, en milesimas (-1000 a 1000).
 ##
 ## Archivo: ConfigFile en user://settings.cfg, o el de --settings-file=<ruta absoluta>. Con
 ## --scenario y sin --settings-file no hay archivo: los ajustes viven en memoria (las pruebas no
@@ -34,6 +38,7 @@ const VSYNC: StringName = &"vsync"
 const SCREEN_SHAKE: StringName = &"screen_shake"
 const SHOW_HELP: StringName = &"show_help"
 const GLOW: StringName = &"glow"
+const PAD_DEADZONE: StringName = &"pad_deadzone"
 
 ## Todos los ajustes, en el orden en que se muestran.
 const KEYS: Array[StringName] = [
@@ -45,6 +50,7 @@ const KEYS: Array[StringName] = [
 	SCREEN_SHAKE,
 	SHOW_HELP,
 	GLOW,
+	PAD_DEADZONE,
 ]
 const TOGGLES: Array[StringName] = [FULLSCREEN, VSYNC, SHOW_HELP, GLOW]
 const DEFAULTS: Dictionary[StringName, int] = {
@@ -56,6 +62,7 @@ const DEFAULTS: Dictionary[StringName, int] = {
 	SCREEN_SHAKE: 100,
 	SHOW_HELP: 1,
 	GLOW: 1,
+	PAD_DEADZONE: 25,
 }
 const SECTIONS: Dictionary[StringName, String] = {
 	MASTER_VOLUME: "audio",
@@ -66,8 +73,17 @@ const SECTIONS: Dictionary[StringName, String] = {
 	SCREEN_SHAKE: "game",
 	SHOW_HELP: "game",
 	GLOW: "video",
+	PAD_DEADZONE: "input",
 }
 const PERCENT_MAX: int = 100
+## Los ajustes que no van de 0 a 100: x = minimo, y = maximo.
+const RANGES: Dictionary[StringName, Vector2i] = { PAD_DEADZONE: Vector2i(10, 50) }
+## Reposo aprendido de los sticks: seccion, sufijo de la clave de cada eje (stick izquierdo X e Y,
+## derecho X e Y) y cuantas claves se leen como mucho de un archivo.
+const SECTION_PAD_REST: String = "pad_rest"
+const PAD_REST_AXES: PackedStringArray = ["lx", "ly", "rx", "ry"]
+const PAD_REST_SCALE: float = 1000.0
+const MAX_PAD_REST_KEYS: int = 64
 
 const BUS_MASTER: StringName = &"Master"
 const BUS_SFX: StringName = &"SFX"
@@ -92,6 +108,8 @@ static var _path: String = ""
 ## Version que decia el ultimo archivo leido (0 = no habia archivo o no lo decia).
 static var _loaded_version: int = 0
 static var _line_pattern: RegEx = null
+## Reposo aprendido de los sticks: clave de pad_rest_key() -> milesimas.
+static var _pad_rest: Dictionary[String, int] = { }
 
 
 ## Arranque: decide el archivo, lo lee y aplica los ajustes. `path` no vacio = ese archivo; si no,
@@ -116,6 +134,7 @@ static func use_memory() -> void:
 ## (No se llama reload: Settings.reload() seria el reload() nativo del script, no esta funcion.)
 static func reread() -> void:
 	_values = DEFAULTS.duplicate()
+	_pad_rest.clear()
 	_loaded_version = 0
 	if not _path.is_empty():
 		_read_file(_path)
@@ -134,6 +153,8 @@ static func save() -> Error:
 			config.set_value(SECTIONS[key], String(key), _values[key] != 0)
 		else:
 			config.set_value(SECTIONS[key], String(key), _values[key])
+	for rest_key: String in _pad_rest:
+		config.set_value(SECTION_PAD_REST, rest_key, _pad_rest[rest_key])
 	var folder: String = _path.get_base_dir()
 	if not DirAccess.dir_exists_absolute(folder):
 		DirAccess.make_dir_recursive_absolute(folder)
@@ -170,7 +191,7 @@ static func get_flag(key: StringName) -> bool:
 static func set_value(key: StringName, value: int) -> void:
 	if not DEFAULTS.has(key):
 		return
-	var clean: int = clampi(value, 0, 1 if is_toggle(key) else PERCENT_MAX)
+	var clean: int = clampi(value, get_min(key), get_max(key))
 	if _values[key] == clean:
 		return
 	_values[key] = clean
@@ -251,11 +272,11 @@ static func sanitize(key: StringName, raw: Variant) -> int:
 		return fallback
 	if typeof(raw) == TYPE_INT:
 		var whole: int = raw
-		return clampi(whole, 0, PERCENT_MAX)
+		return clampi(whole, get_min(key), get_max(key))
 	if typeof(raw) == TYPE_FLOAT:
 		var number: float = raw
 		if is_finite(number):
-			return clampi(roundi(number), 0, PERCENT_MAX)
+			return clampi(roundi(number), get_min(key), get_max(key))
 	return fallback
 
 
@@ -313,6 +334,7 @@ static func _read_file(path: String) -> void:
 	for key: StringName in KEYS:
 		if config.has_section_key(SECTIONS[key], String(key)):
 			_values[key] = sanitize(key, config.get_value(SECTIONS[key], String(key)))
+	_read_pad_rest(config)
 
 
 ## Hueco para convertir archivos de versiones anteriores. Con la version 1 no hay nada que hacer:
@@ -375,6 +397,78 @@ static func clean_text(bytes: PackedByteArray) -> String:
 	if kept.is_empty():
 		return ""
 	return "\n".join(kept) + "\n"
+
+
+## Valor minimo y maximo de un ajuste: 0-1 un interruptor, 0-100 un porcentaje, o lo que diga RANGES.
+static func get_min(key: StringName) -> int:
+	return RANGES[key].x if RANGES.has(key) else 0
+
+
+static func get_max(key: StringName) -> int:
+	if RANGES.has(key):
+		return RANGES[key].y
+	return 1 if is_toggle(key) else PERCENT_MAX
+
+
+## Zona muerta de los sticks del mando como fraccion del recorrido (0.10 a 0.50).
+static func get_pad_deadzone() -> float:
+	return float(get_value(PAD_DEADZONE)) / float(PERCENT_MAX)
+
+
+## Clave con la que se guarda el reposo de un eje (0-3, en el orden de PAD_REST_AXES) del mando con
+## ese GUID: "g" + 8 letras (el GUID resumido; el archivo solo admite claves de letras) + eje. Dos
+## mandos del mismo modelo comparten GUID: quien lee el reposo comprueba que el mando sigue ahi.
+static func pad_rest_key(guid: String, axis: int) -> String:
+	var digest: int = guid.hash()
+	var letters: String = ""
+	for index: int in 8:
+		letters += char(97 + ((digest >> (index * 4)) & 15))
+	return "g%s_%s" % [letters, PAD_REST_AXES[axis]]
+
+
+static func has_pad_rest(guid: String, axis: int) -> bool:
+	return not guid.is_empty() and _pad_rest.has(pad_rest_key(guid, axis))
+
+
+## Reposo guardado de ese eje (-1 a 1), o 0 si no hay ninguno.
+static func get_pad_rest(guid: String, axis: int) -> float:
+	if not has_pad_rest(guid, axis):
+		return 0.0
+	return float(_pad_rest[pad_rest_key(guid, axis)]) / PAD_REST_SCALE
+
+
+## Apunta el reposo de un eje. No guarda: eso es save(). Sin GUID (un mando simulado) no hace nada.
+static func set_pad_rest(guid: String, axis: int, rest: float) -> void:
+	if guid.is_empty() or not is_finite(rest):
+		return
+	_pad_rest[pad_rest_key(guid, axis)] = clampi(
+		roundi(rest * PAD_REST_SCALE),
+		-roundi(PAD_REST_SCALE),
+		roundi(PAD_REST_SCALE),
+	)
+
+
+static func clear_pad_rest(guid: String, axis: int) -> void:
+	if not guid.is_empty():
+		_pad_rest.erase(pad_rest_key(guid, axis))
+
+
+## Lee la seccion [pad_rest]: solo claves con la forma de pad_rest_key() y valores enteros.
+static func _read_pad_rest(config: ConfigFile) -> void:
+	if not config.has_section(SECTION_PAD_REST):
+		return
+	for rest_key: String in config.get_section_keys(SECTION_PAD_REST):
+		if _pad_rest.size() >= MAX_PAD_REST_KEYS:
+			return
+		var parts: PackedStringArray = rest_key.split("_")
+		if parts.size() != 2 or parts[0].length() != 9 or not PAD_REST_AXES.has(parts[1]):
+			continue
+		var raw: Variant = config.get_value(SECTION_PAD_REST, rest_key)
+		if typeof(raw) != TYPE_INT:
+			continue
+		var whole: int = raw
+		var limit: int = roundi(PAD_REST_SCALE)
+		_pad_rest[rest_key] = clampi(whole, -limit, limit)
 
 
 ## Senales de Settings (una clase estatica no puede tener senales propias).
