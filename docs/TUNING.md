@@ -383,6 +383,47 @@ Todo en `src/ui/hud.gd` salvo la corona (`src/fx/crown.gd`).
 | `ELIMINATED_ALPHA` | 0.6 | panel de un eliminado |
 | `Crown.WORLD_SIZE`, `HEAD_GAP` | 24 x 15, 2 | corona sobre el stickman y hueco con la cabeza |
 
+## Habilidades por color (Fase 7) - valores para revisar jugando
+
+Cada habilidad es un archivo en `data/abilities/` (su script esta en `src/abilities/`) y, si golpea, su ataque
+es otro archivo al lado (`*_attack.tres`, un `AttackData` normal dado de alta en `ContentDB`). Los comprueban
+`AbilityDB.validate()` y `ContentDB.validate()` al arrancar. **Erick no ha probado ninguna.**
+
+Comun a todas (`src/abilities/ability_ledger.gd`, constantes): el host da por buena la hora que dice el dueno
+si esta entre 400 ms antes y 100 ms despues de la suya (`MAX_AGE_MS`, `MAX_FUTURE_MS`) y perdona 50 ms al
+cooldown (`TOLERANCE_MS`). Usar la habilidad corta el ataque en curso y baja el escudo (con su cooldown) en el
+tick de la pulsacion. Reaparecer deja la habilidad lista.
+
+### Embestida (rojo) - `data/abilities/dash.tres` y `dash_attack.tres`
+
+| Campo | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `cooldown_ticks` | 600 (5.0 s) | de un uso al siguiente (plan 5.7) | |
+| `duration_ticks` | 24 (0.2 s) | lo que dura el arranque; mientras dura no se ataca ni se bloquea | distancia = velocidad x duracion |
+| `ground_speed` | 1250 px/s | velocidad si empieza en el suelo: 250 px en 0.2 s (medido: 247.6-250.4) | tope 2600 (el de un lanzamiento) |
+| `air_speed` | 875 px/s | velocidad si empieza en el aire: 175 px (medido: 173-174) | |
+| `exit_speed` | 320 px/s | con la que se queda al acabar; frena sola en ~0.1 s | con la de carrera (420) enlaza con correr |
+| `lean_degrees` | 24 | inclinacion del pecho en la pose de embestida | solo aspecto |
+| `hit_window_ticks` | 60 (0.5 s) | (host) desde la hora del uso, lo que valen sus golpes | debe cubrir duracion + latencia |
+| ataque: `damage` | 10 % | plan 5.7 | |
+| ataque: `base_knockback` / `knockback_growth` / `angle_degrees` | 30 / 60 / 35 | KB 45.8 al 0 % (165 px/s: un saltito), 96 al 100 % (346 px/s). Entre el jab y el golpe fuerte en todo el rango, y nunca es flinch | |
+| ataque: `reach` / `hitbox_radius` | 70 / 28 px | capsula desde el centro del que embiste, a la altura del pecho, hacia delante: cubre de 49 a 105 px sobre el suelo | no da a un rival tumbado ni a uno un piso mas arriba |
+| ataque: tiempos y `cooldown_ticks` | 12 | no mandan (dura lo que diga `duration_ticks`); el cooldown corto es para que el host no pare el punetazo que venga justo despues | no subir de 12 |
+
+Como se mueve: en cada tick los 11 cuerpos reciben el mismo cambio de velocidad horizontal, el justo para que el
+conjunto vaya a la velocidad de la embestida (las articulaciones no se estiran: pico medido 1.24 px). La
+vertical no se empuja, y no se deja ganar altura: si el conjunto sube mas de lo que subia al empezar (menos
+lo que frena la gravedad), se le quita lo que sobra. Sin eso, embestir hacia el lado contrario al que se mira
+clavaba un pie y levantaba al stickman 82-128 px (efecto pertiga; medido antes del arreglo). Con ello: la
+cadera sube 0.0-2.1 px en el suelo; en el aire queda 8-10 px POR DEBAJO de donde habria llegado sin embestir.
+De pie otra vez 37 ticks despues de pulsar (13 tras acabar).
+
+Efectos (`src/abilities/ability_fx.gd`, `ability_sfx.gd`, `ability_cooldown_view.gd`): estela de 2 rayas del
+color del jugador cada 3 ticks mientras dura (`FxParticles.KIND_TRAIL`: 9 rafagas, 18 particulas por
+embestida); sonido `ability_dash` (ruido filtrado de 170 ms con un grave, pico 0.45); indicador de cooldown:
+un aro de 7 px de radio sobre la cabeza de cada jugador de este PC que se cierra mientras se recupera y
+desaparece con un destello corto al completarse.
+
 ## Matriz del spike A/B (Fase 1d)
 
 Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.

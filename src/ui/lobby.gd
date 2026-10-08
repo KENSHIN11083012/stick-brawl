@@ -11,6 +11,7 @@ extends Control
 ##                    partida en este PC, cualquiera): al azar o uno concreto, con su dibujo
 ##   salir            KB1: Esc            KB2: Retroceso             mando: Back, o B mantenido
 ##   empezar          F5 o Y del mando (solo el anfitrion)
+##   habilidades      H o LB del mando: con o sin las habilidades de cada color (solo el anfitrion)
 ##   volver al menu   el boton de salir de un dispositivo que no tiene jugador
 
 signal start_pressed
@@ -22,6 +23,10 @@ const COLOR_NAMES: PackedStringArray = ["Amarillo", "Rojo", "Verde", "Azul"]
 const HELP: String = "Unirse y despues listo: Espacio (teclado 1), Enter (teclado 2, flechas), A o Start (mando)\nColor: izquierda / derecha     Nivel: arriba / abajo (lo elige el anfitrion)\nSalir: Esc, Retroceso, Back     Volver al menu: salir otra vez, ya sin jugador"
 const LEVEL_CAPTION_HOST: String = "NIVEL  -  arriba / abajo para cambiarlo"
 const LEVEL_CAPTION_CLIENT: String = "NIVEL  -  lo elige el anfitrion"
+const ABILITIES_ON: String = "HABILIDADES: SI"
+const ABILITIES_OFF: String = "SIN HABILIDADES"
+const ABILITIES_HINT_HOST: String = "  -  H para cambiar"
+const ABILITIES_HINT_CLIENT: String = "  -  lo decide el anfitrion"
 const FONT_SIZE: int = 34
 const SMALL_SIZE: int = 26
 const LEVEL_NAME_SIZE: int = 52
@@ -51,6 +56,7 @@ var _level_name: Label = null
 var _level_prev: Button = null
 var _level_next: Button = null
 var _level_preview: LevelPreview = null
+var _abilities_line: Label = null
 var _session_text: String = ""
 var _status_text: String = ""
 
@@ -153,6 +159,15 @@ func refresh() -> void:
 	_level_caption.text = LEVEL_CAPTION_HOST if is_host else LEVEL_CAPTION_CLIENT
 	_level_prev.disabled = not is_host
 	_level_next.disabled = not is_host
+	var abilities_on: bool = _options == null or _options.abilities_enabled
+	_abilities_line.text = (
+		(ABILITIES_ON if abilities_on else ABILITIES_OFF)
+		+ (ABILITIES_HINT_HOST if is_host else ABILITIES_HINT_CLIENT)
+	)
+	_abilities_line.add_theme_color_override(
+		"font_color",
+		COLOR_DIM if abilities_on else COLOR_STATUS,
+	)
 
 
 ## Texto de un hueco tal como se ve, en una linea (para pruebas): "Jugador 2 | Rojo | Este PC - PAD0 | LISTO".
@@ -163,6 +178,11 @@ func describe_slot(player_id: int) -> String:
 ## Nombre del nivel elegido tal como se ve: "Aleatorio", "Clasico"... (para pruebas).
 func describe_level() -> String:
 	return _level_name.text
+
+
+## La linea de las habilidades tal como se ve: "HABILIDADES: SI  -  H para cambiar" (para pruebas).
+func describe_abilities() -> String:
+	return _abilities_line.text
 
 
 ## Lo que dibuja el recuadro del nivel: un numero de nivel o LevelPicker.RANDOM (para pruebas).
@@ -177,6 +197,7 @@ func get_text_rects() -> Array[Rect2]:
 		rects.append(slot.panel.get_global_rect())
 	for control: Control in [_level_prev, _level_caption, _level_name, _level_next, _level_preview]:
 		rects.append(control.get_global_rect())
+	rects.append(_abilities_line.get_global_rect())
 	rects.append(_start_button.get_global_rect())
 	rects.append(_back_button.get_global_rect())
 	return rects
@@ -231,8 +252,11 @@ func _make_level_row() -> HBoxContainer:
 	_level_caption.name = "LevelCaption"
 	_level_name = _make_label(LevelPicker.RANDOM_NAME, LEVEL_NAME_SIZE, COLOR_LEVEL)
 	_level_name.name = "LevelName"
+	_abilities_line = _make_label(ABILITIES_ON + ABILITIES_HINT_HOST, SMALL_SIZE, COLOR_DIM)
+	_abilities_line.name = "AbilitiesLine"
 	texts.add_child(_level_caption)
 	texts.add_child(_level_name)
+	texts.add_child(_abilities_line)
 	_level_preview = LevelPreview.new()
 	_level_preview.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for control: Control in [_level_prev, texts, _level_next, _level_preview]:

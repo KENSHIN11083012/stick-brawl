@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/attack_data.gd" id="1_attack"]
+
+[resource]
+script = ExtResource("1_attack")
+id = 20
+display_name = "Embestida"
+damage = 10.0
+base_knockback = 30.0
+knockback_growth = 60.0
+angle_degrees = 35.0
+reach = 70.0
+hitbox_radius = 28.0
+charge_ticks = 0
+startup_ticks = 0
+active_ticks = 12
+recovery_ticks = 0
+cooldown_ticks = 12
+pose = 0
+strike_pose_ticks = 12

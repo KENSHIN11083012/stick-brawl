@@ -26,6 +26,8 @@ extends Node
 ## reaparicion, quien gana) las lleva MatchReferee, otro hijo que crea este nodo. Y las teclas de
 ## prueba: K golpe, R reaparecer, F3 datos de red y, en el anfitrion, F6 cerrar la ronda y F7 cerrar
 ## la partida.
+## Las habilidades de color las lleva AbilityAuthority (otro hijo que crea este nodo al arrancar);
+## la opcion "sin habilidades" del lobby va en LobbyOptions.
 ##
 ## El menu de la partida es de cada proceso y no para nada: mientras esta abierto, los jugadores de
 ## este PC se quedan sin entrada (InputRouter.suspended) y las teclas de prueba no hacen nada (F3
@@ -69,6 +71,7 @@ var _menu: MainMenu = null
 var _lobby: Lobby = null
 var _lobby_options: LobbyOptions = null
 var _referee: MatchReferee = null
+var _abilities: AbilityAuthority = null
 var _overlay: DebugOverlay = null
 var _net_overlay: NetDebugOverlay = null
 var _match_menu: MatchMenu = null
@@ -112,6 +115,8 @@ func _ready() -> void:
 	add_child(SfxPlayer.create(_spawn_manager))
 	add_child(FxRig.create(_spawn_manager, _level_loader))
 	add_child(HitFeel.new())
+	_abilities = AbilityAuthority.create(_spawn_manager, _level_loader, _lobby_options)
+	add_child(_abilities)
 	Settings.events.changed.connect(_on_setting_changed)
 	_on_setting_changed(&"")
 	# Los ids del contenido viajan por la red: si hay alguno repetido o roto, que se vea al arrancar.
@@ -125,6 +130,7 @@ func _ready() -> void:
 	_device_join.start_pressed.connect(_on_start_pressed)
 	_device_join.back_pressed.connect(_on_back_pressed)
 	_device_join.level_step_pressed.connect(_on_level_step)
+	_device_join.abilities_toggle_pressed.connect(_on_abilities_toggle)
 	NetManager.session_started.connect(_on_session_started)
 	NetManager.session_ended.connect(_on_session_ended)
 	if not CmdArgs.has_flag("scenario"):
@@ -321,6 +327,11 @@ func get_lobby_options() -> LobbyOptions:
 ## El arbitro de la partida: zona de muerte, vidas, reaparicion y fin de ronda.
 func get_referee() -> MatchReferee:
 	return _referee
+
+
+## Las habilidades de color: validacion, cooldown de cada jugador y efectos.
+func get_abilities() -> AbilityAuthority:
+	return _abilities
 
 
 ## Menu principal, o null si aun no se ha abierto nada.
@@ -565,6 +576,17 @@ func _on_level_step(direction: int) -> void:
 		_notify("Solo el anfitrion puede elegir el nivel.")
 		return
 	_lobby_options.request_step_level(direction)
+
+
+## Alguien pidio en el lobby (H, o el LB de un mando) cambiar entre jugar con habilidades y sin
+## ellas. Solo lo cambia el anfitrion.
+func _on_abilities_toggle() -> void:
+	if not _in_session or MatchState.phase != MatchState.Phase.LOBBY:
+		return
+	if not NetManager.is_host():
+		_notify("Solo el anfitrion puede quitar o poner las habilidades.")
+		return
+	_lobby_options.request_toggle_abilities()
 
 
 ## El menu de la partida se abrio o se cerro: con el abierto, los jugadores de este PC no reciben

@@ -76,6 +76,8 @@ func build_text() -> String:
 				_target.get_shield_cooldown_left() / float(Engine.physics_ticks_per_second)
 			)
 			state += ", escudo en %.1f s" % seconds
+		if _target.ability != null and _target.ability.get_cooldown_left_ms() > 0:
+			state += ", habilidad en %.1f s" % (_target.ability.get_cooldown_left_ms() / 1000.0)
 		lines += "\n\nvelocidad  %4d, %4d px/s     %s     %d fps" % [
 			roundi(velocity.x),
 			roundi(velocity.y),

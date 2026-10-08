@@ -24,6 +24,11 @@ const ATTACKS: Array[AttackData] = [
 	preload("res://data/attacks/jab.tres"),
 	preload("res://data/attacks/strong_punch.tres"),
 ]
+## Golpes de las habilidades de color (Fase 7): ids del 20 en adelante (del 3 al 19 son de las
+## armas). Los recursos estan en data/abilities/, junto a su habilidad (ver AbilityDB).
+const ATTACK_DASH: int = 20
+const ABILITY_ATTACK_IDS: Array[int] = [ATTACK_DASH]
+const ABILITY_ATTACKS: Array[AttackData] = [preload("res://data/abilities/dash_attack.tres")]
 ## Numeros del escudo: tiempos, cobertura y castigo al atacante (ver ShieldData).
 const SHIELD: ShieldData = preload("res://data/shield.tres")
 
@@ -31,6 +36,9 @@ const SHIELD: ShieldData = preload("res://data/shield.tres")
 ## Ataque con ese id, o null si no existe (un id desconocido no es un error: puede venir de la red).
 static func get_attack(id: int) -> AttackData:
 	for attack: AttackData in ATTACKS:
+		if attack.id == id:
+			return attack
+	for attack: AttackData in ABILITY_ATTACKS:
 		if attack.id == id:
 			return attack
 	return null
@@ -52,6 +60,10 @@ static func get_shield() -> ShieldData:
 ## Lista de problemas de todo el contenido; vacia si esta bien.
 static func validate() -> PackedStringArray:
 	var problems: PackedStringArray = validate_attacks(ATTACKS, ATTACK_IDS)
+	problems.append_array(validate_attacks(ABILITY_ATTACKS, ABILITY_ATTACK_IDS))
+	for id: int in ABILITY_ATTACK_IDS:
+		if ATTACK_IDS.has(id):
+			problems.append("el id de ataque %d esta en los ataques y en los de habilidad" % id)
 	if SHIELD == null:
 		problems.append("data/shield.tres no se pudo cargar")
 	else:

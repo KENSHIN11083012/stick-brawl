@@ -62,6 +62,8 @@ enum Discard {
 	DISTANCE,
 	## A ese atacante le acaban de bloquear un golpe: aun no puede atacar.
 	PARRY_LOCKOUT,
+	## Golpe con el ataque de una habilidad sin un uso de esa habilidad aceptado hace poco.
+	ABILITY_UNUSED,
 }
 
 ## Un stickman de este proceso ha tocado a otro jugador con un ataque (paso 1, antes de enviarlo).
@@ -91,6 +93,7 @@ const DISCARD_NAMES: PackedStringArray = [
 	"INVINCIBLE",
 	"DISTANCE",
 	"PARRY_LOCKOUT",
+	"ABILITY_UNUSED",
 ]
 ## Sin respuesta del dueno de la victima en este tiempo (ms de red), el host da el golpe por bueno.
 const RESULT_TIMEOUT_MS: int = 400
@@ -127,6 +130,9 @@ var debug_never_answer: bool = false
 ## donde los jugadores ya estan en el mundo y se pegan para empezar la partida; con el lobby de
 ## paneles no hay nadie a quien pegar y sigue apagado. Es el mismo camino de 4 pasos, sin atajos.
 var lobby_hits_enabled: bool = false
+## (Habilidades, Fase 7) Quien decide si vale un golpe hecho con el ataque de una habilidad y hacia
+## donde lanza. Lo pone AbilityAuthority al arrancar; sin el, esos ataques son como cualquier otro.
+var ability_gate: AbilityAuthority = null
 
 var _discards: PackedInt32Array = PackedInt32Array()
 var _ledger: AttackLedger = AttackLedger.new()
@@ -299,6 +305,21 @@ func _find_discard_reason(sender: int, request: Protocol.HitRequest, now_ms: int
 		return Discard.VICTIM_GONE
 	if victim_life != request.victim_life:
 		return Discard.VICTIM_LIFE
+	# Un golpe de habilidad solo vale con un uso de esa habilidad aceptado hace poco. Su ritmo lo
+	# vigila AbilityAuthority (el cooldown de la habilidad), no el cooldown de los punetazos.
+	var from_ability: bool = (
+		ability_gate != null and ability_gate.is_ability_attack(request.attack_id)
+	)
+	if (
+		from_ability
+		and not ability_gate.host_allows_hit(
+			request.attacker_id,
+			request.attacker_life,
+			request.attack_id,
+			now_ms,
+		)
+	):
+		return Discard.ABILITY_UNUSED
 	var verdict: AttackLedger.Verdict = _ledger.check(
 		request.attacker_id,
 		request.attacker_life,
@@ -309,7 +330,7 @@ func _find_discard_reason(sender: int, request: Protocol.HitRequest, now_ms: int
 	)
 	if verdict == AttackLedger.Verdict.DUPLICATE:
 		return Discard.DUPLICATE_SEQ
-	if verdict == AttackLedger.Verdict.TOO_FAST:
+	if verdict == AttackLedger.Verdict.TOO_FAST and not from_ability:
 		return Discard.COOLDOWN
 	if is_invincible(request.victim_id, now_ms):
 		return Discard.INVINCIBLE
@@ -357,6 +378,9 @@ func _build_hit(request: Protocol.HitRequest, attack: AttackData) -> Protocol.Hi
 	)
 	hit.flinch = result.flinch
 	hit.velocity = result.velocity
+	if ability_gate != null and not result.flinch:
+		# Una habilidad puede decidir hacia donde lanza su golpe (la onda: hacia donde se apunto).
+		hit.velocity = ability_gate.host_get_launch(request, result.velocity)
 	hit.hitstun_ticks = roundi(result.hitstun_seconds * Engine.physics_ticks_per_second)
 	return hit
 

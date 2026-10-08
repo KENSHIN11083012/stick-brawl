@@ -77,6 +77,8 @@ var muscle_strength: float = 1.0
 var move_target_speed: float = 0.0
 ## Entrada del jugador que lo controla, o null si nadie lo controla. Es lo unico que lee de fuera.
 var input: PlayerInput = null
+## Habilidad de su color (Fase 7), o null si no tiene. La pone AbilityAuthority al aparecer.
+var ability: AbilityController = null
 
 var _config: StickmanConfig = null
 var _view: StickmanView = null
@@ -200,8 +202,11 @@ func _physics_process(delta: float) -> void:
 		facing = _locomotion.facing
 		_target_pose = _locomotion.pose
 		standing_still = is_grounded() and move_target_speed == 0.0
-	_update_shield(stunned)
-	_update_attack(stunned, standing_still)
+	# La habilidad va despues de leer la entrada y antes del escudo y del ataque: en el tick en que
+	# se dispara, y mientras dure si asi lo pide, no se puede ni bloquear ni atacar.
+	var ability_busy: bool = ability != null and ability.physics_update(stunned)
+	_update_shield(stunned or ability_busy)
+	_update_attack(stunned or ability_busy, standing_still)
 	_update_oneway()
 	_update_softness(stunned)
 	# Orden fijo: limites, musculos y equilibrio.

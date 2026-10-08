@@ -578,6 +578,81 @@ instante en que llegan, como antes. No cambia el formato de ningun mensaje.
 > - Las capas de colision son las de `docs/PLAN.md` seccion 5.2.
 > - El script del par de pruebas escribe en `.out\`, no en `logs\`.
 
+### Habilidades de color (Fase 7; pendiente de integrar)
+
+**Hay que subir `Protocol.VERSION` al integrar esto** (en la copia de trabajo `abilities` no se ha tocado):
+hay dos mensajes nuevos, las opciones del lobby pasan de 1 a 2 bytes y el contador de teletransportes del
+snapshot (byte 5) empieza a usarse.
+
+Numeros reservados (los de habilidades empiezan en 90): `Request.ABILITY = 90`, `Event.ABILITY = 90`,
+`Event.ABILITY_DENIED = 91`. Ids de habilidad (`Ability.Id`, un byte): 1 embestida, 2 blink, 3 pisoton, 4 onda.
+Ids de ataque de las habilidades (`ContentDB`, del 20 en adelante; del 3 al 19 quedan para las armas): 20
+embestida.
+
+Uso de una habilidad (`AbilityMessage`, 26 bytes; la peticion y el evento llevan lo mismo):
+
+| Offset | Campo |
+|---|---|
+| 0 | `player_id` (u8) |
+| 1 | vida del jugador (u8) |
+| 2 | id de la habilidad (u8) |
+| 3 | tiempo (u8): 0 `START` (la pulsacion), 1 `IMPACT` (segundo tiempo de las que lo tienen) |
+| 4-5 | numero de uso de ese jugador en esa vida (u16, 1-65535; el segundo tiempo repite el del uso) |
+| 6-9 | hora de red del uso en ms (u32). En la peticion, la del dueno; en el evento, la que el host da por buena |
+| 10-17 | origen (f32 x, f32 y): la cadera del jugador al usarla (en `IMPACT`, el punto de impacto) |
+| 18-25 | vector (f32 x, f32 y): direccion unitaria (embestida) o desplazamiento en px (blink) |
+
+Rechazo (`Event.ABILITY_DENIED`, 11 bytes, sin numerar y solo para quien pidio): jugador (u8), habilidad (u8),
+tiempo (u8), motivo (u8, `AbilityAuthority.Denial`), numero de uso (u16), marcas (u8: b0 = el host tiene un uso
+aceptado de ese jugador en esa vida) y la hora de red de ese ultimo uso aceptado (u32; 0 sin la marca). Un
+mensaje que no se entiende se responde con el `DENIED` generico (tipo de peticion 90).
+
+Opciones del lobby (`LOBBY_OPTIONS = 40`, peticion y evento): **2 bytes**, nivel (u8; 255 = al azar) y marcas (u8:
+b0 = sin habilidades). Un mensaje de 1 byte (formato viejo) o con una marca desconocida no vale.
+
+Reparto (plan 5.6, "habilidad de movimiento"):
+
+1. El PC del dueno la dispara en el tick de la pulsacion (`AbilityController`), sin esperar a nadie, y envia
+   `Request.ABILITY` con su hora de red. Antes mira lo que puede mirar el: opcion del lobby y fase
+   (`PLAYING`), que no este aturdido, su cooldown local y lo que diga la habilidad (el pisoton en el suelo no
+   sale). Si algo falla no hay uso, no se envia nada y el cooldown no empieza.
+2. El host (`AbilityAuthority`) comprueba, en este orden: mensaje bien formado (`MALFORMED`), habilidades
+   encendidas (`DISABLED`), fase `PLAYING` (`PHASE`), que el jugador sea de quien envia (`NOT_OWNER`), que
+   hable de su vida actual (`LIFE`), que esa sea la habilidad de su color (`WRONG_ABILITY`) y el cooldown
+   (`COOLDOWN`). Un `IMPACT` vale una sola vez, con el mismo numero que su uso aceptado y dentro del plazo de
+   la habilidad (`NO_START`).
+3. Si vale, difunde `Event.ABILITY` (numerado, a todos): cada proceso apunta el uso (cooldown de ese jugador)
+   y ensena el efecto; el dueno, que ya lo enseno al pulsar, no lo repite y pone su cooldown a contar desde la
+   hora del evento. Si no vale, lo cuenta y responde `ABILITY_DENIED` solo a quien pidio: el dueno deja su
+   cooldown como lo lleva el host. Nadie mas se entera.
+
+Cooldown (`AbilityLedger`). La hora de un uso la dice el dueno: asi el cooldown se mide entre dos pulsaciones
+del mismo reloj y no depende de lo que tarde cada mensaje (con latencia, quien juega bien nunca es
+rechazado: medido, 10 usos seguidos con el cooldown justo y `--net-sim=50,10,3`, 0 rechazos). El host solo
+acota esa hora a `[su hora - 400 ms, su hora + 100 ms]` y exige `hora - hora del ultimo aceptado >= cooldown -
+50 ms`. Mintiendo con la hora se rascan como mucho 550 ms por uso. Cada vida empieza con la habilidad lista
+(lo apuntado solo vale para la vida en la que se apunto), y al cargar una ronda o volver al lobby se olvida
+todo.
+
+Lo que el host NO hace: validar ni deshacer el movimiento (cada PC mueve a sus jugadores). A un uso que no
+acepta le niega lo que depende de el: el efecto en los demas procesos y los golpes.
+
+Golpes de las habilidades: van por la cadena de 4d sin cambios de formato (`Request.HIT` con el id de ataque
+de la habilidad; su numero de ataque sale de la misma cuenta que los punetazos del jugador). En el host,
+`CombatAuthority` pregunta a `AbilityAuthority` (su `ability_gate`):
+- motivo de descarte nuevo, `ABILITY_UNUSED` (despues de `VICTIM_LIFE`): el ataque es de una habilidad y ese
+  atacante no tiene, en esa vida, un uso aceptado de ESA habilidad dentro de su ventana de golpes (embestida:
+  500 ms desde la hora del uso);
+- a esos golpes no se les aplica el descarte `COOLDOWN` de los punetazos (su ritmo lo vigila el cooldown de la
+  habilidad); el de duplicados (`DUPLICATE_SEQ`) y todos los demas, si;
+- la habilidad puede cambiar la velocidad de lanzamiento del golpe aceptado (`host_get_launch`; la embestida no
+  lo hace: lanza con el angulo de su ataque hacia donde embestia).
+El escudo, el plazo de 400 ms y `HitFeel` no distinguen estos golpes de un punetazo.
+
+Limite conocido: el host descarta un golpe si ve al atacante a mas de `alcance + 250 px` de la victima
+(`DISTANCE`). La embestida recorre 250 px en 0.2 s y el host ve al que embiste con retraso: un golpe dado
+justo al final de la embestida, con mucha latencia, puede quedar en el limite (70 + 250 px).
+
 ## 5.6 - Transporte, canales y los 6 RPC (sustituye a 'Transporte' y 'Estado/Eventos' en 5.6)
 
 ```gdscript

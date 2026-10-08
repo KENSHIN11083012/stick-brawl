@@ -13,12 +13,15 @@ extends Node
 ##   - con su boton de salir pide la baja de su jugador.
 ## El boton de salir de un dispositivo que no maneja a nadie es "volver" (back_pressed: Main sale
 ## del lobby), y F5 o la Y de un mando es "empezar" (start_pressed: Main se lo pide a RoundFlow).
+## H, o el LB de un mando, cambia entre jugar con habilidades y sin ellas (abilities_toggle_pressed:
+## Main lo pide si este proceso es el anfitrion).
 ##
 ##   unirse / listo   KB1: Espacio          KB2: Enter (el del numerico tambien)   mando: A o Start
 ##   color            KB1: A / D            KB2: flechas                mando: stick o cruceta
 ##   nivel            KB1: W / S            KB2: flechas arriba / abajo mando: stick o cruceta
 ##   salir / volver   KB1: Esc              KB2: Retroceso              mando: Back, o B mantenido 0.5 s
 ##   empezar          F5                                                mando: Y
+##   habilidades      H (con o sin ellas; solo el anfitrion)            mando: LB
 ##
 ## El enlace de un dispositivo dura lo que dure su jugador en el registro: cuando el jugador sale
 ## (lo pidio, lo quito el host, se acabo la sesion), el dispositivo queda libre. Si un mando se
@@ -47,11 +50,14 @@ signal back_pressed(kind: InputRouter.DeviceKind, device_id: int)
 ## Un dispositivo que maneja a alguien empujo arriba (-1: el nivel anterior) o abajo (1: el
 ## siguiente) en el lobby.
 signal level_step_pressed(direction: int)
+## Alguien pulso "con / sin habilidades" (H o el LB de un mando) en el lobby.
+signal abilities_toggle_pressed
 
 enum Action {
 	JOIN,
 	LEAVE,
 	START,
+	ABILITIES,
 }
 
 ## Unirse es la tecla de "aceptar" de cada mitad del teclado. No es la de atacar: en KB1 atacar es
@@ -67,6 +73,9 @@ const PAD_LEAVE_HOLD_BUTTON: JoyButton = JOY_BUTTON_B
 const LEAVE_HOLD_TICKS: int = 60
 const START_KEYS: Array[Key] = [KEY_F5]
 const PAD_START_BUTTON: JoyButton = JOY_BUTTON_Y
+## Con o sin habilidades. H no es de ningun jugador y el LB del mando no es de ninguna accion.
+const ABILITIES_KEYS: Array[Key] = [KEY_H]
+const PAD_ABILITIES_BUTTON: JoyButton = JOY_BUTTON_LEFT_SHOULDER
 ## Cuanto hay que inclinar hacia un lado para que cuente como "cambiar de color".
 const COLOR_PUSH: float = 0.5
 ## Aun no se sabe hacia donde empujaba un dispositivo recien enlazado.
@@ -177,6 +186,8 @@ func _input(event: InputEvent) -> void:
 			_presses.append(Press.new(InputRouter.DeviceKind.KB2, 0, Action.LEAVE))
 		elif START_KEYS.has(key):
 			_presses.append(Press.new(InputRouter.DeviceKind.KB1, 0, Action.START))
+		elif ABILITIES_KEYS.has(key):
+			_presses.append(Press.new(InputRouter.DeviceKind.KB1, 0, Action.ABILITIES))
 		return
 	var button_event: InputEventJoypadButton = event as InputEventJoypadButton
 	if button_event != null:
@@ -187,6 +198,8 @@ func _input(event: InputEvent) -> void:
 			_presses.append(Press.new(InputRouter.DeviceKind.PAD, device, Action.LEAVE))
 		elif button_event.button_index == PAD_START_BUTTON:
 			_presses.append(Press.new(InputRouter.DeviceKind.PAD, device, Action.START))
+		elif button_event.button_index == PAD_ABILITIES_BUTTON:
+			_presses.append(Press.new(InputRouter.DeviceKind.PAD, device, Action.ABILITIES))
 
 
 ## Atiende lo llegado desde el tick anterior. Lo llama _physics_process; los tests, a mano.
@@ -212,6 +225,9 @@ func process_tick() -> void:
 	for press: Press in presses:
 		if press.action == Action.START:
 			start_pressed.emit()
+			continue
+		if press.action == Action.ABILITIES:
+			abilities_toggle_pressed.emit()
 			continue
 		var local_index: int = router.find_device(press.kind, press.device_id)
 		if press.action == Action.LEAVE:

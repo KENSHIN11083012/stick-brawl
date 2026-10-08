@@ -11,6 +11,8 @@ extends MultiMeshInstance2D
 ##   hit_light   5   chispas de un golpe flojo, hacia `direccion`
 ##   hit_heavy  13   12 chispas y un fogonazo: golpe fuerte
 ##   ko         30   28 chispas y 2 fogonazos en el color del jugador: el unico estallido grande
+##   trail       2   estela de una habilidad: dos rayas finas del color del jugador, a lo largo de
+##                   `direccion`, que se quedan atras y se apagan en 0.2 s
 ## Lo de cada dia (saltar, aterrizar, atacar) es discreto a proposito; lo grande queda para golpes y KO,
 ## que son raros. Un tipo desconocido no emite nada y se cuenta aparte.
 ##
@@ -30,6 +32,8 @@ const HIT_HEAVY_SPARKS: int = 12
 const HIT_HEAVY_FLASHES: int = 1
 const KO_SPARKS: int = 28
 const KO_FLASHES: int = 2
+const TRAIL_COUNT: int = 2
+const TRAIL_ALPHA: float = 0.5
 const DUST_ALPHA: float = 0.3
 const SMOKE_ALPHA: float = 0.5
 ## Medio abanico (rad) en el que se abre el humo alrededor de su direccion, y lo que baila cada
@@ -43,6 +47,7 @@ const KIND_SPAWN: StringName = &"spawn"
 const KIND_HIT_LIGHT: StringName = &"hit_light"
 const KIND_HIT_HEAVY: StringName = &"hit_heavy"
 const KIND_KO: StringName = &"ko"
+const KIND_TRAIL: StringName = &"trail"
 const KINDS: Array[StringName] = [
 	KIND_DUST,
 	KIND_SMOKE,
@@ -50,6 +55,7 @@ const KINDS: Array[StringName] = [
 	KIND_HIT_LIGHT,
 	KIND_HIT_HEAVY,
 	KIND_KO,
+	KIND_TRAIL,
 ]
 const TEXTURE_SIZE: int = 32
 const COLOR_DUST: Color = Color(0.78, 0.78, 0.84)
@@ -146,6 +152,8 @@ func burst(kind: StringName, at: Vector2, color: Color, direction: Vector2 = Vec
 			_emit_flash(at, HIT_HEAVY_FLASHES, 18.0)
 		KIND_KO:
 			_emit_ko(at, color, aim)
+		KIND_TRAIL:
+			_emit_trail(at, color, aim)
 	_peak_live = maxi(_peak_live, _live)
 	if _live > before:
 		var center: Vector2 = Vector2.ZERO
@@ -406,6 +414,25 @@ func _emit_ko(at: Vector2, color: Color, aim: Vector2) -> void:
 			0.014,
 		)
 	_emit_flash(at, KO_FLASHES, 26.0)
+
+
+## Estela: un par de rayas finas del color del jugador, a lo largo de `aim` (hacia atras de quien
+## se mueve), repartidas a la altura del torso. Se apagan enseguida.
+func _emit_trail(at: Vector2, color: Color, aim: Vector2) -> void:
+	var tint: Color = boosted(color, COLOR_BOOST, TRAIL_ALPHA)
+	var along: Vector2 = aim if aim != Vector2.ZERO else Vector2.LEFT
+	for index: int in TRAIL_COUNT:
+		_add(
+			at + Vector2(_rng.randf_range(-6.0, 6.0), _rng.randf_range(-26.0, 30.0)),
+			along * _rng.randf_range(160.0, 260.0),
+			tint,
+			_rng.randf_range(0.14, 0.2),
+			3.5,
+			1.5,
+			0.0,
+			6.0,
+			0.09,
+		)
 
 
 func _add(

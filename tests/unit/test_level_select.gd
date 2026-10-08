@@ -161,7 +161,7 @@ func test_lobby_options_message_round_trip() -> void:
 		assert_true(decoded.valid)
 		assert_eq(decoded.level_choice, choice)
 	assert_false(Protocol.decode_lobby_options(PackedByteArray()).valid, "vacio")
-	assert_false(Protocol.decode_lobby_options(PackedByteArray([1, 2])).valid, "de mas")
+	assert_false(Protocol.decode_lobby_options(PackedByteArray([1, 0, 2])).valid, "de mas")
 	assert_eq(int(Protocol.Request.LOBBY_OPTIONS), 40, "numero reservado para este mensaje")
 	assert_eq(int(Protocol.Event.LOBBY_OPTIONS), 40)
 

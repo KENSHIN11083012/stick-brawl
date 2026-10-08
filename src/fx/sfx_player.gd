@@ -23,6 +23,8 @@ extends Node
 ## Los titeres de otros jugadores no avisan de saltos ni de golpes: de ellos solo suenan
 ## reaparicion y KO.
 ## Con --sfx-demo reproduce todos los sonidos en bucle con su nombre en pantalla (para oirlos).
+## Otras piezas del juego pueden traer sus propios sonidos con register_sound (las habilidades):
+## se reproducen y se cuentan igual, y entran en la demostracion detras de los de SfxLibrary.
 
 ## Se pidio un sonido que existe (suene o no: sin salida de audio tambien cuenta).
 signal requested(sound: StringName)
@@ -90,6 +92,8 @@ var _nav_pending: bool = false
 var _nav_focus_before: Control = null
 ## Frame en el que un cambio de la pantalla de opciones ya sono: el "aceptar" del mismo boton no.
 var _quiet_accept_frame: int = -1
+## Sonidos anadidos con register_sound, en el orden en que llegaron.
+var _extra_names: Array[StringName] = []
 var _demo_label: Label = null
 var _demo_index: int = -1
 var _demo_time: float = 0.0
@@ -182,6 +186,29 @@ func play(sound: StringName, world_x: float = NAN, volume_db: float = 0.0) -> vo
 
 func has_sound(sound: StringName) -> bool:
 	return _streams.has(sound)
+
+
+## Anade un sonido que no esta en SfxLibrary: lo genera con su receta y desde entonces se pide por
+## su nombre como cualquier otro. Devuelve false, sin cambiar nada, si el nombre ya existe o la
+## receta no da sonido.
+func register_sound(
+	sound: StringName,
+	recipe: SfxSynth.Recipe,
+	seed_value: int = SfxLibrary.DEFAULT_SEED,
+) -> bool:
+	if _streams.has(sound) or recipe == null or recipe.get_duration_ms() <= 0.0:
+		return false
+	_streams[sound] = SfxSynth.render(recipe, seed_value)
+	_requests[sound] = 0
+	_extra_names.append(sound)
+	return true
+
+
+## Todos los sonidos que se pueden pedir: los de SfxLibrary y, detras, los anadidos.
+func get_sound_names() -> Array[StringName]:
+	var names: Array[StringName] = SfxLibrary.NAMES.duplicate()
+	names.append_array(_extra_names)
+	return names
 
 
 ## El sonido ya generado, o null si el nombre no existe.
@@ -308,11 +335,12 @@ func start_demo() -> void:
 func advance_demo() -> void:
 	if _demo_label == null:
 		return
-	_demo_index = (_demo_index + 1) % SfxLibrary.NAMES.size()
-	var sound: StringName = SfxLibrary.NAMES[_demo_index]
+	var names: Array[StringName] = get_sound_names()
+	_demo_index = (_demo_index + 1) % names.size()
+	var sound: StringName = names[_demo_index]
 	_demo_label.text = "SFX %d/%d: %s  (%d ms)" % [
 		_demo_index + 1,
-		SfxLibrary.NAMES.size(),
+		names.size(),
 		sound,
 		roundi(get_stream(sound).get_length() * 1000.0),
 	]

@@ -124,7 +124,10 @@ $scenarios = @(
     # Buscar partida en la red local: la caja que se cierra y busca, cancelar, rendirse a los 4 s, y
     # cuando se anuncia y cuando no la partida de este proceso (todo por 127.0.0.1).
     # Semilla 101: captura (la caja cerrada, buscando).
-    @{ Name = 'arena_search'; Seconds = 90; Seeds = @(1, 101) }
+    @{ Name = 'arena_search'; Seconds = 90; Seeds = @(1, 101) },
+    # Habilidades (Fase 7). Embestida y marco: movimiento en el tick de la pulsacion, distancia, cooldown,
+    # peticiones falsas, golpe, escudo y aire. Semilla par: espejado. Semilla 4: "sin habilidades".
+    @{ Name = 'ability_dash'; Seconds = 45; Seeds = @(1, 2, 3, 4) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -194,7 +197,13 @@ $netPairs = @(
     @{ Scenario = 'arena_search'; Case = 'found' },
     @{ Scenario = 'arena_search'; Case = 'full' },
     @{ Scenario = 'arena_search'; Case = 'match' },
-    @{ Scenario = 'arena_search'; Case = 'version' }
+    @{ Scenario = 'arena_search'; Case = 'version' },
+    # Habilidades en red. Embestida: el que embiste en el host, en el cliente, con mala red, y la opcion
+    # "sin habilidades" del lobby.
+    @{ Scenario = 'ability_dash'; Case = 'user_host' },
+    @{ Scenario = 'ability_dash'; Case = 'user_client' },
+    @{ Scenario = 'ability_dash'; Case = 'lag' },
+    @{ Scenario = 'ability_dash'; Case = 'off' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

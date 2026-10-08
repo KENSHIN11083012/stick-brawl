@@ -24,8 +24,10 @@ const MAX_PLAYERS: int = 4
 ## Bytes por jugador en la tabla del registro: ocupado (u8), peer (u32), indice local (u8), color (u8)
 ## y listo (u8).
 const REGISTRY_SLOT_BYTES: int = 8
-## Bytes del mensaje de opciones del lobby: nivel elegido (u8).
-const LOBBY_OPTIONS_BYTES: int = 1
+## Bytes del mensaje de opciones del lobby: nivel elegido (u8) y marcas (u8, ver LOBBY_FLAG_*).
+const LOBBY_OPTIONS_BYTES: int = 2
+## Marca de las opciones del lobby: la partida se juega sin habilidades.
+const LOBBY_FLAG_NO_ABILITIES: int = 1
 ## Fases de partida que existen (MatchState.Phase): un mensaje con una fase mayor no vale.
 const MATCH_PHASE_COUNT: int = 6
 ## "Ninguno" en los campos de un byte: sin nivel cargado, sin ganador.
@@ -88,6 +90,10 @@ enum Request {
 	## (Lobby) Poner nombre a un jugador propio: player_id (u8) y el nombre en UTF-8 (hasta
 	## PlayerNames.MAX_BYTES bytes). El host lo limpia y lo recorta; vacio = el nombre por defecto.
 	SET_NAME = 71,
+	## Habilidad del color: un jugador propio acaba de usarla (o, en las que tienen dos tiempos, de
+	## llegar al segundo). Ver AbilityMessage. El dueno ya se ha movido: el host valida y difunde el
+	## evento ABILITY, o responde ABILITY_DENIED solo a quien la pidio.
+	ABILITY = 90,
 }
 
 ## Eventos del host (canal de eventos, fiable). Los numerados forman un unico flujo ordenado.
@@ -132,6 +138,12 @@ enum Event {
 	## (estallido y sonido en todos); el jugador desaparece con DESPAWN_PLAYER y la partida empieza
 	## con MATCH_PHASE, como siempre. Ver ArenaLobby.
 	LOBBY_KO = 100,
+	## Habilidad del color: el host acepto un uso (ver AbilityMessage, con la hora de red que cuenta
+	## para el cooldown). Todos ensenan el efecto; el dueno ajusta su cooldown a esa hora.
+	ABILITY = 90,
+	## Uso de habilidad rechazado, solo para quien lo pidio (ver AbilityMessage.Denial): motivo y la
+	## hora del ultimo uso que el host si acepto, para que el dueno corrija su cooldown.
+	ABILITY_DENIED = 91,
 }
 
 ## Por que decidio el host un KO.
@@ -403,17 +415,27 @@ static func decode_level_loaded(data: PackedByteArray) -> LevelLoaded:
 	return result
 
 
-## Opciones del lobby. `level_choice`: un nivel, o -1 (al azar).
-static func encode_lobby_options(level_choice: int) -> PackedByteArray:
-	return PackedByteArray([NONE_BYTE if level_choice < 0 else level_choice & 0xFF])
+## Opciones del lobby. `level_choice`: un nivel, o -1 (al azar). `abilities_enabled`: la partida se
+## juega con las habilidades de cada color.
+static func encode_lobby_options(
+	level_choice: int,
+	abilities_enabled: bool = true,
+) -> PackedByteArray:
+	return PackedByteArray(
+		[
+			NONE_BYTE if level_choice < 0 else level_choice & 0xFF,
+			0 if abilities_enabled else LOBBY_FLAG_NO_ABILITIES,
+		]
+	)
 
 
 static func decode_lobby_options(data: PackedByteArray) -> LobbyOptionsData:
 	var result: LobbyOptionsData = LobbyOptionsData.new()
-	if data.size() != LOBBY_OPTIONS_BYTES:
+	if data.size() != LOBBY_OPTIONS_BYTES or data[1] > LOBBY_FLAG_NO_ABILITIES:
 		return result
 	result.valid = true
 	result.level_choice = -1 if data[0] == NONE_BYTE else data[0]
+	result.abilities_enabled = data[1] & LOBBY_FLAG_NO_ABILITIES == 0
 	return result
 
 
@@ -696,6 +718,8 @@ class LobbyOptionsData:
 	var valid: bool = false
 	## Nivel elegido, o -1 (al azar).
 	var level_choice: int = -1
+	## La partida se juega con habilidades (lo normal).
+	var abilities_enabled: bool = true
 
 
 class AddPlayer:

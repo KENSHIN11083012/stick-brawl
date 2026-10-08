@@ -341,6 +341,44 @@ $cases = @{
     'arena_search/version'       = @{ Clients = 1; HostArgs = @('--plan=refused', '--why=version')
         ClientArgs = @('--plan=refused', '--why=version', '--fake-protocol=999'); HostExit = 0; ClientExit = 0
         TimeoutSec = 90; Show = @('beacons_seen', 'beacons_rejected', 'room_text', 'beacons_sent') }
+    # Habilidades (Fase 7). Embestida (rojo): el que embiste es del host y el rival del cliente. El dueno
+    # se mueve en el tick de la pulsacion; el host valida cada uso (cooldown, vida, color) y cuenta los
+    # falsos; el golpe va por la cadena de siempre (+10.0 % exactos, escudo incluido). Misma lista de usos
+    # y de golpes en los dos procesos, y la estela sale en el titere poco despues de que empiece a moverse.
+    'ability_dash/user_host'     = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90
+        Compare = @('percents', 'commit_log', 'ability_log', 'ability_fx', 'registry', 'colors',
+            'abilities_option', 'last_event_seq')
+        Show = @('ground_first_tick_px', 'ground_distance_px', 'ground_upright_ticks', 'air_distance_px',
+            'air_height_gain_px', 'cooldown_gap_ms', 'cooldown_gap_ticks', 'drift_ms', 'max_rebase_ms',
+            'drift_denied', 'drift_shortest_gap_ms', 'launch_speed', 'trail_late_ms', 'trail_delay_ms',
+            'denials', 'discards', 'peak_separation_px') }
+    # Al reves: embiste el jugador del cliente y el rival es del host.
+    'ability_dash/user_client'   = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = @('percents', 'commit_log', 'ability_log', 'ability_fx', 'registry', 'colors',
+            'abilities_option', 'last_event_seq')
+        Show = @('ground_first_tick_px', 'ground_distance_px', 'ground_upright_ticks', 'air_distance_px',
+            'air_height_gain_px', 'cooldown_gap_ms', 'cooldown_gap_ticks', 'drift_ms', 'max_rebase_ms',
+            'drift_denied', 'drift_shortest_gap_ms', 'launch_speed', 'trail_late_ms', 'trail_delay_ms',
+            'denials', 'discards', 'peak_separation_px') }
+    # Lo mismo con mala red (50 ms, +-10, 3 % de perdida en cada sentido): el dueno sigue moviendose en el
+    # tick de la pulsacion y ningun uso de quien juega bien se rechaza (diez seguidos con el cooldown justo).
+    'ability_dash/lag'           = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0', $lagSim)
+        ClientArgs = @('--user=1', '--rival=0', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = @('percents', 'commit_log', 'ability_log', 'ability_fx', 'registry', 'colors',
+            'abilities_option', 'last_event_seq')
+        Show = @('ground_first_tick_px', 'ground_distance_px', 'ground_upright_ticks', 'air_distance_px',
+            'air_height_gain_px', 'cooldown_gap_ms', 'cooldown_gap_ticks', 'drift_ms', 'max_rebase_ms',
+            'drift_denied', 'drift_shortest_gap_ms', 'launch_speed', 'trail_late_ms', 'trail_delay_ms',
+            'denials', 'discards', 'peak_separation_px') }
+    # "Sin habilidades": el anfitrion las apaga en el lobby con su tecla, el cliente lo ve y no puede
+    # cambiarlo; en la partida pulsar no mueve a nadie y una peticion falsa se rechaza.
+    'ability_dash/off'           = @{ Clients = 1; HostArgs = @('--plan=off'); ClientArgs = @('--plan=off')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = @('abilities_option', 'ability_fx', 'registry', 'colors', 'last_event_seq')
+        Show = @('lobby_line', 'client_notice', 'off_move_px', 'off_uses', 'off_gated', 'off_requests',
+            'denials', 'lobby_denied') }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

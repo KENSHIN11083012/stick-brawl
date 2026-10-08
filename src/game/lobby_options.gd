@@ -1,12 +1,14 @@
 class_name LobbyOptions
 extends Node
-## Lo que se elige en el lobby para la partida siguiente. Hoy, una cosa: el nivel (`level_choice`:
-## LevelPicker.RANDOM o un numero de nivel). Igual en todos los procesos:
+## Lo que se elige en el lobby para la partida siguiente: el nivel (`level_choice`:
+## LevelPicker.RANDOM o un numero de nivel) y si se juega con las habilidades de cada color
+## (`abilities_enabled`; apagado es la opcion "sin habilidades"). Igual en todos los procesos:
 ##   - lo cambia solo el host (en la partida local, cualquiera de sus jugadores), y solo en el lobby,
 ##     con la peticion LOBBY_OPTIONS; la de un cliente se rechaza (DENIED) y no cambia nada;
 ##   - el host lo difunde con el evento LOBBY_OPTIONS (el valor entero en cada cambio) y todos, el
 ##     host incluido, lo aplican al recibirlo; quien entra despues lo recibe al entrar;
-##   - al entrar en la sesion de otro, o al terminar una sesion de red, vuelve a "al azar".
+##   - al entrar en la sesion de otro, o al terminar una sesion de red, vuelve a "al azar" y con
+##     habilidades.
 ## El nivel de verdad lo decide el host al empezar la partida (host_pick_level) y viaja, como
 ## siempre, en el evento de fase: los demas no eligen nada.
 ##
@@ -22,6 +24,9 @@ const SEED_ARG: String = "level-seed"
 
 ## Nivel elegido: LevelPicker.RANDOM o un numero de nivel. Solo se lee; se cambia con request_*.
 var level_choice: int = LevelPicker.RANDOM
+## La partida se juega con las habilidades de cada color. Apagado, el boton de habilidad no hace
+## nada en ningun proceso y el host rechaza los usos. Solo se lee; se cambia con request_*.
+var abilities_enabled: bool = true
 ## El nivel de prueba aparece al recorrer las opciones en este proceso.
 var include_test_level: bool = false
 
@@ -46,7 +51,23 @@ func _ready() -> void:
 
 ## Pide al host ese nivel (o LevelPicker.RANDOM). Solo se atiende si quien lo pide es el host.
 func request_set_level_choice(choice: int) -> void:
-	NetManager.send_request(Protocol.Request.LOBBY_OPTIONS, Protocol.encode_lobby_options(choice))
+	NetManager.send_request(
+		Protocol.Request.LOBBY_OPTIONS,
+		Protocol.encode_lobby_options(choice, abilities_enabled),
+	)
+
+
+## Pide al host jugar con habilidades o sin ellas. Solo se atiende si quien lo pide es el host.
+func request_set_abilities_enabled(enabled: bool) -> void:
+	NetManager.send_request(
+		Protocol.Request.LOBBY_OPTIONS,
+		Protocol.encode_lobby_options(level_choice, enabled),
+	)
+
+
+## Pide lo contrario de lo que hay ahora: con habilidades <-> sin habilidades.
+func request_toggle_abilities() -> void:
+	request_set_abilities_enabled(not abilities_enabled)
 
 
 ## Pide la opcion siguiente (`direction` > 0) o la anterior a la de ahora.
@@ -87,10 +108,11 @@ func _get_initial_seed() -> int:
 	return hash([Time.get_unix_time_from_system(), Time.get_ticks_usec()])
 
 
-func _apply(choice: int) -> void:
-	if choice == level_choice:
+func _apply(choice: int, enabled: bool) -> void:
+	if choice == level_choice and enabled == abilities_enabled:
 		return
 	level_choice = choice
+	abilities_enabled = enabled
 	changed.emit()
 
 
@@ -106,10 +128,10 @@ func _on_request(sender: int, kind: int, data: PackedByteArray) -> void:
 		_denied_count += 1
 		NetManager.send_event_to(sender, Protocol.Event.DENIED, PackedByteArray([kind & 0xFF]))
 		return
-	if wish.level_choice != level_choice:
+	if wish.level_choice != level_choice or wish.abilities_enabled != abilities_enabled:
 		NetManager.broadcast_event(
 			Protocol.Event.LOBBY_OPTIONS,
-			Protocol.encode_lobby_options(wish.level_choice),
+			Protocol.encode_lobby_options(wish.level_choice, wish.abilities_enabled),
 		)
 
 
@@ -118,7 +140,7 @@ func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:
 		return
 	var message: Protocol.LobbyOptionsData = Protocol.decode_lobby_options(data)
 	if message.valid and LevelPicker.is_valid_choice(message.level_choice):
-		_apply(message.level_choice)
+		_apply(message.level_choice, message.abilities_enabled)
 
 
 ## (Host) Un peer nuevo recibe lo elegido solo para el: los eventos anteriores no le llegaron.
@@ -126,15 +148,15 @@ func _on_peer_joined(peer_id: int) -> void:
 	NetManager.send_event_to(
 		peer_id,
 		Protocol.Event.LOBBY_OPTIONS,
-		Protocol.encode_lobby_options(level_choice),
+		Protocol.encode_lobby_options(level_choice, abilities_enabled),
 	)
 
 
 ## Al entrar en la sesion de otro se empieza de cero: lo que eligio el host llega despues.
 func _on_session_started(mode: int) -> void:
 	if mode == NetManager.Mode.CLIENT:
-		_apply(LevelPicker.RANDOM)
+		_apply(LevelPicker.RANDOM, true)
 
 
 func _on_session_ended(_reason: StringName) -> void:
-	_apply(LevelPicker.RANDOM)
+	_apply(LevelPicker.RANDOM, true)

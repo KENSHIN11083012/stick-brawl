@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="AbilityDash" format=3]
+
+[ext_resource type="Script" path="res://src/abilities/ability_dash.gd" id="1_ability"]
+[ext_resource type="Resource" path="res://data/abilities/dash_attack.tres" id="2_attack"]
+
+[resource]
+script = ExtResource("1_ability")
+id = 1
+display_name = "Embestida"
+color_id = 1
+cooldown_ticks = 600
+attack = ExtResource("2_attack")
+hit_window_ticks = 60
+duration_ticks = 24
+ground_speed = 1250.0
+air_speed = 875.0
+exit_speed = 320.0
+lean_degrees = 24.0

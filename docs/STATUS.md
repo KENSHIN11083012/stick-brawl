@@ -2105,6 +2105,88 @@ siguen en el código, pero solo se usan con `--classic-menu` y en las pruebas au
   En C: `tools/gate.ps1` y `tools/run_net_pair.ps1` (4 casos más). Ningún archivo compartido de `src/`.
   Al ponerlo sobre `main`: `protocol.gd` (la versión), `main.gd` (con la sala, crear una partida ya no deja
   el aviso "Hosteando en ...": lo dice el rótulo) y `device_join.gd` (`_read_join_stick` y `PadState`).
+## Habilidades por color (copia `abilities`, 2026-10-08; pendiente de integrar)
+
+Fase 7 del plan, hecha en una copia de trabajo aparte. **Al integrarla hay que subir `Protocol.VERSION`**
+(aquí no se ha tocado): mensajes nuevos (90 y 91), las opciones del lobby pasan a 2 bytes y el snapshot empieza
+a usar su contador de teletransportes. Detalle del cable en `docs/PROTOCOL.md` ("Habilidades de color") y
+todos los números en `docs/TUNING.md` ("Habilidades por color").
+
+- **Qué hay (7a): el marco y la embestida del rojo.** El color decide la habilidad (los colores son únicos).
+  Tecla: **Q** (teclado 1), **N** (teclado 2), **Y** (mando). La embestida sale en el mismo tick en que se
+  pulsa, hacia el lado al que se apunta: 250 px en 0.2 s en el suelo (175 px en el aire, sin ganar altura),
+  golpea a quien pilla por delante (10 %, una vez por rival) y tiene 5 s de cooldown. Mientras dura no se
+  puede atacar ni bloquear. El golpe va por la cadena de siempre: el escudo de frente lo bloquea (y el que
+  embiste se queda con el castigo de un golpe bloqueado).
+- **Indicador de cooldown:** un aro pequeño sobre la cabeza de cada jugador de ESTE PC, que se cierra mientras
+  la habilidad se recupera y desaparece al completarse. La ayuda de la partida dice también "habilidad en
+  3.2 s". Para el HUD de verdad: `Main.get_abilities().get_ability_cooldown_fraction(player_id)` (0 a 1, vale
+  para cualquier jugador y en cualquier proceso).
+- **"Sin habilidades":** en el lobby, **H** (o el LB de un mando) cambia entre "HABILIDADES: SI" y "SIN
+  HABILIDADES"; solo el anfitrión (al cliente le sale un aviso). Va con el nivel elegido en las opciones del
+  lobby y se ve en todos los lobbies. Apagadas, la tecla no hace nada y el anfitrión rechaza los usos. Al
+  cerrar la sesión vuelve a "sí".
+- **Quién decide:** el PC del jugador mueve y avisa; el anfitrión valida (dueño, vida, color, fase, cooldown)
+  y lo anuncia a todos, que enseñan la estela y el sonido; si lo rechaza, responde solo a quien lo pidió, que
+  corrige su cooldown. El movimiento no se deshace: lo que el anfitrión le niega a un uso que no acepta es el
+  efecto en los demás y sus golpes (un golpe de habilidad sin uso aceptado se descarta: `ABILITY_UNUSED`).
+- **Piezas** (todas nuevas, en `src/abilities/`): `Ability` (números y comportamiento base), `AbilityDash`,
+  `AbilityController` (uno por stickman simulado: botón, cooldown local, ejecución), `AbilityAuthority`
+  (nodo `Main/AbilityAuthority`: validación del host, eventos, cooldown de todos, puerta de los golpes),
+  `AbilityLedger` (cuentas del cooldown, puras), `AbilityMessage` (formato), `AbilityDB` (qué color tiene
+  cuál), `AbilityFx`, `AbilitySfx` y `AbilityCooldownView`. Datos en `data/abilities/`. Base de los
+  escenarios: `src/debug/ability_scenario.gd`.
+
+### Lo medido: embestida (`ability_dash`: local con 4 semillas; en red con el que embiste en el host, en el cliente, con mala red y "sin habilidades")
+
+| Qué | Local | Red | Mala red (`50,10,3`) | Límite |
+|---|---|---|---|---|
+| Lo que se mueve en el tick de la pulsación | 10.2-10.3 px | 10.2 | 10.2 | ≥ 5 px |
+| Distancia en el suelo mientras dura | 247.6-250.4 px | 248.5-248.6 | 248.6 | 250 ± 20 % |
+| Lo que sube la cadera (suelo) | 0.0-2.1 px | 0.0-0.1 | 0.0-0.1 | ≤ 10 px |
+| En el aire: distancia / altura ganada | 173.0-173.8 px / −8.3 a −9.4 px | 174.0 / −9.7 | 174.0 / −9.7 | menos que en el suelo / ≤ 10 px |
+| De pie otra vez tras pulsar | 37 ticks | 37 | 37 | 180 (1.5 s) |
+| Pico de separación de articulaciones | 1.24 px | 1.24 | 1.24 | 6 px |
+| Pulsar a mitad del cooldown | 0 usos, 0 peticiones, 0.0 px | igual | igual | nada |
+| Primera embestida machacando el botón | a los 600-601 ticks (5000-5008 ms) | 5000-5008 ms | 5008 ms | 5.0 s ± 2 ticks |
+| Golpe al rival en su camino | +10.0 %, sale a 165 px/s en su PC | igual, idéntico en los dos | igual | exacto |
+| Rival un piso más arriba, y detrás | 0 golpes | 0 | 0 | 0 |
+| Rival de frente con escudo | `PARRIED`, 10.0 %, 1 castigo | igual | igual | exacto |
+| 10 seguidas con cooldown de 0.5 s | 10 aceptadas, 0 rechazadas, deriva 0 ms | igual | igual (huecos 500-513 ms) | deriva ≤ 9 ms |
+| Peticiones falsas | `PHASE:1 LIFE:1 WRONG_ABILITY:1 COOLDOWN:1` y golpe `ABILITY_UNUSED:1` | igual | igual | todas |
+| La estela en el títere, tras la hora del uso | (no hay títeres) | 112-115 ms (retraso 100) | 113-132 ms (retraso 104-118) | retraso + 100 ms |
+| Lista de usos y efectos | 16 usos, 16 estelas, 16 sonidos | idéntica en los dos procesos | idéntica | igual |
+| "Sin habilidades" | 0 px, 0 usos, 0 peticiones; falsa: `DISABLED:1` | igual; el cliente no puede cambiarlo (aviso y 1 rechazo) | | nada |
+
+- Las semillas pares van espejadas y embisten hacia el lado contrario al que mira el stickman; la 3 llega a
+  la primera embestida corriendo.
+- **Fallo encontrado y arreglado: la embestida podía hacer de pértiga.** Embistiendo hacia el lado contrario
+  al que se miraba, un pie se clavaba en el suelo y el stickman salía 82-128 px hacia arriba (y pasaba por
+  encima del rival sin tocarlo). Ahora la embestida no deja ganar altura (ver `docs/TUNING.md`).
+- "10 seguidas" se mide con el cooldown acortado a 0.5 s en todos los procesos, solo en ese paso de la prueba
+  (con el de verdad serían 50 s por corrida); lo que comprueba es el mecanismo, que no depende del valor.
+
+### Decisiones tomadas sin ti, por si quieres otras
+
+- **Reaparecer deja la habilidad lista** (cada vida empieza sin cooldown).
+- **Usar la habilidad corta el ataque en curso y baja el escudo** (el escudo entra en su cooldown).
+- **La embestida es solo horizontal:** va hacia el lado del apuntado; apuntando recto arriba o abajo, hacia
+  donde se mira. En el aire no frena la caída.
+- **Pulsar durante el cooldown no se guarda** para después (como el escudo).
+- **El golpe de la embestida** (30 / 60 / 35°) queda entre el jab y el golpe fuerte: al 0 % es un empujón corto
+  (165 px/s) y al 100 % lanza a 346 px/s (el golpe fuerte, a 600).
+- **La tecla H del lobby** no estaba usada; en el mando, LB (no es de ninguna acción del juego).
+- **Al sonar:** cada embestida añade el silbido flojo de los puñetazos (gasta un número de ataque) además de
+  su sonido.
+
+### Sin probar o pendiente
+
+- Nadie las ha jugado ni oído: capturas y números. Los sonidos entran en `play.cmd --sfx-demo`, detrás de los
+  14 de siempre. Captura de la embestida: `.out\shots\scene_ability_dash_s1_visual.png`.
+- Con mucha latencia, un golpe dado justo al final de la embestida puede quedar en el límite de distancia que
+  comprueba el anfitrión (`docs/PROTOCOL.md`).
+- Lo que pasa después de aterrizar depende de lo blando que sea el ragdoll (lo cambia la copia de
+  "sensación"): habrá que volver a medir al integrar.
 
 ## Tests en cuarentena
 

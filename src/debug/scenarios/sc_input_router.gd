@@ -95,6 +95,9 @@ func setup() -> void:
 		PlayerRegistry.request_add_player(local_index)
 	for player_id: int in DEVICES:
 		PlayerRegistry.request_set_ready(player_id, true)
+	# Sin habilidades (opcion del lobby): aqui se pulsa el boton de habilidad solo para ver que llega
+	# a la entrada de su jugador, y una embestida de verdad moveria a los demas, que es lo que se mide.
+	_main.get_lobby_options().request_set_abilities_enabled(false)
 	if not _main.get_round_flow().host_start_match():
 		_problems.append("no se pudo empezar la partida con los cuatro jugadores")
 	_plan.append(Vector2i(Kind.GATHER, 0))
