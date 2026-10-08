@@ -1078,6 +1078,19 @@ traen a `main` con `git cherry-pick -n`, se pasa el gate completo aquí y se con
   - Para el combate: hoy cada `knocked_back` suena como golpe; cuando el combate avise de los golpes por su cuenta,
     poner `knockback_sounds_enabled = false` y llamar a `SfxPlayer.play(SfxLibrary.HIT_LIGHT | HIT_HEAVY |
     PUNCH_WHOOSH)`.
+- **Selector de nivel en el lobby y menú en partida** (`src/game/level_picker.gd`, `lobby_options.gd`,
+  `src/ui/level_preview.gd`, `match_menu.gd`; escenarios `level_select`, `match_menu`, cada uno con caso de red).
+  - Lobby: arriba/abajo en cualquier dispositivo del anfitrión cambia el nivel ("Aleatorio" por defecto, luego los 5
+    niveles; el de prueba solo con `--scenario` o `--dev`). Se replica con `LOBBY_OPTIONS = 40` (petición y evento,
+    1 byte; 255 = aleatorio); a un cliente que lo intente se le deniega. "Aleatorio" no repite el nivel anterior.
+    Medido: el cambio se ve en el cliente en 14–26 ms. Argumentos nuevos: `--level=N`, `--level-seed=N`, `--dev`.
+  - En partida: Esc o Start abre un menú solo en ese PC ("Seguir", "Opciones", "Salir al lobby" si eres anfitrión
+    o local, "Salir de la partida" si eres cliente, con confirmación). **La partida no se pausa.** Mientras está
+    abierto, los jugadores de ese PC no reciben entrada (`InputRouter.suspended`) y al cerrar hay que soltar y
+    volver a pulsar. "Salir al lobby" tarda ~1 s (acorta el fin de partida solo para esa salida).
+  - `RoundFlow` sigue rotando niveles si `rounds_per_match > 1` (solo lo usan los tests).
+  - Protocolo en versión 7. Sin probar: mando real, ratón sobre los botones nuevos.
+- **Estilo y sensación pedidos por Erick el 2026-10-07:** ver `docs/ESTILO.md` (manda sobre el plan en esos puntos).
 - **Aviso sobre las copias de trabajo:** borrar una con `git worktree remove` sigue el enlace `.tools` y borra el
   formateador de la copia principal (pasó el 2026-10-07; se restauró de `%TEMP%\stick-brawl-setup\gdfmt\`, mismo
   SHA-256). Orden correcto: `cmd /c rmdir <copia>\.tools`, comprobar, borrar la carpeta, `git worktree prune`.

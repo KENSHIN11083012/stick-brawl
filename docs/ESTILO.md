@@ -38,6 +38,7 @@ El nombre del juego sigue sin poder contener "Stick Fight" ni "Smash".
 | Atacar | Hacia donde apunta el **ratón** (teclado 1) o el stick derecho (mando). Clic izquierdo = atacar |
 | Bloquear | Clic derecho = **escudo protector** visible que dura un tiempo limitado (no estaba en el plan como tal: el plan tenía un parry de toque) |
 | Lanzar | F (teclado 1) |
+| Corona | La lleva puesta (sobre la cabeza del stickman, en el lobby y en la partida siguiente) **el ganador de la partida anterior**, y nadie más. No es por número de victorias acumuladas. Se pierde al terminar la sesión o si ese jugador se va |
 | Lobby | Arena jugable al abrir el juego (unirse pulsando, cambiar de modo caminando al borde, cajas para elegir). Se hace cuando exista el KO (después de 4f) |
 
 ## Cuerpos de gelatina

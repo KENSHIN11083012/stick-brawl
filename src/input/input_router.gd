@@ -29,6 +29,13 @@ const NO_DEVICE: int = -1
 ## botones; la direccion de movimiento se lee tal cual esta).
 var frozen: bool = false:
 	set = set_frozen
+## Entrada en suspenso (el menu de la partida esta abierto en este PC): mientras dura, igual que con
+## `frozen`, ningun dispositivo se lee y todas las entradas quedan vacias. Al reanudar, nada de lo
+## que siga pulsado cuenta hasta soltarlo: ni los botones ni la direccion de movimiento (aqui lo
+## pulsado era para el menu, no para el juego; cada dispositivo vuelve a mover cuando pasa por
+## "sin direccion").
+var suspended: bool = false:
+	set = set_suspended
 
 ## Un enlace por indice local; null = libre.
 var _bindings: Array[Binding] = []
@@ -157,11 +164,18 @@ func poll_tick(tick: int) -> void:
 	for binding: Binding in _bindings:
 		if binding == null:
 			continue
-		if frozen:
+		if frozen or suspended:
 			binding.input.clear()
 		else:
 			binding.input.end_tick()
 			binding.provider.poll(binding.input, tick)
+			if binding.move_muted:
+				# La direccion que venia pulsada del menu no cuenta hasta soltarla.
+				if binding.input.move == Vector2.ZERO:
+					binding.move_muted = false
+				else:
+					binding.input.move = Vector2.ZERO
+					binding.input.aim = Vector2.ZERO
 
 
 func set_frozen(value: bool) -> void:
@@ -172,6 +186,17 @@ func set_frozen(value: bool) -> void:
 		if binding != null:
 			binding.input.clear()
 			binding.provider.reset()
+
+
+func set_suspended(value: bool) -> void:
+	if suspended == value:
+		return
+	suspended = value
+	for binding: Binding in _bindings:
+		if binding != null:
+			binding.input.clear()
+			binding.provider.reset()
+			binding.move_muted = not suspended
 
 
 ## `device` del ultimo evento de teclado visto, o NO_DEVICE si aun no hubo ninguno.
@@ -241,3 +266,5 @@ class Binding:
 	var device_id: int = 0
 	var provider: InputProvider = null
 	var input: PlayerInput = PlayerInput.new()
+	## La direccion de movimiento no cuenta hasta que el dispositivo la suelte (ver `suspended`).
+	var move_muted: bool = false

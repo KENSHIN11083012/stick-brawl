@@ -8,12 +8,15 @@ extends Node
 ## Un dispositivo que ya maneja a alguien:
 ##   - con su boton de unirse marca o desmarca "listo" a su jugador;
 ##   - con izquierda o derecha pide el siguiente color libre en ese sentido;
+##   - con arriba o abajo avisa de que quiere el nivel anterior o el siguiente (level_step_pressed:
+##     Main lo pide si este proceso es el anfitrion);
 ##   - con su boton de salir pide la baja de su jugador.
 ## El boton de salir de un dispositivo que no maneja a nadie es "volver" (back_pressed: Main sale
 ## del lobby), y F5 o la Y de un mando es "empezar" (start_pressed: Main se lo pide a RoundFlow).
 ##
 ##   unirse / listo   KB1: Espacio o F      KB2: Enter o numerico 1     mando: A o Start
 ##   color            KB1: A / D            KB2: flechas                mando: stick o cruceta
+##   nivel            KB1: W / S            KB2: flechas arriba / abajo mando: stick o cruceta
 ##   salir / volver   KB1: Esc              KB2: Retroceso              mando: Back, o B mantenido 0.5 s
 ##   empezar          F5                                                mando: Y
 ##
@@ -30,6 +33,9 @@ signal join_refused(kind: InputRouter.DeviceKind, device_id: int)
 signal start_pressed
 ## Un dispositivo que no maneja a nadie pulso su boton de salir en el lobby: volver al menu.
 signal back_pressed(kind: InputRouter.DeviceKind, device_id: int)
+## Un dispositivo que maneja a alguien empujo arriba (-1: el nivel anterior) o abajo (1: el
+## siguiente) en el lobby.
+signal level_step_pressed(direction: int)
 
 enum Action {
 	JOIN,
@@ -76,6 +82,8 @@ var _hold_ticks: Dictionary[int, int] = { }
 ## Hacia donde empujaba cada indice local en el tick anterior (-1, 0, 1): el color cambia al empujar,
 ## no mientras se mantiene.
 var _color_push: Dictionary[int, int] = { }
+## Lo mismo en vertical (-1 arriba, 0, 1 abajo): el nivel cambia al empujar.
+var _level_push: Dictionary[int, int] = { }
 
 
 func _ready() -> void:
@@ -139,6 +147,7 @@ func process_tick() -> void:
 	if not join_enabled:
 		_hold_ticks.clear()
 		_color_push.clear()
+		_level_push.clear()
 		return
 	for press: Press in presses:
 		if press.action == Action.START:
@@ -157,6 +166,7 @@ func process_tick() -> void:
 			_toggle_ready(local_index)
 	_count_leave_holds()
 	_poll_colors()
+	_poll_level()
 
 
 ## Mete en la partida a un dispositivo que no maneja a nadie, como si hubiera pulsado unirse (vale
@@ -260,6 +270,29 @@ func _poll_colors() -> void:
 			PlayerRegistry.request_set_color(player_id, wanted)
 
 
+## Arriba o abajo en un dispositivo que maneja a alguien: avisa de que quiere el nivel anterior o el
+## siguiente. Como con el color, cuenta el empujon y no el mantenerlo; en diagonal solo cuenta si
+## empuja mas en vertical que hacia los lados.
+func _poll_level() -> void:
+	var peer_id: int = NetManager.get_local_peer_id()
+	for local_index: int in router.get_bound_indexes():
+		var move: Vector2 = router.get_input(local_index).move
+		var push: int = 0
+		if absf(move.y) > COLOR_PUSH and absf(move.y) >= absf(move.x):
+			push = 1 if move.y > 0.0 else -1
+		if not _level_push.has(local_index):
+			_level_push[local_index] = PUSH_UNKNOWN
+			continue
+		var before: int = _level_push[local_index]
+		_level_push[local_index] = push
+		if before == PUSH_UNKNOWN or push == 0 or push == before:
+			continue
+		var player_id: int = PlayerRegistry.find_player(peer_id, local_index)
+		if player_id == PlayerRegistry.NO_PLAYER or _leaving.has(local_index):
+			continue
+		level_step_pressed.emit(push)
+
+
 ## B mantenido en un mando que maneja a alguien: al llegar a LEAVE_HOLD_TICKS seguidos, sale.
 func _count_leave_holds() -> void:
 	for local_index: int in router.get_bound_indexes():
@@ -280,6 +313,7 @@ func _count_leave_holds() -> void:
 func _release(local_index: int) -> void:
 	_hold_ticks.erase(router.get_device_id(local_index))
 	_color_push.erase(local_index)
+	_level_push.erase(local_index)
 	router.unbind(local_index)
 	_pending.erase(local_index)
 	_joined.erase(local_index)

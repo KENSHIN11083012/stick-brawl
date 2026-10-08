@@ -5,7 +5,7 @@ extends Label
 ## partida en marcha; en el lobby el aviso se ve en la pantalla del lobby. Solo escucha: no cambia
 ## nada del juego.
 
-const HELP: String = "A / D  mover     W o Espacio  saltar (2 veces = salto aereo)     S + salto  bajar     F  jab (mantener y soltar = golpe fuerte)\nK  golpe de prueba     R  reaparecer     F3  datos de red     Anfitrion: F6 fin de ronda, F7 fin de partida"
+const HELP: String = "A / D  mover     W o Espacio  saltar (2 veces = salto aereo)     S + salto  bajar     F  jab (mantener y soltar = golpe fuerte)\nK  golpe de prueba     R  reaparecer     F3  datos de red     Anfitrion: F6 fin de ronda, F7 fin de partida     Esc o Start  menu"
 const FONT_SIZE: int = 26
 const MARGIN: Vector2 = Vector2(32.0, 24.0)
 ## Lo que dura en pantalla un aviso (salvo los fijos, que duran hasta el siguiente).

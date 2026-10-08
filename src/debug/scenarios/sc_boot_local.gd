@@ -105,6 +105,7 @@ func _report(player: Stickman) -> void:
 	var respawned: bool = player != _first_player and _main.get_lives_spawned() == 2
 	var standing_again: bool = player.is_grounded() and player.get_velocity().length() < 30.0
 	metrics["level_loaded"] = _main.get_level() != null
+	metrics["level_id"] = _main.get_level_loader().get_level_id()
 	metrics["help_on_screen"] = has_help
 	metrics["stood_at_start"] = _stood_at_start
 	metrics["run_distance_px"] = snappedf(_run_distance, 0.1)

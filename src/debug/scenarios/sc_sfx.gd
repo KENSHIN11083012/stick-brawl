@@ -178,11 +178,14 @@ func _menu_and_options() -> void:
 	)
 
 
-## Lobby: KB1 entra (F), cambia de color (D) y se marca listo (F).
+## Lobby: KB1 entra (F), elige el nivel de prueba (W: arriba desde "Aleatorio"; lo que se mide en la
+## ronda es de ese nivel, y elegir nivel no suena), cambia de color (D) y se marca listo (F).
 func _lobby() -> void:
 	await _tap_key(KEY_F)
 	await _wait_until(_players_are.bind(1), "que entre KB1")
 	await _wait(GAP_TICKS)
+	await _tap_key(KEY_W)
+	await _wait_until(_level_is_test, "que el lobby ensene el nivel de prueba")
 	var color_before: int = PlayerRegistry.get_color_id(0)
 	await _tap_key(KEY_D)
 	await _wait(REACT_TICKS)
@@ -414,6 +417,10 @@ func _players_are(count: int) -> bool:
 
 func _is_phase(phase: int) -> bool:
 	return MatchState.phase == phase
+
+
+func _level_is_test() -> bool:
+	return _main.get_lobby_options().level_choice == LevelLoader.LEVEL_TEST
 
 
 func _expect(condition: bool, problem: String) -> void:

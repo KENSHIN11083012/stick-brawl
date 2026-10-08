@@ -2,7 +2,8 @@ extends Scenario
 ## Del menu a la partida y vuelta, todo con teclas y botones simulados (ninguna llamada directa a
 ## Main, RoundFlow o el registro, salvo una peticion falsa a proposito): se elige la opcion del menu
 ## con abajo y Enter, en el lobby cada dispositivo se une, cambia de color y se marca listo con sus
-## botones, el anfitrion empieza con F5 y cierra la ronda con F6. Corre de tres formas:
+## botones, el anfitrion elige el nivel de prueba con arriba (las medidas de movimiento son de ese
+## nivel), empieza con F5 y cierra la ronda con F6. Corre de tres formas:
 ##   sin argumentos de red   "Jugar en este PC" con dos jugadores (KB1 y KB2)
 ##   --host                  "Crear partida" con dos jugadores del host (KB1 y un mando)
 ##   --join=...              "Unirse por IP" con un jugador (KB1): entre los dos procesos, 3 stickmen
@@ -131,6 +132,7 @@ func _run_local() -> void:
 	_expect(NetManager.mode == NetManager.Mode.OFFLINE, "la partida local abrio una sesion de red")
 	# Con un solo jugador, aunque este listo, no se empieza.
 	await _join(KB1, 0)
+	await _pick_test_level()
 	await _toggle_ready(KB1, 0, true)
 	await _press_start_expect_refusal(RoundFlow.REFUSED_FEW_PLAYERS, "hacen falta")
 	# Con dos, mientras uno no este listo, tampoco.
@@ -164,6 +166,7 @@ func _run_host() -> void:
 	if not write_ready_file():
 		return
 	await _join(KB1, 0)
+	await _pick_test_level()
 	await _toggle_ready(KB1, 0, true)
 	await _press_start_expect_refusal(RoundFlow.REFUSED_FEW_PLAYERS, "hacen falta")
 	await _join(PAD0, 1)
@@ -341,6 +344,16 @@ func _toggle_ready(device: String, player_id: int, expected: bool) -> void:
 		WAIT_TICKS,
 		"que %s quede %s" % [device, "listo" if expected else "no listo"],
 	)
+
+
+## KB1, ya con jugador, empuja arriba: de "Aleatorio" se pasa a la ultima opcion, que en las pruebas
+## es el nivel de prueba. Todo lo que mide este guion (y las fases que espera) es de ese nivel.
+func _pick_test_level() -> void:
+	DebugInput.simulate_key(KEY_W, true)
+	await _wait(KEY_TICKS)
+	DebugInput.simulate_key(KEY_W, false)
+	await _wait_until(_level_is_test, WAIT_TICKS, "que el lobby ensene el nivel de prueba")
+	await _wait(GAP_TICKS)
 
 
 ## Un dispositivo empuja a un lado: su jugador cambia al siguiente color libre.
@@ -725,6 +738,13 @@ func _colors_are(expected: String) -> bool:
 	return PlayerRegistry.describe_colors() == expected
 
 
+func _level_is_test() -> bool:
+	return (
+		_main.get_lobby_options().level_choice == LevelLoader.LEVEL_TEST
+		and _main.get_lobby().describe_level() == LevelLoader.get_level_name(LevelLoader.LEVEL_TEST)
+	)
+
+
 func _nobody_is_ready() -> bool:
 	for player_id: int in PlayerRegistry.get_player_ids():
 		if PlayerRegistry.is_ready(player_id):
@@ -818,7 +838,18 @@ func _close() -> void:
 	if is_done():
 		return
 	_leaving = true
-	for key: Key in [KEY_A, KEY_D, KEY_F, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_DOWN, KEY_F5, KEY_F6]:
+	for key: Key in [
+		KEY_W,
+		KEY_A,
+		KEY_D,
+		KEY_F,
+		KEY_LEFT,
+		KEY_RIGHT,
+		KEY_ENTER,
+		KEY_DOWN,
+		KEY_F5,
+		KEY_F6,
+	]:
 		DebugInput.simulate_key(key, false)
 	DebugInput.release_joy(PAD_DEVICE)
 	metrics["final_phase_log"] = " > ".join(_phase_log)

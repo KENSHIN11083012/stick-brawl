@@ -7,18 +7,27 @@ extends Control
 ## de unirse, asi que aqui todo va por los botones de cada dispositivo (DeviceJoin):
 ##   unirse / listo   KB1: Espacio o F    KB2: Enter o numerico 1    mando: A o Start
 ##   color            izquierda / derecha de cada dispositivo
+##   nivel            arriba / abajo de cualquier dispositivo con jugador (solo el anfitrion; en la
+##                    partida en este PC, cualquiera): al azar o uno concreto, con su dibujo
 ##   salir            KB1: Esc            KB2: Retroceso             mando: Back, o B mantenido
 ##   empezar          F5 o Y del mando (solo el anfitrion)
 ##   volver al menu   el boton de salir de un dispositivo que no tiene jugador
 
 signal start_pressed
 signal back_pressed
+## Se pulso una de las flechas de pantalla del nivel: -1 el anterior, 1 el siguiente.
+signal level_step_pressed(direction: int)
 
 const COLOR_NAMES: PackedStringArray = ["Amarillo", "Rojo", "Verde", "Azul"]
-const HELP: String = "Unirse y despues listo: Espacio o F (teclado 1), Enter (teclado 2, flechas), A o Start (mando)\nColor: izquierda / derecha     Salir: Esc, Retroceso, Back     Volver al menu: salir otra vez, ya sin jugador"
+const HELP: String = "Unirse y despues listo: Espacio o F (teclado 1), Enter (teclado 2, flechas), A o Start (mando)\nColor: izquierda / derecha     Nivel: arriba / abajo (lo elige el anfitrion)\nSalir: Esc, Retroceso, Back     Volver al menu: salir otra vez, ya sin jugador"
+const LEVEL_CAPTION_HOST: String = "NIVEL  -  arriba / abajo para cambiarlo"
+const LEVEL_CAPTION_CLIENT: String = "NIVEL  -  lo elige el anfitrion"
 const TITLE_SIZE: int = 64
 const FONT_SIZE: int = 34
 const SMALL_SIZE: int = 26
+const LEVEL_NAME_SIZE: int = 52
+const LEVEL_TEXT_WIDTH: float = 620.0
+const ARROW_SIZE: Vector2 = Vector2(84.0, 84.0)
 const SLOT_SIZE: Vector2 = Vector2(400.0, 330.0)
 const SWATCH_SIZE: Vector2 = Vector2(360.0, 70.0)
 const BUTTON_SIZE: Vector2 = Vector2(520.0, 84.0)
@@ -26,15 +35,22 @@ const COLOR_TEXT: Color = Color(0.92, 0.92, 0.95)
 const COLOR_DIM: Color = Color(0.55, 0.57, 0.62)
 const COLOR_READY: Color = Color(0.45, 0.95, 0.5)
 const COLOR_STATUS: Color = Color(1.0, 0.72, 0.3)
+const COLOR_LEVEL: Color = Color(1.0, 0.85, 0.2)
 const COLOR_BACKGROUND: Color = Color(0.07, 0.08, 0.11)
 const COLOR_EMPTY: Color = Color(0.18, 0.19, 0.23)
 
 var _router: InputRouter = null
+var _options: LobbyOptions = null
 var _title: Label = null
 var _status: Label = null
 var _start_button: Button = null
 var _back_button: Button = null
 var _slots: Array[SlotView] = []
+var _level_caption: Label = null
+var _level_name: Label = null
+var _level_prev: Button = null
+var _level_next: Button = null
+var _level_preview: LevelPreview = null
 var _session_text: String = ""
 var _status_text: String = ""
 
@@ -51,7 +67,7 @@ func _init() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var column: VBoxContainer = VBoxContainer.new()
-	column.add_theme_constant_override("separation", 26)
+	column.add_theme_constant_override("separation", 22)
 	center.add_child(column)
 
 	_title = _make_label("LOBBY", TITLE_SIZE, COLOR_TEXT)
@@ -66,6 +82,7 @@ func _init() -> void:
 		var slot: SlotView = SlotView.new(player_id, self)
 		_slots.append(slot)
 		row.add_child(slot.panel)
+	column.add_child(_make_level_row())
 	_status = _make_label("", FONT_SIZE, COLOR_STATUS)
 	_status.name = "Status"
 	_status.custom_minimum_size = Vector2(0.0, 48.0)
@@ -81,6 +98,8 @@ func _init() -> void:
 	column.add_child(_make_label(HELP, SMALL_SIZE, COLOR_DIM))
 	_start_button.pressed.connect(_on_start)
 	_back_button.pressed.connect(_on_back)
+	_level_prev.pressed.connect(_on_level_step.bind(-1))
+	_level_next.pressed.connect(_on_level_step.bind(1))
 
 
 func _ready() -> void:
@@ -96,6 +115,13 @@ func _process(_delta: float) -> void:
 ## De donde sale el dispositivo de cada jugador de este PC.
 func set_router(router: InputRouter) -> void:
 	_router = router
+
+
+## De donde sale el nivel elegido para la partida.
+func set_options(options: LobbyOptions) -> void:
+	_options = options
+	_options.changed.connect(refresh)
+	refresh()
 
 
 ## Que sesion es, para el titulo: "partida local", "anfitrion en 127.0.0.1:24565"...
@@ -122,7 +148,14 @@ func refresh() -> void:
 	for slot: SlotView in _slots:
 		slot.show_player(_router)
 	_status.text = _status_text if not _status_text.is_empty() else _default_status()
-	_start_button.disabled = not NetManager.is_host()
+	var is_host: bool = NetManager.is_host()
+	_start_button.disabled = not is_host
+	var choice: int = _options.level_choice if _options != null else LevelPicker.RANDOM
+	_level_name.text = LevelPicker.get_choice_name(choice)
+	_level_preview.set_choice(choice)
+	_level_caption.text = LEVEL_CAPTION_HOST if is_host else LEVEL_CAPTION_CLIENT
+	_level_prev.disabled = not is_host
+	_level_next.disabled = not is_host
 
 
 ## Texto de un hueco tal como se ve, en una linea (para pruebas): "Jugador 2 | Rojo | Este PC - PAD0 | LISTO".
@@ -130,11 +163,23 @@ func describe_slot(player_id: int) -> String:
 	return _slots[player_id].describe()
 
 
+## Nombre del nivel elegido tal como se ve: "Aleatorio", "Clasico"... (para pruebas).
+func describe_level() -> String:
+	return _level_name.text
+
+
+## Lo que dibuja el recuadro del nivel: un numero de nivel o LevelPicker.RANDOM (para pruebas).
+func get_preview_choice() -> int:
+	return _level_preview.get_choice()
+
+
 ## Rectangulos en pantalla de todo lo que tiene texto (para comprobar que nada se sale ni se pisa).
 func get_text_rects() -> Array[Rect2]:
 	var rects: Array[Rect2] = [_title.get_global_rect(), _status.get_global_rect()]
 	for slot: SlotView in _slots:
 		rects.append(slot.panel.get_global_rect())
+	for control: Control in [_level_prev, _level_caption, _level_name, _level_next, _level_preview]:
+		rects.append(control.get_global_rect())
 	rects.append(_start_button.get_global_rect())
 	rects.append(_back_button.get_global_rect())
 	return rects
@@ -172,12 +217,43 @@ func _make_button(text: String, node_name: String) -> Button:
 	return button
 
 
+## La fila del nivel: flecha, rotulo y nombre, flecha y dibujo. Las flechas son para el raton.
+func _make_level_row() -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "LevelRow"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 24)
+	_level_prev = _make_button("<", "LevelPrev")
+	_level_next = _make_button(">", "LevelNext")
+	for arrow: Button in [_level_prev, _level_next]:
+		arrow.custom_minimum_size = ARROW_SIZE
+		arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var texts: VBoxContainer = VBoxContainer.new()
+	texts.alignment = BoxContainer.ALIGNMENT_CENTER
+	texts.custom_minimum_size = Vector2(LEVEL_TEXT_WIDTH, 0.0)
+	_level_caption = _make_label(LEVEL_CAPTION_HOST, SMALL_SIZE, COLOR_DIM)
+	_level_caption.name = "LevelCaption"
+	_level_name = _make_label(LevelPicker.RANDOM_NAME, LEVEL_NAME_SIZE, COLOR_LEVEL)
+	_level_name.name = "LevelName"
+	texts.add_child(_level_caption)
+	texts.add_child(_level_name)
+	_level_preview = LevelPreview.new()
+	_level_preview.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for control: Control in [_level_prev, texts, _level_next, _level_preview]:
+		row.add_child(control)
+	return row
+
+
 func _on_start() -> void:
 	start_pressed.emit()
 
 
 func _on_back() -> void:
 	back_pressed.emit()
+
+
+func _on_level_step(direction: int) -> void:
+	level_step_pressed.emit(direction)
 
 
 ## Un hueco del lobby: el panel y sus cuatro lineas.

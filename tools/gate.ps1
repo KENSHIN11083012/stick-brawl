@@ -43,7 +43,11 @@ $scenarios = @(
     # Semilla 1: cambia todos los ajustes desde la pantalla y los guarda. Semilla 2: otro proceso los
     # encuentra (va siempre despues de la 1). Semilla 3: la pantalla quieta, para ver que todo cabe.
     @{ Name = 'options'; Seconds = 25; Seeds = @(1, 2, 3) },
-    @{ Name = 'sfx'; Seconds = 30; Seeds = @(1) }
+    @{ Name = 'sfx'; Seconds = 30; Seeds = @(1) },
+    # Semilla 1: elegir nivel en el lobby y jugar 5 partidas. Semilla 2: el lobby quieto con un nivel elegido.
+    @{ Name = 'level_select'; Seconds = 80; Seeds = @(1, 2) },
+    # Semilla 1: el menu de la partida de principio a fin. Semillas 2 y 3: quieto (lista y confirmacion).
+    @{ Name = 'match_menu'; Seconds = 60; Seeds = @(1, 2, 3) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -68,7 +72,9 @@ $netPairs = @(
     @{ Scenario = 'match_flow'; Case = 'late_join' },
     @{ Scenario = 'match_flow'; Case = 'load_timeout' },
     # M3: host con 2 jugadores locales + 1 cliente = 3 stickmen, por el menu y el lobby.
-    @{ Scenario = 'lobby_flow'; Case = 'm3' }
+    @{ Scenario = 'lobby_flow'; Case = 'm3' },
+    @{ Scenario = 'level_select'; Case = 'basic' },
+    @{ Scenario = 'match_menu'; Case = 'basic' }
 )
 
 function Invoke-Step {

@@ -129,6 +129,21 @@ $cases = @{
     # El host se va primero: el cliente debe terminar con el motivo host_closed.
     'net_smoke/host_leaves'      = @{ Clients = 1; HostArgs = @('--host-leaves-first')
         ClientArgs = @('--expect-end=host_closed'); HostExit = 0; ClientExit = 0 }
+    # Eleccion de nivel en el lobby: el host elige con arriba y abajo (teclado, stick y cruceta) y el
+    # cliente ve cada cambio en <= 0.5 s; el cliente no puede elegir (aviso y DENIED); quien entra tarde
+    # ve lo ya elegido; una partida con nivel fijo y cuatro al azar cargan el mismo nivel en los dos.
+    'level_select/basic'         = @{ Clients = 1; HostArgs = @('--level-seed=7'); ClientArgs = @()
+        HostExit = 0; ClientExit = 0; TimeoutSec = 120
+        Compare = @('choice_on_join', 'choice_log', 'choice_log_after', 'level_log', 'registry', 'last_event_seq')
+        Show = @('choice_delay_ms', 'choice_on_join_ms', 'client_notice', 'client_denied', 'denied_requests') }
+    # Menu de la partida (Esc o Start), uno por proceso: quien lo abre no mueve a su stickman aunque
+    # mantenga "correr" y el otro proceso juega igual. "Salir al lobby" en el host lleva a los dos al
+    # lobby en <= 2 s; "Salir de la partida" en el cliente libera su hueco en <= 1 s y el host sigue.
+    'match_menu/basic'           = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90
+        Compare = @('registry', 'registry_in_lobby', 'phase_log_until_lobby', 'last_event_seq_in_lobby')
+        Show = @('blocked_moves_px', 'own_moves_px', 'puppet_moves_px', 'puppet_drifts_px', 'lobby_ms',
+            'slot_free_ms', 'host_move_after_quit_px', 'open_ticks', 'unfocused_ticks', 'end_reason') }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

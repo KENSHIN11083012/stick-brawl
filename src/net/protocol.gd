@@ -7,7 +7,7 @@ extends RefCounted
 ## va dentro de los bytes y sube VERSION.
 
 ## Subir en cada cambio de formato de mensajes, de snapshot o de reglas que deban coincidir.
-const VERSION: int = 6
+const VERSION: int = 7
 const DEFAULT_PORT: int = 24565
 ## Un host y hasta 3 peers remotos (4 jugadores en total).
 const MAX_REMOTE_PEERS: int = 3
@@ -24,6 +24,8 @@ const MAX_PLAYERS: int = 4
 ## Bytes por jugador en la tabla del registro: ocupado (u8), peer (u32), indice local (u8), color (u8)
 ## y listo (u8).
 const REGISTRY_SLOT_BYTES: int = 8
+## Bytes del mensaje de opciones del lobby: nivel elegido (u8).
+const LOBBY_OPTIONS_BYTES: int = 1
 ## Fases de partida que existen (MatchState.Phase): un mensaje con una fase mayor no vale.
 const MATCH_PHASE_COUNT: int = 6
 ## "Ninguno" en los campos de un byte: sin nivel cargado, sin ganador.
@@ -46,6 +48,9 @@ enum Request {
 	## (Lobby) Cambiar el color de un jugador propio: player_id (u8) y color (u8). Si el color lo
 	## tiene otro jugador, se rechaza.
 	SET_COLOR = 6,
+	## (Lobby) Cambiar las opciones de la partida: nivel elegido (u8; NONE_BYTE = al azar). Solo vale
+	## si la envia el propio host (o la partida local): a un cliente se le rechaza (DENIED).
+	LOBBY_OPTIONS = 40,
 	## (Lobby) Marcar o desmarcar "listo" a un jugador propio: player_id (u8) y listo (u8, 0 o 1).
 	SET_READY = 7,
 }
@@ -64,6 +69,9 @@ enum Event {
 	## Estado de la partida, entero en cada cambio: fase (u8), ronda (u8), nivel (u8), ganador (u8)
 	## y hora de red a la que empieza la ronda (u32, ms). Ver MatchState.
 	MATCH_PHASE = 6,
+	## Opciones de la partida elegidas en el lobby, enteras en cada cambio: nivel (u8; NONE_BYTE = al
+	## azar). Quien acaba de entrar las recibe tambien, sin numerar. Ver LobbyOptions.
+	LOBBY_OPTIONS = 40,
 	## El host no admite (o deja de admitir) a este peer, solo para el: motivo (u8, ver Goodbye).
 	## Quien lo recibe cierra su sesion y puede mostrar el motivo.
 	GOODBYE = 7,
@@ -287,6 +295,20 @@ static func decode_level_loaded(data: PackedByteArray) -> LevelLoaded:
 	return result
 
 
+## Opciones del lobby. `level_choice`: un nivel, o -1 (al azar).
+static func encode_lobby_options(level_choice: int) -> PackedByteArray:
+	return PackedByteArray([NONE_BYTE if level_choice < 0 else level_choice & 0xFF])
+
+
+static func decode_lobby_options(data: PackedByteArray) -> LobbyOptionsData:
+	var result: LobbyOptionsData = LobbyOptionsData.new()
+	if data.size() != LOBBY_OPTIONS_BYTES:
+		return result
+	result.valid = true
+	result.level_choice = -1 if data[0] == NONE_BYTE else data[0]
+	return result
+
+
 static func encode_goodbye(reason: int) -> PackedByteArray:
 	return PackedByteArray([reason & 0xFF])
 
@@ -331,6 +353,12 @@ class LevelLoaded:
 	var valid: bool = false
 	var round_number: int = 0
 	var level_id: int = 0
+
+
+class LobbyOptionsData:
+	var valid: bool = false
+	## Nivel elegido, o -1 (al azar).
+	var level_choice: int = -1
 
 
 class AddPlayer:

@@ -4,7 +4,8 @@ extends Node
 ## otro) y de vuelta, y muestra en cada momento la pantalla que toca:
 ##   sin sesion                 menu principal (MainMenu)
 ##   sesion en la fase LOBBY    lobby (Lobby)
-##   sesion en otra fase        la partida, con la ayuda de prueba y, con F3, los datos de red
+##   sesion en otra fase        la partida, con la ayuda de prueba y, con F3, los datos de red; con
+##                              Esc o Start, el menu de la partida (MatchMenu) encima
 ## Argumentos:
 ##   sin argumentos                  abre el menu
 ##   --host [--port=N] [--bind=IP]   hostea y va directo al lobby (por defecto solo en 127.0.0.1;
@@ -12,15 +13,23 @@ extends Node
 ##   --join=IP [--port=N]            se une a un host y va directo a su lobby
 ##   --quick[=N]                     partida rapida, sin esperar en el lobby (ver enable_quick); sin
 ##                                   --host ni --join abre una sesion local
+##   --level=N                       nivel de la partida rapida (sin el, el de prueba)
 ## Con --scenario no arranca nada: el escenario llama a open_menu, a start_from_args o a start_*.
 ##
 ## Este nodo no decide nada de la partida: las fases las lleva RoundFlow (en el host), el nivel
-## LevelLoader, los jugadores SpawnManager y los botones del lobby DeviceJoin. Aqui solo se junta lo
+## LevelLoader, los jugadores SpawnManager, los botones del lobby DeviceJoin y el nivel elegido
+## LobbyOptions (un hijo que crea este nodo al arrancar). Aqui solo se junta lo
 ## que depende de la fase en cada proceso: en el lobby se atienden los botones de unirse y fuera de
 ## el no; durante la carga y la cuenta atras la entrada esta bloqueada (InputRouter.frozen); al
 ## cargar un nivel se encuadra la camara; jugando, el jugador de este proceso que se sale del nivel
 ## pide otra vida al host. Y las teclas de prueba: K golpe, R reaparecer, F3 datos de red y, en el
 ## anfitrion, F6 cerrar la ronda y F7 cerrar la partida.
+##
+## El menu de la partida es de cada proceso y no para nada: mientras esta abierto, los jugadores de
+## este PC se quedan sin entrada (InputRouter.suspended) y las teclas de prueba no hacen nada (F3
+## si). "Salir al lobby" (anfitrion o partida en este PC) cierra la partida para todos con
+## RoundFlow.host_end_match, con un MATCH_END corto (LEAVE_MATCH_END_MS); "Salir de la partida"
+## (cliente) deja la sesion y vuelve al menu.
 ##
 ## Si la sesion termina sin que este proceso lo pidiera (el host se fue, no se pudo conectar, la
 ## partida ya habia empezado), se vuelve al menu y el menu dice por que.
@@ -35,12 +44,17 @@ const DEBUG_KNOCKBACK: Vector2 = Vector2(900.0, -500.0)
 const DEBUG_HITSTUN_SECONDS: float = 0.6
 ## Jugadores que espera la partida rapida de un anfitrion antes de empezar sola.
 const QUICK_HOST_PLAYERS: int = 2
+## Lo que dura MATCH_END cuando la partida se cierra desde el menu ("Salir al lobby"): nadie ha
+## ganado y no hay nada que ensenar, asi que no se esperan los 3 s de un final de partida normal.
+const LEAVE_MATCH_END_MS: int = 1000
 
 var _debug_input: DebugInput = DebugInput.new()
 var _menu: MainMenu = null
 var _lobby: Lobby = null
+var _lobby_options: LobbyOptions = null
 var _overlay: DebugOverlay = null
 var _net_overlay: NetDebugOverlay = null
+var _match_menu: MatchMenu = null
 var _lives_spawned: int = 0
 ## "ip:puerto" de la sesion pedida, para los avisos.
 var _session_target: String = ""
@@ -66,6 +80,8 @@ var _quick_ready_asked: bool = false
 
 func _ready() -> void:
 	Settings.boot()
+	_lobby_options = LobbyOptions.new()
+	add_child(_lobby_options)
 	add_child(SfxPlayer.create(_spawn_manager))
 	Settings.events.changed.connect(_on_setting_changed)
 	_on_setting_changed(&"")
@@ -79,6 +95,7 @@ func _ready() -> void:
 	_device_join.join_refused.connect(_on_join_refused)
 	_device_join.start_pressed.connect(_on_start_pressed)
 	_device_join.back_pressed.connect(_on_back_pressed)
+	_device_join.level_step_pressed.connect(_on_level_step)
 	NetManager.session_started.connect(_on_session_started)
 	NetManager.session_ended.connect(_on_session_ended)
 	if not CmdArgs.has_flag("scenario"):
@@ -95,7 +112,10 @@ func _physics_process(_delta: float) -> void:
 		_step_quick()
 	if _lobby.visible:
 		_lobby.set_status(_overlay.get_notice())
-	_poll_host_keys()
+	# Con el menu de la partida abierto las teclas de prueba se leen (para no dispararse al cerrarlo
+	# si siguen pulsadas) pero no hacen nada.
+	var menu_open: bool = _match_menu.is_open()
+	_poll_host_keys(menu_open)
 	var level: Level = _level_loader.get_level()
 	if level != null and MatchState.phase == MatchState.Phase.PLAYING:
 		# Cualquier jugador de este proceso que se salga del nivel pide otra vida.
@@ -105,7 +125,7 @@ func _physics_process(_delta: float) -> void:
 				_spawn_manager.request_respawn(player_id)
 	var knock: bool = _debug_input.just_pressed(DebugInput.KEY_KNOCKBACK)
 	var respawn: bool = _debug_input.just_pressed(DebugInput.KEY_RESPAWN)
-	if get_player() == null:
+	if get_player() == null or menu_open:
 		return
 	if knock:
 		debug_knockback()
@@ -252,9 +272,19 @@ func get_level_loader() -> LevelLoader:
 	return _level_loader
 
 
+## Lo elegido en el lobby para la partida (el nivel).
+func get_lobby_options() -> LobbyOptions:
+	return _lobby_options
+
+
 ## Menu principal, o null si aun no se ha abierto nada.
 func get_menu() -> MainMenu:
 	return _menu
+
+
+## Menu de la partida en marcha, o null si aun no se ha abierto nada.
+func get_match_menu() -> MatchMenu:
+	return _match_menu
 
 
 ## Pantalla del lobby, o null si aun no se ha abierto nada.
@@ -289,6 +319,7 @@ func _begin() -> void:
 	_lobby = Lobby.new()
 	_lobby.visible = false
 	_lobby.set_router(_router)
+	_lobby.set_options(_lobby_options)
 	_ui.add_child(_lobby)
 	_overlay = DebugOverlay.new()
 	_overlay.name = "DebugOverlay"
@@ -296,17 +327,25 @@ func _begin() -> void:
 	_ui.add_child(_overlay)
 	_net_overlay = NetDebugOverlay.create(_relay)
 	_ui.add_child(_net_overlay)
+	# El ultimo: se dibuja encima de todo lo demas.
+	_match_menu = MatchMenu.new()
+	_ui.add_child(_match_menu)
+	_match_menu.opened.connect(_on_match_menu_toggled)
+	_match_menu.closed.connect(_on_match_menu_toggled)
+	_match_menu.leave_confirmed.connect(_on_match_menu_leave)
 	_menu.play_local_pressed.connect(start_local_game)
 	_menu.host_pressed.connect(_on_menu_host)
 	_menu.join_pressed.connect(_on_menu_join)
 	_menu.quit_pressed.connect(_on_menu_quit)
 	_lobby.start_pressed.connect(_on_start_pressed)
 	_lobby.back_pressed.connect(leave_to_menu)
+	_lobby.level_step_pressed.connect(_on_level_step)
 	_update_view()
 
 
 ## Muestra la pantalla que toca y reparte lo que depende de la fase: unirse, listo, color y salir
-## solo en el lobby, y la entrada bloqueada desde que se carga el nivel hasta que empieza la ronda.
+## solo en el lobby, la entrada bloqueada desde que se carga el nivel hasta que empieza la ronda, y
+## el menu de la partida solo con los jugadores en el nivel (cuenta atras, ronda y fin de ronda).
 func _update_view() -> void:
 	var phase: int = MatchState.phase
 	var in_lobby: bool = _in_session and phase == MatchState.Phase.LOBBY
@@ -316,6 +355,14 @@ func _update_view() -> void:
 		_menu.close()
 	_lobby.visible = in_lobby
 	_overlay.visible = _in_session and not in_lobby
+	_match_menu.available = (
+		_in_session
+		and (
+			phase == MatchState.Phase.COUNTDOWN or phase == MatchState.Phase.PLAYING
+			or phase == MatchState.Phase.ROUND_END
+		)
+	)
+	_router.suspended = _match_menu.is_open()
 
 
 ## Aviso corto: se ve en el lobby y en la partida (ver get_notice).
@@ -352,15 +399,21 @@ func _step_quick() -> void:
 	if PlayerRegistry.get_player_count() < wanted or not PlayerRegistry.are_all_ready():
 		return
 	_round_flow.min_players = mini(_round_flow.min_players, wanted)
-	if _round_flow.host_start_match():
+	if _round_flow.host_start_match(_get_quick_level()):
 		_quick_armed = false
 
 
-## Teclas de prueba del anfitrion: cerrar la ronda y cerrar la partida.
-func _poll_host_keys() -> void:
+## Nivel de la partida rapida: el de --level si existe; si no, el de prueba.
+func _get_quick_level() -> int:
+	var level_id: int = CmdArgs.get_int("level", LevelLoader.LEVEL_TEST)
+	return level_id if LevelLoader.has_level(level_id) else LevelLoader.LEVEL_TEST
+
+
+## Teclas de prueba del anfitrion: cerrar la ronda y cerrar la partida. `ignore`: solo se leen.
+func _poll_host_keys(ignore: bool) -> void:
 	var end_round: bool = _debug_input.just_pressed(DebugInput.KEY_END_ROUND)
 	var end_match: bool = _debug_input.just_pressed(DebugInput.KEY_END_MATCH)
-	if not NetManager.is_host():
+	if ignore or not NetManager.is_host():
 		return
 	if end_round:
 		_round_flow.host_end_round()
@@ -401,8 +454,43 @@ func _on_start_pressed() -> void:
 	if not NetManager.is_host():
 		_notify("Solo el anfitrion puede empezar la partida.")
 		return
-	# Si no se puede, RoundFlow avisa con start_refused.
-	_round_flow.host_start_match()
+	# Si no se puede, RoundFlow avisa con start_refused (y no se gasta una eleccion al azar).
+	if not _round_flow.can_start_match():
+		_round_flow.host_start_match()
+		return
+	_round_flow.host_start_match(_lobby_options.host_pick_level())
+
+
+## Alguien pidio en el lobby el nivel anterior (-1) o el siguiente (1): con arriba o abajo en su
+## dispositivo, o con las flechas de pantalla. Solo lo cambia el anfitrion.
+func _on_level_step(direction: int) -> void:
+	if not _in_session or MatchState.phase != MatchState.Phase.LOBBY:
+		return
+	if not NetManager.is_host():
+		_notify("Solo el anfitrion puede elegir el nivel.")
+		return
+	_lobby_options.request_step_level(direction)
+
+
+## El menu de la partida se abrio o se cerro: con el abierto, los jugadores de este PC no reciben
+## entrada; al cerrarlo, lo que siga pulsado no cuenta hasta soltarlo.
+func _on_match_menu_toggled() -> void:
+	_router.suspended = _match_menu.is_open()
+
+
+## Se confirmo la salida en el menu de la partida. Si este proceso decide (anfitrion o partida en
+## este PC), la partida termina para todos y se vuelve al lobby con los mismos jugadores; un cliente
+## deja la sesion y vuelve al menu principal.
+func _on_match_menu_leave() -> void:
+	if not _in_session:
+		return
+	if NetManager.is_host():
+		var usual_ms: int = _round_flow.match_end_ms
+		_round_flow.match_end_ms = mini(usual_ms, LEAVE_MATCH_END_MS)
+		_round_flow.host_end_match()
+		_round_flow.match_end_ms = usual_ms
+	else:
+		leave_to_menu()
 
 
 ## Un dispositivo sin jugador pulso su boton de salir en el lobby: volver al menu.
