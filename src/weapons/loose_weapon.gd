@@ -9,6 +9,11 @@ extends Node2D
 ## Este nodo no se mueve nunca (como el de un stickman): lo que se mueve es el cuerpo, y el dibujo
 ## (WeaponView, en coordenadas globales) lo sigue. Su posicion es el centro de la caja del arma.
 ##
+## Recogerla: lleva una zona (PickupArea) que el sensor de un jugador puede tocar; en el host cuelga
+## del cuerpo y en los demas procesos se coloca en cada tick donde se dibuja el arma.
+## Lanzada (`thrown_by`): mientras lo esta, en el host un sensor detecta los hurtbox que toca
+## (host_pop_touches) para que WeaponAuthority abra el golpe, y nadie puede recogerla.
+##
 ## Quieta: cuando lleva REST_TICKS ticks seguidos casi sin moverse, el host la congela (ya no
 ## tiembla ni gasta fisica) y avisa a todos de donde quedo; desde ahi no viaja mas estado de ella.
 
@@ -23,11 +28,27 @@ const KINK_SPEED: float = 150.0
 const FRICTION: float = 0.9
 const BOUNCE: float = 0.05
 const ANGULAR_DAMP: float = 3.0
+## Freno (1/s) desde su primer choque: un arma lanzada a 900 px/s no debe resbalar medio nivel.
+## En el aire, antes de tocar nada, no tiene freno: vuela como un proyectil.
+const GROUND_DAMP: float = 3.0
+## Lo que crece la caja del arma para detectar a quien toca cuando va lanzada (px por lado).
+const THROWN_SENSOR_GROW: float = 4.0
+## Al dar a alguien, un arma lanzada pierde casi toda su velocidad y rebota un poco hacia atras.
+const BOUNCE_BACK: float = 0.25
+const BOUNCE_UP_SPEED: float = 140.0
+const NO_PLAYER: int = -1
 
 var weapon_id: int = 0
 var data: WeaponData = null
+## Jugador que la lanzo mientras va lanzada (hace dano y no se puede recoger), o NO_PLAYER.
+var thrown_by: int = NO_PLAYER
 
 var _body: RigidBody2D = null
+var _pickup: PickupArea = null
+## (Host) Detecta los hurtbox que toca mientras va lanzada, y los que ha tocado desde la ultima vez
+## que se pregunto.
+var _thrown_sensor: Area2D = null
+var _touches: Array[Hurtbox] = []
 var _view: WeaponView = null
 var _track: Track = null
 var _center: Vector2 = Vector2.ZERO
@@ -79,6 +100,25 @@ static func create_simulated(
 	loose.add_child(body)
 	loose._body = body
 	loose._last_velocity = linear_velocity
+	# La zona de recogida y el sensor de arma lanzada se mueven con el cuerpo.
+	loose.remove_child(loose._pickup)
+	body.add_child(loose._pickup)
+	loose._pickup.position = Vector2.ZERO
+	var sensor: Area2D = Area2D.new()
+	sensor.name = "ThrownSensor"
+	sensor.collision_layer = 0
+	sensor.collision_mask = Layers.HURTBOX
+	sensor.monitoring = false
+	sensor.monitorable = false
+	var sensor_box: RectangleShape2D = RectangleShape2D.new()
+	sensor_box.size = weapon.body_size + Vector2.ONE * (2.0 * THROWN_SENSOR_GROW)
+	var sensor_shape: CollisionShape2D = CollisionShape2D.new()
+	sensor_shape.name = "Shape"
+	sensor_shape.shape = sensor_box
+	sensor.add_child(sensor_shape)
+	sensor.area_entered.connect(loose._on_thrown_sensor_area_entered)
+	body.add_child(sensor)
+	loose._thrown_sensor = sensor
 	return loose
 
 
@@ -110,6 +150,9 @@ static func _create_base(
 	loose._angle = angle
 	loose._view = WeaponView.create(weapon)
 	loose.add_child(loose._view)
+	loose._pickup = PickupArea.create(p_weapon_id)
+	loose._pickup.position = center
+	loose.add_child(loose._pickup)
 	loose._place_view()
 	return loose
 
@@ -119,6 +162,13 @@ func _process(_delta: float) -> void:
 		_center = _body.global_position
 		_angle = _body.global_rotation
 		_place_view()
+
+
+func _physics_process(_delta: float) -> void:
+	# Sin cuerpo, la zona de recogida va donde se dibuja el arma (una vez por tick: la deteccion
+	# ocurre en el paso de fisica, como con los hurtbox de los titeres).
+	if _body == null and _pickup.position != _center:
+		_pickup.position = _center
 
 
 ## Verdadero si este proceso la simula (tiene cuerpo).
@@ -190,6 +240,8 @@ func host_step(delta: float) -> void:
 		_kink = true
 		if _first_contact_tick < 0:
 			_first_contact_tick = _age_ticks
+			_body.linear_damp_mode = RigidBody2D.DAMP_MODE_REPLACE
+			_body.linear_damp = GROUND_DAMP
 	_last_velocity = velocity
 	# En caida libre la gravedad suma 8 px/s por tick: nadie pasa REST_TICKS ticks tan despacio
 	# sin estar apoyado en algo.
@@ -214,6 +266,40 @@ func host_freeze() -> void:
 	_center = _body.global_position
 	_angle = _body.global_rotation
 	_place_view()
+
+
+## (Host) La marca como lanzada por ese jugador (su sensor empieza a detectar) o, con NO_PLAYER,
+## como un arma suelta cualquiera.
+func host_set_thrown(player_id: int) -> void:
+	thrown_by = player_id
+	_touches.clear()
+	if _thrown_sensor != null and _thrown_sensor.monitoring != (player_id != NO_PLAYER):
+		_thrown_sensor.monitoring = player_id != NO_PLAYER
+
+
+## (Host) Hurtbox que el arma lanzada ha tocado desde la ultima llamada, en el orden en que los toco.
+func host_pop_touches() -> Array[Hurtbox]:
+	var touched: Array[Hurtbox] = _touches.duplicate()
+	_touches.clear()
+	return touched
+
+
+## (Host) El arma lanzada acaba de dar a alguien: pierde casi toda su velocidad y rebota hacia atras.
+func host_bounce_back() -> void:
+	if _body == null or _resting:
+		return
+	var velocity: Vector2 = _body.linear_velocity
+	_body.linear_velocity = Vector2(-velocity.x * BOUNCE_BACK, -BOUNCE_UP_SPEED)
+	_body.angular_velocity = -_body.angular_velocity * BOUNCE_BACK
+	_last_velocity = _body.linear_velocity
+	# Es un cambio brusco: que viaje ya.
+	_kink = true
+
+
+func _on_thrown_sensor_area_entered(area: Area2D) -> void:
+	var hurtbox: Hurtbox = area as Hurtbox
+	if hurtbox != null and thrown_by != NO_PLAYER:
+		_touches.append(hurtbox)
 
 
 ## (Host) Verdadero una vez por choque: toca enviar su posicion ya.

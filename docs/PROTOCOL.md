@@ -853,3 +853,38 @@ ragdoll, no dentro de su paquete):
 - Al entrar en `LOADING` o en `LOBBY`, y al empezar o acabar una sesion, cada proceso borra sus armas por su
   cuenta (sin eventos). El contador de numeros de arma solo vuelve a 1 al cambiar de sesion.
 - No hay union a mitad de partida, asi que no hace falta enviar la tabla de armas a quien entra.
+
+### 6a2: recoger, soltar y lanzar
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| `Request.WEAPON_PICKUP` (80) | jugador u8, vida u8, arma u16 = 4 B | PC del jugador -> host | "mi jugador, que no lleva arma, toca esta arma suelta" (lo detecta su sensor; se envia solo) |
+| `Request.WEAPON_THROW` (81) | jugador u8, vida u8, arma u16, direccion f32 x, f32 y = 12 B | PC del que la lleva -> host | lanzar (o soltar) el arma hacia donde apunta |
+| `Event.WEAPON_PICKED` (83) | arma u16, jugador u8, vida u8, municion u16 = 6 B | host -> todos, numerado | ese jugador la lleva desde ahora: desaparece del suelo y se dibuja en su mano |
+| `Event.WEAPON_DROPPED` (84) | arma u16, jugador u8 (quien la llevaba; 255 = nadie), marcas u8 (b0 lanzada), municion u16, x f32, y f32, giro f32, vx f32, vy f32, velocidad de giro f32, hora de red u32 = 34 B | host -> todos, numerado | el arma vuelve a estar suelta con ese estado inicial. Con b0, hace dano hasta su `WEAPON_SAFE` |
+| `Event.WEAPON_SAFE` (85) | arma u16, motivo u8 = 3 B | host -> todos, numerado | el arma lanzada ya no hace dano y se puede recoger. Motivos (`WeaponMessages.SafeReason`): 1 toco el mundo, 2 dio a un jugador, 3 paso su tiempo (1.5 s) |
+
+- El host valida cada peticion y, si no vale, la descarta en silencio y cuenta el motivo
+  (`WeaponAuthority.Discard`, en este orden): `MALFORMED`, `PHASE` (solo valen en PLAYING y ROUND_END),
+  `NOT_OWNER` (el jugador no es de quien la envia), `PLAYER_LIFE` (no esta en juego o es otra vida),
+  `ALREADY_ARMED`, `NOT_LOOSE` (el arma no existe, no ha aparecido o la lleva alguien), `FLYING` (va lanzada),
+  `DISTANCE` (jugador y arma, tal como los ve el host, a mas de 150 px), `NOT_HOLDER` (lanzar un arma que no
+  lleva) y `BAD_DIRECTION`. No hay `DENIED`: quien pide vuelve a intentarlo a los 300 ms si sigue tocandola.
+- Dos peticiones por la misma arma: gana la primera que llega al host; la otra se descarta con `NOT_LOOSE`. Si
+  los dos jugadores son del mismo proceso, salen igualmente las dos peticiones (se decide lo que quiere cada
+  uno antes de enviar ninguna).
+- Lanzar: el host crea el arma suelta 12 px por delante de la mano del que la lleva tal como EL lo ve
+  (stickman o titere), con velocidad `direccion x throw_speed` y girando. Si entre el centro del jugador y ese
+  punto hay mundo solido, sale del centro del jugador.
+- Golpe del arma lanzada: lo detecta el host (un sensor del arma, mascara `hurtbox`, encendido solo mientras
+  va lanzada) y lo abre con `CombatAuthority.host_open_hit`: mismo evento `HIT`, misma respuesta del dueno de
+  la victima (`HIT`, `PARRIED` si su escudo cubre el punto de impacto, `VOID`) y mismo `HIT_COMMIT`.
+  Un arma lanzada da como mucho a un jugador por lanzamiento y nunca a quien la lanzo.
+- **Origen de un golpe** (`Protocol.HitSource`, en los bits 2-4 del byte de marcas del evento `HIT`; el evento
+  sigue midiendo 29 B): 0 ataque sin arma (`attack_id` = ataque, `attack_seq` = numero de ataque), 1 arma
+  lanzada (`attack_id` = tipo de arma, `attack_seq` = numero del arma), 2 disparo y 3 disparo devuelto (6a3).
+  El castigo por golpe bloqueado (0.5 s sin atacar) solo se aplica con origen 0.
+- Quien lleva un arma desaparece (reaparicion, baja, desconexion): en su siguiente tick el host difunde
+  `WEAPON_DROPPED` sin marca, en el ultimo sitio donde vio su mano y sin velocidad.
+- Snapshot: la marca `ARMED` (b5) va encendida mientras el jugador lleva un arma. El arma en la mano no viaja:
+  cada proceso la dibuja con la pose del jugador (la punta del antebrazo cercano y su direccion).

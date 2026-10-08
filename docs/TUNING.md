@@ -643,3 +643,24 @@ Medido en el nivel de prueba: una pistola tarda 117 ticks (0.98 s) en llegar a u
 (1.14 s) al suelo, llega a 925-1100 px/s, y queda congelada 28-38 ticks despues de tocar. Con giro inicial
 (probado: hasta 4 rad/s) rebotaba de canto, recorria hasta 114 px de lado y tardaba hasta 425 ticks en parar:
 por eso caen planas.
+
+### Recoger y lanzar (6a2)
+
+| Que | Valor | Donde |
+|---|---|---|
+| Radio de la zona de un arma / del sensor del jugador | 20 px / 40 px | `PickupArea.RADIUS`, `SENSOR_RADIUS` |
+| Distancia maxima que acepta el host al recoger | 150 px | `WeaponAuthority.PICKUP_MAX_DISTANCE` |
+| Reintento de la misma peticion | 300 ms | `WeaponAuthority.PICKUP_RETRY_MS` |
+| Velocidad de lanzamiento | 900 px/s | `throw_speed` en `data/weapons/pistol.tres` |
+| Giro al lanzar | 10 rad/s | `WeaponAuthority.THROW_SPIN` |
+| Dano y knockback del arma lanzada | 9 %, bkb 25, kbg 60, 35 grados | `throw_*` en `pistol.tres` |
+| Tiempo maximo "lanzada" sin tocar nada | 1.5 s | `WeaponAuthority.THROWN_MAX_MS` |
+| Rebote al dar a alguien | un cuarto de su velocidad hacia atras y 140 px/s hacia arriba | `LooseWeapon.BOUNCE_BACK`, `BOUNCE_UP_SPEED` |
+| Freno desde el primer choque | 3 /s | `LooseWeapon.GROUND_DAMP` |
+| Codo del brazo que sostiene la pistola | 8 grados | `hold_bend_degrees` en `pistol.tres` |
+
+Con el sensor a la altura de la cadera (56 px sobre el suelo) y un arma posada (centro a 9 px), se recoge al
+pasar a menos de unos 37 px en horizontal; saltando por encima, no. El arma lanzada en horizontal desde la
+mano de un jugador de pie toca el suelo a unos 300 px; a 230 px da en el pecho o la cadera de un rival de pie.
+Al 0 % la lanza con KB 40 (144 px/s): la victima se mueve unos 52 px. Sin el freno, una pistola lanzada a ras
+de suelo resbalaba mas de 400 px (medido: se salio de la plataforma de 1200 px lanzada desde su centro).

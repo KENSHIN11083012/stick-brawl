@@ -50,6 +50,8 @@ const ARM_CHAMBERED_DEGREES: float = 4.0
 ## (Golpe apuntado) Entre el tope del hombro hacia delante (175) y hacia atras (-60) queda un arco
 ## por el que el brazo no pasa: un objetivo ahi se lleva al tope mas cercano. Este es su centro.
 const SHOULDER_GAP_CENTER_DEGREES: float = -122.5
+## (Arma en la mano) Lo que baja por tick el brazo levantado por el retroceso de un disparo, en grados.
+const ARM_KICK_RECOVER_DEGREES_PER_TICK: float = 1.5
 ## Cuerpos que un flinch empuja hacia atras (y la cadera, hacia delante, lo que haga falta para que
 ## el conjunto no se desplace): el golpe se nota arriba y el personaje no se mueve del sitio.
 const FLINCH_SEGMENTS: Array[int] = [Segment.Id.CHEST]
@@ -98,6 +100,11 @@ var _shield: ShieldController = ShieldController.new()
 var _shield_view: ShieldView = null
 ## Hacia donde mira el escudo (unitaria): sigue al apuntado mientras esta levantado.
 var _shield_direction: Vector2 = Vector2.RIGHT
+## Arma que lleva en la mano (se la pone WeaponAuthority), o null. Con arma no da punetazos y el
+## brazo cercano apunta hacia donde apunta el jugador.
+var _held_weapon: WeaponData = null
+## Grados que el brazo del arma esta levantado ahora mismo por el retroceso de un disparo.
+var _arm_kick_degrees: float = 0.0
 var _drop_ticks_left: int = 0
 ## Plataformas atravesables que tiene cerca, por el id de su cuerpo, con lo que son para el ahora
 ## mismo (ver _update_oneway). Las que no estan aqui estan lejos y son solidas (sin excepcion).
@@ -202,6 +209,7 @@ func _physics_process(delta: float) -> void:
 		standing_still = is_grounded() and move_target_speed == 0.0
 	_update_shield(stunned)
 	_update_attack(stunned, standing_still)
+	_update_armed_facing(stunned)
 	_update_oneway()
 	_update_softness(stunned)
 	# Orden fijo: limites, musculos y equilibrio.
@@ -213,7 +221,7 @@ func _physics_process(delta: float) -> void:
 	_muscles.upright_strength = upright
 	_muscles.max_error = get_recover_max_error()
 	_muscles.firm_segments = _update_firm_segments()
-	_muscles.apply(_target_pose, facing, strength, _attack.get_muscle_scales(_config))
+	_muscles.apply(_target_pose, facing, strength, _get_muscle_scales())
 	# El freno solo se afloja por un flinch; recuperandose de un lanzamiento vuelve antes que el resto.
 	_balance.softness = minf(_sway, _softness) if _recover_ticks_left <= 0 else 0.0
 	_balance.brake_strength = get_brake_strength()
@@ -355,8 +363,9 @@ func set_facing(direction: int) -> void:
 ## la locomocion. `standing_still`: de pie y sin moverse (entonces el ataque tambien coloca las piernas).
 func _update_attack(stunned: bool, standing_still: bool) -> void:
 	var previous_seq: int = _attack.attack_seq
-	# Con el escudo levantado no se puede empezar un ataque.
-	_attack.update(input, stunned or _shield.is_active())
+	# Con el escudo levantado no se puede empezar un ataque. Con un arma en la mano tampoco se dan
+	# punetazos: el boton de atacar es del arma.
+	_attack.update(input, stunned or _shield.is_active() or is_armed())
 	var started: bool = _attack.attack_seq != previous_seq
 	_update_attack_aim(started)
 	if started:
@@ -499,6 +508,59 @@ func get_shoulder_position() -> Vector2:
 	return segments[Segment.Id.UPPER_ARM_NEAR].to_global(Vector2(0.0, -half))
 
 
+## Le pone (o le quita, con null) un arma en la mano. Solo cambia como se mueve el stickman: quien
+## lleva la cuenta de las armas es WeaponAuthority.
+func set_held_weapon(weapon: WeaponData) -> void:
+	_held_weapon = weapon
+	_arm_kick_degrees = 0.0
+
+
+func get_held_weapon() -> WeaponData:
+	return _held_weapon
+
+
+## Verdadero mientras lleva un arma en la mano. Es lo que viaja en el snapshot (marca ARMED).
+func is_armed() -> bool:
+	return _held_weapon != null
+
+
+## Hacia donde apunta el jugador (unitaria): su apuntado o, si no tiene, en horizontal hacia donde
+## mira. Es hacia donde va el arma que lleve (disparo o lanzamiento).
+func get_aim_direction() -> Vector2:
+	var aim: Vector2 = input.aim if input != null else Vector2.ZERO
+	if aim.is_finite() and aim.length_squared() > 0.0001:
+		return aim.normalized()
+	return Vector2(facing, 0.0)
+
+
+## Retroceso de un disparo: levanta el brazo del arma `degrees` grados de golpe; vuelve solo.
+## Solo se ve: no empuja al cuerpo.
+func kick_arm(degrees: float) -> void:
+	_arm_kick_degrees = maxf(_arm_kick_degrees, degrees)
+
+
+## Con un arma en la mano el stickman mira al lado horizontal de donde apunta (como al atacar).
+func _update_armed_facing(stunned: bool) -> void:
+	if not is_armed() or stunned:
+		return
+	var aim: Vector2 = get_aim_direction()
+	if absf(aim.x) > AIM_SIDE_DEADZONE:
+		set_facing(1 if aim.x > 0.0 else -1)
+
+
+## Factor de cada musculo en este tick: los del ataque en curso o, con un arma en la mano, el brazo
+## cercano suelto (lo lleva _drive_striking_arm hacia donde se apunta).
+func _get_muscle_scales() -> PackedFloat32Array:
+	var scales: PackedFloat32Array = _attack.get_muscle_scales(_config)
+	if not is_armed() or not scales.is_empty():
+		return scales
+	scales.resize(Segment.COUNT)
+	scales.fill(1.0)
+	for id: int in PoseLibrary.PUNCH_STRIKING_SEGMENTS:
+		scales[id] = 0.0
+	return scales
+
+
 ## Golpe apuntado: lleva el brazo que golpea hacia donde se apunta, girando hombro y codo a
 ## velocidad fija (ARM_DRIVE_DEGREES_PER_TICK) y los dos a la vez, de modo que el puno queda siempre
 ## sobre la linea que va del hombro hacia donde se apunta: recogido primero y estirado despues. Asi
@@ -506,8 +568,15 @@ func get_shoulder_position() -> Vector2:
 ## musculos del brazo (que mientras tanto van sueltos: ver AttackController.get_muscle_scales).
 ## Se fijan las velocidades de los dos huesos como si giraran sobre el hombro y el codo: las
 ## articulaciones no se estiran y el resto del cuerpo no recibe la reaccion.
+## Con un arma en la mano hace lo mismo todo el rato: el brazo, casi recto, sigue al apuntado.
 func _drive_striking_arm() -> void:
 	var bend_degrees: float = _attack.get_arm_bend_degrees()
+	var aim: Vector2 = get_attack_direction()
+	if bend_degrees < 0.0 and is_armed():
+		bend_degrees = _held_weapon.hold_bend_degrees
+		# El retroceso levanta el brazo sobre la linea de apuntado y se va en unos ticks.
+		aim = get_aim_direction().rotated(-facing * deg_to_rad(_arm_kick_degrees))
+		_arm_kick_degrees = maxf(_arm_kick_degrees - ARM_KICK_RECOVER_DEGREES_PER_TICK, 0.0)
 	if bend_degrees < 0.0:
 		_attack.arm_chambered = false
 		return
@@ -516,7 +585,6 @@ func _drive_striking_arm() -> void:
 	var forearm: Segment = segments[Segment.Id.FOREARM_NEAR]
 	# +1 si "hacia delante" es rotacion positiva de Godot para este brazo mirando a donde mira.
 	var side: float = _config.get_forward_sign(Segment.Id.UPPER_ARM_NEAR) * facing
-	var aim: Vector2 = get_attack_direction()
 	# Rotacion de un hueso que cuelga del hombro y apunta hacia `aim` (rotacion 0 = hacia abajo).
 	var line: float = atan2(-aim.x, aim.y)
 	var bend: float = deg_to_rad(bend_degrees)

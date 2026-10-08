@@ -28,7 +28,7 @@ const DIRECTION_STEPS: int = 256
 
 ## Bits del byte de flags. ATTACKING: durante todo un ataque (preparacion, golpe y recuperacion).
 ## BLOCKING: mientras el escudo se ve (levantandose o levantado); su direccion va en el byte 7.
-## Los dos ultimos se rellenan cuando existan armas e invencibilidad.
+## ARMED: mientras lleva un arma en la mano. INVINCIBLE se rellena cuando exista la invencibilidad.
 enum Flag {
 	GROUNDED = 1,
 	FACING_LEFT = 2,
@@ -55,6 +55,8 @@ static func capture(stickman: Stickman, life_id: int, time_ms: int) -> Snapshot:
 		snapshot.flags |= Flag.HITSTUN
 	if stickman.is_attacking():
 		snapshot.flags |= Flag.ATTACKING
+	if stickman.is_armed():
+		snapshot.flags |= Flag.ARMED
 	if stickman.is_shielding():
 		snapshot.flags |= Flag.BLOCKING
 		snapshot.shield_direction = pack_direction(stickman.get_shield_direction())

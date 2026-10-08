@@ -2173,6 +2173,80 @@ está listado en cada sub-fase.
   `weapon_rested`, `weapon_gone`. Un arma nueva es un `.tres` en `data/weapons/`, su id en `ContentDB` y, si
   hace falta, su dibujo en `WeaponView.build_polygons`; `spawn_weight` decide cuánto sale.
 
+### 6a2 — recoger, soltar y lanzar
+
+- **Qué hay:** un jugador sin arma que toca una suelta **la recoge solo** (sin pulsar nada); el arma aparece en su
+  mano en todos los PCs y su brazo apunta hacia donde apunta el jugador. Con el botón de **lanzar** (F / B / RB) la
+  lanza hacia donde apunta: sale a 900 px/s girando, con gravedad, y **al primer rival que toca le hace 9 % y lo
+  lanza**. A quien la lanzó no le hace nada. Deja de hacer daño al dar a alguien, al tocar el suelo o una pared, o
+  a los 1.5 s; hasta entonces nadie puede recogerla, y después es un arma suelta cualquiera. Un escudo levantado
+  hacia el arma la para (0 %, y al que la lanzó no se le castiga). Lanzar es también la manera de soltarla. Si quien
+  la lleva desaparece (reaparece, se va de la partida), el arma queda suelta donde estaba su mano.
+- **Con un arma en la mano no se dan puñetazos:** el botón de atacar no hace nada hasta 6a3 (disparar).
+- **Quién decide:** el PC de cada jugador solo detecta que su jugador toca un arma y la pide; el anfitrión se la da
+  a la primera petición válida y avisa a todos. Lanzar: lo pide el que la lleva y el anfitrión crea el arma suelta
+  en su mano tal como él la ve. El golpe del arma lanzada lo detecta el anfitrión y pasa por los mismos 4 pasos de
+  cualquier golpe (`CombatAuthority`), con el origen "arma lanzada".
+- **Piezas nuevas:** `HeldWeapon` (`src/weapons/held_weapon.gd`: el arma en la mano, solo dibujo, colocada con la
+  pose que muestra su jugador, sea stickman o títere), `PickupArea` (`src/weapons/pickup_area.gd`: la zona de un
+  arma suelta y el sensor que lleva en la cadera cada stickman simulado). `WeaponAuthority`, `LooseWeapon` y
+  `WeaponMessages` crecen con todo lo demás.
+- **Tocado en archivos compartidos:**
+  - `protocol.gd`: peticiones `WEAPON_PICKUP = 80` y `WEAPON_THROW = 81`; eventos `WEAPON_PICKED = 83`,
+    `WEAPON_DROPPED = 84`, `WEAPON_SAFE = 85`; enum `HitSource` y el campo `HitEvent.source`, que viaja en los
+    bits 2-4 del byte de marcas del evento `HIT` (**el evento sigue midiendo 29 bytes**; un golpe sin arma lleva 0,
+    como antes).
+  - `combat_authority.gd`: `host_open_hit(spec)` (un golpe que abre el propio anfitrión) y la clase `HitSpec`;
+    `_build_hit` reparte su cuenta con `_build_hit_from(spec)` y `_host_broadcast_hit` (mismos números que antes);
+    señal `host_hit_closed(golpe, resultado)`; contadores `host_hits_opened` / `host_hits_refused`; el castigo por
+    golpe bloqueado solo se aplica a los golpes sin arma (dos condiciones y el diccionario `_sources`);
+    `_get_attacker_point` usa el punto de impacto para un arma lanzada.
+  - `stickman.gd`: `set_held_weapon`, `get_held_weapon`, `is_armed`, `get_aim_direction`, `kick_arm`,
+    `_update_armed_facing`, `_get_muscle_scales` (funciones nuevas); una línea en `_physics_process` (el orden de
+    siempre, con dos llamadas nuevas), una en `_update_attack` (armado no pega) y el principio de
+    `_drive_striking_arm` (armado, el brazo sigue al apuntado todo el rato).
+  - `ragdoll_codec.gd`: la marca `ARMED` del snapshot (2 líneas en `capture`).
+  - `tools/gate.ps1`, `tools/run_net_pair.ps1`: escenario y casos nuevos, al final.
+- **Lo medido** (`weapon_pickup`: local con 3 jugadores y 3 semillas; en red con el que lanza en el host, en el
+  cliente, y 2 + 1):
+
+  | Qué | Local | Red (los 3 casos) | Límite |
+  |---|---|---|---|
+  | Dos piden la misma arma a la vez | 1 dueño; el otro, descartado (`NOT_LOOSE:1`) | 1 dueño, el mismo en todos los procesos | exactamente 1 |
+  | Arma lanzada que da a un rival | +9.0 %, `HIT`; la víctima se mueve 52 px, aturdida | +9.0 % en todos; 52 px en el PC de la víctima | 9.0 exacto; ≥ 8 px |
+  | % del que lanza | 0.0 | 0.0 | 0 |
+  | Arma lanzada que no da a nadie | ningún golpe, mismo %, se recoge otra vez | igual | 0 golpes |
+  | Escudo hacia el arma | `PARRIED`, 0 % de más, sin castigo al que lanza | igual | `PARRIED` |
+  | Velocidad inicial frente al apuntado (8 direcciones) | 0.0° | 0.0° | 5° |
+  | Arma en la mano frente al apuntado (8 direcciones) | 0.0-0.8° | 0.0-0.8° (0.6° en el títere) | 12° |
+  | Mano a empuñadura, corriendo y saltando (264 frames) | 0.0 px | 0.0 px, dueño y títere | 6 px |
+  | La marca "con arma" en el títere tras recogerla | | 91-125 ms (retraso 100) | retraso + 100 ms |
+  | El arma se ve en la mano tras el evento de recogida | en el acto | en el acto, en todos | retraso + 100 ms |
+  | Reaparece el que la lleva: dónde queda el arma | a 3.6 px de su mano | 3.3-5.4 px | 60 px |
+  | Un cliente se va con un arma en la mano | | queda suelta a 0.5 px de su mano | 60 px |
+  | Peticiones falsas | 7 descartadas, 1 por motivo | 8 (también `NOT_OWNER`), tabla sin cambios | 1 exacta por motivo |
+
+  Peticiones falsas probadas: recoger un arma que lleva otro (`NOT_LOOSE`), recoger desde 860 px (`DISTANCE`),
+  lanzar el arma de otro (`NOT_HOLDER`), recoger con otra vida (`PLAYER_LIFE`), bytes sueltos (`MALFORMED`),
+  recoger para un jugador de otro PC (`NOT_OWNER`, solo en red), recoger llevando ya un arma (`ALREADY_ARMED`) y
+  lanzar sin dirección (`BAD_DIRECTION`). `FLYING` (recoger un arma lanzada) y `PHASE` están en los tests.
+  "Mano a empuñadura" sale 0.0 por construcción: el arma se coloca en cada frame con la misma pose que se dibuja.
+- **Decisiones tomadas sin ti, por si quieres otras:**
+  - *Recoger es automático* al tocarla sin arma (como pedía el encargo). No se puede cambiar un arma por otra sin
+    lanzar antes la que se lleva.
+  - *El arma lanzada sale por donde apuntas con 900 px/s exactos*, sin sumar la velocidad que lleves.
+  - *Tras dar a alguien, el arma rebota hacia atrás* (un cuarto de su velocidad) y cae cerca.
+  - *Un arma que ya tocó algo se frena deprisa* (antes resbalaba más de 400 px y se salía del nivel).
+  - *Se ve en la mano en el instante en que el anfitrión lo confirma*, también en los demás PCs: como al rival se
+    le ve con 0.1 s de retraso, ahí el arma "salta" a su mano un momento antes de que se le vea llegar a ella.
+  - *En tu propio PC, si no eres el anfitrión, el arma sale de tu mano cuando el anfitrión lo confirma*: con 50 ms
+    de latencia, 0.1 s después de pulsar. Hay que ver si se nota.
+  - *Un jugador aturdido ni recoge ni lanza.* Con el menú de la partida abierto tampoco se lanza.
+  - *El arma en la mano no choca con nada* y no cambia el equilibrio (el brazo lo lleva el mismo mecanismo de los
+    golpes apuntados, que no empuja al cuerpo).
+- **Sin probar o pendiente:** nadie lo ha visto moverse (capturas, con 6a3); el KO de verdad (vidas) es de la copia
+  de reglas: aquí se probó con reaparición y con un cliente que se va; el caso con mala red no se pedía y no está.
+
 ## Tests en cuarentena
 
 Ninguno.

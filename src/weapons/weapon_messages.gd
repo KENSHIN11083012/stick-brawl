@@ -9,6 +9,15 @@ extends RefCounted
 ##   WEAPON_REST   18 B  arma u16, hora u32, x f32, y f32, giro f32: se quedo quieta ahi. Desde ese
 ##                       momento el host no envia mas estado de ella
 ##   WEAPON_GONE    3 B  arma u16, motivo u8 (GoneReason): ya no existe
+##   WEAPON_PICKED  6 B  arma u16, jugador u8, vida u8, municion u16: ese jugador la lleva
+##   WEAPON_DROPPED 34 B arma u16, jugador u8 (quien la llevaba), marcas u8 (b0 lanzada: hace dano),
+##                       municion u16, x f32, y f32, giro f32, vx f32, vy f32, velocidad de giro f32,
+##                       hora u32: vuelve a estar suelta, con esa posicion y esa velocidad
+##   WEAPON_SAFE    3 B  arma u16, motivo u8 (SafeReason): el arma lanzada ya no hace dano
+##
+## Peticiones al host, fiables (si no valen se descartan en silencio):
+##   WEAPON_PICKUP  4 B  jugador u8, vida u8, arma u16
+##   WEAPON_THROW  12 B  jugador u8, vida u8, arma u16, direccion f32 x, f32 y
 ##
 ## Estado, no fiable (canal de estado, host -> cliente), solo de las armas sueltas que se mueven:
 ##   u8 marca (Protocol.STATE_PACKET_WEAPONS) | u16 hora de red (16 bits bajos) |
@@ -23,7 +32,23 @@ enum GoneReason {
 	REMOVED = 2,
 }
 
+## Por que un arma lanzada deja de hacer dano.
+enum SafeReason {
+	## Toco el mundo.
+	LANDED = 1,
+	## Dio a un jugador (le hiciera dano o lo parase su escudo).
+	HIT = 2,
+	## Paso su tiempo en el aire.
+	TIMEOUT = 3,
+}
+
 const SPAWN_BYTES: int = 17
+const PICKED_BYTES: int = 6
+const DROPPED_BYTES: int = 34
+const SAFE_BYTES: int = 3
+const PICKUP_REQUEST_BYTES: int = 4
+const THROW_REQUEST_BYTES: int = 12
+const DROPPED_FLAG_THROWN: int = 1
 const REST_BYTES: int = 18
 const GONE_BYTES: int = 3
 const STATE_HEADER_BYTES: int = 4
@@ -106,6 +131,126 @@ static func decode_gone(data: PackedByteArray) -> Gone:
 		return result
 	result.weapon_id = data.decode_u16(0)
 	result.reason = data[2]
+	result.valid = result.weapon_id != NO_WEAPON
+	return result
+
+
+static func encode_picked(picked: Picked) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u16(picked.weapon_id & MAX_WEAPON_ID)
+	buffer.put_u8(picked.player_id & 0xFF)
+	buffer.put_u8(picked.life_id & 0xFF)
+	buffer.put_u16(clampi(picked.ammo, 0, 0xFFFF))
+	return buffer.data_array
+
+
+static func decode_picked(data: PackedByteArray) -> Picked:
+	var result: Picked = Picked.new()
+	if data.size() != PICKED_BYTES or data[2] >= Protocol.MAX_PLAYERS:
+		return result
+	result.weapon_id = data.decode_u16(0)
+	result.player_id = data[2]
+	result.life_id = data[3]
+	result.ammo = data.decode_u16(4)
+	result.valid = result.weapon_id != NO_WEAPON
+	return result
+
+
+static func encode_dropped(dropped: Dropped) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u16(dropped.weapon_id & MAX_WEAPON_ID)
+	buffer.put_u8(Protocol.NONE_BYTE if dropped.player_id < 0 else dropped.player_id)
+	buffer.put_u8(DROPPED_FLAG_THROWN if dropped.thrown else 0)
+	buffer.put_u16(clampi(dropped.ammo, 0, 0xFFFF))
+	buffer.put_float(dropped.position.x)
+	buffer.put_float(dropped.position.y)
+	buffer.put_float(dropped.rotation)
+	buffer.put_float(dropped.velocity.x)
+	buffer.put_float(dropped.velocity.y)
+	buffer.put_float(dropped.spin)
+	buffer.put_u32(maxi(dropped.time_ms, 0) & 0xFFFFFFFF)
+	return buffer.data_array
+
+
+static func decode_dropped(data: PackedByteArray) -> Dropped:
+	var result: Dropped = Dropped.new()
+	if data.size() != DROPPED_BYTES:
+		return result
+	if data[2] >= Protocol.MAX_PLAYERS and data[2] != Protocol.NONE_BYTE:
+		return result
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.data_array = data
+	result.weapon_id = buffer.get_u16()
+	var player_byte: int = buffer.get_u8()
+	result.player_id = -1 if player_byte == Protocol.NONE_BYTE else player_byte
+	result.thrown = buffer.get_u8() & DROPPED_FLAG_THROWN != 0
+	result.ammo = buffer.get_u16()
+	result.position = Vector2(buffer.get_float(), buffer.get_float())
+	result.rotation = buffer.get_float()
+	result.velocity = Vector2(buffer.get_float(), buffer.get_float())
+	result.spin = buffer.get_float()
+	result.time_ms = buffer.get_u32()
+	result.valid = (
+		result.weapon_id != NO_WEAPON and result.position.is_finite()
+		and result.velocity.is_finite() and is_finite(result.rotation) and is_finite(result.spin)
+	)
+	return result
+
+
+static func encode_safe(weapon_id: int, reason: int) -> PackedByteArray:
+	return encode_gone(weapon_id, reason)
+
+
+## Devuelve un Gone con el motivo (SafeReason) en `reason`.
+static func decode_safe(data: PackedByteArray) -> Gone:
+	return decode_gone(data)
+
+
+static func encode_pickup_request(player_id: int, life_id: int, weapon_id: int) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u8(player_id & 0xFF)
+	buffer.put_u8(life_id & 0xFF)
+	buffer.put_u16(weapon_id & MAX_WEAPON_ID)
+	return buffer.data_array
+
+
+static func decode_pickup_request(data: PackedByteArray) -> HolderRequest:
+	var result: HolderRequest = HolderRequest.new()
+	if data.size() != PICKUP_REQUEST_BYTES or data[0] >= Protocol.MAX_PLAYERS:
+		return result
+	result.player_id = data[0]
+	result.life_id = data[1]
+	result.weapon_id = data.decode_u16(2)
+	result.valid = result.weapon_id != NO_WEAPON
+	return result
+
+
+static func encode_throw_request(
+	player_id: int,
+	life_id: int,
+	weapon_id: int,
+	direction: Vector2,
+) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u8(player_id & 0xFF)
+	buffer.put_u8(life_id & 0xFF)
+	buffer.put_u16(weapon_id & MAX_WEAPON_ID)
+	buffer.put_float(direction.x)
+	buffer.put_float(direction.y)
+	return buffer.data_array
+
+
+## La direccion no se comprueba aqui (que sea finita y no nula lo mira quien valida la peticion).
+static func decode_throw_request(data: PackedByteArray) -> HolderRequest:
+	var result: HolderRequest = HolderRequest.new()
+	if data.size() != THROW_REQUEST_BYTES or data[0] >= Protocol.MAX_PLAYERS:
+		return result
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.data_array = data
+	result.player_id = buffer.get_u8()
+	result.life_id = buffer.get_u8()
+	result.weapon_id = buffer.get_u16()
+	result.direction = Vector2(buffer.get_float(), buffer.get_float())
 	result.valid = result.weapon_id != NO_WEAPON
 	return result
 
@@ -199,6 +344,40 @@ class Gone:
 	var valid: bool = false
 	var weapon_id: int = 0
 	var reason: int = 0
+
+
+class Picked:
+	var valid: bool = false
+	var weapon_id: int = 0
+	var player_id: int = 0
+	var life_id: int = 0
+	var ammo: int = 0
+
+
+class Dropped:
+	var valid: bool = false
+	var weapon_id: int = 0
+	## Quien la llevaba, o -1.
+	var player_id: int = -1
+	## Lanzada: hace dano al primer rival que toque hasta que llegue su WEAPON_SAFE.
+	var thrown: bool = false
+	var ammo: int = 0
+	## Centro de su caja, giro y velocidades con que queda suelta.
+	var position: Vector2 = Vector2.ZERO
+	var rotation: float = 0.0
+	var velocity: Vector2 = Vector2.ZERO
+	var spin: float = 0.0
+	## Hora de red a la que quedo suelta.
+	var time_ms: int = 0
+
+
+## Peticion de un jugador sobre un arma: recogerla, o lanzarla hacia `direction`.
+class HolderRequest:
+	var valid: bool = false
+	var player_id: int = 0
+	var life_id: int = 0
+	var weapon_id: int = 0
+	var direction: Vector2 = Vector2.ZERO
 
 
 class StateEntry:

@@ -114,6 +114,8 @@ func setup() -> void:
 	# Despues de WeaponAuthority: la traza recoge lo que se dibuja en este mismo frame.
 	process_priority = 100
 	_weapons.spawning_enabled = true
+	# Aqui solo se mira como caen: nadie recoge nada aunque le caiga encima.
+	_weapons.auto_pickup_enabled = false
 	_weapons.get_spawner().set_seed(seed_value * 7919 + 13)
 	_weapons.weapon_announced.connect(_on_weapon_announced)
 	_weapons.weapon_appeared.connect(_on_weapon_appeared)

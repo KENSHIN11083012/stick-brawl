@@ -21,8 +21,23 @@ extends Node
 ## red a la que aparece, y cada proceso la hace aparecer a esa hora: a la vez en todos.
 ## Al cargar una ronda y al volver al lobby cada proceso vacia sus armas por su cuenta.
 ##
+## Recoger: cada stickman simulado en este proceso lleva un sensor en la cadera (PickupArea); si no
+## lleva arma y toca una suelta, su proceso la pide solo (peticion WEAPON_PICKUP). El host se la da
+## a la primera peticion valida y lo anuncia (WEAPON_PICKED): el arma suelta desaparece y aparece en
+## la mano de ese jugador en todos los procesos (HeldWeapon, solo dibujo).
+## Lanzar (tambien es la manera de soltarla): con el boton de lanzar, el proceso del que la lleva lo
+## pide (WEAPON_THROW, con hacia donde apunta) y el host crea el arma suelta en su mano, con
+## velocidad hacia ahi (WEAPON_DROPPED, marcada como lanzada). Mientras va lanzada hace dano al
+## primer OTRO jugador que toque: lo detecta el host (un sensor del arma contra los hurtbox, que
+## existen tambien en los titeres) y abre el golpe con CombatAuthority.host_open_hit, asi que el
+## dano, el lanzamiento y el escudo son los de cualquier golpe. Deja de estar lanzada (WEAPON_SAFE)
+## al dar a alguien, al tocar el mundo o a los THROWN_MAX_MS; hasta entonces nadie puede recogerla.
+## Si quien la lleva desaparece (KO, se va), el host la suelta donde estaba (WEAPON_DROPPED sin marca).
+##
+## El host descarta en silencio y cuenta (Discard) las peticiones que no valen.
+##
 ## Nada se decide dentro del reparto de un evento: lo que hace el host sale de su
-## _physics_process (o de una peticion), y los nodos se crean tambien ahi.
+## _physics_process (o de una peticion), y las armas anunciadas aparecen tambien ahi.
 ##
 ## Con --scenario las armas no caen solas (los escenarios de antes no las esperan): el escenario
 ## que las quiera pone `spawning_enabled = true`. Con --no-weapons tampoco caen.
@@ -37,6 +52,30 @@ enum WeaponState {
 	HELD,
 }
 
+## Motivos por los que el host descarta una peticion de armas, en el orden en que se comprueban.
+enum Discard {
+	## Bytes que no son la peticion.
+	MALFORMED,
+	## No hay ronda en marcha (ni jugando ni en fin de ronda).
+	PHASE,
+	## El jugador no es de quien envia la peticion.
+	NOT_OWNER,
+	## El jugador no esta en juego o esta en otra vida.
+	PLAYER_LIFE,
+	## (Recoger) Ya lleva un arma.
+	ALREADY_ARMED,
+	## (Recoger) El arma no existe o no esta suelta (la lleva alguien, aun no ha aparecido).
+	NOT_LOOSE,
+	## (Recoger) El arma va lanzada: aun no se puede recoger.
+	FLYING,
+	## (Recoger) El jugador, tal como lo ve el host, esta a mas de PICKUP_MAX_DISTANCE del arma.
+	DISTANCE,
+	## (Lanzar) Ese jugador no lleva esa arma.
+	NOT_HOLDER,
+	## (Lanzar) Direccion no finita o nula.
+	BAD_DIRECTION,
+}
+
 ## Llego el anuncio de un arma nueva (aun no ha aparecido).
 signal weapon_announced(weapon_id: int)
 ## El arma ya esta en el mundo de este proceso.
@@ -45,6 +84,14 @@ signal weapon_appeared(weapon_id: int)
 signal weapon_rested(weapon_id: int)
 ## El arma ya no existe. `reason`: WeaponMessages.GoneReason.
 signal weapon_gone(weapon_id: int, reason: int)
+## Un jugador recogio el arma: ya la lleva en la mano.
+signal weapon_picked(weapon_id: int, player_id: int)
+## El arma dejo la mano de `player_id` y vuelve a estar suelta. `thrown`: lanzada (hace dano).
+signal weapon_dropped(weapon_id: int, player_id: int, thrown: bool)
+## El arma lanzada deja de hacer dano. `reason`: WeaponMessages.SafeReason.
+signal weapon_safe(weapon_id: int, reason: int)
+## (Host) Se descarto una peticion de armas.
+signal request_discarded(reason: Discard)
 
 ## Armas sueltas a la vez como mucho (las que estan en la mano de alguien no cuentan).
 const MAX_LOOSE: int = 3
@@ -62,9 +109,43 @@ const EARLY_STATES_PER_WEAPON: int = 8
 const EARLY_WEAPONS: int = 16
 const ARG_NO_WEAPONS: String = "no-weapons"
 const NO_PLAYER: int = -1
+const DISCARD_NAMES: PackedStringArray = [
+	"MALFORMED",
+	"PHASE",
+	"NOT_OWNER",
+	"PLAYER_LIFE",
+	"ALREADY_ARMED",
+	"NOT_LOOSE",
+	"FLYING",
+	"DISTANCE",
+	"NOT_HOLDER",
+	"BAD_DIRECTION",
+]
+const NO_DISCARD: int = -1
+const BUTTON_THROW: StringName = &"throw"
+## Lo mas lejos que puede estar un jugador del arma que pide, tal como los ve el host (px). El
+## sensor llega a 60: el resto es por el retraso con que el host ve a los jugadores de otros PCs.
+const PICKUP_MAX_DISTANCE: float = 150.0
+## Lo que espera un proceso antes de volver a pedir la misma arma para el mismo jugador (ms).
+const PICKUP_RETRY_MS: int = 300
+## Lo mas que un arma lanzada sigue haciendo dano sin tocar nada (ms de red).
+const THROWN_MAX_MS: int = 1500
+## Un arma lanzada sale un poco por delante de la mano (px) y girando (rad/s).
+const THROW_START_OFFSET: float = 12.0
+const THROW_SPIN: float = 10.0
+## Por debajo de esta velocidad horizontal (px/s), un arma lanzada empuja a su victima hacia el
+## lado contrario al que la lanzo, no hacia donde va el arma.
+const THROW_SIDE_MIN_SPEED: float = 30.0
 
 ## El host suelta armas durante la ronda. Ver la cabecera.
 var spawning_enabled: bool = true
+## Los jugadores de este proceso piden solos el arma suelta que tocan. Apagarlo es solo para pruebas.
+var auto_pickup_enabled: bool = true
+## Peticiones de recoger y de lanzar enviadas por este proceso.
+var pickups_requested: int = 0
+var throws_requested: int = 0
+## (Host) Golpes abiertos por armas lanzadas.
+var thrown_hits_opened: int = 0
 ## (Host) Intentos de soltar un arma y cuantos no soltaron nada por estar ya el maximo.
 var spawn_attempts: int = 0
 var spawns_skipped: int = 0
@@ -92,7 +173,18 @@ var _delay: InterpDelay = InterpDelay.new()
 var _render_ms: int = 0
 var _render_started: bool = false
 var _early_states: Dictionary[int, Array] = { }
+var _discards: PackedInt32Array = PackedInt32Array()
+## Arma que lleva cada jugador: player_id -> numero de arma.
+var _held_by: Dictionary[int, int] = { }
+## Sensor de recogida de cada stickman simulado en este proceso.
+var _sensors: Dictionary[int, Area2D] = { }
+## Ultima peticion de recoger de cada jugador de este proceso: [numero de arma, hora local].
+var _pickup_asked: Dictionary[int, Array] = { }
+## (Host) Armas cuyo dueno acaba de desaparecer: hay que soltarlas en el siguiente tick.
+var _orphans: PackedInt32Array = PackedInt32Array()
 
+@onready var _players: SpawnManager = get_node("../SpawnManager") as SpawnManager
+@onready var _combat: CombatAuthority = get_node("../CombatAuthority") as CombatAuthority
 @onready var _loader: LevelLoader = get_node("../LevelLoader") as LevelLoader
 @onready var _relay: RagdollRelay = get_node("../RagdollRelay") as RagdollRelay
 @onready var _entities: Node = get_node("../World/Entities")
@@ -100,6 +192,10 @@ var _early_states: Dictionary[int, Array] = { }
 
 func _ready() -> void:
 	spawning_enabled = not (CmdArgs.has_flag("scenario") or CmdArgs.has_flag(ARG_NO_WEAPONS))
+	_discards.resize(Discard.size())
+	_players.player_spawned.connect(_on_player_spawned)
+	_players.player_despawned.connect(_on_player_despawned)
+	NetManager.request_received.connect(_on_request)
 	NetManager.event_received.connect(_on_event)
 	NetManager.state_received.connect(_on_state)
 	NetManager.session_started.connect(_on_session_changed)
@@ -113,7 +209,10 @@ func _physics_process(delta: float) -> void:
 		_host_step_spawner(now_ms)
 	_appear_due(now_ms)
 	if NetManager.is_host():
+		_host_drop_orphans()
+		_host_track_holders()
 		_host_step_weapons(delta)
+	_step_local_players()
 
 
 func _process(_delta: float) -> void:
@@ -207,8 +306,64 @@ func get_entries_sent(weapon_id: int) -> int:
 	return record.entries_sent if record != null else 0
 
 
+## Numero del arma que lleva ese jugador, o 0 si no lleva ninguna.
+func get_held_weapon_id(player_id: int) -> int:
+	return _held_by.get(player_id, WeaponMessages.NO_WEAPON)
+
+
+## Jugador que lleva el arma, o NO_PLAYER.
+func get_holder(weapon_id: int) -> int:
+	var record: Record = _records.get(weapon_id)
+	return record.holder_id if record != null else NO_PLAYER
+
+
+## El dibujo del arma en la mano de ese jugador en este proceso, o null si no lleva ninguna.
+func get_held_view(player_id: int) -> HeldWeapon:
+	var record: Record = _records.get(get_held_weapon_id(player_id))
+	if record == null or not is_instance_valid(record.held):
+		return null
+	return record.held
+
+
+## Velocidad con la que quedo suelta el arma la ultima vez que dejo una mano (cero si nunca).
+func get_drop_velocity(weapon_id: int) -> Vector2:
+	var record: Record = _records.get(weapon_id)
+	return record.drop_velocity if record != null else Vector2.ZERO
+
+
+## Jugador que lanzo el arma si aun va lanzada (hace dano), o NO_PLAYER.
+func get_thrown_by(weapon_id: int) -> int:
+	var record: Record = _records.get(weapon_id)
+	return record.thrown_by if record != null else NO_PLAYER
+
+
+## (Host) Peticiones de armas descartadas por ese motivo en esta sesion.
+func get_discard_count(reason: Discard) -> int:
+	return _discards[reason]
+
+
+## (Host) Los descartes en texto, solo los motivos con alguno: "NOT_LOOSE:1 DISTANCE:2".
+func describe_discards() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for reason: int in _discards.size():
+		if _discards[reason] > 0:
+			parts.append("%s:%d" % [DISCARD_NAMES[reason], _discards[reason]])
+	return " ".join(parts)
+
+
+## La mano con la que un jugador lleva las armas, tal como lo ve este proceso (stickman o titere);
+## Vector2.INF si no esta en juego.
+func get_hand_position(player_id: int) -> Vector2:
+	var node: Node2D = _players.get_player_node(player_id)
+	if node is Stickman:
+		return (node as Stickman).get_fist_position()
+	if node is StickmanPuppet:
+		return HeldWeapon.get_hand((node as StickmanPuppet).get_pose(), SpawnManager.CONFIG)
+	return Vector2.INF
+
+
 ## La tabla de armas en texto, igual en todos los procesos si estan de acuerdo:
-## "1:1:LOOSE:15 2:1:PENDING:15".
+## "1:1:LOOSE:15 2:1:PENDING:15 3:1:HELD:15:P0".
 func describe() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for weapon_id: int in get_weapon_ids():
@@ -267,6 +422,326 @@ func host_remove_weapon(weapon_id: int, reason: int = WeaponMessages.GoneReason.
 		WeaponMessages.encode_gone(weapon_id, reason),
 	)
 	return true
+
+
+## (Host) Suelta el arma que lleva un jugador donde esta su mano, sin lanzarla (no hace dano).
+## Devuelve false si no lleva ninguna.
+func host_drop_weapon_of(player_id: int) -> bool:
+	var record: Record = _records.get(get_held_weapon_id(player_id))
+	if not NetManager.is_host() or record == null:
+		return false
+	_host_broadcast_drop(record, record.last_position, 0.0, Vector2.ZERO, 0.0, false)
+	return true
+
+# --- Los jugadores de este proceso: recoger y lanzar ---
+
+
+func _on_player_spawned(player_id: int, node: Node2D) -> void:
+	var stickman: Stickman = node as Stickman
+	if stickman == null:
+		return
+	# El sensor va en la cadera y se libera con el stickman.
+	var sensor: Area2D = PickupArea.make_sensor()
+	stickman.segments[Segment.Id.HIP].add_child(sensor)
+	_sensors[player_id] = sensor
+
+
+## Un jugador desaparece (KO, reaparicion, se va): su stickman y el arma dibujada en su mano se
+## liberan solos. Si llevaba un arma, el host la suelta en su siguiente tick.
+func _on_player_despawned(player_id: int) -> void:
+	_sensors.erase(player_id)
+	_pickup_asked.erase(player_id)
+	var weapon_id: int = get_held_weapon_id(player_id)
+	if weapon_id != WeaponMessages.NO_WEAPON and NetManager.is_host():
+		_orphans.append(weapon_id)
+
+
+## Un tick de los jugadores que simula este proceso: quien lleva un arma y pulsa lanzar, la lanza;
+## quien no lleva y toca una suelta, la pide. Primero se mira lo que quiere cada uno, con el mundo
+## como estaba al empezar el tick, y despues se envian las peticiones: si dos jugadores de este PC
+## tocan la misma arma, salen las dos y decide el host, como si fueran de PCs distintos.
+func _step_local_players() -> void:
+	var pickups: Array[Vector2i] = []
+	for player_id: int in PlayerRegistry.get_local_player_ids():
+		var stickman: Stickman = _players.get_stickman(player_id)
+		if stickman == null or stickman.is_stunned():
+			continue
+		var held_id: int = get_held_weapon_id(player_id)
+		if held_id != WeaponMessages.NO_WEAPON:
+			if stickman.input != null and stickman.input.just_pressed(BUTTON_THROW):
+				request_throw(player_id, stickman.get_aim_direction())
+		elif auto_pickup_enabled:
+			var wanted_id: int = _find_pickup(player_id, stickman)
+			if wanted_id != WeaponMessages.NO_WEAPON:
+				pickups.append(Vector2i(player_id, wanted_id))
+	for pickup: Vector2i in pickups:
+		request_pickup(pickup.x, pickup.y)
+
+
+## Pide al host lanzar el arma que lleva un jugador de este proceso hacia `direction`. La respuesta
+## llega como WEAPON_DROPPED. Devuelve false si ese jugador no lleva nada.
+func request_throw(player_id: int, direction: Vector2) -> bool:
+	var weapon_id: int = get_held_weapon_id(player_id)
+	if weapon_id == WeaponMessages.NO_WEAPON or not PlayerRegistry.is_local(player_id):
+		return false
+	throws_requested += 1
+	NetManager.send_request(
+		Protocol.Request.WEAPON_THROW,
+		WeaponMessages.encode_throw_request(
+			player_id,
+			_players.get_life_id(player_id),
+			weapon_id,
+			direction,
+		),
+	)
+	return true
+
+
+## Pide al host un arma suelta para un jugador de este proceso. La respuesta llega como
+## WEAPON_PICKED (para el, o para otro que la pidio antes).
+func request_pickup(player_id: int, weapon_id: int) -> void:
+	pickups_requested += 1
+	NetManager.send_request(
+		Protocol.Request.WEAPON_PICKUP,
+		WeaponMessages.encode_pickup_request(player_id, _players.get_life_id(player_id), weapon_id),
+	)
+
+
+## El arma que toca pedir para ese jugador en este tick: la mas cercana de las que toca su sensor y
+## se pueden recoger, o 0 si no hay ninguna. La misma arma no se vuelve a pedir hasta pasado
+## PICKUP_RETRY_MS.
+func _find_pickup(player_id: int, stickman: Stickman) -> int:
+	var sensor: Area2D = _sensors.get(player_id)
+	if not is_instance_valid(sensor):
+		return WeaponMessages.NO_WEAPON
+	var center: Vector2 = stickman.get_center()
+	var best_id: int = WeaponMessages.NO_WEAPON
+	var best_distance: float = INF
+	for area: Area2D in sensor.get_overlapping_areas():
+		var pickup: PickupArea = area as PickupArea
+		if pickup == null or not can_be_picked(pickup.weapon_id):
+			continue
+		var distance: float = pickup.global_position.distance_squared_to(center)
+		if distance < best_distance:
+			best_distance = distance
+			best_id = pickup.weapon_id
+	if best_id == WeaponMessages.NO_WEAPON:
+		return best_id
+	var local_ms: int = Time.get_ticks_msec()
+	var asked: Array = _pickup_asked.get(player_id, [WeaponMessages.NO_WEAPON, 0])
+	var asked_id: int = asked[0]
+	var asked_ms: int = asked[1]
+	if asked_id == best_id and local_ms - asked_ms < PICKUP_RETRY_MS:
+		return WeaponMessages.NO_WEAPON
+	_pickup_asked[player_id] = [best_id, local_ms]
+	return best_id
+
+
+## Verdadero si esa arma esta suelta y se puede recoger ahora (no va lanzada).
+func can_be_picked(weapon_id: int) -> bool:
+	var record: Record = _records.get(weapon_id)
+	return (record != null and record.state == WeaponState.LOOSE and record.thrown_by == NO_PLAYER)
+
+# --- Host: peticiones de recoger y lanzar ---
+
+
+func _on_request(sender: int, kind: int, data: PackedByteArray) -> void:
+	if kind == Protocol.Request.WEAPON_PICKUP:
+		_host_handle_pickup(sender, WeaponMessages.decode_pickup_request(data))
+	elif kind == Protocol.Request.WEAPON_THROW:
+		_host_handle_throw(sender, WeaponMessages.decode_throw_request(data))
+
+
+func _discard(reason: int) -> void:
+	_discards[reason] += 1
+	request_discarded.emit(reason as Discard)
+
+
+## Lo comun a todas las peticiones de un jugador sobre un arma: Discard, o NO_DISCARD si pasa.
+func _find_holder_problem(sender: int, request: WeaponMessages.HolderRequest) -> int:
+	if not request.valid:
+		return Discard.MALFORMED
+	var phase: int = MatchState.phase
+	if phase != MatchState.Phase.PLAYING and phase != MatchState.Phase.ROUND_END:
+		return Discard.PHASE
+	if PlayerRegistry.get_owner_peer(request.player_id) != sender:
+		return Discard.NOT_OWNER
+	if _players.get_life_id(request.player_id) != request.life_id:
+		return Discard.PLAYER_LIFE
+	return NO_DISCARD
+
+
+func _host_handle_pickup(sender: int, request: WeaponMessages.HolderRequest) -> void:
+	var reason: int = _find_holder_problem(sender, request)
+	var record: Record = _records.get(request.weapon_id) if reason == NO_DISCARD else null
+	if reason == NO_DISCARD:
+		if _held_by.has(request.player_id):
+			reason = Discard.ALREADY_ARMED
+		elif record == null or record.state != WeaponState.LOOSE or record.node == null:
+			reason = Discard.NOT_LOOSE
+		elif record.thrown_by != NO_PLAYER:
+			reason = Discard.FLYING
+		elif (
+			_players.get_player_center(request.player_id).distance_to(record.node.get_center())
+			> PICKUP_MAX_DISTANCE
+		):
+			reason = Discard.DISTANCE
+	if reason != NO_DISCARD:
+		_discard(reason)
+		return
+	var picked: WeaponMessages.Picked = WeaponMessages.Picked.new()
+	picked.weapon_id = request.weapon_id
+	picked.player_id = request.player_id
+	picked.life_id = request.life_id
+	picked.ammo = record.ammo
+	NetManager.broadcast_event(Protocol.Event.WEAPON_PICKED, WeaponMessages.encode_picked(picked))
+
+
+func _host_handle_throw(sender: int, request: WeaponMessages.HolderRequest) -> void:
+	var reason: int = _find_holder_problem(sender, request)
+	var record: Record = _records.get(request.weapon_id) if reason == NO_DISCARD else null
+	if reason == NO_DISCARD:
+		var holds: bool = (
+			record != null and record.state == WeaponState.HELD
+			and record.holder_id == request.player_id
+		)
+		if not holds:
+			reason = Discard.NOT_HOLDER
+		elif not request.direction.is_finite() or request.direction.length_squared() < 0.0001:
+			reason = Discard.BAD_DIRECTION
+	if reason != NO_DISCARD:
+		_discard(reason)
+		return
+	var direction: Vector2 = request.direction.normalized()
+	var hand: Vector2 = get_hand_position(request.player_id)
+	var center: Vector2 = _clear_of_walls(
+		_players.get_player_center(request.player_id),
+		hand + direction * THROW_START_OFFSET,
+	)
+	var spin: float = THROW_SPIN * (-1.0 if direction.x < 0.0 else 1.0)
+	_host_broadcast_drop(
+		record,
+		center,
+		direction.angle(),
+		direction * record.data.throw_speed,
+		spin,
+		true,
+	)
+
+
+## `to` si entre `from` y `to` no hay mundo solido; si lo hay, `from` (un arma que saliera del otro
+## lado de una pared, o dentro de ella, la atravesaria).
+func _clear_of_walls(from: Vector2, to: Vector2) -> Vector2:
+	var space: PhysicsDirectSpaceState2D = (_entities as Node2D).get_world_2d().direct_space_state
+	var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
+		from,
+		to,
+		Layers.WORLD_SOLID,
+	)
+	return to if space.intersect_ray(query).is_empty() else from
+
+
+## (Host) Anuncia que el arma deja la mano de quien la lleva y queda suelta con ese estado.
+func _host_broadcast_drop(
+	record: Record,
+	center: Vector2,
+	angle: float,
+	velocity: Vector2,
+	spin: float,
+	thrown: bool,
+) -> void:
+	var dropped: WeaponMessages.Dropped = WeaponMessages.Dropped.new()
+	dropped.weapon_id = record.weapon_id
+	dropped.player_id = record.holder_id
+	dropped.thrown = thrown
+	dropped.ammo = record.ammo
+	dropped.position = center
+	dropped.rotation = angle
+	dropped.velocity = velocity
+	dropped.spin = spin
+	dropped.time_ms = roundi(_relay.get_tick_time_ms())
+	NetManager.broadcast_event(
+		Protocol.Event.WEAPON_DROPPED,
+		WeaponMessages.encode_dropped(dropped),
+	)
+
+
+## (Host) Suelta las armas cuyo dueno desaparecio desde el tick anterior, donde estaba su mano.
+func _host_drop_orphans() -> void:
+	if _orphans.is_empty():
+		return
+	var batch: PackedInt32Array = _orphans.duplicate()
+	_orphans.clear()
+	for weapon_id: int in batch:
+		var record: Record = _records.get(weapon_id)
+		if record == null or record.state != WeaponState.HELD:
+			continue
+		# Si su dueno sigue en la vida con la que la recogio, no ha desaparecido: nada que soltar.
+		if _players.get_life_id(record.holder_id) == record.holder_life:
+			continue
+		_host_broadcast_drop(record, record.last_position, 0.0, Vector2.ZERO, 0.0, false)
+
+
+## (Host) Apunta donde lleva cada jugador su arma: es donde quedara si su dueno desaparece.
+func _host_track_holders() -> void:
+	for player_id: int in _held_by:
+		var record: Record = _records.get(_held_by[player_id])
+		var hand: Vector2 = get_hand_position(player_id)
+		if record != null and hand.is_finite():
+			record.last_position = hand
+
+
+## (Host) Un tick de un arma lanzada: si toca a otro jugador, abre el golpe; deja de hacer dano al
+## dar a alguien, al tocar el mundo o cuando pasa su tiempo.
+func _host_step_thrown(record: Record, now_ms: int) -> void:
+	var node: LooseWeapon = record.node
+	for hurtbox: Hurtbox in node.host_pop_touches():
+		var victim_id: int = hurtbox.player_id
+		if victim_id == record.thrown_by or record.touched.has(victim_id):
+			continue
+		if not hurtbox.is_targetable():
+			continue
+		record.touched[victim_id] = true
+		var spec: CombatAuthority.HitSpec = CombatAuthority.HitSpec.new()
+		spec.attacker_id = record.thrown_by
+		spec.victim_id = victim_id
+		spec.victim_life = hurtbox.life_id
+		spec.source = Protocol.HitSource.THROWN_WEAPON
+		spec.source_id = record.data.id
+		spec.seq = record.weapon_id
+		spec.facing = _get_throw_side(record, victim_id)
+		spec.hit_position = node.get_center()
+		spec.damage = record.data.throw_damage
+		spec.base_knockback = record.data.throw_base_knockback
+		spec.knockback_growth = record.data.throw_knockback_growth
+		spec.angle_degrees = record.data.throw_angle_degrees
+		# Si el golpe no se abre (victima invencible, de otra vida...), el arma sigue su camino.
+		if _combat.host_open_hit(spec) > 0:
+			thrown_hits_opened += 1
+			node.host_bounce_back()
+			_host_make_safe(record, WeaponMessages.SafeReason.HIT)
+			return
+	if node.get_first_contact_tick() >= 0:
+		_host_make_safe(record, WeaponMessages.SafeReason.LANDED)
+	elif now_ms >= record.thrown_until_ms:
+		_host_make_safe(record, WeaponMessages.SafeReason.TIMEOUT)
+
+
+## Hacia que lado sale la victima de un arma lanzada: hacia donde va el arma o, si casi no se mueve
+## en horizontal, hacia el lado contrario a quien la lanzo.
+func _get_throw_side(record: Record, victim_id: int) -> int:
+	var speed_x: float = record.node.get_linear_velocity().x
+	if absf(speed_x) >= THROW_SIDE_MIN_SPEED:
+		return 1 if speed_x > 0.0 else -1
+	var thrower_x: float = _players.get_player_center(record.thrown_by).x
+	return 1 if _players.get_player_center(victim_id).x >= thrower_x else -1
+
+
+func _host_make_safe(record: Record, reason: int) -> void:
+	NetManager.broadcast_event(
+		Protocol.Event.WEAPON_SAFE,
+		WeaponMessages.encode_safe(record.weapon_id, reason),
+	)
 
 # --- Host: aparicion ---
 
@@ -353,6 +828,8 @@ func _host_step_weapons(delta: float) -> void:
 		if level != null and not level.blast_rect.has_point(node.get_center()):
 			host_remove_weapon(weapon_id, WeaponMessages.GoneReason.OUT_OF_BOUNDS)
 			continue
+		if record.thrown_by != NO_PLAYER:
+			_host_step_thrown(record, NetManager.now_ms())
 		if node.host_wants_rest():
 			_host_rest(record)
 			continue
@@ -413,6 +890,12 @@ func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:
 			_apply_rest(WeaponMessages.decode_rest(data))
 		Protocol.Event.WEAPON_GONE:
 			_apply_gone(WeaponMessages.decode_gone(data))
+		Protocol.Event.WEAPON_PICKED:
+			_apply_picked(WeaponMessages.decode_picked(data))
+		Protocol.Event.WEAPON_DROPPED:
+			_apply_dropped(WeaponMessages.decode_dropped(data))
+		Protocol.Event.WEAPON_SAFE:
+			_apply_safe(WeaponMessages.decode_safe(data))
 
 
 func _apply_spawn(spawn: WeaponMessages.Spawn) -> void:
@@ -447,9 +930,111 @@ func _apply_gone(gone: WeaponMessages.Gone) -> void:
 		ignored_events += 1
 		return
 	_free_node(record)
+	_release_holder(record)
 	_records.erase(gone.weapon_id)
 	_early_states.erase(gone.weapon_id)
 	weapon_gone.emit(gone.weapon_id, gone.reason)
+
+
+## Un jugador recoge un arma suelta: desaparece del suelo y aparece en su mano.
+func _apply_picked(picked: WeaponMessages.Picked) -> void:
+	var record: Record = _records.get(picked.weapon_id) if picked.valid else null
+	if record == null or record.state == WeaponState.HELD or _held_by.has(picked.player_id):
+		ignored_events += 1
+		return
+	_free_node(record)
+	record.state = WeaponState.HELD
+	record.holder_id = picked.player_id
+	record.holder_life = picked.life_id
+	record.ammo = picked.ammo
+	record.rest = null
+	record.thrown_by = NO_PLAYER
+	record.last_position = _players.get_player_center(picked.player_id)
+	_held_by[picked.player_id] = picked.weapon_id
+	_pickup_asked.erase(picked.player_id)
+	# El arma en la mano cuelga del nodo del jugador (si este proceso lo tiene en esa vida).
+	var node: Node2D = _players.get_player_node(picked.player_id)
+	if node != null and _players.get_life_id(picked.player_id) == picked.life_id:
+		record.held = HeldWeapon.create(picked.weapon_id, record.data, SpawnManager.CONFIG)
+		node.add_child(record.held)
+		var stickman: Stickman = node as Stickman
+		if stickman != null:
+			stickman.set_held_weapon(record.data)
+	weapon_picked.emit(picked.weapon_id, picked.player_id)
+
+
+## Un arma deja la mano de quien la llevaba y vuelve a estar suelta, lanzada o no.
+func _apply_dropped(dropped: WeaponMessages.Dropped) -> void:
+	var record: Record = _records.get(dropped.weapon_id) if dropped.valid else null
+	if record == null or record.state != WeaponState.HELD:
+		ignored_events += 1
+		return
+	var holder_id: int = record.holder_id
+	_release_holder(record)
+	record.state = WeaponState.LOOSE
+	record.ammo = dropped.ammo
+	record.rest = null
+	record.spawn_position = dropped.position
+	record.appear_ms = dropped.time_ms
+	record.appeared_ms = NetManager.now_ms()
+	record.drop_velocity = dropped.velocity
+	record.thrown_by = holder_id if dropped.thrown else NO_PLAYER
+	record.thrown_until_ms = dropped.time_ms + THROWN_MAX_MS
+	record.touched.clear()
+	if NetManager.is_host():
+		record.node = LooseWeapon.create_simulated(
+			dropped.weapon_id,
+			record.data,
+			dropped.position,
+			dropped.rotation,
+			dropped.velocity,
+			dropped.spin,
+		)
+		record.node.host_set_thrown(record.thrown_by)
+	else:
+		record.node = LooseWeapon.create_mirrored(
+			dropped.weapon_id,
+			record.data,
+			dropped.time_ms,
+			dropped.position,
+			dropped.rotation,
+		)
+		record.node.thrown_by = record.thrown_by
+		_flush_early_states(record)
+	_entities.add_child(record.node)
+	weapon_dropped.emit(dropped.weapon_id, holder_id, dropped.thrown)
+
+
+## Un arma lanzada deja de hacer dano: ya se puede recoger.
+func _apply_safe(safe: WeaponMessages.Gone) -> void:
+	var record: Record = _records.get(safe.weapon_id) if safe.valid else null
+	if record == null or record.thrown_by == NO_PLAYER:
+		ignored_events += 1
+		return
+	record.thrown_by = NO_PLAYER
+	if record.node != null:
+		if record.node.is_simulated():
+			record.node.host_set_thrown(NO_PLAYER)
+		else:
+			record.node.thrown_by = NO_PLAYER
+	weapon_safe.emit(safe.weapon_id, safe.reason)
+
+
+## El arma deja de estar en la mano de nadie: se quita su dibujo y su dueno vuelve a los punos.
+func _release_holder(record: Record) -> void:
+	if record.holder_id == NO_PLAYER:
+		return
+	if is_instance_valid(record.held):
+		record.held.get_parent().remove_child(record.held)
+		record.held.queue_free()
+	record.held = null
+	if _held_by.get(record.holder_id, WeaponMessages.NO_WEAPON) == record.weapon_id:
+		_held_by.erase(record.holder_id)
+		# Solo si su stickman sigue siendo el de la vida que la recogio.
+		var stickman: Stickman = _players.get_stickman(record.holder_id)
+		if stickman != null and _players.get_life_id(record.holder_id) == record.holder_life:
+			stickman.set_held_weapon(null)
+	record.holder_id = NO_PLAYER
 
 # --- Clientes: estado de las armas que se mueven ---
 
@@ -524,8 +1109,12 @@ func _free_node(record: Record) -> void:
 func _clear() -> void:
 	for record: Record in _records.values():
 		_free_node(record)
+		_release_holder(record)
 	_records.clear()
 	_early_states.clear()
+	_held_by.clear()
+	_pickup_asked.clear()
+	_orphans.clear()
 	_spawner_logic.stop()
 
 
@@ -558,6 +1147,10 @@ func _on_session_changed(_what: Variant) -> void:
 	mirror_frames = 0
 	mirror_underrun_frames = 0
 	ignored_events = 0
+	pickups_requested = 0
+	throws_requested = 0
+	thrown_hits_opened = 0
+	_discards.fill(0)
 
 
 ## Lo que se sabe de un arma.
@@ -581,3 +1174,17 @@ class Record:
 	var rest: WeaponMessages.Rest = null
 	## (Host) Posiciones suyas enviadas por el canal de estado.
 	var entries_sent: int = 0
+	## Vida del jugador que la lleva (la que tenia al recogerla).
+	var holder_life: int = 0
+	## El dibujo del arma en la mano de quien la lleva, en este proceso (o null).
+	var held: HeldWeapon = null
+	## Jugador que la lanzo mientras va lanzada (hace dano), o NO_PLAYER.
+	var thrown_by: int = NO_PLAYER
+	## (Host) Hora de red a la que deja de estar lanzada aunque no toque nada.
+	var thrown_until_ms: int = 0
+	## (Host) Jugadores a los que esta arma lanzada ya toco en este lanzamiento.
+	var touched: Dictionary[int, bool] = { }
+	## (Host) Ultimo sitio donde su dueno la llevaba: ahi queda si su dueno desaparece.
+	var last_position: Vector2 = Vector2.ZERO
+	## Velocidad con la que quedo suelta la ultima vez que dejo una mano.
+	var drop_velocity: Vector2 = Vector2.ZERO

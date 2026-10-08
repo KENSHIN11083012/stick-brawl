@@ -30,6 +30,12 @@ $lagRelayLimits = @{ MaxMean = 4.0; MaxP95 = 15.0; MaxDelay = 150.0; MaxDelayRel
 # es mayor que el de un titere.
 $weaponLimits = @{ MaxMean = 4.0; MaxP95 = 12.0; MaxDelay = 150.0; MinSamples = 40 }
 $weaponLagLimits = @{ MaxMean = 4.0; MaxP95 = 12.0; MaxDelay = 250.0; MinSamples = 40 }
+# Armas en la mano: lo que decide el host (quien lleva cada arma, el %, los golpes) igual en todos.
+$weaponCompare = @('percents', 'commit_log', 'holder_log', 'drop_log', 'safe_log', 'weapons', 'registry',
+    'player_nodes', 'last_event_seq')
+$weaponShow = @('contest_holder', 'held_aim_error_deg', 'armed_flag_ms', 'grip_worst_px', 'grip_frames',
+    'thrown_hit_move_px', 'orphan_distance_px', 'discards', 'pickups_requested', 'throws_requested',
+    'weapons_after_peers_left')
 
 # Lo que tarda en estar todo en marcha antes de matar a un proceso (segundos desde el ultimo lanzado).
 $killAfterSec = 4
@@ -364,6 +370,19 @@ $cases = @{
         Show = @('appear_error_ms', 'attempts_ms', 'settle_ticks', 'state_packets_sent', 'kink_packets_sent',
             'packets_while_all_resting', 'worst_rest_error_px', 'mirror_underrun_percent', 'mirror_delay_ms',
             'state_entries_early') }
+    # Recoger, soltar y lanzar (6a2). Lanza el jugador del host y recibe el del cliente: un solo dueno
+    # cuando los dos piden la misma arma, +9.0 % por el arma lanzada, escudo, 8 direcciones, reaparicion
+    # del que la lleva, peticiones falsas, y el cliente se va con un arma en la mano.
+    'weapon_pickup/host_throws'  = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $weaponCompare; Show = $weaponShow }
+    # Al reves: lanza el jugador del cliente y recibe el del host.
+    'weapon_pickup/client_throws' = @{ Clients = 1; HostArgs = @('--thrower=1', '--victim=0')
+        ClientArgs = @('--thrower=1', '--victim=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $weaponCompare; Show = $weaponShow }
+    # M3: el host con 2 jugadores y un cliente con 1. Lanza el segundo jugador del host al del cliente.
+    'weapon_pickup/m3'           = @{ Clients = 1; HostArgs = @('--local-players=2', '--thrower=1', '--victim=2')
+        ClientArgs = @('--thrower=1', '--victim=2'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $weaponCompare; Show = $weaponShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

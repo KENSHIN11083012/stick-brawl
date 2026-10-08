@@ -127,7 +127,11 @@ $scenarios = @(
     @{ Name = 'arena_search'; Seconds = 90; Seeds = @(1, 101) },
     # Armas que caen del cielo: una partida de dos rondas (60 s + 11 s) con los jugadores quietos.
     # Semillas 1 a 3: cambia el azar del host. Semilla 4: sin partida, 12 armas sobre cada uno de los 6 niveles.
-    @{ Name = 'weapon_drops'; Seconds = 110; Seeds = @(1, 2, 3, 4) }
+    @{ Name = 'weapon_drops'; Seconds = 110; Seeds = @(1, 2, 3, 4) },
+    # Recoger, soltar y lanzar armas con tres jugadores de este PC: una sola arma para dos que la piden,
+    # arma lanzada (9 %), escudo, 8 direcciones, reaparicion del que la lleva y peticiones falsas.
+    # Semilla par: el que lanza a la derecha (todo espejado).
+    @{ Name = 'weapon_pickup'; Seconds = 60; Seeds = @(1, 2, 3) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -201,7 +205,12 @@ $netPairs = @(
     # Armas sueltas en red: las suelta y las simula el host; el cliente las dibuja con lo que le llega.
     # Mismo registro de apariciones en los dos, y el arma dibujada sigue al cuerpo del host. Y con mala red.
     @{ Scenario = 'weapon_drops'; Case = 'basic' },
-    @{ Scenario = 'weapon_drops'; Case = 'lag' }
+    @{ Scenario = 'weapon_drops'; Case = 'lag' },
+    # Recoger y lanzar armas en red: el que lanza en el host, en el cliente, y 2 + 1 (M3). Mismo dueno
+    # de cada arma, mismo % y mismos registros en todos los procesos.
+    @{ Scenario = 'weapon_pickup'; Case = 'host_throws' },
+    @{ Scenario = 'weapon_pickup'; Case = 'client_throws' },
+    @{ Scenario = 'weapon_pickup'; Case = 'm3' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el
