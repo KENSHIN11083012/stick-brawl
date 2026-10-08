@@ -49,6 +49,8 @@ const STICK_HIGH: float = 0.9
 ## Sitio que debe quedar hasta el borde del suelo para correr hacia fuera sin caerse del nivel.
 const RUN_ROOM: float = 400.0
 const FLOOR_HALF_WIDTH: float = 580.0
+## Donde hace clic el raton simulado (una esquina de la pantalla).
+const CLICK_AT: Vector2 = Vector2(60.0, 60.0)
 
 var _main: Main = null
 var _spawner: SpawnManager = null
@@ -196,9 +198,9 @@ func _step_jump(first: bool, held: int, device: int, tap: bool) -> void:
 
 ## KB1 y KB2 a la vez: corren en sentidos contrarios, saltan en el mismo tick y cada uno pulsa
 ## ademas un boton que el otro no. Los mandos no tocan nada.
-## Los botones son bloquear (KB1) y habilidad (KB2), que todavia no hacen nada. Hasta 4c eran atacar
-## y bloquear; desde que atacar golpea, ese toque era un jab que lanzaba al jugador que hubiera
-## delante, y aqui se mide que los demas no se mueven.
+## Los botones son bloquear (KB1: clic derecho) y habilidad (KB2: N). Hasta 4c eran atacar y
+## bloquear; desde que atacar golpea, ese toque era un jab que lanzaba al jugador que hubiera
+## delante, y aqui se mide que los demas no se mueven. Bloquear (el escudo) no mueve a nadie.
 func _step_together(first: bool, held: int) -> void:
 	if first:
 		_directions[KB1] = _toward_center(KB1)
@@ -209,8 +211,8 @@ func _step_together(first: bool, held: int) -> void:
 			_directions[KB2] = _directions[KB1]
 		_hold_move(KB1, _directions[KB1])
 		_hold_move(KB2, _directions[KB2])
-		DebugInput.simulate_key(KEY_G, true)
-		DebugInput.simulate_key(KEY_KP_3, true)
+		DebugInput.simulate_mouse_button(get_viewport(), CLICK_AT, MOUSE_BUTTON_RIGHT, true)
+		DebugInput.simulate_key(KEY_N, true)
 	elif held == KEY_HOLD_TICKS:
 		var first_input: PlayerInput = _router.get_input(KB1)
 		var second_input: PlayerInput = _router.get_input(KB2)
@@ -227,8 +229,8 @@ func _step_together(first: bool, held: int) -> void:
 			var pad_input: PlayerInput = _router.get_input(pad)
 			if pad_input.to_bits() != 0 or pad_input.move != Vector2.ZERO:
 				_problems.append("el teclado llega a la entrada de %s" % DEVICE_NAMES[pad])
-		DebugInput.simulate_key(KEY_G, false)
-		DebugInput.simulate_key(KEY_KP_3, false)
+		DebugInput.simulate_mouse_button(get_viewport(), CLICK_AT, MOUSE_BUTTON_RIGHT, false)
+		DebugInput.simulate_key(KEY_N, false)
 	elif held == RUN_TICKS:
 		_hold_move(KB1, 0)
 		_hold_move(KB2, 0)
@@ -422,8 +424,9 @@ func _next(wait_calm: bool = true) -> void:
 
 
 func _close() -> void:
-	for key: Key in [KEY_A, KEY_D, KEY_W, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_G, KEY_KP_3]:
+	for key: Key in [KEY_A, KEY_D, KEY_W, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_N]:
 		DebugInput.simulate_key(key, false)
+	DebugInput.release_mouse(get_viewport(), CLICK_AT)
 	DebugInput.release_joy(PAD_A_DEVICE)
 	DebugInput.release_joy(PAD_B_DEVICE)
 	metrics["jumps"] = Array(_jumps)

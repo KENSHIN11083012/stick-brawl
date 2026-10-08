@@ -198,6 +198,56 @@ victima, con el reloj de la maquina): 8-13 ms en 127.0.0.1 sin simulador; 112-14
 el camino mas largo (cliente -> host -> otro cliente). El atacante ve reaccionar al titere de la victima
 101-126 ms despues de su golpe en limpio (es el retraso de interpolacion) y 284-325 ms con esa mala red.
 
+### Escudo y golpes bloqueados (pendiente de integrar: cambia el formato del snapshot)
+
+**Hay que subir `Protocol.VERSION` al integrar esto** (en la copia de trabajo sigue en 7): un proceso con el
+formato viejo enviaria el byte 7 a 0 y no entenderia la marca. No hay peticiones ni eventos nuevos.
+
+Lo que cambia en el cable:
+
+| Donde | Antes | Ahora |
+|---|---|---|
+| Snapshot, byte 4, bit 4 (`BLOCKING`) | siempre 0 | 1 mientras el escudo de ese jugador se ve (levantandose o levantado) |
+| Snapshot, byte 7 | reservado, siempre 0 | direccion del escudo en 256 pasos: `round(angulo / TAU * 256) mod 256`, con el angulo de Godot (0 = derecha, 64 = abajo, 128 = izquierda, 192 = arriba). Solo cuenta con `BLOCKING`; sin escudo va a 0 |
+| `Request.HIT_RESULT`, resultado | el host solo atendia `HIT` y `VOID` | tambien `PARRIED` (2) |
+| `Event.HIT_COMMIT`, resultado | `HIT` o `VOID` | tambien `PARRIED`: el % que lleva es el que la victima ya tenia |
+
+El snapshot sigue midiendo 74 bytes. Cabecera completa: 0 jugador, 1 vida, 2-3 hora (u16), 4 marcas, 5 contador
+de teletransportes, 6 `hit_ack`, **7 direccion del escudo**, 8-73 los 11 segmentos. `RagdollCodec.pack_direction`
+y `unpack_direction` hacen la cuenta (error maximo 0.7 grados). En el titere, marcas y direccion salen del
+snapshot mas cercano a la hora mostrada (no se mezclan).
+
+Esto sustituye al parrafo "Resultados" de la seccion de 4d: `REFLECTED` es ya el unico resultado que el host
+ignora (llegara con los proyectiles).
+
+Como se decide y se confirma un golpe bloqueado (los 4 pasos de 4d, sin mensajes nuevos):
+
+1. Igual: el PC del atacante propone (`Request.HIT`).
+2. Igual, con un motivo de descarte mas, el ultimo que se mira: `PARRY_LOCKOUT`, si a ese atacante el host le
+   confirmo un golpe bloqueado hace menos de 500 ms (hora de red del host). Se cuenta como los demas
+   (`CombatAuthority.get_discard_count`); como ellos, es silencioso.
+3. El PC que simula a la victima decide en su tick de fisica, con lo que ve EN ESE MOMENTO: si la victima tiene
+   el escudo protegiendo (`Stickman.is_shield_up()`: pasados los 2 ticks de levantarlo y sin estar aturdida) y
+   el atacante esta dentro del arco que cubre (el angulo entre la direccion del escudo y la que va de la
+   cadera de la victima a la cadera del atacante, tal como lo ve ese PC -stickman o titere-, es <= 100 grados),
+   no le aplica nada y responde `PARRIED`. Si no hay atacante en juego se usa el punto de impacto del evento.
+   En otro caso, como antes: aplica y responde `HIT`.
+4. El host confirma lo que diga el dueno: con `PARRIED` el % no cambia y apunta el castigo del atacante (hora
+   de red + 500 ms). Si el dueno no responde en 400 ms manda el plazo de siempre (`HIT`), y el dueno aplica el
+   golpe al llegarle esa confirmacion aunque el lo hubiera bloqueado.
+
+Castigo al atacante (0.5 s sin empezar otro ataque): cada proceso, al recibir un `HIT_COMMIT` con `PARRIED`
+cuyo atacante es un stickman suyo, le pone 60 ticks sin poder empezar un ataque (`Stickman.lock_attack`; el
+ataque en curso termina). El atacante de verdad nunca tropieza con el descarte del host: su castigo empieza
+cuando le llega la confirmacion, que es despues de que el host la emitiera, asi que su siguiente golpe llega al
+host pasados los 500 ms. El descarte del host es para quien no se lo aplique.
+
+Con latencia, el atacante puede ver entrar un golpe que queda bloqueado (su rival levanto el escudo y a el aun
+no le habia llegado) y ver dar en el escudo un golpe que entra (el rival ya lo habia bajado). Es lo que pide el
+plan 5.6: la defensa se decide en la pantalla del que se defiende. Medido (`shield`): el titere ensena el
+escudo 96-121 ms despues de que su dueno lo levante o lo baje en 127.0.0.1 (el retraso de interpolacion, 100 ms,
+mas hasta un intervalo de envio) y 93-126 ms con `--net-sim=50,10,3`.
+
 ### Fases de partida y carga de nivel (3c)
 
 Tres piezas: `MatchState` (autoload, datos replicados sin reglas), `RoundFlow` (nodo de `Main`, la unica maquina
@@ -484,7 +534,7 @@ Snapshot de un jugador = 74 bytes, little-endian (PackedByteArray.encode_u8 / en
 | 4 | u8 | flags: b0 en_suelo, b1 mirando_izq, b2 hitstun, b3 ataque_activo, b4 defensa_activa, b5 con_arma, b6 invencible, b7 reservado |
 | 5 | u8 | tp_seq: +1 en cada discontinuidad (blink); el titere no interpola entre tp_seq distintos |
 | 6 | u8 | hit_ack: byte bajo del ultimo event_seq de golpe ya aplicado por el dueno |
-| 7 | u8 | reservado (id de ataque/animacion) |
+| 7 | u8 | direccion del escudo en 256 pasos (0 derecha, 64 abajo, 128 izquierda, 192 arriba); solo cuenta con b4 defensa_activa. Era "reservado" hasta el escudo: ver "Escudo y golpes bloqueados" |
 | 8 | 11 x (s16 x, s16 y, s16 rot) | orden fijo Segment.ID. x,y = clampi(roundi(px * 4.0), -32768, 32767). rot = roundi(wrapf(r, -PI, PI) * 32767.0 / PI) |
 
 - Precision: 0.25 px (error maximo 0.125 px), 0.0055 grados. Rango: +/-8191 px. Regla de niveles: geometria y zonas de muerte dentro de +/-8000 px del origen (test al cargar cada nivel).

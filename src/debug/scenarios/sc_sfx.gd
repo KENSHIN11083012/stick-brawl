@@ -178,10 +178,10 @@ func _menu_and_options() -> void:
 	)
 
 
-## Lobby: KB1 entra (F), elige el nivel de prueba (W: arriba desde "Aleatorio"; lo que se mide en la
-## ronda es de ese nivel, y elegir nivel no suena), cambia de color (D) y se marca listo (F).
+## Lobby: KB1 entra (Espacio), elige el nivel de prueba (W: arriba desde "Aleatorio"; lo que se mide en la
+## ronda es de ese nivel, y elegir nivel no suena), cambia de color (D) y se marca listo (Espacio).
 func _lobby() -> void:
-	await _tap_key(KEY_F)
+	await _tap_key(KEY_SPACE)
 	await _wait_until(_players_are.bind(1), "que entre KB1")
 	await _wait(GAP_TICKS)
 	await _tap_key(KEY_W)
@@ -190,7 +190,7 @@ func _lobby() -> void:
 	await _tap_key(KEY_D)
 	await _wait(REACT_TICKS)
 	_expect(PlayerRegistry.get_color_id(0) != color_before, "D no cambio el color")
-	await _tap_key(KEY_F)
+	await _tap_key(KEY_SPACE)
 	await _wait_until(PlayerRegistry.are_all_ready, "que KB1 este listo")
 	_expect_counts(
 		"en el lobby",

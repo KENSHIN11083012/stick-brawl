@@ -13,7 +13,6 @@ const KEYS: Array[Key] = [
 	KEY_F,
 	KEY_ENTER,
 	KEY_KP_ENTER,
-	KEY_KP_1,
 	KEY_ESCAPE,
 	KEY_BACKSPACE,
 	KEY_W,
@@ -70,10 +69,14 @@ func test_pressing_join_adds_a_player_bound_to_that_device() -> void:
 
 
 func test_each_device_has_its_join_buttons() -> void:
+	# F fue tecla de unirse de KB1 hasta que paso a ser "lanzar": ya no une.
 	_tap_key(KEY_F)
 	_join.process_tick()
+	assert_eq(_router.describe(), "0:- 1:- 2:- 3:-")
+	_tap_key(KEY_SPACE)
+	_join.process_tick()
 	assert_eq(_router.describe(), "0:KB1 1:- 2:- 3:-")
-	_tap_key(KEY_KP_1)
+	_tap_key(KEY_KP_ENTER)
 	_join.process_tick()
 	assert_eq(_router.describe(), "0:KB1 1:KB2 2:- 3:-")
 	_tap_pad(PAD_B, JOY_BUTTON_START)
@@ -128,8 +131,8 @@ func test_pressing_join_twice_creates_one_player() -> void:
 	assert_eq(PlayerRegistry.get_player_count(), 1)
 	assert_eq(_router.describe(), "0:PAD6 1:- 2:- 3:-")
 	# Las dos teclas de unirse de un teclado, a la vez.
-	DebugInput.simulate_key(KEY_SPACE, true)
-	DebugInput.simulate_key(KEY_F, true)
+	DebugInput.simulate_key(KEY_ENTER, true)
+	DebugInput.simulate_key(KEY_KP_ENTER, true)
 	_join.process_tick()
 	_join.process_tick()
 	assert_eq(PlayerRegistry.get_player_count(), 2)
@@ -209,7 +212,7 @@ func test_leave_keys_remove_the_player_and_free_the_device() -> void:
 	assert_eq(_router.describe(), "0:- 1:KB2 2:- 3:PAD7")
 	assert_eq(PlayerRegistry.describe(), "0:- 1:p1/1/c1 2:- 3:p1/3/c3")
 	# El que salio puede volver: ocupa el primer hueco.
-	_tap_key(KEY_F)
+	_tap_key(KEY_SPACE)
 	_join.process_tick()
 	assert_eq(_router.describe(), "0:KB1 1:KB2 2:- 3:PAD7")
 
@@ -328,7 +331,7 @@ func test_join_button_of_a_joined_device_toggles_ready() -> void:
 	_tap_pad(PAD_A, JOY_BUTTON_A)
 	_join.process_tick()
 	assert_eq(PlayerRegistry.describe_ready(), "0:no 1:no", "unirse no es estar listo")
-	_tap_key(KEY_F)
+	_tap_key(KEY_SPACE)
 	_join.process_tick()
 	assert_eq(PlayerRegistry.describe_ready(), "0:si 1:no", "solo el suyo")
 	_tap_pad(PAD_A, JOY_BUTTON_START)

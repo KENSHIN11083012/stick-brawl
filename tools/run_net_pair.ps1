@@ -187,6 +187,31 @@ $cases = @{
         Compare = @('registry', 'registry_in_lobby', 'phase_log_until_lobby', 'last_event_seq_in_lobby')
         Show = @('blocked_moves_px', 'own_moves_px', 'puppet_moves_px', 'puppet_drifts_px', 'lobby_ms',
             'slot_free_ms', 'host_move_after_quit_px', 'open_ticks', 'unfocused_ticks', 'end_reason') }
+    # Escudo (bloquear): ataca el jugador del host y se defiende el del cliente. Tres golpes contra el
+    # escudo (PARRIED, sin dano), uno con el escudo recien bajado y dos por la espalda (HIT). Mismo
+    # registro de golpes y mismo % en los dos procesos; el cliente decide la defensa; el host ve el
+    # escudo en el titere.
+    'shield/host_attacks'        = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = @('percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
+        Show = @('lock_ticks', 'shield_up_ticks', 'cooldown_ticks', 'drop_to_hit_ticks', 'parry_move_px',
+            'puppet_late_ms', 'puppet_delay_ms', 'puppet_direction_error_deg', 'seen_landing_but_parried',
+            'seen_blocked_but_hit', 'discards') }
+    # Al reves: ataca el jugador del cliente y se defiende el del host.
+    'shield/client_attacks'      = @{ Clients = 1; HostArgs = @('--attacker=1', '--defender=0')
+        ClientArgs = @('--attacker=1', '--defender=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = @('percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
+        Show = @('lock_ticks', 'shield_up_ticks', 'cooldown_ticks', 'drop_to_hit_ticks', 'parry_move_px',
+            'puppet_late_ms', 'puppet_delay_ms', 'puppet_direction_error_deg', 'seen_landing_but_parried',
+            'seen_blocked_but_hit', 'discards') }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido): la defensa la sigue decidiendo quien
+    # se defiende, con lo que ve cuando le llega el golpe, y todos acaban con el mismo registro y el
+    # mismo %. Se anota cuantas veces el atacante vio entrar un golpe que quedo bloqueado.
+    'shield/lag'                 = @{ Clients = 1; HostArgs = @($lagSim); ClientArgs = @($lagSim)
+        HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = @('percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
+        Show = @('commit_log', 'lock_ticks', 'shield_up_ticks', 'cooldown_ticks', 'drop_to_hit_ticks',
+            'parry_move_px', 'puppet_late_ms', 'puppet_delay_ms', 'seen_landing_but_parried',
+            'seen_blocked_but_hit', 'discards') }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

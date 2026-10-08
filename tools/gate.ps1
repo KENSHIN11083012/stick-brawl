@@ -81,7 +81,15 @@ $scenarios = @(
     # Glow, fondos, particulas y cuenta atras en una partida de 4 (lo que se comprueba sin pantalla).
     @{ Name = 'fx_showcase'; Seconds = 90; Seeds = @(1) },
     # El tema comun de los menus, pantalla por pantalla: tema, foco, sitio y contraste (sin pantalla).
-    @{ Name = 'ui_style'; Seconds = 50; Seeds = @(1) }
+    @{ Name = 'ui_style'; Seconds = 50; Seeds = @(1) },
+    # Raton: botones, apuntado en coordenadas del mundo (tambien con la camara de grupo) y golpes hacia
+    # 8 direcciones contra un titere a 60 px. Las semillas cambian la duracion del clic y las esperas.
+    @{ Name = 'aim_punch'; Seconds = 60; Seeds = @(1, 2, 3) },
+    # Pantalla "Controles". Semilla 1: desde el menu principal. Semilla 2: desde el menu de la partida.
+    @{ Name = 'controls_shot'; Seconds = 15; Seeds = @(1, 2) },
+    # Escudo (bloquear): golpes de frente bloqueados, por la espalda no, tiempos del escudo y castigo al
+    # atacante. Semilla par: el atacante a la derecha (todo espejado).
+    @{ Name = 'shield'; Seconds = 45; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -118,7 +126,12 @@ $netPairs = @(
     @{ Scenario = 'hit_pipeline'; Case = 'lag' },
     # Knockback en red: la victima vuela en el proceso que la simula y su titere la sigue en el otro.
     @{ Scenario = 'knockback_net'; Case = 'host_attacks' },
-    @{ Scenario = 'knockback_net'; Case = 'client_attacks' }
+    @{ Scenario = 'knockback_net'; Case = 'client_attacks' },
+    # Escudo en red: la defensa la decide el proceso del que se defiende; mismo registro y mismo % en
+    # todos. Atacante en el host, atacante en el cliente, y con mala red.
+    @{ Scenario = 'shield'; Case = 'host_attacks' },
+    @{ Scenario = 'shield'; Case = 'client_attacks' },
+    @{ Scenario = 'shield'; Case = 'lag' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

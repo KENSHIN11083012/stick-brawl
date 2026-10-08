@@ -5,7 +5,7 @@ extends Label
 ## partida en marcha; en el lobby el aviso se ve en la pantalla del lobby. Solo escucha: no cambia
 ## nada del juego.
 
-const HELP: String = "A / D  mover     W o Espacio  saltar (2 veces = salto aereo)     S + salto  bajar     F  jab (mantener y soltar = golpe fuerte)\nK  golpe de prueba     R  reaparecer     F3  datos de red     Anfitrion: F6 fin de ronda, F7 fin de partida     Esc o Start  menu"
+const HELP: String = "A / D  mover     W o Espacio  saltar     S + salto  bajar     Raton  apuntar     Clic izq.  jab (mantener y soltar = golpe fuerte)     Clic der.  bloquear\nF  lanzar     Q  habilidad     K  golpe de prueba     R  reaparecer     F3  datos de red     Anfitrion: F6 / F7 fin de ronda / partida     Esc o Start  menu"
 const FONT_SIZE: int = 26
 const MARGIN: Vector2 = Vector2(32.0, 24.0)
 ## Lo que dura en pantalla un aviso (salvo los fijos, que duran hasta el siguiente).
@@ -69,6 +69,13 @@ func build_text() -> String:
 			state += ", atacando"
 		elif _target.is_charging():
 			state += ", cargando"
+		if _target.is_shielding():
+			state += ", escudo"
+		elif _target.get_shield_cooldown_left() > 0:
+			var seconds: float = (
+				_target.get_shield_cooldown_left() / float(Engine.physics_ticks_per_second)
+			)
+			state += ", escudo en %.1f s" % seconds
 		lines += "\n\nvelocidad  %4d, %4d px/s     %s     %d fps" % [
 			roundi(velocity.x),
 			roundi(velocity.y),

@@ -17,6 +17,7 @@ func test_header_round_trip() -> void:
 	snapshot.flags = RagdollCodec.Flag.GROUNDED | RagdollCodec.Flag.HITSTUN
 	snapshot.teleport_seq = 9
 	snapshot.hit_ack = 200
+	snapshot.shield_direction = 131
 	var decoded: RagdollCodec.Snapshot = RagdollCodec.decode(RagdollCodec.encode(snapshot))
 	assert_true(decoded.valid)
 	assert_eq(decoded.player_id, 3)
@@ -27,6 +28,8 @@ func test_header_round_trip() -> void:
 	assert_false(decoded.has_flag(RagdollCodec.Flag.FACING_LEFT))
 	assert_eq(decoded.teleport_seq, 9)
 	assert_eq(decoded.hit_ack, 200)
+	assert_eq(decoded.shield_direction, 131, "byte 7: direccion del escudo")
+	assert_false(decoded.has_flag(RagdollCodec.Flag.BLOCKING))
 
 
 func test_pose_round_trip_error_stays_within_limits() -> void:

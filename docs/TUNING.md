@@ -298,6 +298,57 @@ tambien al braceo al correr).
   mueve 33 px en 60 ticks; al 100 %, 172 px/s y 53-62 px. (Con los valores del plan eran 273 px/s y 95 px al
   50 %.)
 
+## Golpes apuntados (controles nuevos, 2026-10-08)
+
+Solo cuando el jugador apunta (`PlayerInput.aim` distinto de cero); sin apuntado valen las secciones de 4b y 4c.
+
+| Valor | Donde | Hoy | Que es |
+|---|---|---|---|
+| `ARM_DRIVE_DEGREES_PER_TICK` | `src/stickman/stickman.gd` | 18 | lo mas que gira por tick cada hueso del brazo que golpea (el tope de un cuerpo son 40 rad/s = 19 grados por tick) |
+| `ARM_CHAMBERED_DEGREES` | `src/stickman/stickman.gd` | 4 | cuanto le puede faltar al hombro y al codo para dar el brazo por recogido |
+| `PUNCH_CHAMBER_BEND` | `src/stickman/pose_library.gd` | 125 | codo del brazo recogido, en grados: el puno queda a 18 px del hombro y el golpe recorre 21 px |
+| `STRIKE_BEND` | `src/stickman/attack_controller.gd` | 5 | codo del brazo estirado |
+| `PUNCH_CHAMBER_CHEST` | `src/stickman/pose_library.gd` | -5 | inclinacion del pecho al recoger (al golpear, 15 hacia delante; las dos se anulan apuntando en vertical) |
+| `AIM_SIDE_DEADZONE` | `src/stickman/stickman.gd` | 0.05 | por debajo de esta componente horizontal, apuntar no cambia el lado al que mira |
+| `MOUSE_AIM_DEADZONE` | `src/input/input_router.gd` | 4 px | con el cursor mas cerca del centro del jugador, el apuntado no cambia |
+
+- El hitbox es el de 4c girado hacia donde se apunta: misma longitud (`reach`), mismo grosor, mismo origen
+  (centro de masas en horizontal, altura del pecho en vertical). Hacia abajo acaba 39 px por debajo de la
+  cadera (a unos 17 px del suelo, con el stickman de pie); hacia arriba, 60 px por encima del pecho (26 px por
+  encima de la coronilla).
+- Tiempos del brazo, desde colgando: recogerse en horizontal o hacia abajo, 6-7 ticks; hacia arriba, 11
+  (el antebrazo gira unos 200 grados). Estirarse, 7 ticks. Los tiempos del ATAQUE (arranque 8, activo 6 u 8,
+  cooldown) no cambian: el brazo se adapta a ellos, no al reves.
+- Puno respecto al punto desde el que se apunta, con el hitbox activo (jab, clic de 7-8 ticks): 41 px en
+  horizontal (sin apuntar eran 42-44), 49-52 hacia arriba, 28-33 hacia abajo (el hombro esta 12 px por encima
+  de ese punto).
+- Si se cambia `ARM_DRIVE_DEGREES_PER_TICK`: por debajo de ~16 el brazo deja de llegar estirado a los ticks
+  activos en los toques cortos; por encima de 19 lo recorta el tope de velocidad angular del cuerpo.
+
+## Escudo (bloquear) - valores para revisar jugando
+
+Numeros en `data/shield.tres` (`ShieldData`; los comprueba `ContentDB.validate()` al arrancar). Son los valores
+de partida pedidos el 2026-10-07: **Erick no los ha probado**.
+
+| Campo | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `raise_ticks` | 2 (0.017 s) | ticks desde que se pulsa hasta que protege (ya se ve desde el primero) | mas alto = hay que anticiparse mas; con 0 protege en el acto |
+| `max_hold_ticks` | 120 (1.0 s) | lo mas que aguanta levantado, contado desde que se pulso | |
+| `cooldown_ticks` | 120 (1.0 s) | desde que se baja (soltado, agotado o quitado por un aturdimiento) hasta poder levantarlo | con 0 se puede encadenar: mantener, soltar, pulsar |
+| `attacker_lockout_ticks` | 60 (0.5 s) | lo que el atacante de un golpe bloqueado pasa sin poder empezar otro ataque (plan 5.4) | el host usa lo mismo en ms (500) para descartar sus golpes |
+| `cover_degrees` | 100 | angulo a cada lado de la direccion del escudo dentro del cual un atacante queda bloqueado (200 en total) | con 90 cubre justo medio plano; por encima de 120 casi no queda "espalda" |
+
+Dibujo (`src/stickman/shield_view.gd`, constantes): radio 46 px desde el centro del torso (el brazo estirado
+llega a 40); medio arco de 64 grados recien levantado y 30 al agotarse; grosor de 7 a 3.5 px; opacidad de 0.95 a
+0.35; relleno translucido de 12 px hacia dentro. El arco que se DIBUJA (128 grados) es mas estrecho que el que
+PROTEGE (200): si se quiere que lo que se ve sea lo que cubre, subir `HALF_ARC_FULL` hacia 100 (envuelve al
+personaje) o bajar `cover_degrees` hacia 64.
+
+Tiempos de referencia para compararlo con los ataques: el jab tarda 8 ticks en golpear desde que se suelta el
+boton (arranque) y su cooldown son 36; el golpe fuerte necesita 36 ticks de carga. Un escudo levantado al ver
+que el rival carga llega de sobra; contra un jab a bocajarro hay que tenerlo ya arriba (2 ticks de escudo
+frente a 8 de arranque, pero en red el rival se ve con 100 ms de retraso = 12 ticks).
+
 ## Matriz del spike A/B (Fase 1d)
 
 Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.

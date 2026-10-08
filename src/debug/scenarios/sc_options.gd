@@ -191,7 +191,7 @@ func _run_change() -> void:
 	for index: int in keys.size():
 		var key: StringName = keys[index]
 		_expect_focus(key, "bajando con la cruceta")
-		if key != Options.BACK:
+		if Options.is_setting(key):
 			await _change_and_restore_with_pad(key)
 		await _tap_pad(JOY_BUTTON_DPAD_DOWN)
 	_expect_focus(keys[0], "cruceta abajo desde la ultima fila")

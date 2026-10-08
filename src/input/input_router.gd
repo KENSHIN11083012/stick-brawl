@@ -11,6 +11,13 @@ extends Node
 ## Dispositivos: KB1 y KB2 (las dos mitades del teclado, ver KeyboardInputProvider), PAD (un mando,
 ## por su `device`) y SCRIPT (un guion de test). Cada dispositivo maneja como mucho a un jugador:
 ## maximo 2 jugadores de teclado y 4 en total.
+##
+## El raton es de KB1 y de nadie mas: sus botones (atacar y bloquear) y el apuntado. El jugador de
+## KB1 apunta desde su centro hacia el cursor, las dos cosas en coordenadas del mundo: el cursor se
+## pasa de la pantalla al mundo con la transformacion del lienzo (la camara se mueve y hace zoom),
+## en cada tick. Donde esta el jugador no lo sabe este nodo: se lo pregunta a `aim_origin_source`,
+## que pone Main. Mientras el raton no se haya movido nunca (o el jugador no este en juego), KB1
+## apunta como KB2: hacia la ultima direccion de movimiento.
 
 enum DeviceKind {
 	NONE,
@@ -23,6 +30,11 @@ enum DeviceKind {
 const MAX_LOCAL_PLAYERS: int = Protocol.MAX_PLAYERS
 const NO_INDEX: int = -1
 const NO_DEVICE: int = -1
+## Con el cursor a menos de esto (px del mundo) del centro del jugador, el apuntado no cambia: tan
+## cerca, un pixel de raton le daria la vuelta.
+const MOUSE_AIM_DEADZONE: float = 4.0
+## Lo que devuelve `aim_origin_source` cuando ese jugador no esta en juego.
+const NO_ORIGIN: Vector2 = Vector2.INF
 
 ## Entrada bloqueada (cuenta atras de la ronda): mientras dura, ningun dispositivo se lee y todas
 ## las entradas quedan vacias. Al desbloquear, lo que siga pulsado no cuenta hasta soltarlo (los
@@ -36,11 +48,19 @@ var frozen: bool = false:
 ## "sin direccion").
 var suspended: bool = false:
 	set = set_suspended
+## De donde sale el apuntado con raton: una funcion `(player_id: int) -> Vector2` que devuelve el
+## punto del mundo desde el que apunta ese jugador, o NO_ORIGIN si no esta en juego. La pone quien
+## conoce a los jugadores (Main); sin ella, el raton no apunta.
+var aim_origin_source: Callable = Callable()
 
 ## Un enlace por indice local; null = libre.
 var _bindings: Array[Binding] = []
 ## `device` del ultimo evento de teclado recibido (16 en Godot 4.7), o NO_DEVICE. Solo informa.
 var _keyboard_device: int = NO_DEVICE
+## Donde esta el cursor, en coordenadas de pantalla (las del viewport), segun el ultimo evento de
+## raton; y si ha llegado alguno.
+var _mouse_position: Vector2 = Vector2.ZERO
+var _mouse_seen: bool = false
 
 
 func _init() -> void:
@@ -58,6 +78,10 @@ func _physics_process(_delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		_keyboard_device = event.device
+	var mouse_event: InputEventMouse = event as InputEventMouse
+	if mouse_event != null:
+		_mouse_position = mouse_event.position
+		_mouse_seen = true
 	for binding: Binding in _bindings:
 		if binding != null:
 			binding.provider.handle_event(event)
@@ -176,6 +200,8 @@ func poll_tick(tick: int) -> void:
 				else:
 					binding.input.move = Vector2.ZERO
 					binding.input.aim = Vector2.ZERO
+			if binding.kind == DeviceKind.KB1:
+				_aim_with_mouse(binding.input)
 
 
 func set_frozen(value: bool) -> void:
@@ -197,6 +223,29 @@ func set_suspended(value: bool) -> void:
 			binding.input.clear()
 			binding.provider.reset()
 			binding.move_muted = not suspended
+
+
+## Verdadero si ya llego algun evento de raton (hasta entonces KB1 apunta con el movimiento).
+func has_mouse() -> bool:
+	return _mouse_seen
+
+
+## Donde esta el cursor en la pantalla (coordenadas del viewport), segun el ultimo evento de raton.
+func get_mouse_screen_position() -> Vector2:
+	return _mouse_position
+
+
+## Donde esta el cursor en el mundo ahora mismo, con la camara donde este.
+func get_mouse_world_position() -> Vector2:
+	return get_viewport().get_canvas_transform().affine_inverse() * _mouse_position
+
+
+## Punto del mundo desde el que apunta ese jugador, o NO_ORIGIN si no esta en juego o nadie lo dice.
+func get_aim_origin(player_id: int) -> Vector2:
+	if not aim_origin_source.is_valid():
+		return NO_ORIGIN
+	var origin: Variant = aim_origin_source.call(player_id)
+	return origin if origin is Vector2 else NO_ORIGIN
 
 
 ## `device` del ultimo evento de teclado visto, o NO_DEVICE si aun no hubo ninguno.
@@ -244,6 +293,19 @@ func _bind(local_index: int, kind: DeviceKind, device_id: int, provider: InputPr
 	provider.reset()
 	_bindings[local_index] = binding
 	return true
+
+
+## Apuntado del jugador de KB1: desde su centro hacia el cursor. Si no se sabe donde esta el cursor
+## o donde esta el jugador, se queda el que puso el teclado.
+func _aim_with_mouse(input: PlayerInput) -> void:
+	if not _mouse_seen or not is_inside_tree():
+		return
+	var origin: Vector2 = get_aim_origin(input.player_id)
+	if not origin.is_finite():
+		return
+	var offset: Vector2 = get_mouse_world_position() - origin
+	if offset.length() >= MOUSE_AIM_DEADZONE:
+		input.aim = offset.normalized()
 
 
 ## El registro cambio: cada entrada apunta al player_id que tiene ahora su indice local.

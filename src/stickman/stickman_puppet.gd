@@ -4,6 +4,9 @@ extends Node2D
 ## la vista, que se mueve con las poses que llegan por red (PuppetDriver), y tres hurtbox (cabeza,
 ## pecho y cadera) colocados con esa misma pose, para que los ataques de los jugadores de este PC lo
 ## puedan detectar. No tiene hitbox: sus ataques los detecta su dueno.
+## Si su dueno tiene el escudo levantado (marca BLOCKING del snapshot y su direccion), lo dibuja con
+## el mismo ShieldView que el stickman simulado. El tiempo que le queda no viaja: el titere lo
+## estima contando lo que lleva viendolo levantado.
 ##
 ## Los hurtbox se colocan en el tick de fisica, no al llegar la pose (que llega una vez por frame
 ## dibujado): la deteccion ocurre en el paso de fisica, asi que moverlos mas a menudo no sirve (a
@@ -20,6 +23,11 @@ var _pose: PackedFloat32Array = PackedFloat32Array()
 var _flags: int = 0
 var _hurtboxes: Array[Hurtbox] = []
 var _hurtboxes_dirty: bool = false
+var _shield_view: ShieldView = null
+## Direccion del escudo tal como viene en el snapshot (0-255: ver RagdollCodec.pack_direction).
+var _shield_byte: int = 0
+## Segundos que lleva viendose el escudo levantado (para apagarlo poco a poco).
+var _shield_seconds: float = 0.0
 
 
 ## Crea un titere de pie con la cadera en `hip_position`. Hay que anadirlo al arbol despues.
@@ -45,6 +53,8 @@ static func create(
 	result._hurtboxes = Hurtbox.create_set(config, p_player_id, result)
 	for hurtbox: Hurtbox in result._hurtboxes:
 		boxes.add_child(hurtbox)
+	result._shield_view = ShieldView.create(color)
+	result.add_child(result._shield_view)
 	result.set_pose(make_standing_pose(config, hip_position))
 	result._place_hurtboxes()
 	return result
@@ -53,6 +63,11 @@ static func create(
 func _physics_process(_delta: float) -> void:
 	if _hurtboxes_dirty:
 		_place_hurtboxes()
+
+
+func _process(delta: float) -> void:
+	_shield_seconds = _shield_seconds + delta if is_shielding() else 0.0
+	_refresh_shield_view()
 
 
 func set_pose(pose: PackedFloat32Array) -> void:
@@ -82,6 +97,28 @@ func is_stunned() -> bool:
 	return has_flag(RagdollCodec.Flag.HITSTUN)
 
 
+## Verdadero mientras su dueno tiene el escudo a la vista (levantandose o levantado), con el retraso
+## con el que se dibuja el titere.
+func is_shielding() -> bool:
+	return has_flag(RagdollCodec.Flag.BLOCKING)
+
+
+## Direccion del escudo del snapshot que se muestra (0-255). La pone PuppetDriver despues de la pose
+## y de las marcas: con ella el dibujo del escudo queda al dia en ese mismo frame.
+func set_shield_direction_byte(value: int) -> void:
+	_shield_byte = value & 0xFF
+	_refresh_shield_view()
+
+
+## Hacia donde mira el escudo de su dueno (unitaria).
+func get_shield_direction() -> Vector2:
+	return RagdollCodec.unpack_direction(_shield_byte)
+
+
+func get_shield_view() -> ShieldView:
+	return _shield_view
+
+
 ## Los tres hurtbox (cabeza, pecho, cadera), en el orden de Hurtbox.SEGMENTS.
 func get_hurtboxes() -> Array[Hurtbox]:
 	return _hurtboxes
@@ -100,6 +137,19 @@ func _place_hurtboxes() -> void:
 		var at: int = hurtbox.segment_id * 3
 		hurtbox.position = Vector2(_pose[at], _pose[at + 1])
 		hurtbox.rotation = _pose[at + 2]
+
+
+## Pone el dibujo del escudo como dice el ultimo snapshot mostrado: centrado en el pecho.
+func _refresh_shield_view() -> void:
+	var chest: int = Segment.Id.CHEST * 3
+	var max_seconds: float = ContentDB.get_shield().get_max_hold_seconds()
+	var left: float = 1.0 - _shield_seconds / max_seconds if max_seconds > 0.0 else 1.0
+	_shield_view.show_state(
+		is_shielding(),
+		Vector2(_pose[chest], _pose[chest + 1]),
+		get_shield_direction(),
+		left,
+	)
 
 
 ## Posicion del personaje: el centro de la cadera en la ultima pose recibida.

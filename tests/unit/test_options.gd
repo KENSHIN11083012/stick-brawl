@@ -28,11 +28,13 @@ func after_each() -> void:
 
 func test_rows_are_the_settings_plus_back() -> void:
 	var keys: Array[StringName] = _options.get_row_keys()
-	assert_eq(keys.size(), Settings.KEYS.size() + 1)
+	assert_eq(keys.size(), Settings.KEYS.size() + 2)
 	for index: int in Settings.KEYS.size():
 		assert_eq(keys[index], Settings.KEYS[index])
 		assert_true(Options.LABELS.has(keys[index]), "%s tiene nombre" % keys[index])
+	assert_eq(keys[-2], Options.CONTROLS, "la penultima fila abre la tabla de controles")
 	assert_eq(keys[-1], Options.BACK)
+	assert_eq(_options.describe_row(Options.CONTROLS), "Controles | ")
 	assert_eq(_options.describe_row(Settings.MASTER_VOLUME), "Volumen general | <  80  >")
 	assert_eq(_options.describe_row(Settings.VSYNC), "Sincronizacion vertical | Si")
 	assert_eq(_options.describe_row(Settings.FULLSCREEN), "Pantalla completa | No")

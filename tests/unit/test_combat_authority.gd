@@ -344,9 +344,10 @@ func test_void_answer_changes_nothing() -> void:
 
 
 func test_results_that_do_not_exist_yet_are_ignored() -> void:
+	# PARRIED ya existe (el escudo): lo prueba test_shield.gd. REFLECTED llegara con los proyectiles.
 	_send(HOST, _request(ATTACKER, REMOTE_VICTIM, 1))
-	_answer(REMOTE, 1, Protocol.HitResult.PARRIED)
 	_answer(REMOTE, 1, Protocol.HitResult.REFLECTED)
+	_answer(REMOTE, 1, 0)
 	assert_eq(_combat.ignored_answers, 2)
 	assert_eq(_combat.get_pending_count(), 1, "el golpe sigue esperando")
 

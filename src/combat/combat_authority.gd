@@ -10,7 +10,9 @@ extends Node
 ##      evento HIT con un numero de golpe.
 ##   3. El proceso que simula a la victima lo recibe y decide: si la victima sigue en esa vida, le
 ##      aplica el lanzamiento EN ESE MOMENTO y responde HIT; si no, responde VOID y no aplica nada.
-##      (PARRIED y REFLECTED saldran de aqui en la Fase 5: ver _decide.)
+##      Si la victima tiene el escudo levantado y el atacante esta del lado que cubre, no le aplica
+##      nada y responde PARRIED: la defensa se decide en la pantalla del que se defiende (ver
+##      _decide). REFLECTED llegara con los proyectiles (Fase 6).
 ##   4. El host, con la respuesta -o a los RESULT_TIMEOUT_MS sin ella, dando por bueno HIT- difunde
 ##      HIT_COMMIT con el resultado y el % ABSOLUTO de la victima. Solo entonces cambia el % en todos
 ##      (MatchState). Si para entonces la victima ya no esta en esa vida, el resultado es VOID.
@@ -21,6 +23,12 @@ extends Node
 ## Asi, en una vida que sigue en juego: golpe confirmado como HIT = % subido y victima lanzada, una
 ## sola vez; golpe VOID = ni % ni lanzamiento. El unico VOID con lanzamiento ya aplicado es el de una
 ## victima que el host hizo desaparecer o reaparecer entre medias: esa vida ya no existe.
+##
+## Golpe bloqueado (PARRIED): el % no cambia y a la victima no le pasa nada. El castigo es para el
+## atacante, 0.5 s sin poder empezar otro ataque (ShieldData.attacker_lockout_ticks), y se aplica en
+## dos sitios: el proceso que maneja al atacante se lo pone a su stickman al llegarle el HIT_COMMIT
+## (Stickman.lock_attack), y el host, por si ese proceso no lo hace, descarta los golpes de ese
+## atacante que le lleguen en los 500 ms siguientes a confirmar el bloqueo (PARRY_LOCKOUT).
 ##
 ## Nada se hace dentro del reparto de un evento ni de los avisos del motor de fisicas: las propuestas
 ## y los golpes recibidos se apuntan y se atienden en el _physics_process de este nodo (ahi si se
@@ -52,6 +60,8 @@ enum Discard {
 	INVINCIBLE,
 	## Atacante y victima, tal como los ve el host, estan mas lejos que el alcance + REACH_MARGIN.
 	DISTANCE,
+	## A ese atacante le acaban de bloquear un golpe: aun no puede atacar.
+	PARRY_LOCKOUT,
 }
 
 ## Un stickman de este proceso ha tocado a otro jugador con un ataque (paso 1, antes de enviarlo).
@@ -60,6 +70,8 @@ signal hit_proposed(proposal: HitProposal)
 signal hit_confirmed(hit: Protocol.HitEvent)
 ## Este proceso aplico el lanzamiento de ese golpe a una victima que simula el.
 signal hit_applied(hit: Protocol.HitEvent)
+## El escudo de una victima que simula este proceso bloqueo ese golpe (paso 3).
+signal hit_parried(hit: Protocol.HitEvent)
 ## Llego el resultado definitivo de un golpe (paso 4). En todos los procesos; MatchState ya tiene el %.
 signal hit_committed(commit: Protocol.HitCommit)
 ## (Host) Se descarto una peticion de golpe.
@@ -78,6 +90,7 @@ const DISCARD_NAMES: PackedStringArray = [
 	"COOLDOWN",
 	"INVINCIBLE",
 	"DISTANCE",
+	"PARRY_LOCKOUT",
 ]
 ## Sin respuesta del dueno de la victima en este tiempo (ms de red), el host da el golpe por bueno.
 const RESULT_TIMEOUT_MS: int = 400
@@ -96,6 +109,10 @@ var requests_sent: int = 0
 ## porque el paso 3 no se habia aplicado.
 var hits_applied: int = 0
 var late_applies: int = 0
+## Golpes que bloqueo el escudo de una victima de este proceso, y castigos puestos a atacantes de
+## este proceso al confirmarse un bloqueo.
+var hits_parried: int = 0
+var lockouts_applied: int = 0
 ## (Host) Golpes aceptados, confirmados por plazo vencido, y respuestas que no se atendieron (golpe
 ## ya cerrado o desconocido, quien responde no es el dueno, o un resultado que aun no existe).
 var hits_accepted: int = 0
@@ -114,6 +131,8 @@ var _next_hit_id: int = 1
 var _pending: Dictionary[int, PendingHit] = { }
 ## (Host) Hora de red hasta la que cada jugador es invencible.
 var _invincible_until_ms: Dictionary[int, int] = { }
+## (Host) Hora de red hasta la que no valen los golpes de cada atacante (le bloquearon uno).
+var _parry_lock_until_ms: Dictionary[int, int] = { }
 ## Propuestas de este tick, a la espera del _physics_process de este nodo.
 var _outbox: Array[HitProposal] = []
 ## Golpes a jugadores de este proceso que aun no estan cerrados: numero de golpe -> datos.
@@ -180,6 +199,12 @@ func host_set_invincible_until(player_id: int, time_ms: int) -> void:
 
 func is_invincible(player_id: int, now_ms: int) -> bool:
 	return now_ms < _invincible_until_ms.get(player_id, 0)
+
+
+## (Host) Hora de red hasta la que se descartan los golpes de ese atacante por un bloqueo (0 = no
+## tiene castigo).
+func host_get_parry_lock_until_ms(attacker_id: int) -> int:
+	return _parry_lock_until_ms.get(attacker_id, 0)
 
 # --- Paso 1: el PC del atacante propone ---
 
@@ -288,6 +313,8 @@ func _find_discard_reason(sender: int, request: Protocol.HitRequest, now_ms: int
 	var victim_center: Vector2 = _spawner.get_player_center(request.victim_id)
 	if attacker_center.distance_to(victim_center) > attack.reach + REACH_MARGIN:
 		return Discard.DISTANCE
+	if now_ms < _parry_lock_until_ms.get(request.attacker_id, 0):
+		return Discard.PARRY_LOCKOUT
 	return NO_DISCARD
 
 
@@ -339,9 +366,12 @@ func _host_handle_answer(sender: int, data: PackedByteArray) -> void:
 	_host_commit(answer.hit_id, answer.result, NetManager.now_ms())
 
 
-## Resultados que el dueno de una victima puede dar hoy. PARRIED y REFLECTED entran con la defensa.
+## Resultados que el dueno de una victima puede dar hoy. REFLECTED entrara con los proyectiles.
 func _is_result_enabled(result: int) -> bool:
-	return result == Protocol.HitResult.HIT or result == Protocol.HitResult.VOID
+	return (
+		result == Protocol.HitResult.HIT or result == Protocol.HitResult.VOID
+		or result == Protocol.HitResult.PARRIED
+	)
 
 
 ## (Host) Da por buenos (HIT) los golpes que llevan RESULT_TIMEOUT_MS sin respuesta a la hora de red
@@ -362,6 +392,10 @@ func _host_commit(hit_id: int, result: int, now_ms: int) -> void:
 	var hit: Protocol.HitEvent = pending.hit
 	if _spawner.get_life_id(hit.victim_id) != hit.victim_life:
 		result = Protocol.HitResult.VOID
+	if result == Protocol.HitResult.PARRIED:
+		# Castigo al atacante: el host no le acepta golpes hasta que pase.
+		var lockout_ms: int = ContentDB.get_shield().get_attacker_lockout_ms()
+		_parry_lock_until_ms[hit.attacker_id] = now_ms + lockout_ms
 	var commit: Protocol.HitCommit = Protocol.HitCommit.new()
 	commit.hit_id = hit_id
 	commit.result = result
@@ -400,7 +434,19 @@ func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:
 			own.commit_result = commit.result
 			if not _todo.has(commit.hit_id):
 				_todo.append(commit.hit_id)
+		if commit.result == Protocol.HitResult.PARRIED:
+			_lock_attacker(commit.attacker_id)
 		hit_committed.emit(commit)
+
+
+## Se confirmo que a ese jugador le bloquearon un golpe. Si lo maneja este proceso, su stickman pasa
+## un rato sin poder empezar otro ataque. (Solo cambia un contador: se puede hacer en pleno reparto.)
+func _lock_attacker(attacker_id: int) -> void:
+	var attacker: Stickman = _spawner.get_stickman(attacker_id)
+	if attacker == null:
+		return
+	attacker.lock_attack(ContentDB.get_shield().attacker_lockout_ticks)
+	lockouts_applied += 1
 
 
 func _resolve_own_hits() -> void:
@@ -417,6 +463,8 @@ func _resolve_own_hits() -> void:
 			var result: int = _decide(own.hit)
 			if result == Protocol.HitResult.HIT:
 				_apply(own)
+			elif result == Protocol.HitResult.PARRIED:
+				_parry(own)
 			# En el host o en local la respuesta se atiende en el acto y el HIT_COMMIT llega antes de
 			# volver de esta llamada.
 			NetManager.send_request(
@@ -435,12 +483,35 @@ func _resolve_own_hits() -> void:
 			_todo.remove_at(again)
 
 
-## Que le pasa a una victima de este proceso con un golpe recien llegado. Aqui entrara la defensa
-## (Fase 5): con un parry activo, PARRIED o REFLECTED en vez de HIT.
+## Que le pasa a una victima de este proceso con un golpe recien llegado. La defensa se decide
+## aqui, con lo que ve este proceso en este tick: si la victima tiene el escudo levantado y el
+## atacante esta del lado que cubre, PARRIED. Con latencia, el atacante pudo ver el escudo bajado
+## cuando golpeo; manda lo que ve quien se defiende.
 func _decide(hit: Protocol.HitEvent) -> int:
-	if _get_victim(hit) == null:
+	var victim: Stickman = _get_victim(hit)
+	if victim == null:
 		return Protocol.HitResult.VOID
+	if victim.is_shield_blocking(_get_attacker_point(hit)):
+		return Protocol.HitResult.PARRIED
 	return Protocol.HitResult.HIT
+
+
+## De donde viene un golpe, para el escudo: el centro del atacante tal como lo ve este proceso
+## (stickman o titere) o, si no hay atacante en juego, el punto de impacto.
+func _get_attacker_point(hit: Protocol.HitEvent) -> Vector2:
+	if _spawner.get_player_node(hit.attacker_id) != null:
+		return _spawner.get_player_center(hit.attacker_id)
+	return hit.hit_position
+
+
+## El escudo de la victima bloqueo el golpe: no se le aplica nada. Solo se avisa.
+func _parry(own: OwnHit) -> void:
+	var victim: Stickman = _get_victim(own.hit)
+	if victim == null:
+		return
+	hits_parried += 1
+	victim.notify_parried(_get_attacker_point(own.hit))
+	hit_parried.emit(own.hit)
 
 
 ## Lanza y aturde a la victima (o, si el golpe es un flinch, solo la sacude). Devuelve false si ya no esta en la vida que recibio el golpe.
@@ -483,6 +554,8 @@ func _on_session_changed(_what: Variant) -> void:
 	requests_sent = 0
 	hits_applied = 0
 	late_applies = 0
+	hits_parried = 0
+	lockouts_applied = 0
 	hits_accepted = 0
 	timeout_commits = 0
 	ignored_answers = 0
@@ -496,6 +569,7 @@ func _forget_hits() -> void:
 	_pending.clear()
 	_ledger.clear()
 	_invincible_until_ms.clear()
+	_parry_lock_until_ms.clear()
 
 
 class PendingHit:

@@ -28,6 +28,8 @@ signal stepped
 signal parked
 
 const EXIT_TIMEOUT: int = 13
+## Donde hace clic el raton simulado: una esquina de la pantalla, fuera del recuadro del menu.
+const CLICK_AT: Vector2 = Vector2(60.0, 60.0)
 const WAIT_TICKS: int = 1200
 const KEY_TICKS: int = 6
 const GAP_TICKS: int = 8
@@ -267,13 +269,14 @@ func _check_run_is_blocked(open_with: String, close_with: String) -> void:
 	await _wait(SETTLE_TICKS)
 
 
-## Botones mantenidos al cerrarse el menu: atacar (F, teclado) y bloquear (B, mando: es ademas el
-## boton que lo cierra). No cuentan hasta soltarlos y volver a pulsarlos.
+## Botones mantenidos al cerrarse el menu: atacar (clic izquierdo, el raton de KB1; era F hasta que
+## los controles cambiaron) y bloquear (B, mando: es ademas el boton que lo cierra). No cuentan hasta
+## soltarlos y volver a pulsarlos. El clic va a una esquina, lejos de los botones del menu.
 func _check_buttons_are_blocked() -> void:
 	await _open("esc")
 	var keyboard: PlayerInput = _router.get_input(0)
 	var pad: PlayerInput = _router.get_input(1)
-	DebugInput.simulate_key(KEY_F, true)
+	DebugInput.simulate_mouse_button(get_viewport(), CLICK_AT, MOUSE_BUTTON_LEFT, true)
 	await _wait(2)
 	DebugInput.simulate_joy_button(PAD_DEVICE, JOY_BUTTON_B, true)
 	await _wait(2)
@@ -285,17 +288,17 @@ func _check_buttons_are_blocked() -> void:
 			leaked += 1
 	metrics["button_leak_ticks"] = leaked
 	_expect(leaked == 0, "un boton mantenido al cerrar el menu conto %d ticks" % leaked)
-	DebugInput.simulate_key(KEY_F, false)
+	DebugInput.simulate_mouse_button(get_viewport(), CLICK_AT, MOUSE_BUTTON_LEFT, false)
 	DebugInput.simulate_joy_button(PAD_DEVICE, JOY_BUTTON_B, false)
 	await _wait(GAP_TICKS)
-	DebugInput.simulate_key(KEY_F, true)
+	DebugInput.simulate_mouse_button(get_viewport(), CLICK_AT, MOUSE_BUTTON_LEFT, true)
 	DebugInput.simulate_joy_button(PAD_DEVICE, JOY_BUTTON_B, true)
 	await _wait(3)
 	_expect(
 		keyboard.is_held(&"attack") and pad.is_held(&"block"),
 		"tras soltar y volver a pulsar, los botones no cuentan",
 	)
-	DebugInput.simulate_key(KEY_F, false)
+	DebugInput.simulate_mouse_button(get_viewport(), CLICK_AT, MOUSE_BUTTON_LEFT, false)
 	DebugInput.simulate_joy_button(PAD_DEVICE, JOY_BUTTON_B, false)
 	await _wait(SETTLE_TICKS)
 
@@ -735,7 +738,7 @@ func _start_match(devices: Array[String], until: int = MatchState.Phase.PLAYING)
 
 func _tap_join(device: String) -> void:
 	if device == KB1:
-		await _tap_key(KEY_F)
+		await _tap_key(KEY_SPACE)
 	else:
 		await _tap_pad(JOY_BUTTON_A)
 
@@ -1042,7 +1045,7 @@ func _close() -> void:
 	for key: Key in [
 		KEY_A,
 		KEY_D,
-		KEY_F,
+		KEY_SPACE,
 		KEY_W,
 		KEY_K,
 		KEY_UP,

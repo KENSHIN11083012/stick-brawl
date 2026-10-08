@@ -14,7 +14,7 @@ extends Node
 ## El boton de salir de un dispositivo que no maneja a nadie es "volver" (back_pressed: Main sale
 ## del lobby), y F5 o la Y de un mando es "empezar" (start_pressed: Main se lo pide a RoundFlow).
 ##
-##   unirse / listo   KB1: Espacio o F      KB2: Enter o numerico 1     mando: A o Start
+##   unirse / listo   KB1: Espacio          KB2: Enter (el del numerico tambien)   mando: A o Start
 ##   color            KB1: A / D            KB2: flechas                mando: stick o cruceta
 ##   nivel            KB1: W / S            KB2: flechas arriba / abajo mando: stick o cruceta
 ##   salir / volver   KB1: Esc              KB2: Retroceso              mando: Back, o B mantenido 0.5 s
@@ -43,8 +43,10 @@ enum Action {
 	START,
 }
 
-const KB1_JOIN_KEYS: Array[Key] = [KEY_SPACE, KEY_F]
-const KB2_JOIN_KEYS: Array[Key] = [KEY_ENTER, KEY_KP_ENTER, KEY_KP_1]
+## Unirse es la tecla de "aceptar" de cada mitad del teclado. No es la de atacar: en KB1 atacar es
+## el clic izquierdo, que en el lobby es de los botones de pantalla. F (lanzar) ya no une.
+const KB1_JOIN_KEYS: Array[Key] = [KEY_SPACE]
+const KB2_JOIN_KEYS: Array[Key] = [KEY_ENTER, KEY_KP_ENTER]
 const KB1_LEAVE_KEYS: Array[Key] = [KEY_ESCAPE]
 const KB2_LEAVE_KEYS: Array[Key] = [KEY_BACKSPACE]
 const PAD_JOIN_BUTTONS: Array[JoyButton] = [JOY_BUTTON_A, JOY_BUTTON_START]

@@ -9,6 +9,9 @@ extends RefCounted
 ## constantes de id y su get_*(). Los niveles siguen en LevelLoader.LEVELS, donde el id es la
 ## posicion en la lista; se traeran aqui cuando haya mas de uno (Fase 8).
 ##
+## Los numeros del escudo (bloquear) tambien salen de aqui (get_shield): son un solo archivo, sin
+## id, porque no viajan por la red.
+##
 ## Se comprueba al arrancar: Main llama a report_problems() y cualquier fallo sale como error.
 
 ## Ataques sin arma.
@@ -21,6 +24,8 @@ const ATTACKS: Array[AttackData] = [
 	preload("res://data/attacks/jab.tres"),
 	preload("res://data/attacks/strong_punch.tres"),
 ]
+## Numeros del escudo: tiempos, cobertura y castigo al atacante (ver ShieldData).
+const SHIELD: ShieldData = preload("res://data/shield.tres")
 
 
 ## Ataque con ese id, o null si no existe (un id desconocido no es un error: puede venir de la red).
@@ -39,9 +44,20 @@ static func get_attacks() -> Array[AttackData]:
 	return ATTACKS
 
 
+## Numeros del escudo (bloquear).
+static func get_shield() -> ShieldData:
+	return SHIELD
+
+
 ## Lista de problemas de todo el contenido; vacia si esta bien.
 static func validate() -> PackedStringArray:
-	return validate_attacks(ATTACKS, ATTACK_IDS)
+	var problems: PackedStringArray = validate_attacks(ATTACKS, ATTACK_IDS)
+	if SHIELD == null:
+		problems.append("data/shield.tres no se pudo cargar")
+	else:
+		for problem: String in SHIELD.validate():
+			problems.append("escudo: %s" % problem)
+	return problems
 
 
 ## Vuelca los problemas como errores (el gate los ve en el log). Devuelve cuantos hay.

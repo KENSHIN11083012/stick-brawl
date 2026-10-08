@@ -5,7 +5,7 @@ extends Control
 ## listo. Solo escucha y pide: lo que muestra sale de PlayerRegistry y de InputRouter, y los botones
 ## de pantalla (para el raton) solo avisan. No usa el foco de Godot: Enter, Espacio y A son botones
 ## de unirse, asi que aqui todo va por los botones de cada dispositivo (DeviceJoin):
-##   unirse / listo   KB1: Espacio o F    KB2: Enter o numerico 1    mando: A o Start
+##   unirse / listo   KB1: Espacio        KB2: Enter                 mando: A o Start
 ##   color            izquierda / derecha de cada dispositivo
 ##   nivel            arriba / abajo de cualquier dispositivo con jugador (solo el anfitrion; en la
 ##                    partida en este PC, cualquiera): al azar o uno concreto, con su dibujo
@@ -19,7 +19,7 @@ signal back_pressed
 signal level_step_pressed(direction: int)
 
 const COLOR_NAMES: PackedStringArray = ["Amarillo", "Rojo", "Verde", "Azul"]
-const HELP: String = "Unirse y despues listo: Espacio o F (teclado 1), Enter (teclado 2, flechas), A o Start (mando)\nColor: izquierda / derecha     Nivel: arriba / abajo (lo elige el anfitrion)\nSalir: Esc, Retroceso, Back     Volver al menu: salir otra vez, ya sin jugador"
+const HELP: String = "Unirse y despues listo: Espacio (teclado 1), Enter (teclado 2, flechas), A o Start (mando)\nColor: izquierda / derecha     Nivel: arriba / abajo (lo elige el anfitrion)\nSalir: Esc, Retroceso, Back     Volver al menu: salir otra vez, ya sin jugador"
 const LEVEL_CAPTION_HOST: String = "NIVEL  -  arriba / abajo para cambiarlo"
 const LEVEL_CAPTION_CLIENT: String = "NIVEL  -  lo elige el anfitrion"
 const FONT_SIZE: int = 34

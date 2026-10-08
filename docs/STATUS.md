@@ -520,7 +520,7 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 ## Cómo probar (qué hace cada .cmd ahora)
 
 - **`play.cmd`: abre el menú.** Flechas (o cruceta) y Enter, Espacio o A para elegir:
-  - *Jugar en este PC*: lobby local. Cada dispositivo entra con su botón de unirse (Espacio o F en el teclado 1,
+  - *Jugar en este PC*: lobby local. Cada dispositivo entra con su botón de unirse (Espacio en el teclado 1,
     Enter en el teclado 2 —flechas—, A o Start en un mando); izquierda y derecha cambian de color; el mismo botón
     de unirse, otra vez, marca "listo". Con 2 o más dentro y todos listos, **F5 (o la Y de un mando) empieza**:
     se carga el nivel, cuenta atrás de 3 s (nadie se puede mover) y a jugar. **F6** cierra la ronda y **F7** la
@@ -540,35 +540,45 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 - Los demás argumentos siguen pasando tal cual (`--net-sim=50,10,3`, `--port=...`, `--bind=*`).
 - En la partida siguen la ayuda de prueba en pantalla, F3 (datos de red), K (golpe de prueba) y R (reaparecer).
 - **Para probar los puñetazos entre dos en este PC:** `play.cmd --quick=2` y, en el teclado 2, Enter dos veces.
-  F ataca con el teclado 1 y el 1 del numérico con el teclado 2. En red (`host.cmd` + `join.cmd`) funciona
+  El teclado 1 ataca con el clic izquierdo, hacia el ratón, y el teclado 2 con la C. En red (`host.cmd` + `join.cmd`) funciona
   igual desde 4d. El % de cada jugador sale en la línea "dano" de la ayuda de la partida.
 
 ## Controles
 
-| Acción | KB1 | KB2 | Mando (nombres de Xbox) |
+Cambiaron el 2026-10-08 (lo pedido en `docs/ESTILO.md`). La misma tabla se ve en el juego: menú > Opciones >
+Controles, o Esc en plena partida > Opciones > Controles.
+
+| Acción | KB1 (teclado + ratón) | KB2 | Mando (nombres de Xbox) |
 |---|---|---|---|
-| Lobby: unirse, y otra vez = listo | Espacio o F | Enter (también el del numérico) o numérico 1 | A o Start |
+| Lobby: unirse, y otra vez = listo | Espacio | Enter (también el del numérico) | A o Start |
 | Lobby: cambiar de color | A / D | flechas izquierda / derecha | stick izquierdo o cruceta |
+| Lobby: cambiar de nivel (anfitrión) | W / S | flechas arriba / abajo | stick izquierdo o cruceta |
 | Lobby: salir; ya sin jugador, volver al menú | Esc | Retroceso | Back (salir también con B mantenido 0.5 s) |
 | Lobby: empezar la partida (anfitrión) | F5 | F5 | Y |
 | Menú: moverse y elegir | flechas, Enter o Espacio | lo mismo | cruceta (el stick, sin comprobar), A |
+| Partida: abrir el menú | Esc | Esc | Start |
 | Mover | A / D (W / S arriba y abajo) | flechas | stick izquierdo o cruceta |
+| Apuntar | ratón | última dirección de movimiento | stick derecho; suelto, la última de movimiento |
 | Saltar | W o Espacio | flecha arriba o Ctrl (cualquiera de los dos) | A |
-| Bajar de una plataforma | S + saltar | flecha abajo + saltar | abajo + A |
-| Atacar: toque = jab; mantener 0.30 s y soltar = golpe fuerte | F | numérico 1 | X |
-| Bloquear | G | numérico 2 | B |
-| Habilidad | H | numérico 3 | Y |
-| Lanzar | T | numérico 0 | RB |
-| Apuntar | última dirección de movimiento | última dirección de movimiento | stick derecho; suelto, la última de movimiento |
+| Bajar de una plataforma | S + Espacio | flecha abajo + Ctrl | abajo + A |
+| Atacar hacia donde se apunta: toque = jab; mantener 0.30 s y soltar = golpe fuerte | clic izquierdo | C | X |
+| Bloquear (escudo) | clic derecho | V | B |
+| Lanzar | F | B | RB |
+| Habilidad | Q | N | Y |
 
-Zona muerta de los sticks: 0.25 (circular; de ahí al tope la salida va de 0 a 1). Atacar ya funciona (4c): el
-ataque sale al soltar el botón. Bloquear, habilidad y lanzar llegan al `PlayerInput`, pero el stickman
-todavía no hace nada con ellos (Fases 5, 6 y 7).
+Zona muerta de los sticks: 0.25 (circular; de ahí al tope la salida va de 0 a 1). El ataque sale al soltar el
+botón, hacia donde se apunta en ese momento. Lanzar y habilidad llegan al `PlayerInput`, pero el stickman
+todavía no hace nada con ellos (Fases 6 y 7).
+**El ratón es solo del teclado 1.** Apunta desde el centro del torso del jugador hacia el cursor (en el mundo:
+da igual dónde esté la cámara o cuánto zoom tenga). Hasta que el ratón se mueve por primera vez, el teclado 1
+apunta como el 2: hacia la última dirección de movimiento. Con el menú de la partida abierto, los clics son del
+menú; al cerrarlo, un botón que siga pulsado no cuenta hasta soltarlo.
 Teclas de prueba (no son del juego, valen con cualquier dispositivo): K golpe de prueba y R reaparecer (las dos
 sobre el jugador de índice local 0), F3 datos de red y, solo en el anfitrión, F6 cerrar la ronda y F7 cerrar la
-partida. Las teclas están en `src/input/keyboard_input_provider.gd`, los botones en
-`src/input/gamepad_input_provider.gd`, los del lobby en `src/input/device_join.gd` y las de prueba en
-`src/input/debug_input.gd`. El menú usa el foco de Godot (acciones `ui_*` de serie).
+partida. Las teclas y los botones del ratón están en `src/input/keyboard_input_provider.gd`, el apuntado con
+ratón en `src/input/input_router.gd`, los botones del mando en `src/input/gamepad_input_provider.gd`, los del
+lobby en `src/input/device_join.gd`, las de prueba en `src/input/debug_input.gd` y la tabla que se ve en el
+juego en `src/ui/controls_screen.gd`. El menú usa el foco de Godot (acciones `ui_*` de serie).
 El botón con el que alguien se une no cuenta como acción hasta soltarlo (unirse con A o con Espacio no salta).
 KB1 solo entra sin pulsar nada con `--quick`. Durante la cuenta atrás nadie se mueve; lo que se tenga pulsado al
 acabar no cuenta hasta soltarlo (los botones; la dirección sí).
@@ -1349,6 +1359,240 @@ traen a `main` con `git cherry-pick -n`, se pasa el gate completo aquí y se con
 - **Aviso sobre las copias de trabajo:** borrar una con `git worktree remove` sigue el enlace `.tools` y borra el
   formateador de la copia principal (pasó el 2026-10-07; se restauró de `%TEMP%\stick-brawl-setup\gdfmt\`, mismo
   SHA-256). Orden correcto: `cmd /c rmdir <copia>\.tools`, comprobar, borrar la carpeta, `git worktree prune`.
+
+## Controles nuevos, ratón y golpes apuntados (copia `controls`, 2026-10-08; pendiente de integrar)
+
+Hecho en una copia de trabajo aparte, como las de "Trabajo en paralelo integrado". **La versión de protocolo no
+cambia con esta parte** (apuntar no viaja: los demás ven el brazo en la pose de siempre).
+
+- **Qué hay:** los controles por defecto de `docs/ESTILO.md` (tabla de "Controles", arriba), el ratón como
+  apuntado del teclado 1, los puñetazos hacia donde se apunta y la pantalla "Controles" (Opciones > Controles,
+  en el menú principal y en el de la partida; solo se lee). La ayuda de la partida dice las teclas nuevas.
+- **Lo que cambió de teclas respecto a 3a-3d:** KB1 atacaba con F, bloqueaba con G, habilidad H y lanzar T:
+  ahora clic izquierdo, clic derecho, Q y F. KB2 usaba el numérico (1, 2, 3, 0): ahora C, V, N y B, que existen
+  en cualquier portátil. **Unirse en el lobby con KB1 es solo Espacio** (F ya no: es "lanzar") y con KB2 solo
+  Enter (el numérico 1 ya no). El salto de KB2 sigue siendo flecha arriba o Ctrl: hace falta una segunda tecla
+  porque flecha abajo + flecha arriba se anulan y "bajar de una plataforma" es abajo + saltar. Ctrl vale el
+  izquierdo y el derecho (el teclado no los distingue al consultar su estado).
+- **Cómo apunta el ratón** (`InputRouter`): guarda dónde está el cursor en la pantalla (lo dicen los eventos de
+  ratón) y, en cada tick, lo pasa al mundo con la transformación del lienzo de ese instante; el apuntado es la
+  dirección desde el centro del torso del jugador de KB1 hasta ahí. Dónde está el jugador se lo pregunta a quien
+  lo sabe: `InputRouter.aim_origin_source`, una función `(player_id) -> Vector2` que pone `Main`
+  (`Stickman.get_aim_origin()`), así `src/input/` no depende de los nodos del juego. A menos de 4 px del centro
+  el apuntado no cambia.
+- **Golpes apuntados** (`Stickman`, `AttackController`, `Hitbox`): el hitbox es la misma cápsula de antes, pero
+  orientada hacia donde se apunta (ángulo libre, sin escalones) desde el centro del torso. La dirección sigue al
+  apuntado mientras se mantiene el botón y **se queda fija al soltarlo** (cuando sale el ataque). El stickman
+  mira al lado horizontal del apuntado mientras carga y golpea; apuntando recto hacia arriba o hacia abajo,
+  sigue mirando a donde miraba. **El rival sale lanzado como antes**: con el ángulo del ataque (30° el jab, 40°
+  el golpe fuerte) hacia el lado horizontal del apuntado. Un jab hacia arriba no lanza hacia arriba: los
+  números de KO de 4e siguen valiendo y `HitProposal.facing` es ese lado. El alcance y todas las comprobaciones
+  del anfitrión no cambian.
+- **El brazo, al apuntar, ya no lo llevan los músculos.** Un brazo que cuelga y sube hasta la pose de golpe
+  dibuja un arco: medido, el puño se movía a 33-64° de donde se apuntaba en 5 de las 8 direcciones. Ahora el
+  golpe es recto: el puño se recoge delante del hombro, sobre la línea del golpe, y de ahí se estira. Lo hace
+  `Stickman._drive_striking_arm`: gira hombro y codo a velocidad fija (18° por tick) fijando la velocidad de los
+  dos huesos, con sus músculos sueltos mientras tanto. No depende de lo blandos que sean los brazos (lo que
+  está cambiando la copia de "sensación") y dura lo mismo apunte a donde apunte. Se recoge mientras se mantiene
+  el botón; si al soltar aún no está recogido, sigue durante el arranque y se estira como muy tarde cuando se
+  enciende el hitbox.
+- **Sin dirección de apuntado todo es como en 4c** (poses, músculos del brazo, hitbox horizontal que gira con
+  el personaje). Solo pasa con las entradas de los guiones de prueba y con un dispositivo que aún no se ha
+  movido nunca: por eso `punch`, `hit_pipeline`, `knockback_sweep` y `knockback_net` no cambian ni un número.
+  En una partida de verdad todos los dispositivos apuntan en cuanto se mueven, así que lo que se juega es el
+  camino nuevo; lo cubre `aim_punch`.
+
+### Lo medido (`aim_punch`, 3 semillas, 3700 ticks cada una)
+
+Tres jugadores de este PC (KB1, KB2 y un mando) en el nivel de prueba; ataca el de KB1 con ratón simulado. El
+rival es un títere (solo pose y hurtbox) con la cadera a 60.0 px de la del atacante en la dirección que toca,
+recolocado antes de cada clic; el atacante está de pie y simulado de verdad, y el títere, que no tiene cuerpos,
+puede quedar encima o debajo (dentro del suelo) sin que nada lo empuje. El cursor va al pecho del títere.
+Ángulos: 0 = derecha, 90 = arriba.
+
+| Dirección | Propuestas apuntando / al lado contrario | Puño, clic de 7-8 ticks | Puño, toque de menos de un tick | Puño con el hitbox activo |
+|---|---|---|---|---|
+| 0° | 1 / 0 | 4.0-4.1° | 3.7-3.9° | 40.8-41.2 px de 42.7-42.9 |
+| 45° | 1 / 0 | 9.6-10.1° | **18.4-31.5°** (no se recoge a tiempo) | 48.4-48.6 de 49.2-49.3 |
+| 90° | 1 / 0 | 8.2-8.9° | **45.0-47.0°** (no se recoge a tiempo) | 51.6-51.8 de 51.8 |
+| 135° | 1 / 0 | 10.8-10.9° | 7.8-9.2° | 48.4-48.6 de 49.0-49.1 |
+| 180° | 1 / 0 | 4.3-4.4° | 4.4-4.6° | 40.5-40.8 de 42.3-42.5 |
+| 225° | 1 / 0 | 3.7-4.0° | 3.1-3.2° | 31.9-32.1 de 33.0-33.1 |
+| 270° | 1 / 0 | 9.5-9.7° | 8.0° | 28.1 de 28.1 |
+| 315° | 1 / 0 | 4.1-5.3° | 1.7° | 32.6-32.8 de 33.6-33.8 |
+
+- **"Puño"** = ángulo entre donde se apunta y el desplazamiento del puño desde el tick en que el brazo empieza
+  a estirarse hasta donde más lejos llega (16-21 px de recorrido). Límite: 25°. Con un clic normal (7-8 ticks,
+  unos 60 ms; un clic de persona dura 60-120 ms) se cumple en las 8 direcciones con el doble de margen.
+- **Con el toque más corto posible** (baja y sube en el mismo tick) el brazo parte de colgar y tiene 8 ticks
+  de arranque para recogerse. Hacia arriba (y a 45° cuando no hay que girarse) no le da tiempo: el antebrazo
+  tendría que girar unos 200° y el tope de velocidad de un cuerpo son 19° por tick. Ahí el puño sube desde la
+  cadera en arco: su recorrido entero (77 px) queda a 2.6-5.9° de donde se apunta a 90°, y a 31-35° a 45°. **El
+  golpe se registra igual** (1 propuesta en las 8 direcciones: el hitbox no depende del brazo). El escenario
+  exige los 25° con el toque corto solo donde el brazo llegó a recogerse antes de encenderse el hitbox, y anota
+  el resto.
+- **Hitbox:** su dirección coincide con la del apuntado (0.00° de error) y detecta exactamente los 6 ticks del
+  jab. La propuesta lleva el lado horizontal del apuntado (a 90° y 270°, el lado al que miraba).
+- **Cámara:** con la cámara de grupo encendida (zoom 1.1, centro en (-223, -207)), el apuntado va al punto
+  del mundo que hay bajo el cursor con 0.00° de error en las 8 direcciones (límite 3°), y un clic sobre el títere
+  a 0° y a 135° da 1 propuesta cada uno.
+- **Los que no usan el ratón:** en toda la prueba (más de 30 clics y cientos de movimientos del ratón), los
+  jugadores de KB2 y del mando atacan 0 ticks, tienen 0 ticks algún botón pulsado y su apuntado (izquierda el
+  de KB2, arriba el del mando) cambia 0 veces.
+- **Botones** (por el router de verdad): clic izquierdo = atacar, clic derecho = bloquear, F = lanzar, Q =
+  habilidad. Mantenido 6 ticks: "recién pulsado" 1 tick, pulsado 6. Un clic que baja y sube entre dos ticks:
+  "recién pulsado" 1 tick, pulsado 1.
+- **Menú de la partida:** con el menú abierto, un clic y los dos botones mantenidos: 0 ataques y 0 ticks con
+  botones en el juego; cerrado con los dos aún pulsados, 0 durante 40 ticks; al soltarlos, 0; el clic
+  siguiente, 1 ataque.
+- **El atacante sigue de pie** tras 26 puñetazos en todas direcciones: 0 ticks sin suelo, cadera a 1.0 px de su
+  altura (límite 5), pecho a 0.003 rad (límite 0.15), pico de separación de articulaciones 0.2 px (límite 6).
+- **Eventos de ratón sintéticos, con ventana y sin ella:** `Input.parse_input_event` con
+  `InputEventMouseMotion` / `InputEventMouseButton` llega a `_input` de los nodos y cambia
+  `Input.is_mouse_button_pressed` igual sin ventana que con ella. La posición hay que darla en coordenadas de
+  VENTANA: Godot la convierte a las del viewport antes de repartirla (sin ventana el viewport es de 1920x1920;
+  con ventana, 1920x1080 estirado a 1280x720), así que `DebugInput` multiplica por
+  `Viewport.get_final_transform()` y el nodo recibe lo que se pidió (comprobado con un test). Sin ventana no
+  hay cursor de verdad y `Viewport.get_mouse_position()` no sirve: el router se guía solo por los eventos. Con
+  ventana, el ratón de verdad también manda eventos si pasa por encima de la ventana de la prueba.
+
+### Decisiones tomadas sin ti, por si quieres otras
+
+- **KB2 y el mando sin stick derecho apuntan a la última dirección de movimiento, también en vertical**, tal
+  como pide `docs/ESTILO.md`. Como en KB2 saltar es la flecha arriba, tras un salto en parado el apuntado se
+  queda hacia arriba y el siguiente jab va hacia arriba hasta que se pulse izquierda o derecha. Hay que verlo
+  jugando: la alternativa es que en vertical solo cuente mientras se mantiene la flecha.
+- **La dirección del golpe se fija al soltar el botón** (antes el golpe giraba con el personaje). Mover el
+  ratón a mitad del golpe no lo desvía.
+- **Apuntar hacia arriba no cambia hacia dónde sale lanzado el rival** (ver arriba). Si se prefiere que un
+  golpe hacia arriba lance hacia arriba, es una línea en el anfitrión, pero cambia la tabla de KO.
+- **Golpe hacia abajo desde el suelo:** el hitbox baja 60 px desde el pecho y se queda a unos 17 px del
+  suelo. A un rival tumbado sigue sin llegarle (ya estaba en "Problemas conocidos"); sí a uno que esté debajo
+  cuando se golpea en el aire.
+- **"Controles" está dentro de Opciones**, no como entrada aparte del menú: así vale para el menú principal y
+  para el de la partida con una sola pantalla.
+- **La ayuda de la partida** tiene las mismas dos líneas de alto que antes (con tres pisaba los datos de red):
+  las teclas del teclado 2 no caben ahí, están en "Controles".
+
+### Fallos encontrados por el camino
+
+- **En Opciones, el ratón no podía pulsar "Volver":** la fila aceptaba el clic como si fuera a cambiar un
+  valor y el botón no llegaba a pulsarse. Arreglado para "Volver" y para la fila nueva "Controles".
+- **Una constante `Array[PackedStringArray]` con literales cuelga Godot 4.7.2** al recorrerla (sin mensaje,
+  código -1073741819). La tabla de controles es una `PackedStringArray` plana.
+
+### Lo que queda fuera o sin probar
+
+- Nadie ha jugado con el ratón de verdad: todo son eventos sintéticos. Lo primero que hay que mirar: si el
+  golpe "va a donde apunto", si un clic normal se nota lento (el jab sigue saliendo al soltar) y si molesta lo
+  de KB2 tras saltar.
+- El apuntado con el cursor fuera de la ventana, y a pantalla completa en otra resolución, sin probar (la
+  conversión usa las transformaciones de Godot, que es lo que debería hacerlo bien).
+- El puño del golpe apuntado no tiene retroceso sobre el cuerpo (el brazo se mueve "gratis"). Si la copia de
+  "sensación" quiere que el atacante se deforme al golpear, va por otro lado.
+- La sección "Pendiente de Erick" del principio de este archivo sigue diciendo F y numérico 1: es anterior.
+
+## Escudo (bloquear) con parada de golpes (copia `controls`, 2026-10-08; pendiente de integrar)
+
+Sustituye al "parry de toque" del plan 5.4, como pide `docs/ESTILO.md`. **Cambia el formato del snapshot** (el
+byte 7, que estaba reservado, lleva la dirección del escudo): al integrarlo hay que subir `Protocol.VERSION`
+(sigue en 7 en esta copia). No hay peticiones ni eventos nuevos: el resultado `PARRIED` ya estaba en el formato.
+
+- **Cómo se usa:** mantener bloquear (clic derecho en el teclado 1, V en el 2, B en el mando) levanta un escudo
+  hacia donde se apunta. Se ve desde el primer tick y protege 2 ticks después. Dura mientras se mantenga el
+  botón, **como mucho 1.0 s**; se baja al soltar, al agotarse o si aturden a su dueño, y entonces **no se puede
+  volver a levantar hasta 1.0 s después**. Con el escudo arriba uno se puede mover y saltar, pero no atacar; y
+  no se levanta mientras se ataca (ni con el botón de atacar mantenido) ni aturdido.
+- **Qué hace:** un golpe cuyo atacante está dentro del arco que cubre el escudo (100° a cada lado de hacia donde
+  mira: todo lo de delante y un poco de los lados) queda **bloqueado**: 0 % de daño, ni empujón ni
+  aturdimiento, y el escudo sigue arriba. **El castigo es para el atacante: 0.5 s sin poder empezar otro
+  ataque** (plan 5.4). Un golpe por la espalda del escudo entra normal.
+- **Quién decide:** el PC del que se defiende, con lo que ve cuando le llega el golpe (plan 5.6), en el paso 3
+  del golpe de 4d: responde `PARRIED` en vez de `HIT`. El anfitrión lo confirma a todos (`HIT_COMMIT` con
+  `PARRIED` y el % que ya tenía). El castigo se aplica en dos sitios: el PC del atacante se lo pone a su
+  stickman al llegarle esa confirmación, y el anfitrión, por si ese PC no lo hace, descarta los golpes de ese
+  atacante que le lleguen en los 500 ms siguientes (motivo nuevo, `PARRY_LOCKOUT`).
+- **Cómo lo ven los demás:** el snapshot marca `BLOCKING` mientras el escudo se ve y lleva su dirección en un
+  byte (256 pasos, 1.4° cada uno). El títere lo dibuja con el mismo `ShieldView` que el stickman de verdad. El
+  tiempo que le queda no viaja: el títere lo estima contando lo que lleva viéndolo.
+- **El dibujo** (`src/stickman/shield_view.gd`, un nodo aparte, no dentro de `stickman_view.gd`): un arco blanco
+  de 46 px de radio delante del jugador, con el borde y un relleno translúcido de su color. Al agotarse se
+  estrecha (de 64° a 30° a cada lado), se afina y se apaga; al levantarse da un saltito. Captura:
+  `.out\shots\scene_shield_s1_visual.png` (el amarillo pega, el rojo bloquea).
+- **Piezas:** `ShieldData` (`src/combat/shield_data.gd`) y `data/shield.tres` (los números; `ContentDB.get_shield()`),
+  `ShieldController` (`src/stickman/shield_controller.gd`: la máquina de estados, lógica pura), `ShieldView`,
+  y lo que cambia en `Stickman` (solo estado de escudo y de ataque), `StickmanPuppet`, `RagdollCodec`,
+  `SnapshotBuffer`, `PuppetDriver`, `CombatAuthority` y `AttackController` (el castigo). La ayuda de la partida
+  dice "escudo" o "escudo en 0.6 s" (lo que falta de cooldown).
+- **Para efectos y sonido** (no se llama a nada: lo cablea otra copia): `Stickman.shield_raised`,
+  `Stickman.shield_dropped`, `Stickman.hit_parried(desde_dónde)` (solo en el PC del que se defiende),
+  `CombatAuthority.hit_parried(golpe)` (ídem) y `CombatAuthority.hit_committed` con resultado `PARRIED` (en
+  todos los PCs). Para los proyectiles de la Fase 6: `Stickman.is_shield_blocking(punto_del_mundo)`.
+
+### Lo medido (`shield`: local con 2 semillas, y en red con el atacante en el host, en el cliente y con mala red)
+
+El mismo guion en todos: 7 golpes. Tres contra el escudo (jab, jab y golpe fuerte), uno con el escudo recién
+bajado, dos por la espalda del escudo (jab y golpe fuerte) y un último jab contra un escudo que se levanta
+cuando el golpe ya va de camino.
+
+| Qué | Local | Red (2 corridas de cada papel, o más) | Mala red (`50,10,3`) | Límite |
+|---|---|---|---|---|
+| Registro de golpes | `PARRIED:0` x3, `HIT:5.0`, `HIT:10.0`, `HIT:23.0`, `PARRIED:23.0` | igual, e idéntico en los dos procesos | igual, e idéntico | exacto |
+| % del que se defiende tras los 3 bloqueos | 0.0 | 0.0 | 0.0 | exacto |
+| Lo que lo mueve un golpe bloqueado (60 ticks) | 0.6 px | 0.0-0.6 px | 0.5 px | 15 px |
+| Ticks aturdido por un golpe bloqueado | 0 | 0 | 0 | 0 |
+| Escudo mantenido: se baja solo a los | 120 ticks | 120 | 120 | 120 ± 2 |
+| Tras soltarlo, vuelve a levantarse a los | 120 ticks | 120-121 | 120-121 | 120 ± 2 |
+| Siguiente ataque del atacante tras enterarse del bloqueo | 60 ticks | 60-61 | 60 | 60 ± 2 |
+| Petición falsa durante el castigo | descartada (`PARRY_LOCKOUT:1`) | igual | igual | 1 exacta |
+| Golpe tras bajarse el escudo: llega a los | 5 ticks: `HIT` | 6-7 ticks: `HIT` | 12-13 ticks: `HIT` | `HIT` |
+| El títere enseña el escudo tras el cambio de su dueño | (no hay títeres) | 96-121 ms (retraso 100) | 93-126 ms (retraso 101-110) | retraso + 50 ms |
+| Dirección del escudo en el títere | | 0.00° de error | 0.00° | 3° |
+
+- **Por la espalda:** con el escudo arriba mirando al otro lado, el jab suma 5.0 % exactos (y, al ser un
+  flinch, aturde 12 ticks: el escudo se baja) y el golpe fuerte 13.0 % (lo lanza). El escenario comprueba que el
+  escudo estaba de verdad levantado en el momento del golpe.
+- **Lo que no se puede:** con el escudo arriba, pulsar atacar no empieza ningún ataque; en mitad de un jab,
+  pulsar bloquear no levanta el escudo (y no gasta cooldown: justo después sí se levanta); lanzado y aturdido,
+  19 pulsaciones de bloquear no lo levantan. Pulsar durante el cooldown no hace nada, y seguir manteniendo el
+  botón cuando el cooldown acaba, tampoco: hay que volver a pulsar.
+- **Lo que ve el atacante con latencia** (lo que pedía medir el gate): de los 4 golpes bloqueados, en red el
+  atacante "vio entrar" 1 (el último: su rival aún no tenía el escudo en su pantalla, porque lo ve con 100 ms
+  de retraso o más, y en la del rival ya estaba arriba). Y al revés: de los 3 golpes que entraron, 1 lo vio dar
+  en un escudo que en la pantalla del rival ya se había bajado. En local, 0 y 0. Es lo esperado: la defensa se
+  decide donde se defiende. Lo que se nota jugando con latencia: "le di y no cuenta" cuando el otro levanta el
+  escudo en el último momento. No hay nada que lo tape todavía (un aviso visual de "bloqueado" es de los
+  efectos).
+- **Con mala red el registro salió igual que en limpio** en las 4 corridas, pero el escenario no lo exige ahí:
+  exige que cada resultado sea el que vio el proceso del que se defiende (escudo arriba y atacante delante =
+  bloqueado) y que todos los procesos acaben con el mismo registro y el mismo %.
+- Tiempos: `shield` en local son 2100 ticks; cada caso de red, unos 20 s.
+
+### Decisiones tomadas sin ti, por si quieres otras (los números están en `data/shield.tres`)
+
+- **1.0 s de escudo y 1.0 s de cooldown**, 2 ticks para levantarlo, 100° de cobertura a cada lado, 0.5 s de
+  castigo: son los valores pedidos, para probar. Lo primero que miraría jugando: si 1 s de cooldown se hace
+  largo y si 200° de arco es demasiado generoso.
+- **Hay que volver a pulsar para levantarlo otra vez:** mantener el botón no lo levanta solo cuando acaba el
+  cooldown (si no, bastaría dejarlo pulsado para tener escudo la mitad del tiempo), y una pulsación hecha
+  durante el cooldown no se guarda.
+- **El segundo de escudo cuenta desde que se pulsa**, no desde que protege (los 2 ticks de levantarlo van
+  dentro).
+- **El cooldown empieza también si te lo quitan aturdiéndote** (un golpe por la espalda).
+- **El escudo no gasta al bloquear:** aguanta todos los golpes que lleguen mientras está arriba.
+- **El castigo no corta el ataque en curso** del atacante (termina su animación); lo que no puede es empezar
+  otro durante 0.5 s desde que su PC se entera. Con latencia, eso es un poco después del golpe.
+- **Con el escudo arriba el brazo no hace nada especial** (no hay pose de guardia): se ve el arco y ya.
+- **El escudo sigue al apuntado en vivo** (con el ratón se puede girar mientras está levantado).
+- **Varios golpes en el mismo tick:** si uno entra por la espalda y aturde, el escudo deja de proteger en ese
+  mismo instante (los siguientes de ese tick ya entran).
+
+### Sin probar o pendiente
+
+- Nadie lo ha jugado ni visto moverse: una captura y los números.
+- Bloquear con mando de verdad (B) y el giro del escudo con el stick derecho.
+- El escudo contra proyectiles (Fase 6): solo está el gancho.
+- No hay sonido ni partículas del bloqueo (señales listas, sin cablear).
 
 ## Tests en cuarentena
 

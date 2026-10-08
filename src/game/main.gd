@@ -82,6 +82,8 @@ func _ready() -> void:
 	Settings.boot()
 	# Todo lo que cuelgue de la capa de la interfaz hereda el tema comun.
 	UiTheme.attach(_ui)
+	# El raton apunta desde el centro del torso de su jugador: solo este nodo sabe donde esta.
+	_router.aim_origin_source = _get_aim_origin
 	_lobby_options = LobbyOptions.new()
 	add_child(_lobby_options)
 	add_child(SfxPlayer.create(_spawn_manager))
@@ -252,6 +254,13 @@ func get_local_player_id() -> int:
 ## Stickman del jugador de este proceso, o null si no esta en juego.
 func get_player() -> Stickman:
 	return _spawn_manager.get_stickman(get_local_player_id())
+
+
+## Punto del mundo desde el que apunta un jugador de este proceso (el centro de su torso), o
+## InputRouter.NO_ORIGIN si no esta en juego. Se lo pregunta InputRouter para apuntar con el raton.
+func _get_aim_origin(player_id: int) -> Vector2:
+	var stickman: Stickman = _spawn_manager.get_stickman(player_id)
+	return stickman.get_aim_origin() if stickman != null else InputRouter.NO_ORIGIN
 
 
 ## Nivel cargado ahora, o null (en el lobby no hay).

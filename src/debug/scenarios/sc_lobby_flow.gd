@@ -648,7 +648,7 @@ func _tap_key(key: Key) -> void:
 func _tap_join(device: String) -> void:
 	match device:
 		KB1:
-			await _tap_key(KEY_F)
+			await _tap_key(KEY_SPACE)
 		KB2:
 			await _tap_key(KEY_ENTER)
 		_:
@@ -854,7 +854,7 @@ func _close() -> void:
 		KEY_W,
 		KEY_A,
 		KEY_D,
-		KEY_F,
+		KEY_SPACE,
 		KEY_LEFT,
 		KEY_RIGHT,
 		KEY_ENTER,

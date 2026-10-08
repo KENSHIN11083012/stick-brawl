@@ -61,11 +61,13 @@ func sample(render_ms: int) -> Sample:
 		result.state = State.HELD if render_ms > _times[last] else State.INTERPOLATED
 		result.pose = _snapshots[last].pose
 		result.flags = _snapshots[last].flags
+		result.shield_direction = _snapshots[last].shield_direction
 		return result
 	if render_ms <= _times[0]:
 		result.state = State.EARLY if render_ms < _times[0] else State.INTERPOLATED
 		result.pose = _snapshots[0].pose
 		result.flags = _snapshots[0].flags
+		result.shield_direction = _snapshots[0].shield_direction
 		return result
 	var index: int = last - 1
 	while _times[index] > render_ms:
@@ -74,7 +76,9 @@ func sample(render_ms: int) -> Sample:
 	var to: RagdollCodec.Snapshot = _snapshots[index + 1]
 	var weight: float = float(render_ms - _times[index]) / float(_times[index + 1] - _times[index])
 	result.state = State.INTERPOLATED
+	# Las marcas y la direccion del escudo no se mezclan: valen las del snapshot mas cercano.
 	result.flags = from.flags if weight < 0.5 else to.flags
+	result.shield_direction = from.shield_direction if weight < 0.5 else to.shield_direction
 	if from.teleport_seq != to.teleport_seq:
 		# Entre los dos hubo un teletransporte: no se cruza el hueco, se salta al llegar la hora.
 		result.pose = from.pose
@@ -102,3 +106,4 @@ class Sample:
 	var state: State = State.EMPTY
 	var pose: PackedFloat32Array = PackedFloat32Array()
 	var flags: int = 0
+	var shield_direction: int = 0

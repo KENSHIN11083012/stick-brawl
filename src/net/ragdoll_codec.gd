@@ -8,7 +8,8 @@ extends RefCounted
 ##   4  u8   flags (ver Flag)
 ##   5  u8   contador de teletransportes: si cambia, el titere no interpola
 ##   6  u8   ultimo golpe ya aplicado por el dueno
-##   7  u8   reservado
+##   7  u8   direccion del escudo en 256 pasos (0 = derecha, 64 = abajo, 128 = izquierda, 192 =
+##           arriba); solo cuenta con la marca BLOCKING, si no va a 0
 ##   8  11 x (s16 x, s16 y, s16 rotacion), en orden de Segment.Id
 ## Posicion en cuartos de pixel (error maximo 0.125 px por eje, rango +/-8191 px); rotacion en
 ## 1/32767 de media vuelta.
@@ -22,9 +23,12 @@ const ROTATION_SCALE: float = 32767.0 / PI
 const MAX_POSITION: float = 32767.0 / POSITION_SCALE
 const TIME_MASK: int = 0xFFFF
 const TIME_HALF_RANGE: int = 0x8000
+## Pasos por vuelta de una direccion guardada en un byte (1.4 grados por paso).
+const DIRECTION_STEPS: int = 256
 
 ## Bits del byte de flags. ATTACKING: durante todo un ataque (preparacion, golpe y recuperacion).
-## Los tres ultimos se rellenan cuando existan defensa, armas e invencibilidad.
+## BLOCKING: mientras el escudo se ve (levantandose o levantado); su direccion va en el byte 7.
+## Los dos ultimos se rellenan cuando existan armas e invencibilidad.
 enum Flag {
 	GROUNDED = 1,
 	FACING_LEFT = 2,
@@ -51,6 +55,9 @@ static func capture(stickman: Stickman, life_id: int, time_ms: int) -> Snapshot:
 		snapshot.flags |= Flag.HITSTUN
 	if stickman.is_attacking():
 		snapshot.flags |= Flag.ATTACKING
+	if stickman.is_shielding():
+		snapshot.flags |= Flag.BLOCKING
+		snapshot.shield_direction = pack_direction(stickman.get_shield_direction())
 	snapshot.pose = stickman.get_pose()
 	return snapshot
 
@@ -64,7 +71,7 @@ static func encode(snapshot: Snapshot) -> PackedByteArray:
 	data.encode_u8(4, snapshot.flags & 0xFF)
 	data.encode_u8(5, snapshot.teleport_seq & 0xFF)
 	data.encode_u8(6, snapshot.hit_ack & 0xFF)
-	data.encode_u8(7, 0)
+	data.encode_u8(7, snapshot.shield_direction & 0xFF)
 	var has_pose: bool = snapshot.pose.size() == StickmanView.POSE_FLOATS
 	for id: int in Segment.COUNT:
 		var at: int = HEADER_SIZE + id * SEGMENT_SIZE
@@ -90,6 +97,7 @@ static func decode(data: PackedByteArray, offset: int = 0) -> Snapshot:
 	snapshot.flags = data.decode_u8(offset + 4)
 	snapshot.teleport_seq = data.decode_u8(offset + 5)
 	snapshot.hit_ack = data.decode_u8(offset + 6)
+	snapshot.shield_direction = data.decode_u8(offset + 7)
 	snapshot.pose.resize(StickmanView.POSE_FLOATS)
 	for id: int in Segment.COUNT:
 		var at: int = offset + HEADER_SIZE + id * SEGMENT_SIZE
@@ -125,6 +133,19 @@ static func time_diff_ms(later_ms: int, earlier_ms: int) -> int:
 	return diff - (TIME_MASK + 1) if diff >= TIME_HALF_RANGE else diff
 
 
+## Una direccion en un byte: 256 pasos por vuelta desde la derecha, en el sentido de las agujas del
+## reloj en pantalla (0 = derecha, 64 = abajo). Error maximo: medio paso, 0.7 grados. Sin direccion
+## (cero o no finita) da 0.
+static func pack_direction(direction: Vector2) -> int:
+	if not direction.is_finite() or direction.length_squared() < 0.000001:
+		return 0
+	return posmod(roundi(direction.angle() * DIRECTION_STEPS / TAU), DIRECTION_STEPS)
+
+
+static func unpack_direction(value: int) -> Vector2:
+	return Vector2.from_angle((value & 0xFF) * TAU / DIRECTION_STEPS)
+
+
 static func _pack_position(pixels: float) -> int:
 	if not is_finite(pixels):
 		return 0
@@ -146,6 +167,8 @@ class Snapshot:
 	var flags: int = 0
 	var teleport_seq: int = 0
 	var hit_ack: int = 0
+	## Direccion del escudo (0-255, ver pack_direction). Solo cuenta con la marca BLOCKING.
+	var shield_direction: int = 0
 	## 33 numeros: x, y y rotacion global de cada segmento (lo que dibuja StickmanView.set_pose).
 	var pose: PackedFloat32Array = PackedFloat32Array()
 

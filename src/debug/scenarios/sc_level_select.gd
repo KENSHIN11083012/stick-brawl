@@ -410,7 +410,7 @@ func _toggle_ready(device: String, player_id: int) -> void:
 func _tap_join(device: String) -> void:
 	match device:
 		KB1:
-			await _tap_key(KEY_F)
+			await _tap_key(KEY_SPACE)
 		KB2:
 			await _tap_key(KEY_ENTER)
 		_:
@@ -655,7 +655,7 @@ func _close() -> void:
 	if is_done():
 		return
 	_leaving = true
-	for key: Key in [KEY_W, KEY_S, KEY_F, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_F5, KEY_F7]:
+	for key: Key in [KEY_W, KEY_S, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_F5, KEY_F7]:
 		DebugInput.simulate_key(key, false)
 	DebugInput.release_joy(PAD_DEVICE)
 	metrics["all_changes"] = " > ".join(_changes)

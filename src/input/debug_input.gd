@@ -3,9 +3,17 @@ extends RefCounted
 ## Teclas de prueba de la escena jugable (no son parte del juego): golpe de prueba, reaparecer y
 ## mostrar los datos de red. Vive en src/input/ porque es el unico sitio donde se puede consultar el teclado.
 ##
-## Tambien fabrica eventos de teclado y de mando para las pruebas: entran por Input.parse_input_event,
-## asi que recorren el mismo camino que los de un dispositivo de verdad (estado de Input y _input de
-## los nodos), con ventana o sin ella. Un mando simulado no hace falta que exista ni que este conectado.
+## Tambien fabrica eventos de teclado, de mando y de raton para las pruebas: entran por
+## Input.parse_input_event, asi que recorren el mismo camino que los de un dispositivo de verdad
+## (estado de Input y _input de los nodos), con ventana o sin ella. Un mando simulado no hace falta
+## que exista ni que este conectado.
+##
+## Raton: las posiciones se dan en coordenadas de pantalla del viewport (las de
+## Viewport.get_visible_rect()) o del mundo. El evento se fabrica en coordenadas de ventana, que es
+## como llegan los de verdad, y Godot lo devuelve a las del viewport antes de repartirlo: asi vale
+## igual sin ventana (viewport de 1920x1920) que con ventana de 1280x720 estirada. Con ventana, el
+## raton de verdad tambien manda eventos si pasa por encima; sin ventana no hay cursor y solo
+## existen los simulados.
 
 const KEY_KNOCKBACK: Key = KEY_K
 const KEY_RESPAWN: Key = KEY_R
@@ -70,6 +78,50 @@ static func simulate_joy_axis(device: int, axis: JoyAxis, value: float) -> void:
 	_send(event)
 
 
+## Mueve el raton a un punto de la pantalla del viewport.
+static func simulate_mouse_move(viewport: Viewport, screen_position: Vector2) -> void:
+	var event: InputEventMouseMotion = InputEventMouseMotion.new()
+	_place_mouse_event(event, viewport, screen_position)
+	_send(event)
+
+
+## Pulsa o suelta un boton del raton con el cursor en ese punto de la pantalla del viewport.
+static func simulate_mouse_button(
+	viewport: Viewport,
+	screen_position: Vector2,
+	button: MouseButton,
+	pressed: bool,
+) -> void:
+	var event: InputEventMouseButton = InputEventMouseButton.new()
+	_place_mouse_event(event, viewport, screen_position)
+	event.button_index = button
+	event.pressed = pressed
+	_send(event)
+
+
+## Clic que baja y sube de golpe: mas corto que un tick de fisica.
+static func simulate_mouse_click(
+	viewport: Viewport,
+	screen_position: Vector2,
+	button: MouseButton,
+) -> void:
+	simulate_mouse_button(viewport, screen_position, button, true)
+	simulate_mouse_button(viewport, screen_position, button, false)
+
+
+## Punto de la pantalla del viewport donde se ve ahora mismo ese punto del mundo (con la camara
+## donde este): para apuntar el raton simulado a algo del juego.
+static func world_to_screen(viewport: Viewport, world_position: Vector2) -> Vector2:
+	return viewport.get_canvas_transform() * world_position
+
+
+## Suelta los botones del raton que esten pulsados (con el cursor donde se le diga).
+static func release_mouse(viewport: Viewport, screen_position: Vector2) -> void:
+	for button: MouseButton in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		if Input.is_mouse_button_pressed(button):
+			simulate_mouse_button(viewport, screen_position, button, false)
+
+
 ## Suelta todo lo que un mando simulado tenga pulsado y centra sus sticks.
 static func release_joy(device: int) -> void:
 	for button: int in JOY_BUTTON_MAX:
@@ -87,6 +139,17 @@ static func simulate_joy_connection(device: int, connected: bool) -> void:
 	if not connected:
 		release_joy(device)
 	Input.joy_connection_changed.emit(device, connected)
+
+
+static func _place_mouse_event(
+	event: InputEventMouse,
+	viewport: Viewport,
+	screen_position: Vector2,
+) -> void:
+	# De la pantalla del viewport a la ventana: Godot deshace este mismo cambio al repartir el evento.
+	var window_position: Vector2 = viewport.get_final_transform() * screen_position
+	event.position = window_position
+	event.global_position = window_position
 
 
 static func _send(event: InputEvent) -> void:

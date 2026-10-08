@@ -48,6 +48,21 @@ const PUNCH_PREP: Array[float] = [
 ]
 const PUNCH_STRIKE: Array[float] = [0.0, 15.0, 8.0, 85.0, 5.0, 20.0, 5.0, 10.0, -15.0, -15.0, -15.0]
 
+## Punetazo apuntado. Con el brazo doblado PUNCH_CHAMBER_BEND grados por el codo y el hombro girado
+## la mitad hacia atras, el puno queda recogido delante del hombro, sobre la misma linea por la que
+## luego sale: estirar desde ahi es un golpe recto hacia donde se apunta, no un arco desde la cadera.
+const PUNCH_CHAMBER_BEND: float = 125.0
+## Mientras se carga el golpe, el torso se echa un poco hacia atras (en la pose de golpe va hacia
+## delante).
+const PUNCH_CHAMBER_CHEST: float = -5.0
+## Lo que sube el brazo por encima de la horizontal en el golpe sin apuntar (el pecho inclinado 15,
+## el hombro a 85 y medio codo): se conserva al apuntar en horizontal y se va quitando hacia la
+## vertical, donde el peso del brazo ya no lo descuelga.
+const PUNCH_LINE_LIFT: float = 12.5
+## Tope del angulo del hombro que se pide al apuntar (los limites de la articulacion son -60 y 175).
+const PUNCH_SHOULDER_MIN: float = -60.0
+const PUNCH_SHOULDER_MAX: float = 175.0
+
 ## Segmentos de las piernas: un ataque hecho corriendo o en el aire no los toca.
 const LEG_SEGMENTS: Array[int] = [
 	Segment.Id.THIGH_NEAR,
@@ -113,6 +128,30 @@ static func overlay_attack(
 	if not with_legs:
 		for id: int in LEG_SEGMENTS:
 			pose[id] = base[id]
+	return pose
+
+
+## Pose de golpe de un punetazo apuntado `pitch_degrees` por encima (+) o por debajo (-) de la
+## horizontal, hacia el lado al que mira el stickman: 0 = al frente (identica a PUNCH_STRIKE), 90 =
+## recto hacia arriba, -90 = recto hacia abajo. `bend_degrees`: cuanto se dobla el codo (0 = brazo
+## estirado; PUNCH_CHAMBER_BEND = recogido); el hombro retrocede la mitad, asi el puno se mueve por
+## la linea del golpe.
+static func punch_aimed(pitch_degrees: float, bend_degrees: float = 0.0) -> PackedFloat32Array:
+	var pose: PackedFloat32Array = PackedFloat32Array(PUNCH_STRIKE)
+	var pitch: float = clampf(pitch_degrees, -90.0, 90.0)
+	var level: float = cos(deg_to_rad(pitch))
+	var chest: float = PUNCH_STRIKE[Segment.Id.CHEST] * level
+	if bend_degrees > 0.0:
+		chest = PUNCH_CHAMBER_CHEST * level
+	pose[Segment.Id.CHEST] = chest
+	pose[Segment.Id.HIP] = PUNCH_STRIKE[Segment.Id.HIP] * level if bend_degrees <= 0.0 else 0.0
+	var elbow: float = PUNCH_STRIKE[Segment.Id.FOREARM_NEAR] + bend_degrees
+	# Angulo, respecto a la vertical hacia abajo, de la linea hombro-puno que se quiere en el mundo.
+	var line: float = 90.0 + pitch + PUNCH_LINE_LIFT * level
+	# El hombro se pide respecto al pecho, y el puno queda medio codo por delante del brazo.
+	var shoulder: float = line - chest - elbow * 0.5
+	pose[Segment.Id.UPPER_ARM_NEAR] = clampf(shoulder, PUNCH_SHOULDER_MIN, PUNCH_SHOULDER_MAX)
+	pose[Segment.Id.FOREARM_NEAR] = elbow
 	return pose
 
 

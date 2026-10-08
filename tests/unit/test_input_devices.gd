@@ -12,18 +12,16 @@ const KEYS: Array[Key] = [
 	KEY_S,
 	KEY_SPACE,
 	KEY_F,
-	KEY_G,
-	KEY_H,
-	KEY_T,
+	KEY_Q,
 	KEY_LEFT,
 	KEY_RIGHT,
 	KEY_UP,
 	KEY_DOWN,
 	KEY_CTRL,
-	KEY_KP_0,
-	KEY_KP_1,
-	KEY_KP_2,
-	KEY_KP_3,
+	KEY_C,
+	KEY_V,
+	KEY_B,
+	KEY_N,
 ]
 
 var _router: InputRouter = null
@@ -125,10 +123,8 @@ func test_kb1_keys_reach_only_the_kb1_player() -> void:
 	_router.bind_device(1, InputRouter.DeviceKind.KB2)
 	var checks: Dictionary[Key, StringName] = {
 		KEY_SPACE: &"jump",
-		KEY_F: &"attack",
-		KEY_G: &"block",
-		KEY_H: &"ability",
-		KEY_T: &"throw",
+		KEY_F: &"throw",
+		KEY_Q: &"ability",
 	}
 	for key: Key in checks:
 		DebugInput.simulate_key(key, true)
@@ -145,10 +141,10 @@ func test_kb2_keys_reach_only_the_kb2_player() -> void:
 	_router.bind_device(1, InputRouter.DeviceKind.KB2)
 	var checks: Dictionary[Key, StringName] = {
 		KEY_CTRL: &"jump",
-		KEY_KP_1: &"attack",
-		KEY_KP_2: &"block",
-		KEY_KP_3: &"ability",
-		KEY_KP_0: &"throw",
+		KEY_C: &"attack",
+		KEY_V: &"block",
+		KEY_N: &"ability",
+		KEY_B: &"throw",
 	}
 	for key: Key in checks:
 		DebugInput.simulate_key(key, true)
@@ -200,9 +196,9 @@ func test_held_key_is_just_pressed_for_exactly_one_tick() -> void:
 	var pressed_ticks: int = 0
 	for tick: int in 6:
 		_poll()
-		pressed_ticks += int(_router.get_input(0).just_pressed(&"attack"))
+		pressed_ticks += int(_router.get_input(0).just_pressed(&"throw"))
 	assert_eq(pressed_ticks, 1)
-	assert_true(_router.get_input(0).is_held(&"attack"))
+	assert_true(_router.get_input(0).is_held(&"throw"))
 
 
 func test_second_key_of_a_held_button_does_not_press_or_release_it() -> void:

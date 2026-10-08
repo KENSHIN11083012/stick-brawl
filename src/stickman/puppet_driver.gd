@@ -57,6 +57,7 @@ func _process(_delta: float) -> void:
 	_flags = sample.flags
 	_target.set_pose(sample.pose)
 	_target.set_flags(sample.flags)
+	_target.set_shield_direction_byte(sample.shield_direction)
 	if _state == SnapshotBuffer.State.HELD:
 		underrun_frames += 1
 	if _state != SnapshotBuffer.State.EARLY:

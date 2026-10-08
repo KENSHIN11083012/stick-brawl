@@ -160,7 +160,7 @@ func _run_local() -> void:
 			_set_join(device, true)
 		elif device == KB2:
 			# Sus dos teclas de unirse a la vez: un solo jugador.
-			DebugInput.simulate_key(KEY_KP_1, true)
+			DebugInput.simulate_key(KEY_KP_ENTER, true)
 		await _wait(REACT_TICKS)
 		_expect(
 			_player_of(device) == position and _local_index(device) == position,
@@ -176,7 +176,7 @@ func _run_local() -> void:
 		)
 		await _wait(JOIN_HOLD_TICKS)
 		_set_join(device, false)
-		DebugInput.simulate_key(KEY_KP_1, false)
+		DebugInput.simulate_key(KEY_KP_ENTER, false)
 		await _wait(REACT_TICKS)
 	_expect_state(
 		"con los cuatro",
@@ -604,11 +604,11 @@ func _all_calm() -> bool:
 # --- Dispositivos simulados ---
 
 
-## Boton de unirse de cada dispositivo: F en KB1, Enter en KB2, Start en el mando 0 y A en los demas.
+## Boton de unirse de cada dispositivo: Espacio en KB1, Enter en KB2, Start en el mando 0 y A en los demas.
 func _set_join(device: int, pressed: bool) -> void:
 	match device:
 		KB1:
-			DebugInput.simulate_key(KEY_F, pressed)
+			DebugInput.simulate_key(KEY_SPACE, pressed)
 		KB2:
 			DebugInput.simulate_key(KEY_ENTER, pressed)
 		PAD0:
@@ -765,7 +765,17 @@ func _close() -> void:
 	if is_done():
 		return
 	_leaving = true
-	for key: Key in [KEY_A, KEY_D, KEY_W, KEY_F, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_ENTER, KEY_KP_1]:
+	for key: Key in [
+		KEY_A,
+		KEY_D,
+		KEY_W,
+		KEY_SPACE,
+		KEY_LEFT,
+		KEY_RIGHT,
+		KEY_UP,
+		KEY_ENTER,
+		KEY_KP_ENTER,
+	]:
 		DebugInput.simulate_key(key, false)
 	for device: int in [PAD0, PAD1, PAD2]:
 		DebugInput.release_joy(DEVICE_IDS[device])

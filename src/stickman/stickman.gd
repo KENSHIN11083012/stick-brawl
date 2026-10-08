@@ -17,9 +17,27 @@ signal flinched(direction: int)
 ## Emitida cuando un ataque de este stickman toca a otro jugador: como mucho una vez por ataque y
 ## victima. Es una propuesta: no hace dano ni lanza a nadie (eso lo decide el host, sub-fase 4d).
 signal hit_proposed(proposal: HitProposal)
+## Emitida cuando el escudo empieza a levantarse (ya se ve) y cuando se baja, por lo que sea.
+signal shield_raised
+signal shield_dropped
+## Emitida cuando su escudo bloquea un golpe: de donde venia (el centro del atacante, o el punto de
+## impacto si no hay atacante). Solo en el proceso que simula a este stickman.
+signal hit_parried(from_point: Vector2)
 
 ## Por debajo de esta velocidad vertical (px/s, negativa = hacia arriba) el stickman "esta subiendo".
 const ONEWAY_RISING_SPEED: float = -20.0
+## Por debajo de esta componente horizontal, apuntar no cambia el lado al que mira (apuntando recto
+## hacia arriba o hacia abajo sigue mirando a donde miraba).
+const AIM_SIDE_DEADZONE: float = 0.05
+## (Golpe apuntado) Lo mas que gira por tick, en grados, cada hueso del brazo que golpea. El tope
+## de velocidad angular de un cuerpo son 40 rad/s (19 grados por tick).
+const ARM_DRIVE_DEGREES_PER_TICK: float = 18.0
+## (Golpe apuntado) El brazo cuenta como recogido cuando al hombro y al codo les falta menos que
+## esto, en grados, para la pose recogida.
+const ARM_CHAMBERED_DEGREES: float = 4.0
+## (Golpe apuntado) Entre el tope del hombro hacia delante (175) y hacia atras (-60) queda un arco
+## por el que el brazo no pasa: un objetivo ahi se lleva al tope mas cercano. Este es su centro.
+const SHOULDER_GAP_CENTER_DEGREES: float = -122.5
 ## Cuerpos que un flinch empuja hacia atras (y la cadera, hacia delante, lo que haga falta para que
 ## el conjunto no se desplace): el golpe se nota arriba y el personaje no se mueve del sitio.
 const FLINCH_SEGMENTS: Array[int] = [Segment.Id.CHEST, Segment.Id.HEAD]
@@ -51,6 +69,14 @@ var _hitbox: Hitbox = null
 var _hurtboxes: Array[Hurtbox] = []
 ## De donde sale el hitbox respecto al centro de la cadera: a la altura del pecho.
 var _hitbox_offset: Vector2 = Vector2.ZERO
+## Direccion (unitaria) hacia la que va el ataque que se carga o esta en curso, si el jugador apunta
+## (`_attack_aimed`). Mientras carga sigue al apuntado; al dispararse el ataque se queda fija.
+var _attack_aim: Vector2 = Vector2.RIGHT
+var _attack_aimed: bool = false
+var _shield: ShieldController = ShieldController.new()
+var _shield_view: ShieldView = null
+## Hacia donde mira el escudo (unitaria): sigue al apuntado mientras esta levantado.
+var _shield_direction: Vector2 = Vector2.RIGHT
 var _drop_ticks_left: int = 0
 var _hitstun_ticks_left: int = 0
 var _recover_ticks_left: int = 0
@@ -88,6 +114,8 @@ static func create(
 	stickman._view.setup(config, color)
 	stickman.add_child(stickman._view)
 	stickman._build_combat(config)
+	stickman._shield_view = ShieldView.create(color)
+	stickman.add_child(stickman._shield_view)
 	return stickman
 
 
@@ -97,6 +125,12 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_view.set_pose(get_pose())
+	_shield_view.show_state(
+		is_shielding(),
+		get_aim_origin(),
+		_shield_direction,
+		_shield.get_time_left_ratio(),
+	)
 
 
 func _physics_process(delta: float) -> void:
@@ -115,6 +149,7 @@ func _physics_process(delta: float) -> void:
 		facing = _locomotion.facing
 		_target_pose = _locomotion.pose
 		standing_still = is_grounded() and move_target_speed == 0.0
+	_update_shield(stunned)
 	_update_attack(stunned, standing_still)
 	_update_oneway()
 	# Orden fijo: limites, musculos y equilibrio.
@@ -122,6 +157,8 @@ func _physics_process(delta: float) -> void:
 	_limits.apply(facing)
 	_muscles.apply(_target_pose, facing, strength, _attack.get_muscle_scales(_config))
 	_balance.apply(strength, move_target_speed)
+	if not stunned:
+		_drive_striking_arm()
 	if stunned:
 		_hitstun_ticks_left -= 1
 		if _hitstun_ticks_left == 0:
@@ -239,15 +276,232 @@ func set_facing(direction: int) -> void:
 ## la locomocion. `standing_still`: de pie y sin moverse (entonces el ataque tambien coloca las piernas).
 func _update_attack(stunned: bool, standing_still: bool) -> void:
 	var previous_seq: int = _attack.attack_seq
-	_attack.update(input, stunned)
-	if _attack.attack_seq != previous_seq:
+	# Con el escudo levantado no se puede empezar un ataque.
+	_attack.update(input, stunned or _shield.is_active())
+	var started: bool = _attack.attack_seq != previous_seq
+	_update_attack_aim(started)
+	if started:
 		_hitbox.arm(_attack.get_attack(), _attack.attack_seq)
 	var active: bool = _attack.is_hitbox_active()
 	if active:
-		_hitbox.place(_get_hitbox_origin(), facing)
+		_hitbox.place(_get_hitbox_origin(), facing, _attack_aim if _attack_aimed else Vector2.ZERO)
 	_hitbox.set_active(active)
+	_attack.aimed = _attack_aimed
+	_attack.pitch_degrees = get_attack_pitch_degrees()
 	if not stunned:
 		_target_pose = _attack.apply_pose(_target_pose, standing_still)
+
+
+## Un tick del escudo: lee el boton de bloquear y, si esta levantado, lo orienta hacia donde se
+## apunta (sin apuntado, hacia donde mira). No se levanta aturdido ni atacando (tampoco con el boton
+## de atacar mantenido); aturdido, ademas, se baja.
+func _update_shield(stunned: bool) -> void:
+	var was_active: bool = _shield.is_active()
+	_shield.update(input, stunned or _attack.is_attacking() or _attack.is_charging())
+	var active: bool = _shield.is_active()
+	if active:
+		var aim: Vector2 = input.aim if input != null else Vector2.ZERO
+		if aim.is_finite() and aim.length_squared() > 0.0001:
+			_shield_direction = aim.normalized()
+		else:
+			_shield_direction = Vector2(facing, 0.0)
+	if active and not was_active:
+		shield_raised.emit()
+	elif was_active and not active:
+		shield_dropped.emit()
+
+
+## Verdadero mientras el escudo se ve: levantandose o levantado. Es lo que viaja en el snapshot.
+## Aturdido no hay escudo: un golpe que aturde lo quita en el acto, sin esperar al tick siguiente
+## (que es cuando ShieldController lo da por bajado y sale `shield_dropped`).
+func is_shielding() -> bool:
+	return _shield.is_active() and _hitstun_ticks_left == 0
+
+
+## Verdadero mientras el escudo protege (pasados los ticks de levantarlo).
+func is_shield_up() -> bool:
+	return _shield.is_up() and _hitstun_ticks_left == 0
+
+
+## Hacia donde mira el escudo (unitaria). Solo tiene sentido con el escudo levantado.
+func get_shield_direction() -> Vector2:
+	return _shield_direction
+
+
+## Lo que le queda al escudo antes de agotarse: de 1 (recien levantado) a 0.
+func get_shield_time_left() -> float:
+	return _shield.get_time_left_ratio()
+
+
+## Ticks que faltan para poder levantar el escudo otra vez (0 = ya se puede).
+func get_shield_cooldown_left() -> int:
+	return _shield.get_cooldown_left()
+
+
+func get_shield_controller() -> ShieldController:
+	return _shield
+
+
+func get_shield_view() -> ShieldView:
+	return _shield_view
+
+
+## Verdadero si el escudo esta levantado y cubre lo que viene de `from_point` (un punto del mundo:
+## el centro de un atacante, o donde esta un proyectil). Lo usa CombatAuthority para decidir si un
+## golpe queda bloqueado; los proyectiles (Fase 6) preguntaran lo mismo para rebotar.
+func is_shield_blocking(from_point: Vector2) -> bool:
+	if not is_shield_up():
+		return false
+	return ContentDB.get_shield().covers(_shield_direction, from_point - get_center())
+
+
+## Su escudo acaba de bloquear un golpe que venia de `from_point`. No cambia nada (ni lo mueve ni lo
+## aturde): solo avisa, para los efectos.
+func notify_parried(from_point: Vector2) -> void:
+	hit_parried.emit(from_point)
+
+
+## Le bloquearon un golpe: `ticks` ticks sin poder empezar otro ataque.
+func lock_attack(ticks: int) -> void:
+	_attack.lock(ticks)
+
+
+## Ticks que le quedan sin poder empezar un ataque por un golpe bloqueado (0 = ninguno).
+func get_attack_lock_left() -> int:
+	return _attack.get_lock_left()
+
+
+## Hacia donde va el ataque. Si el jugador apunta (PlayerInput.aim distinto de cero), el ataque va
+## hacia ahi: mientras mantiene el boton sigue al apuntado y, al dispararse, la direccion se queda
+## fija hasta que el ataque termina; el stickman mira al lado horizontal de esa direccion. Sin
+## apuntado (guiones de prueba, o un dispositivo que aun no ha dado ninguna direccion), el ataque va
+## en horizontal hacia donde mira, y gira con el si se da la vuelta (como en 4c).
+func _update_attack_aim(started: bool) -> void:
+	if not (_attack.is_attacking() or _attack.is_charging()):
+		_attack_aimed = false
+		return
+	if started or not _attack.is_attacking():
+		var aim: Vector2 = input.aim if input != null else Vector2.ZERO
+		_attack_aimed = aim.is_finite() and aim.length_squared() > 0.0001
+		if _attack_aimed:
+			_attack_aim = aim.normalized()
+	if _attack_aimed and absf(_attack_aim.x) > AIM_SIDE_DEADZONE:
+		set_facing(1 if _attack_aim.x > 0.0 else -1)
+
+
+## Direccion (unitaria) del ataque que se carga o esta en curso: la del apuntado, o en horizontal
+## hacia donde mira si el jugador no apunta.
+func get_attack_direction() -> Vector2:
+	return _attack_aim if _attack_aimed else Vector2(facing, 0.0)
+
+
+## Grados por encima (+) o por debajo (-) de la horizontal hacia los que va el ataque, visto desde
+## el lado al que mira: 0 al frente, 90 arriba, -90 abajo.
+func get_attack_pitch_degrees() -> float:
+	if not _attack_aimed:
+		return 0.0
+	return rad_to_deg(atan2(-_attack_aim.y, absf(_attack_aim.x)))
+
+
+## Punto del que salen el apuntado y los golpes: el centro del torso (ver _get_hitbox_origin).
+func get_aim_origin() -> Vector2:
+	return _get_hitbox_origin()
+
+
+## Punta del antebrazo cercano: el puno que golpea.
+func get_fist_position() -> Vector2:
+	var half: float = _config.bone_lengths[Segment.Id.FOREARM_NEAR] * 0.5
+	return segments[Segment.Id.FOREARM_NEAR].to_global(Vector2(0.0, half))
+
+
+## Hombro del brazo que golpea (el extremo de arriba del brazo cercano).
+func get_shoulder_position() -> Vector2:
+	var half: float = _config.bone_lengths[Segment.Id.UPPER_ARM_NEAR] * 0.5
+	return segments[Segment.Id.UPPER_ARM_NEAR].to_global(Vector2(0.0, -half))
+
+
+## Golpe apuntado: lleva el brazo que golpea hacia donde se apunta, girando hombro y codo a
+## velocidad fija (ARM_DRIVE_DEGREES_PER_TICK) y los dos a la vez, de modo que el puno queda siempre
+## sobre la linea que va del hombro hacia donde se apunta: recogido primero y estirado despues. Asi
+## el golpe es recto y dura lo mismo apunte a donde apunte, y no depende de lo blandos que sean los
+## musculos del brazo (que mientras tanto van sueltos: ver AttackController.get_muscle_scales).
+## Se fijan las velocidades de los dos huesos como si giraran sobre el hombro y el codo: las
+## articulaciones no se estiran y el resto del cuerpo no recibe la reaccion.
+func _drive_striking_arm() -> void:
+	var bend_degrees: float = _attack.get_arm_bend_degrees()
+	if bend_degrees < 0.0:
+		_attack.arm_chambered = false
+		return
+	var chest: Segment = segments[Segment.Id.CHEST]
+	var upper: Segment = segments[Segment.Id.UPPER_ARM_NEAR]
+	var forearm: Segment = segments[Segment.Id.FOREARM_NEAR]
+	# +1 si "hacia delante" es rotacion positiva de Godot para este brazo mirando a donde mira.
+	var side: float = _config.get_forward_sign(Segment.Id.UPPER_ARM_NEAR) * facing
+	var aim: Vector2 = get_attack_direction()
+	# Rotacion de un hueso que cuelga del hombro y apunta hacia `aim` (rotacion 0 = hacia abajo).
+	var line: float = atan2(-aim.x, aim.y)
+	var bend: float = deg_to_rad(bend_degrees)
+	# El puno queda en la bisectriz del codo: el brazo va medio codo por detras de la linea.
+	var shoulder_goal: float = _to_shoulder_range(
+		side * angle_difference(chest.global_rotation, line - side * bend * 0.5)
+	)
+	var shoulder_now: float = _to_shoulder_range(
+		side * angle_difference(chest.global_rotation, upper.global_rotation)
+	)
+	var elbow_now: float = side * angle_difference(upper.global_rotation, forearm.global_rotation)
+	var shoulder_error: float = shoulder_goal - shoulder_now
+	var elbow_error: float = bend - elbow_now
+	# Los dos giros acaban a la vez, y ni el brazo ni el antebrazo giran mas que el tope por tick.
+	var widest: float = maxf(
+		maxf(absf(shoulder_error), absf(elbow_error)),
+		absf(shoulder_error + elbow_error),
+	)
+	_attack.arm_chambered = (
+		bend_degrees == PoseLibrary.PUNCH_CHAMBER_BEND
+		and widest < deg_to_rad(ARM_CHAMBERED_DEGREES)
+	)
+	var ticks: float = maxf(widest / deg_to_rad(ARM_DRIVE_DEGREES_PER_TICK), 1.0)
+	var rate: float = Engine.physics_ticks_per_second / ticks
+	var half_upper: float = _config.bone_lengths[Segment.Id.UPPER_ARM_NEAR] * 0.5
+	var shoulder_at: Vector2 = upper.to_global(Vector2(0.0, -half_upper))
+	var elbow_at: Vector2 = upper.to_global(Vector2(0.0, half_upper))
+	var anchor_velocity: Vector2 = chest.linear_velocity + _spin_velocity(
+		chest.angular_velocity,
+		shoulder_at - chest.global_position,
+	)
+	var upper_spin: float = chest.angular_velocity + side * shoulder_error * rate
+	upper.angular_velocity = upper_spin
+	upper.linear_velocity = anchor_velocity + _spin_velocity(
+		upper_spin,
+		upper.global_position - shoulder_at,
+	)
+	var elbow_velocity: Vector2 = anchor_velocity + _spin_velocity(
+		upper_spin,
+		elbow_at - shoulder_at,
+	)
+	var forearm_spin: float = upper_spin + side * elbow_error * rate
+	forearm.angular_velocity = forearm_spin
+	forearm.linear_velocity = elbow_velocity + _spin_velocity(
+		forearm_spin,
+		forearm.global_position - elbow_at,
+	)
+
+
+## Angulo del hombro (rad, hacia delante positivo) llevado al rango de la articulacion.
+func _to_shoulder_range(angle: float) -> float:
+	var forward: float = angle
+	if forward < deg_to_rad(SHOULDER_GAP_CENTER_DEGREES):
+		forward += TAU
+	return clampf(
+		forward,
+		deg_to_rad(PoseLibrary.PUNCH_SHOULDER_MIN),
+		deg_to_rad(PoseLibrary.PUNCH_SHOULDER_MAX),
+	)
+
+
+## Velocidad de un punto a distancia `arm` del centro de un cuerpo que gira a `spin` rad/s.
+static func _spin_velocity(spin: float, arm: Vector2) -> Vector2:
+	return Vector2(-spin * arm.y, spin * arm.x)
 
 
 ## De donde sale el hitbox: en horizontal, del centro de masas; en vertical, de la altura del pecho.
@@ -285,6 +539,7 @@ func _build_combat(config: StickmanConfig) -> void:
 		ContentDB.get_attack(ContentDB.ATTACK_JAB),
 		ContentDB.get_attack(ContentDB.ATTACK_STRONG_PUNCH),
 	)
+	_shield.setup(ContentDB.get_shield())
 
 
 ## Fuerza muscular que se aplica de verdad en este tick: la base, reducida por el aturdimiento.

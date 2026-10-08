@@ -230,14 +230,14 @@ func test_suspended_router_gives_no_input() -> void:
 	DebugInput.simulate_key(KEY_F, true)
 	router.poll_tick(1)
 	assert_eq(router.get_input(0).move.x, 1.0)
-	assert_true(router.get_input(0).is_held(&"attack"))
+	assert_true(router.get_input(0).is_held(&"throw"))
 	router.suspended = true
 	assert_eq(router.get_input(0).move, Vector2.ZERO, "se vacia en el acto")
 	for tick: int in range(2, 6):
 		router.poll_tick(tick)
 		assert_eq(router.get_input(0).move, Vector2.ZERO)
 		assert_eq(router.get_input(0).to_bits(), 0)
-		assert_false(router.get_input(0).just_released(&"attack"), "sin 'recien soltado' fantasma")
+		assert_false(router.get_input(0).just_released(&"throw"), "sin 'recien soltado' fantasma")
 
 
 func test_what_is_held_when_resuming_does_not_count_until_released() -> void:
@@ -265,7 +265,7 @@ func test_what_is_held_when_resuming_does_not_count_until_released() -> void:
 	DebugInput.simulate_key(KEY_F, true)
 	router.poll_tick(9)
 	assert_eq(router.get_input(0).move.x, 1.0)
-	assert_true(router.get_input(0).just_pressed(&"attack"))
+	assert_true(router.get_input(0).just_pressed(&"throw"))
 	assert_eq(router.get_input(1).move, Vector2.ZERO, "cada dispositivo por su cuenta")
 	assert_false(router.get_input(1).is_held(&"block"))
 	DebugInput.simulate_joy_axis(PAD, JOY_AXIS_LEFT_X, 0.0)
@@ -300,7 +300,7 @@ func test_frozen_still_reads_the_direction_when_it_ends() -> void:
 	router.frozen = false
 	router.poll_tick(2)
 	assert_eq(router.get_input(0).move.x, 1.0)
-	assert_false(router.get_input(0).is_held(&"attack"))
+	assert_false(router.get_input(0).is_held(&"throw"))
 
 
 func test_suspended_and_frozen_together() -> void:

@@ -1,7 +1,9 @@
 class_name Options
 extends Control
 ## Pantalla de opciones (interfaz de depuracion, como el menu y el lobby: el acabado llega en la
-## Fase 9). Una fila por ajuste de Settings y una ultima fila "Volver". Todo con el foco de Godot:
+## Fase 9). Una fila por ajuste de Settings, una fila "Controles" (abre encima la tabla de teclas y
+## botones, ControlsScreen, que es hija de esta pantalla) y una ultima fila "Volver". Todo con el
+## foco de Godot:
 ##   arriba / abajo (flechas o cruceta)       cambiar de fila
 ##   izquierda / derecha                      bajar o subir un porcentaje; alternar un interruptor
 ##   Enter, Espacio o A                       alternar un interruptor; en "Volver", salir
@@ -17,6 +19,8 @@ signal value_changed(key: StringName)
 
 ## Clave de la fila "Volver" (no es un ajuste).
 const BACK: StringName = &"back"
+## Clave de la fila "Controles" (tampoco es un ajuste): abre la tabla de controles.
+const CONTROLS: StringName = &"controls"
 const TITLE: String = "OPCIONES"
 const HINT: String = "Arriba / abajo: moverse     Izquierda / derecha: cambiar     Enter o A: alternar     Esc o B: volver"
 const LABELS: Dictionary[StringName, String] = {
@@ -28,6 +32,7 @@ const LABELS: Dictionary[StringName, String] = {
 	Settings.SCREEN_SHAKE: "Sacudida de pantalla",
 	Settings.SHOW_HELP: "Ayuda en pantalla",
 	Settings.GLOW: "Brillo (glow)",
+	CONTROLS: "Controles",
 	BACK: "Volver",
 }
 ## Cuanto cambia cada porcentaje con una pulsacion.
@@ -51,6 +56,7 @@ var _rows: Array[RowView] = []
 var _last_row: int = 0
 ## Hay cambios sin guardar.
 var _dirty: bool = false
+var _controls: ControlsScreen = null
 
 
 func _init() -> void:
@@ -66,6 +72,7 @@ func _init() -> void:
 	center.add_child(column)
 	column.add_child(UiTheme.make_title(TITLE))
 	var keys: Array[StringName] = Settings.KEYS.duplicate()
+	keys.append(CONTROLS)
 	keys.append(BACK)
 	for key: StringName in keys:
 		var row: RowView = RowView.new(key)
@@ -76,6 +83,10 @@ func _init() -> void:
 		row.button.gui_input.connect(_on_row_input.bind(index))
 		row.button.focus_entered.connect(_on_row_focused.bind(index))
 	column.add_child(UiTheme.make_hint(HINT))
+	# La tabla de controles tapa esta pantalla mientras esta abierta (trae su propio fondo).
+	_controls = ControlsScreen.new()
+	add_child(_controls)
+	_controls.closed.connect(_on_controls_closed)
 	refresh()
 
 
@@ -96,7 +107,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if not is_visible_in_tree():
+	if not is_visible_in_tree() or _controls.is_open():
+		# Con la tabla de controles abierta, del foco se ocupa ella.
 		return
 	# El foco no se puede quedar fuera de la pantalla (un clic en otro sitio, una ventana que
 	# vuelve): si no lo tiene ninguna fila, lo recupera la ultima que lo tuvo.
@@ -129,6 +141,7 @@ func open() -> void:
 func dismiss() -> void:
 	if not visible:
 		return
+	_controls.dismiss()
 	_save_if_dirty()
 	visible = false
 	var focused: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
@@ -162,8 +175,11 @@ func get_focused_key() -> StringName:
 	return &""
 
 
-## Cuantas filas tienen el foco (para pruebas: con la pantalla abierta debe ser siempre 1).
+## Cuantas filas tienen el foco (para pruebas: con la pantalla abierta debe ser siempre 1). Con la
+## tabla de controles abierta cuenta su boton "Volver".
 func get_focused_row_count() -> int:
+	if _controls.is_open():
+		return 1 if _controls.has_focus_inside() else 0
 	var count: int = 0
 	for row: RowView in _rows:
 		if row.button.has_focus():
@@ -185,6 +201,16 @@ func get_row_rects() -> Array[Rect2]:
 	for row: RowView in _rows:
 		rects.append(row.button.get_global_rect())
 	return rects
+
+
+## Tabla de controles (hija de esta pantalla; a la vista solo mientras esta abierta).
+func get_controls() -> ControlsScreen:
+	return _controls
+
+
+## Falso para las filas que no son un ajuste de Settings ("Controles" y "Volver").
+static func is_setting(key: StringName) -> bool:
+	return key != BACK and key != CONTROLS
 
 
 ## Godot 4.7 trae ui_accept y ui_cancel solo con teclas (Enter, Espacio, Esc): un mando mueve el
@@ -217,7 +243,7 @@ static func format_value(key: StringName, value: int) -> String:
 ## Baja (-1) o sube (+1) un paso el ajuste de una fila; un interruptor se alterna.
 func _step(index: int, direction: int) -> void:
 	var key: StringName = _rows[index].key
-	if key == BACK:
+	if not is_setting(key):
 		return
 	var before: int = Settings.get_value(key)
 	if Settings.is_toggle(key):
@@ -259,12 +285,18 @@ func _on_row_pressed(index: int) -> void:
 	var key: StringName = _rows[index].key
 	if key == BACK:
 		_leave()
+	elif key == CONTROLS:
+		_controls.open()
 	elif Settings.is_toggle(key):
 		_step(index, 1)
 
 
 func _on_row_input(event: InputEvent, index: int) -> void:
 	var key: StringName = _rows[index].key
+	if not is_setting(key):
+		# "Controles" y "Volver" son botones normales: no hay valor que cambiar, y aceptar aqui el
+		# clic impediria pulsarlos con el raton.
+		return
 	var direction: int = 0
 	if event.is_action_pressed(&"ui_left", true):
 		direction = -1
@@ -287,6 +319,12 @@ func _on_row_focused(index: int) -> void:
 	_last_row = index
 
 
+## Se cerro la tabla de controles: el foco vuelve a su fila.
+func _on_controls_closed() -> void:
+	if visible:
+		_rows[_last_row].button.grab_focus()
+
+
 ## Un ajuste cambio fuera de esta pantalla (o se releyeron todos): el texto se pone al dia.
 func _on_settings_changed(_key: StringName) -> void:
 	refresh()
@@ -304,7 +342,7 @@ class RowView:
 		button.name = "Row_%s" % key
 		button.text = Options.LABELS[key]
 		button.custom_minimum_size = Options.ROW_SIZE
-		if key == Options.BACK:
+		if not Options.is_setting(key):
 			return
 		button.theme_type_variation = UiTheme.TYPE_ROW
 		# Alineado a la izquierda, con el mismo margen que el valor tiene a la derecha.
@@ -322,5 +360,5 @@ class RowView:
 
 
 	func show_value() -> void:
-		if key != Options.BACK:
+		if Options.is_setting(key):
 			value.text = Options.format_value(key, Settings.get_value(key))
