@@ -2467,6 +2467,33 @@ reaparición con invencibilidad, HUD, nombres, corona), los cuerpos de gelatina 
   del panel; si un arma debe caer al morir donde estaba su dueño (hoy: sí, y si es fuera del nivel se pierde) o
   volver al centro; y el brillo del trazo.
 
+### 6c — uzi, escopeta y sniper (EMPEZADO, sin gate; commit `wip(weapons): 6c …`)
+
+Rehecho sobre `main` `faff515` (sala de entrada): los cuatro commits de 6a/6b conservan su mensaje y el de
+"reglas de partida" va como `wip`; tras moverlos: import, formato, lint y GUT 1071/1071 en verde. Encima, 6c:
+
+- **Datos** (`data/weapons/uzi.tres`, `shotgun.tres`, `sniper.tres`; ids 4, 5 y 6 en `ContentDB`): uzi 40 × 2.5 %,
+  automática, 12 ticks (10 disparos/s), retroceso 5°; escopeta 6 cartuchos × 6 perdigones de 3 %, abanico de 18°,
+  alcance 520 px, retroceso 30° y **empujón al tirador de 620 px/s** hacia atrás; sniper 5 × 18 %, bkb 60 / kbg 70,
+  150 ticks (1.25 s), alcance 5000 px, retroceso 36°.
+- **`WeaponData`** nuevo: `pellets`, `spread_degrees`, `recoil_push`, `laser_sight` (validados) y
+  `get_pellet_direction(aim, i)`: abanico **fijo y sin azar** (repartido a partes iguales entre ±spread/2), igual en
+  todos los procesos: no hace falta semilla. Dibujos nuevos `Look.UZI`, `SHOTGUN`, `SNIPER` en `WeaponView`.
+- **Perdigones por la red sin mensajes nuevos:** cada perdigón es su propia petición `WEAPON_FIRE` (ids 80-86 sin
+  cambios) con el campo `pellet` (el antiguo `shot_seed`, que no se usaba; mismo tamaño). El host gasta la munición y
+  abre la cadencia solo con el perdigón 0 y a los demás solo les exige el orden (`Discard.PELLET`); `WEAPON_SHOT`
+  lleva el flag `FOLLOW_UP` (bit 4) para que solo el primero haga fogonazo y sonido. Cada perdigón abre su propio
+  golpe de 3 % (seq distinta): contra un rival pegado entran los 6 (18 %).
+- **Test** `tests/unit/test_guns.gd` (números del plan, abanico simétrico y fijo, validación, formato).
+
+**Falta:** correr import/fmt/tests sobre este commit (el `_quiet.lock` estaba puesto); la **línea de mira** del sniper
+(`laser_sight` está en los datos pero `HeldWeapon` aún no la dibuja); el **escenario `guns`** (M1 + casos M2 en
+`gate.ps1` / `run_net_pair.ps1`, como `pistol`): cadencia de la uzi ≥ 10/s en los dos procesos, empujón de la
+escopeta ≥ 80 px, 6 perdigones = 1 cartucho en host y cliente, daño del sniper; medir si `apply_knockback(-aim ×
+620, 0)` saca al tirador de una plataforma (si sí, bajar o limitar en el suelo); y anotar los números en `TUNING.md`.
+**Para decidir Erick:** si la escopeta debe abrir un solo golpe sumado (18 % de una vez, más KB) en vez de 6 golpes de
+3 %; y si el empujón de la escopeta vale también en el aire (hoy: sí, es un "salto" hacia atrás).
+
 ## Tests en cuarentena
 
 Ninguno.
