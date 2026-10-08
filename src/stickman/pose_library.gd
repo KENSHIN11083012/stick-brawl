@@ -25,6 +25,29 @@ const JUMP_RISE: Array[float] = [
 ]
 const FALL: Array[float] = [0.0, 5.0, 0.0, 70.0, 40.0, 70.0, 40.0, 20.0, -40.0, -20.0, -40.0]
 
+## Columnas de poses de ataque: cada una tiene una pose de preparacion y otra de golpe. AttackData
+## guarda cual usa por su numero, asi que el orden no se cambia: solo se anade al final.
+enum AttackPose {
+	PUNCH,
+}
+
+## Punetazo con el brazo cercano (docs/PLAN.md 5.3). Preparacion: torso algo hacia atras y brazo
+## recogido. Golpe: torso hacia delante y brazo estirado al frente.
+const PUNCH_PREP: Array[float] = [
+	0.0,
+	-10.0,
+	0.0,
+	-30.0,
+	110.0,
+	20.0,
+	110.0,
+	10.0,
+	-15.0,
+	-15.0,
+	-15.0,
+]
+const PUNCH_STRIKE: Array[float] = [0.0, 15.0, 8.0, 85.0, 5.0, 20.0, 5.0, 10.0, -15.0, -15.0, -15.0]
+
 const RUN_HIP_LEAN: float = 6.0
 const RUN_CHEST_LEAN: float = 10.0
 const RUN_THIGH_SWING: float = 38.0
@@ -64,3 +87,23 @@ static func jump_rise() -> PackedFloat32Array:
 
 static func fall() -> PackedFloat32Array:
 	return PackedFloat32Array(FALL)
+
+
+static func has_attack_pose(pose: int) -> bool:
+	return pose >= 0 and pose < AttackPose.size()
+
+
+## Pose de preparacion de un ataque (el brazo se recoge antes de golpear).
+static func attack_prep(pose: AttackPose) -> PackedFloat32Array:
+	match pose:
+		AttackPose.PUNCH:
+			return PackedFloat32Array(PUNCH_PREP)
+	return stand()
+
+
+## Pose de golpe de un ataque (la que tiene mientras el hitbox esta activo).
+static func attack_strike(pose: AttackPose) -> PackedFloat32Array:
+	match pose:
+		AttackPose.PUNCH:
+			return PackedFloat32Array(PUNCH_STRIKE)
+	return stand()

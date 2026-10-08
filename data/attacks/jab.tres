@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/attack_data.gd" id="1_attack"]
+
+[resource]
+script = ExtResource("1_attack")
+id = 1
+display_name = "Jab"
+damage = 5.0
+base_knockback = 20.0
+knockback_growth = 40.0
+angle_degrees = 30.0
+reach = 60.0
+hitbox_radius = 14.0
+charge_ticks = 0
+startup_ticks = 8
+active_ticks = 6
+recovery_ticks = 18
+cooldown_ticks = 36
+pose = 0
+strike_pose_ticks = 12

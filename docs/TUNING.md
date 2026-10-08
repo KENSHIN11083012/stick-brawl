@@ -105,6 +105,39 @@ limites 0.1-0.9 s, flinch por debajo de 30, peso normal 100. Lo que si se afina 
 
 Hitstun sin cambios: clamp(KB*0.4/60, 0.1, 0.9) s. Con KB 150 se satura en 0.9 s y la víctima sigue en el aire (el vuelo dura ~1.4 s), así que 'se levanta en <= 3 s' se mide desde el primer contacto con el suelo posterior al fin del hitstun.
 
+## Ataques sin arma (4b)
+
+Los numeros de cada ataque viven en `data/attacks/*.tres` (`AttackData`); `ContentDB` los encuentra por id.
+Son los del plan 5.4 y no se tocan sin OK de Erick (el ajuste de KO es de la sub-fase 4e).
+
+| Campo (`AttackData`) | Jab (id 1) | Golpe fuerte (id 2) | Que es |
+|---|---|---|---|
+| `damage` | 5 | 13 | puntos de % que suma a la victima |
+| `base_knockback` (bkb) | 20 | 30 | |
+| `knockback_growth` (kbg) | 40 | 100 | |
+| `angle_degrees` | 30 | 40 | sobre la horizontal, hacia donde mira el atacante |
+| `reach` | 60 px | 70 px | hasta donde llega el hitbox desde el centro de la cadera del atacante |
+| `hitbox_radius` | 14 px | 16 px | medio grosor del hitbox (no estaba en el plan) |
+| `charge_ticks` | 0 | 36 (0.30 s) | lo que hay que mantener el boton antes de soltar |
+| `startup_ticks` | 8 (0.067 s) | 8 | preparacion: aun no golpea |
+| `active_ticks` | 6 (0.05 s) | 8 (0.067 s) | ticks con el hitbox detectando |
+| `strike_pose_ticks` | 12 (0.10 s) | 12 | lo que dura la pose de golpe, desde el primer tick activo |
+| `recovery_ticks` | 18 (0.15 s) | 18 | desde que se apaga el hitbox; no se puede atacar |
+| `cooldown_ticks` | 36 (0.30 s) | 72 (0.60 s) | desde que se dispara hasta poder disparar otro |
+| duracion total | 32 ticks (0.27 s) | 34 ticks (0.28 s) | preparacion + activo + recuperacion |
+
+Tiempos: el plan 5.3 da para el punetazo 0.07 s de preparacion, 0.10 s "activo" y 0.15 s de recuperacion, y el
+5.4 da 6 y 8 ticks activos. Se leen asi: los ticks activos de 5.4 son los del HITBOX; los 0.10 s de 5.3 son la
+POSE de golpe (el brazo sigue estirandose cuando el hitbox ya se apago); la recuperacion empieza al apagarse el
+hitbox. Todo son ticks de fisica (120 por segundo).
+
+Poses (`PoseLibrary.PUNCH_PREP` y `PUNCH_STRIKE`, columna PUNCH de la tabla de arriba): los valores estan en el
+codigo, no en datos. Cada ataque dice que columna usa (`pose`).
+
+Que se puede afinar y donde: numeros del golpe y tiempos, en el `.tres` de cada ataque; angulos de las poses, en
+`src/stickman/pose_library.gd`; lo rapido que se mueve el brazo, en `muscle_freqs_hz` de
+`data/stickman_config.tres` (brazos a 5 Hz: afecta tambien al braceo al correr).
+
 ## Matriz del spike A/B (Fase 1d)
 
 Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.

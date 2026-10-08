@@ -9,6 +9,9 @@ func test_every_pose_has_one_angle_per_segment() -> void:
 	assert_eq(PoseLibrary.stand().size(), Segment.COUNT)
 	assert_eq(PoseLibrary.jump_rise().size(), Segment.COUNT)
 	assert_eq(PoseLibrary.fall().size(), Segment.COUNT)
+	for pose: PoseLibrary.AttackPose in PoseLibrary.AttackPose.values():
+		assert_eq(PoseLibrary.attack_prep(pose).size(), Segment.COUNT)
+		assert_eq(PoseLibrary.attack_strike(pose).size(), Segment.COUNT)
 
 
 func test_mirrored_pose_has_opposite_angles() -> void:
@@ -63,6 +66,53 @@ func test_standing_pose_is_inside_every_joint_limit() -> void:
 			limits.x - 0.0001,
 			limits.y + 0.0001,
 			"%s" % StickmanConfig.JOINT_NAMES[joint],
+		)
+
+
+func test_attack_poses_are_inside_every_joint_limit() -> void:
+	for column: PoseLibrary.AttackPose in PoseLibrary.AttackPose.values():
+		_assert_inside_limits(PoseLibrary.attack_prep(column), "preparacion %d" % column)
+		_assert_inside_limits(PoseLibrary.attack_strike(column), "golpe %d" % column)
+
+
+func test_punch_follows_the_plan_table() -> void:
+	var prep: PackedFloat32Array = PoseLibrary.attack_prep(PoseLibrary.AttackPose.PUNCH)
+	var strike: PackedFloat32Array = PoseLibrary.attack_strike(PoseLibrary.AttackPose.PUNCH)
+	assert_eq(prep[Segment.Id.HIP], 0.0)
+	assert_eq(strike[Segment.Id.HIP], 8.0)
+	assert_eq(prep[Segment.Id.CHEST], -10.0)
+	assert_eq(strike[Segment.Id.CHEST], 15.0)
+	assert_eq(prep[Segment.Id.UPPER_ARM_NEAR], -30.0)
+	assert_eq(strike[Segment.Id.UPPER_ARM_NEAR], 85.0)
+	assert_eq(prep[Segment.Id.FOREARM_NEAR], 110.0)
+	assert_eq(strike[Segment.Id.FOREARM_NEAR], 5.0)
+	for pose: PackedFloat32Array in [prep, strike]:
+		assert_eq(pose[Segment.Id.UPPER_ARM_FAR], 20.0)
+		assert_eq(pose[Segment.Id.THIGH_NEAR], 10.0)
+		assert_eq(pose[Segment.Id.THIGH_FAR], -15.0)
+		assert_eq(pose[Segment.Id.SHIN_NEAR], -15.0)
+		assert_eq(pose[Segment.Id.SHIN_FAR], -15.0)
+
+
+func test_attack_pose_ids_are_known() -> void:
+	assert_true(PoseLibrary.has_attack_pose(PoseLibrary.AttackPose.PUNCH))
+	assert_false(PoseLibrary.has_attack_pose(-1))
+	assert_false(PoseLibrary.has_attack_pose(PoseLibrary.AttackPose.size()))
+
+
+func _assert_inside_limits(pose: PackedFloat32Array, label: String) -> void:
+	for joint: int in StickmanConfig.JOINT_COUNT:
+		var child: int = StickmanConfig.JOINT_CHILD[joint]
+		var parent: int = StickmanConfig.JOINT_PARENT[joint]
+		var relative: float = CONFIG.to_godot_angle(child, pose[child], RIGHT)
+		if CONFIG.muscle_spaces[child] == Muscles.Space.WORLD:
+			relative -= CONFIG.to_godot_angle(parent, pose[parent], RIGHT)
+		var limits: Vector2 = CONFIG.get_limit_range(joint, RIGHT)
+		assert_between(
+			relative,
+			limits.x - 0.0001,
+			limits.y + 0.0001,
+			"%s: %s" % [label, StickmanConfig.JOINT_NAMES[joint]],
 		)
 
 

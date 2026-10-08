@@ -1,13 +1,14 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 4a terminada (fórmula de knockback: solo el cálculo, en el juego todavía no cambia nada).
+**Sub-fase actual:** 4b terminada (fórmula de knockback de 4a, y ahora los datos de los dos ataques sin arma y
+el registro de contenido; en el juego todavía no cambia nada: nadie puede atacar hasta 4c).
 La Fase 3 quedó terminada sin tag `fase-3` (lo pones tú, o me lo pides).
 El juego arranca en un menú (Jugar en este PC, Crear partida, Unirse por IP, Salir) y de ahí a un lobby con 4
 huecos donde cada dispositivo entra, elige color y se marca listo; el anfitrión empieza, se juega, y al acabar
 se vuelve al lobby con los mismos jugadores. Probado con 3 stickmen (2 en el host + 1 en un cliente) y con
 teclas y mandos simulados; las pantallas son de depuración (el acabado es de la Fase 9).
-**Siguiente:** 4b = datos de los ataques (`AttackData`) y registro de contenido (`ContentDB`).
+**Siguiente:** 4c = hitbox, hurtbox, jab y golpe fuerte (el botón de atacar empieza a hacer algo).
 **Siguen pendientes de la Fase 2 y son tuyos:** el hito H2 (2g: jugar con dos ventanas y latencia simulada, ver
 "Hito H2" más abajo) y el export de Windows de 2f, que necesita descargar las export templates (ver "Pendiente de
 Erick"). Ninguno de los dos bloquea la Fase 3.
@@ -75,6 +76,43 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 - 4a: `Knockback` (`src/combat/knockback.gd`, funciones puras): KB de un golpe, velocidad y dirección de
   lanzamiento, segundos de aturdimiento y la regla de "flinch". Nadie lo usa todavía. 14 tests nuevos
   (`test_knockback.gd`, con la tabla del plan). 301 tests.
+
+- 4b: `AttackData` (`src/combat/attack_data.gd`, recurso con los números de un ataque y su `validate()`),
+  `data/attacks/jab.tres` y `strong_punch.tres`, `ContentDB` (`src/core/content_db.gd`: ids estables →
+  recursos, `get_attack(id)`, `validate()`), las dos poses del puñetazo en `PoseLibrary` (preparación y golpe,
+  columna PUÑO del plan). `Main` comprueba el contenido al arrancar. 25 tests nuevos. 326 tests.
+
+## Observaciones de 4b
+
+- **Ids de ataque:** 1 = Jab, 2 = Golpe fuerte (`ContentDB.ATTACK_JAB`, `ATTACK_STRONG_PUNCH`). Van en un byte
+  (1-255; el 0 es "ninguno"), no se cambian ni se reutilizan. Un id desconocido devuelve `null` sin error
+  (puede llegar de la red). Un id repetido, un recurso sin declarar, un id declarado sin recurso o un número
+  fuera de rango salen en `ContentDB.validate()`, y `Main` los vuelca como errores al arrancar (el gate los ve).
+- **Los números de los dos ataques son los del plan 5.4, tal cual** (un test los compara uno a uno): jab 5 %,
+  bkb 20, kbg 40, 30°, alcance 60 px, activo 6 ticks, cooldown 36 ticks (0.30 s); golpe fuerte 13 %, bkb 30,
+  kbg 100, 40°, alcance 70 px, activo 8 ticks, cooldown 72 ticks (0.60 s), carga 36 ticks (0.30 s).
+- **Cómo casé los tiempos de 5.3 con los de 5.4** (5.3 dice 0.07 s de preparación, 0.10 s "activo" y 0.15 s de
+  recuperación; 5.4 dice activo 6 u 8 ticks): preparación 8 ticks (0.067 s); el hitbox está activo los 6 u 8
+  ticks de 5.4; los 0.10 s de 5.3 son lo que dura la POSE de golpe (12 ticks, `strike_pose_ticks`), que sigue
+  cuando el hitbox ya se apagó; recuperación 18 ticks (0.15 s) desde que se apaga el hitbox. Un jab dura 32
+  ticks (0.27 s) y un golpe fuerte 34 (0.28 s). Si los 0.15 s contaran desde el final de la pose, el jab
+  duraría 38 ticks, más que su cooldown de 36: no cuadraba.
+- **El cooldown cuenta desde que se dispara el ataque**, no desde que termina (así lo puede comprobar el host
+  con la hora de cada golpe). `validate()` exige que no sea menor que la duración total.
+- **Campos que el plan no nombraba y hacían falta:** `hitbox_radius` (medio grosor del hitbox: 14 px el jab,
+  16 px el golpe fuerte; elegidos por mí, se verán en 4c), `charge_ticks` (lo que hay que mantener el botón
+  para que salga ese ataque), `strike_pose_ticks` y `pose` (qué columna de poses usa).
+- **Poses del puñetazo:** la tabla del plan da un valor para "codos" (110 → 5); lo apliqué a los dos brazos,
+  como dice la tabla de `docs/TUNING.md` ("codo (x2)"). El brazo lejano acaba casi estirado y algo adelantado
+  (hombro a 20°); si al verlo queda raro, lo natural sería dejarlo recogido como guardia.
+- **`LevelLoader.LEVELS` se queda donde está.** Lo pensé y no lo moví a `ContentDB`: hoy hay un solo nivel, su
+  id es la posición en esa lista (ya estable y documentado) y moverlo toca `LevelLoader`, `RoundFlow` y sus
+  tests sin ganar nada. Cuando lleguen los 5 niveles (Fase 8) se traen. Armas y habilidades entrarán en
+  `ContentDB` con el mismo esquema: lista, constantes de id y `get_*()`.
+- `ContentDB` es una clase con funciones estáticas, no un autoload (el plan lo pone en `src/core/`, no en la
+  lista de autoloads). Los recursos van precargados con el script.
+- Un `.tres` al que le falte un campo se queda con el valor por defecto de `AttackData`, que es 0 en todo y
+  nunca pasa `validate()`: un dato olvidado no se cuela.
 
 ## Observaciones de 4a
 

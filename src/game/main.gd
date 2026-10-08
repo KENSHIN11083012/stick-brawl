@@ -65,6 +65,8 @@ var _quick_ready_asked: bool = false
 
 
 func _ready() -> void:
+	# Los ids del contenido viajan por la red: si hay alguno repetido o roto, que se vea al arrancar.
+	ContentDB.report_problems()
 	_spawn_manager.player_spawned.connect(_on_player_spawned)
 	_level_loader.level_loaded.connect(_on_level_loaded)
 	_round_flow.start_refused.connect(_on_start_refused)

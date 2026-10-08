@@ -1,0 +1,119 @@
+class_name AttackData
+extends Resource
+## Los numeros de un ataque. Cada ataque es un archivo en data/attacks/ y esta dado de alta en
+## ContentDB, que es quien lo encuentra por su `id`.
+##
+## Como se lee un ataque en el tiempo, en ticks de fisica (120 por segundo), desde que se dispara:
+##   preparacion  `startup_ticks`    pose de preparacion; aun no golpea
+##   activo       `active_ticks`     el hitbox detecta; pose de golpe
+##   recuperacion `recovery_ticks`   ya no golpea; no se puede empezar otro ataque
+## La pose de golpe se mantiene `strike_pose_ticks` desde el primer tick activo (dura mas que el
+## hitbox: el brazo termina de estirarse durante la recuperacion).
+## `cooldown_ticks` cuenta desde el tick en que se dispara este ataque hasta que se puede disparar el
+## siguiente (asi lo comprueba tambien el host), por eso nunca es menor que la duracion total.
+## `charge_ticks`: ticks que hay que mantener el boton antes de soltarlo para que salga este ataque
+## (0 = sale con un toque).
+
+## Los ids viajan en un byte; el 0 significa "ningun ataque".
+const NO_ID: int = 0
+const MAX_ID: int = 255
+const MAX_DAMAGE: float = 100.0
+const MAX_BASE_KNOCKBACK: float = 200.0
+const MAX_KNOCKBACK_GROWTH: float = 300.0
+const MAX_REACH: float = 400.0
+const MAX_HITBOX_RADIUS: float = 64.0
+const MAX_PHASE_TICKS: int = 240
+const MAX_COOLDOWN_TICKS: int = 1200
+
+## Id estable: viaja por la red y no se reutiliza ni se cambia nunca, aunque el ataque desaparezca.
+@export var id: int = NO_ID
+@export var display_name: String = ""
+
+@export_group("Golpe")
+## Dano que suma a la victima, en puntos de %.
+@export var damage: float = 0.0
+## Knockback base (bkb) y crecimiento con el % de la victima (kbg): ver Knockback.
+@export var base_knockback: float = 0.0
+@export var knockback_growth: float = 0.0
+## Angulo de lanzamiento sobre la horizontal, en grados, hacia donde mira el atacante.
+@export var angle_degrees: float = 0.0
+
+@export_group("Alcance")
+## Hasta donde llega el hitbox por delante del atacante, en px desde el centro de su cadera.
+@export var reach: float = 0.0
+## Medio grosor del hitbox (px): una capsula tumbada de ese radio.
+@export var hitbox_radius: float = 0.0
+
+@export_group("Tiempos (ticks de fisica)")
+@export var charge_ticks: int = 0
+@export var startup_ticks: int = 0
+@export var active_ticks: int = 0
+@export var recovery_ticks: int = 0
+@export var cooldown_ticks: int = 0
+
+@export_group("Pose")
+## Que columna de poses de PoseLibrary usa (preparacion y golpe).
+@export var pose: PoseLibrary.AttackPose = PoseLibrary.AttackPose.PUNCH
+@export var strike_pose_ticks: int = 0
+
+
+## Ticks desde que se dispara hasta que termina la recuperacion.
+func get_total_ticks() -> int:
+	return startup_ticks + active_ticks + recovery_ticks
+
+
+func get_cooldown_seconds() -> float:
+	return float(cooldown_ticks) / Engine.physics_ticks_per_second
+
+
+func get_charge_seconds() -> float:
+	return float(charge_ticks) / Engine.physics_ticks_per_second
+
+
+## KB de este ataque contra una victima que queda en `percent_after` (ya con el dano sumado).
+func compute_knockback(percent_after: float, weight: float = Knockback.DEFAULT_WEIGHT) -> float:
+	return Knockback.compute(percent_after, damage, weight, knockback_growth, base_knockback)
+
+
+## Lista de problemas de este ataque; vacia si todos sus numeros tienen sentido.
+func validate() -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	if id <= NO_ID or id > MAX_ID:
+		problems.append("id %d fuera de 1-%d" % [id, MAX_ID])
+	if display_name.strip_edges().is_empty():
+		problems.append("sin nombre")
+	if not (damage > 0.0 and damage <= MAX_DAMAGE):
+		problems.append("dano %s fuera de (0, %s]" % [damage, MAX_DAMAGE])
+	if not (base_knockback >= 0.0 and base_knockback <= MAX_BASE_KNOCKBACK):
+		problems.append("bkb %s fuera de [0, %s]" % [base_knockback, MAX_BASE_KNOCKBACK])
+	if not (knockback_growth >= 0.0 and knockback_growth <= MAX_KNOCKBACK_GROWTH):
+		problems.append("kbg %s fuera de [0, %s]" % [knockback_growth, MAX_KNOCKBACK_GROWTH])
+	if not (angle_degrees >= -90.0 and angle_degrees <= 90.0):
+		problems.append("angulo %s fuera de [-90, 90]" % angle_degrees)
+	if not (hitbox_radius > 0.0 and hitbox_radius <= MAX_HITBOX_RADIUS):
+		problems.append("radio del hitbox %s fuera de (0, %s]" % [hitbox_radius, MAX_HITBOX_RADIUS])
+	# El hitbox es una capsula de largo `reach`: no puede ser mas corta que su diametro.
+	if not (reach >= 2.0 * hitbox_radius and reach > 0.0 and reach <= MAX_REACH):
+		problems.append("alcance %s fuera de [2 x radio, %s]" % [reach, MAX_REACH])
+	if charge_ticks < 0 or charge_ticks > MAX_PHASE_TICKS:
+		problems.append("carga de %d ticks fuera de 0-%d" % [charge_ticks, MAX_PHASE_TICKS])
+	if startup_ticks < 0 or startup_ticks > MAX_PHASE_TICKS:
+		problems.append("preparacion de %d ticks fuera de 0-%d" % [startup_ticks, MAX_PHASE_TICKS])
+	if active_ticks < 1 or active_ticks > MAX_PHASE_TICKS:
+		problems.append("activo %d ticks fuera de 1-%d" % [active_ticks, MAX_PHASE_TICKS])
+	if recovery_ticks < 0 or recovery_ticks > MAX_PHASE_TICKS:
+		problems.append(
+			"recuperacion de %d ticks fuera de 0-%d" % [recovery_ticks, MAX_PHASE_TICKS]
+		)
+	if cooldown_ticks < get_total_ticks() or cooldown_ticks > MAX_COOLDOWN_TICKS:
+		problems.append(
+			"cooldown de %d ticks fuera de [duracion total %d, %d]"
+			% [cooldown_ticks, get_total_ticks(), MAX_COOLDOWN_TICKS]
+		)
+	if strike_pose_ticks < active_ticks or strike_pose_ticks > active_ticks + recovery_ticks:
+		problems.append(
+			"pose de golpe de %d ticks fuera de [activo, activo + recuperacion]" % strike_pose_ticks
+		)
+	if not PoseLibrary.has_attack_pose(pose):
+		problems.append("pose %d desconocida" % pose)
+	return problems
