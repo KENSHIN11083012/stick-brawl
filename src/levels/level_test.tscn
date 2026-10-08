@@ -11,6 +11,7 @@ size = Vector2(280, 48)
 
 [node name="Level" type="Node2D"]
 script = ExtResource("1_level")
+display_name = "Nivel de prueba"
 blast_rect = Rect2(-1260, -1000, 2520, 1680)
 
 [node name="Floor" type="StaticBody2D" parent="."]

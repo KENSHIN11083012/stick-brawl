@@ -1,0 +1,137 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/levels/level.gd" id="1_level"]
+[ext_resource type="Script" path="res://src/levels/spawn_point.gd" id="2_spawn"]
+[ext_resource type="Script" path="res://src/levels/hazard_anchor.gd" id="3_hazard"]
+
+[sub_resource type="RectangleShape2D" id="shape_bridge"]
+size = Vector2(1600, 64)
+
+[sub_resource type="RectangleShape2D" id="shape_end"]
+size = Vector2(180, 64)
+
+[sub_resource type="RectangleShape2D" id="shape_block"]
+size = Vector2(120, 96)
+
+[sub_resource type="RectangleShape2D" id="shape_step_1"]
+size = Vector2(340, 72)
+
+[sub_resource type="RectangleShape2D" id="shape_step_2"]
+size = Vector2(140, 72)
+
+[sub_resource type="RectangleShape2D" id="shape_platform"]
+size = Vector2(200, 48)
+
+[node name="Level" type="Node2D"]
+script = ExtResource("1_level")
+display_name = "El puente"
+blast_rect = Rect2(-1530, -880, 3060, 1560)
+
+[node name="Bridge" type="StaticBody2D" parent="."]
+position = Vector2(0, 32)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Bridge"]
+shape = SubResource("shape_bridge")
+
+[node name="EndLeft" type="StaticBody2D" parent="."]
+position = Vector2(-1040, -32)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="EndLeft"]
+shape = SubResource("shape_end")
+
+[node name="EndRight" type="StaticBody2D" parent="."]
+position = Vector2(1040, -32)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="EndRight"]
+shape = SubResource("shape_end")
+
+[node name="BlockLeft" type="StaticBody2D" parent="."]
+position = Vector2(-500, -48)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="BlockLeft"]
+shape = SubResource("shape_block")
+
+[node name="BlockRight" type="StaticBody2D" parent="."]
+position = Vector2(500, -48)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="BlockRight"]
+shape = SubResource("shape_block")
+
+[node name="Step1" type="StaticBody2D" parent="."]
+position = Vector2(0, -36)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Step1"]
+shape = SubResource("shape_step_1")
+
+[node name="Step2" type="StaticBody2D" parent="."]
+position = Vector2(0, -108)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Step2"]
+shape = SubResource("shape_step_2")
+
+[node name="PlatformLeft" type="StaticBody2D" parent="."]
+position = Vector2(-290, -176)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="PlatformLeft"]
+shape = SubResource("shape_platform")
+
+[node name="PlatformRight" type="StaticBody2D" parent="."]
+position = Vector2(290, -176)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="PlatformRight"]
+shape = SubResource("shape_platform")
+
+[node name="Spawn0" type="Marker2D" parent="."]
+position = Vector2(-680, -80)
+script = ExtResource("2_spawn")
+
+[node name="Spawn1" type="Marker2D" parent="."]
+position = Vector2(-290, -280)
+script = ExtResource("2_spawn")
+index = 1
+
+[node name="Spawn2" type="Marker2D" parent="."]
+position = Vector2(290, -280)
+script = ExtResource("2_spawn")
+index = 2
+
+[node name="Spawn3" type="Marker2D" parent="."]
+position = Vector2(680, -80)
+script = ExtResource("2_spawn")
+index = 3
+
+[node name="HazardSpikesTop" type="Marker2D" parent="."]
+position = Vector2(0, -168)
+script = ExtResource("3_hazard")
+kind = 1
+size = Vector2(96, 48)
+
+[node name="HazardSpikesLeft" type="Marker2D" parent="."]
+position = Vector2(-290, -24)
+script = ExtResource("3_hazard")
+kind = 1
+size = Vector2(140, 48)
+
+[node name="HazardSpikesRight" type="Marker2D" parent="."]
+position = Vector2(290, -24)
+script = ExtResource("3_hazard")
+kind = 1
+size = Vector2(140, 48)

@@ -3,27 +3,87 @@ extends Node2D
 ## Raiz de un nivel. La geometria son StaticBody2D con CollisionShape2D rectangulares sin rotar;
 ## el nivel se dibuja a si mismo a partir de esas formas (arte de caja gris).
 ## Un nivel nunca se mueve ni se escala despues de entrar al arbol.
+##
+## Piezas: solidos (capa world_solid) y plataformas atravesables (capa world_oneway, sin
+## one_way_collision), todos con mascara 0; 4 SpawnPoint; HazardAnchor donde iran las trampas.
+## validate() comprueba las reglas de diseno que se pueden mirar sin simular; las que dependen de
+## la fisica (quedar de pie, llegar a cada plataforma, caer fuera) las prueba el escenario levels_all.
 
 const MIN_SOLID_THICKNESS: float = 48.0
 ## El snapshot de red cuantiza posiciones en +-8191 px: todo debe caber con margen.
 const MAX_COORDINATE: float = 8000.0
-const MIN_SPAWN_POINTS: int = 4
-const MIN_BLAST_MARGIN: float = 250.0
+const SPAWN_POINT_COUNT: int = 4
+const MIN_SPAWN_SEPARATION: float = 150.0
+## Un punto de aparicion es la cadera: el suelo queda entre la altura de estar de pie y una caida corta.
+const MIN_SPAWN_GROUND: float = 60.0
+const MAX_SPAWN_GROUND: float = 120.0
+const SPAWN_HEADROOM: float = 130.0
+const SPAWN_HALF_WIDTH: float = 16.0
+## Margen entre el borde de la geometria y la zona de muerte, a los lados y por abajo.
+const MIN_BLAST_MARGIN: float = 300.0
+const MAX_BLAST_MARGIN: float = 700.0
+## Por arriba el minimo es mayor: un doble salto desde la plataforma mas alta sube la cadera ~420 px.
+## El maximo tambien: el nivel de referencia (plan 5.4) deja 840 px.
+const MIN_BLAST_MARGIN_TOP: float = 500.0
+const MAX_BLAST_MARGIN_TOP: float = 1000.0
+## Un hueco entre dos piezas de este ancho atrapa un brazo o una pierna del ragdoll.
+const MIN_WEDGE_GAP: float = 8.0
+const MAX_WEDGE_GAP: float = 60.0
+## Dos plataformas atravesables, una encima de otra, necesitan esta distancia entre sus partes de
+## arriba. El stickman activa o desactiva TODAS a la vez mirando solo la que tiene debajo de la cadera
+## (hasta 300 px): con otra mas cerca, la de arriba le hace de techo al saltar y, al bajar a traves
+## de ella, vuelve a ser solida con medio cuerpo aun dentro (medido: se queda colgado, 57 px de
+## separacion de articulaciones). 300 de sonda + 54 de cadera a coronilla + 48 de grosor = 402.
+const MIN_ONEWAY_STACK: float = 410.0
+const ONEWAY_STACK_MARGIN: float = 12.0
+const MIN_HAZARD_SIZE: float = 48.0
+const MIN_HAZARD_SPAWN_DISTANCE: float = 200.0
 const CAMERA_MARGIN_SIDE: float = 200.0
 const CAMERA_MARGIN_TOP: float = 400.0
 const CAMERA_MARGIN_BOTTOM: float = 150.0
+## Lo que cabe en 1280x720 con el zoom minimo de la camara de grupo (0.45, plan 5a).
+const MAX_CAMERA_SIZE: Vector2 = Vector2(2844.0, 1600.0)
 const COLOR_SOLID: Color = Color(0.62, 0.62, 0.68)
 const COLOR_ONEWAY: Color = Color(0.42, 0.55, 0.72)
 
+## Nombre que se ensena al jugador.
+@export var display_name: String = ""
 ## Zona de muerte: un jugador cuya cadera sale de este rectangulo pierde una vida.
 @export var blast_rect: Rect2 = Rect2(-1260.0, -1000.0, 2520.0, 1680.0)
 
+## Solo para pruebas y capturas: dibuja el contorno de las trampas previstas y las apariciones.
+var debug_draw_markers: bool = false:
+	set(value):
+		debug_draw_markers = value
+		queue_redraw()
+
+
+## Un rectangulo de la geometria con lo que hace falta saber de el.
+class Piece:
+	extends RefCounted
+
+	## Rectangulo en coordenadas globales.
+	var rect: Rect2 = Rect2()
+	## Plataforma atravesable (capa world_oneway); si no, solido.
+	var oneway: bool = false
+	## Nombre del cuerpo en la escena.
+	var label: String = ""
+
 
 func _draw() -> void:
-	for body: StaticBody2D in _get_bodies():
-		var color: Color = COLOR_ONEWAY if (body.collision_layer & Layers.WORLD_ONEWAY) != 0 else COLOR_SOLID
-		for rect: Rect2 in _get_body_rects(body):
-			draw_rect(Rect2(to_local(rect.position), rect.size), color)
+	for piece: Piece in get_pieces():
+		var color: Color = COLOR_ONEWAY if piece.oneway else COLOR_SOLID
+		draw_rect(Rect2(to_local(piece.rect.position), piece.rect.size), color)
+	if not debug_draw_markers:
+		return
+	for anchor: HazardAnchor in get_hazard_anchors():
+		var rect: Rect2 = anchor.get_rect()
+		var local: Rect2 = Rect2(to_local(rect.position), rect.size)
+		var color: Color = HazardAnchor.get_color_of(anchor.kind)
+		draw_rect(local, Color(color, 0.25))
+		draw_rect(local, color, false, 4.0)
+	for point: SpawnPoint in get_spawn_points():
+		draw_circle(to_local(point.global_position), 10.0, Color(0.3, 1.0, 0.4), false, 3.0)
 
 
 func get_spawn_points() -> Array[SpawnPoint]:
@@ -37,6 +97,37 @@ func get_spawn_points() -> Array[SpawnPoint]:
 			return a.index < b.index,
 	)
 	return points
+
+
+## Sitios reservados para las trampas del nivel, en el orden de la escena.
+func get_hazard_anchors() -> Array[HazardAnchor]:
+	var anchors: Array[HazardAnchor] = []
+	for node: Node in find_children("*", "Marker2D", true, false):
+		var anchor: HazardAnchor = node as HazardAnchor
+		if anchor != null:
+			anchors.append(anchor)
+	return anchors
+
+
+## Toda la geometria (solida y atravesable), pieza a pieza.
+func get_pieces() -> Array[Piece]:
+	var pieces: Array[Piece] = []
+	for body: StaticBody2D in _get_bodies():
+		for rect: Rect2 in _get_body_rects(body):
+			var piece: Piece = Piece.new()
+			piece.rect = rect
+			piece.oneway = (body.collision_layer & Layers.WORLD_ONEWAY) != 0
+			piece.label = String(body.name)
+			pieces.append(piece)
+	return pieces
+
+
+## Pieza del cuerpo que se llama `body_name`, o null si no hay.
+func get_piece(body_name: String) -> Piece:
+	for piece: Piece in get_pieces():
+		if piece.label == body_name:
+			return piece
+	return null
 
 
 ## Rectangulos globales de toda la geometria (solida y atravesable).
@@ -68,17 +159,108 @@ func get_camera_rect() -> Rect2:
 	)
 
 
+## Distancia (px) entre dos rectangulos; 0 si se tocan o se pisan.
+static func get_rect_gap(a: Rect2, b: Rect2) -> float:
+	var gap_x: float = maxf(maxf(a.position.x - b.end.x, b.position.x - a.end.x), 0.0)
+	var gap_y: float = maxf(maxf(a.position.y - b.end.y, b.position.y - a.end.y), 0.0)
+	return Vector2(gap_x, gap_y).length()
+
+
+## Distancia (px) de un punto a un rectangulo; 0 si esta dentro.
+static func get_point_gap(point: Vector2, rect: Rect2) -> float:
+	return get_rect_gap(Rect2(point, Vector2.ZERO), rect)
+
+
 ## Lista de problemas del nivel; vacia si es valido.
 func validate() -> PackedStringArray:
 	var problems: PackedStringArray = PackedStringArray()
-	var rects: Array[Rect2] = get_world_rects()
-	if rects.is_empty():
+	var pieces: Array[Piece] = get_pieces()
+	var points: Array[SpawnPoint] = get_spawn_points()
+	if display_name.strip_edges().is_empty():
+		problems.append("el nivel no tiene nombre")
+	problems.append_array(_validate_bodies())
+	problems.append_array(_validate_geometry(pieces))
+	problems.append_array(_validate_blast(pieces))
+	problems.append_array(_validate_camera(pieces))
+	problems.append_array(_validate_spawns(points, pieces))
+	problems.append_array(_validate_hazards(points))
+	return problems
+
+
+## Capas, mascaras y formas de cada cuerpo (plan 5.2).
+func _validate_bodies() -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	for body: StaticBody2D in _get_bodies():
+		var layer: int = body.collision_layer
+		if layer != Layers.WORLD_SOLID and layer != Layers.WORLD_ONEWAY:
+			problems.append("'%s' no esta en la capa world_solid ni en world_oneway" % body.name)
+		if body.collision_mask != 0:
+			problems.append("'%s' tiene mascara de colision (debe ser 0)" % body.name)
+		var transform_2d: Transform2D = body.global_transform
+		if not transform_2d.x.is_equal_approx(Vector2.RIGHT) \
+				or not transform_2d.y.is_equal_approx(Vector2.DOWN):
+			problems.append("'%s' esta girado o escalado" % body.name)
+		var shapes: int = 0
+		for child: Node in body.get_children():
+			var shape_node: CollisionShape2D = child as CollisionShape2D
+			if shape_node == null:
+				continue
+			shapes += 1
+			if shape_node.one_way_collision:
+				problems.append("'%s' usa one_way_collision (se atraviesa por mascara)" % body.name)
+			if not (shape_node.shape is RectangleShape2D):
+				problems.append("'%s' tiene una forma que no es un rectangulo" % body.name)
+		if shapes != 1:
+			problems.append("'%s' tiene %d formas (debe ser una sola)" % [body.name, shapes])
+	return problems
+
+
+## Grosor de cada pieza y huecos entre piezas.
+func _validate_geometry(pieces: Array[Piece]) -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	if pieces.is_empty():
 		problems.append("el nivel no tiene geometria")
-	for rect: Rect2 in rects:
-		if minf(rect.size.x, rect.size.y) < MIN_SOLID_THICKNESS:
+	for piece: Piece in pieces:
+		var thickness: float = minf(piece.rect.size.x, piece.rect.size.y)
+		if thickness < MIN_SOLID_THICKNESS:
 			problems.append(
-				"geometria de menos de %d px de grosor en %s" % [MIN_SOLID_THICKNESS, rect]
+				"'%s' mide %d px de grosor (minimo %d)"
+				% [piece.label, thickness, MIN_SOLID_THICKNESS]
 			)
+	for i: int in pieces.size():
+		for j: int in range(i + 1, pieces.size()):
+			var a: Piece = pieces[i]
+			var b: Piece = pieces[j]
+			var gap: float = get_rect_gap(a.rect, b.rect)
+			if gap >= MIN_WEDGE_GAP and gap <= MAX_WEDGE_GAP:
+				problems.append(
+					"entre '%s' y '%s' queda un hueco de %d px (o menos de %d o mas de %d)"
+					% [a.label, b.label, gap, MIN_WEDGE_GAP, MAX_WEDGE_GAP]
+				)
+			# Dos piezas pegadas con la parte de arriba a la misma altura son un suelo con costura.
+			var step: float = absf(a.rect.position.y - b.rect.position.y)
+			if gap < MIN_WEDGE_GAP and step < MIN_WEDGE_GAP:
+				problems.append(
+					"'%s' y '%s' forman un mismo suelo con dos piezas (debe ser una sola forma)"
+					% [a.label, b.label]
+				)
+			# Dos atravesables una sobre otra (comparten columna) y demasiado cerca en vertical.
+			var same_column: bool = (
+				a.rect.position.x < b.rect.end.x + ONEWAY_STACK_MARGIN
+				and b.rect.position.x < a.rect.end.x + ONEWAY_STACK_MARGIN
+			)
+			if a.oneway and b.oneway and same_column and step >= MIN_WEDGE_GAP \
+					and step < MIN_ONEWAY_STACK:
+				problems.append(
+					"las plataformas atravesables '%s' y '%s' estan una sobre otra a %d px (minimo %d)"
+					% [a.label, b.label, step, MIN_ONEWAY_STACK]
+				)
+	return problems
+
+
+## La zona de muerte cabe en lo que la red sabe enviar y deja el margen justo por cada lado.
+func _validate_blast(pieces: Array[Piece]) -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
 	var limit: Rect2 = Rect2(
 		-MAX_COORDINATE,
 		-MAX_COORDINATE,
@@ -87,32 +269,139 @@ func validate() -> PackedStringArray:
 	)
 	if not limit.encloses(blast_rect):
 		problems.append("la zona de muerte sale de +-%d px" % MAX_COORDINATE)
-	if not blast_rect.grow(-MIN_BLAST_MARGIN).encloses(get_bounds()):
-		problems.append(
-			"la geometria esta a menos de %d px de la zona de muerte" % MIN_BLAST_MARGIN
-		)
+	if pieces.is_empty():
+		return problems
+	var bounds: Rect2 = get_bounds()
+	var sides: Array[String] = ["la izquierda", "la derecha", "abajo", "arriba"]
+	var margins: Array[float] = [
+		bounds.position.x - blast_rect.position.x,
+		blast_rect.end.x - bounds.end.x,
+		blast_rect.end.y - bounds.end.y,
+		bounds.position.y - blast_rect.position.y,
+	]
+	for i: int in sides.size():
+		var is_top: bool = i == 3
+		var smallest: float = MIN_BLAST_MARGIN_TOP if is_top else MIN_BLAST_MARGIN
+		var largest: float = MAX_BLAST_MARGIN_TOP if is_top else MAX_BLAST_MARGIN
+		if margins[i] < 0.0:
+			problems.append("la geometria se sale de la zona de muerte por %s" % sides[i])
+		elif margins[i] < smallest or margins[i] > largest:
+			problems.append(
+				"por %s hay %d px entre la geometria y la zona de muerte (entre %d y %d)"
+				% [sides[i], margins[i], smallest, largest]
+			)
+	return problems
 
-	var points: Array[SpawnPoint] = get_spawn_points()
-	if points.size() < MIN_SPAWN_POINTS:
+
+## El encuadre (geometria mas margenes) debe caber en pantalla con el zoom minimo.
+func _validate_camera(pieces: Array[Piece]) -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	if pieces.is_empty():
+		return problems
+	var view: Vector2 = get_camera_rect().size
+	if view.x > MAX_CAMERA_SIZE.x or view.y > MAX_CAMERA_SIZE.y:
 		problems.append(
-			"hay %d puntos de aparicion; hacen falta %d" % [points.size(), MIN_SPAWN_POINTS]
+			"el encuadre mide %d x %d px y no cabe en pantalla (maximo %d x %d)"
+			% [view.x, view.y, MAX_CAMERA_SIZE.x, MAX_CAMERA_SIZE.y]
+		)
+	return problems
+
+
+## Cuantos puntos hay, donde estan y que tienen debajo y encima.
+func _validate_spawns(points: Array[SpawnPoint], pieces: Array[Piece]) -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	if points.size() != SPAWN_POINT_COUNT:
+		problems.append(
+			"hay %d puntos de aparicion; deben ser %d" % [points.size(), SPAWN_POINT_COUNT]
 		)
 	for i: int in points.size():
-		var point: SpawnPoint = points[i]
-		if point.index != i:
+		if points[i].index != i:
 			problems.append(
 				"los indices de aparicion no son 0..%d consecutivos" % (points.size() - 1)
 			)
 			break
+	var view: Rect2 = get_camera_rect()
 	for point: SpawnPoint in points:
-		if not blast_rect.has_point(point.global_position):
+		var hip: Vector2 = point.global_position
+		if not blast_rect.has_point(hip):
 			problems.append(
 				"el punto de aparicion %d esta fuera de la zona de muerte" % point.index
 			)
-		for rect: Rect2 in rects:
-			if rect.has_point(point.global_position):
+		if not view.has_point(hip):
+			problems.append("el punto de aparicion %d queda fuera del encuadre" % point.index)
+		problems.append_array(_validate_spawn_surroundings(point, pieces))
+	for i: int in points.size():
+		for j: int in range(i + 1, points.size()):
+			var distance: float = points[i].global_position.distance_to(points[j].global_position)
+			if distance < MIN_SPAWN_SEPARATION:
 				problems.append(
-					"el punto de aparicion %d esta dentro de la geometria" % point.index
+					"los puntos de aparicion %d y %d estan a %d px (minimo %d)"
+					% [points[i].index, points[j].index, distance, MIN_SPAWN_SEPARATION]
+				)
+	return problems
+
+
+## Un punto de aparicion: fuera de la geometria, con suelo cerca debajo y sitio libre encima.
+func _validate_spawn_surroundings(point: SpawnPoint, pieces: Array[Piece]) -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	var hip: Vector2 = point.global_position
+	var left: float = hip.x - SPAWN_HALF_WIDTH
+	var right: float = hip.x + SPAWN_HALF_WIDTH
+	var headroom: Rect2 = Rect2(
+		left,
+		hip.y - SPAWN_HEADROOM,
+		2.0 * SPAWN_HALF_WIDTH,
+		SPAWN_HEADROOM,
+	)
+	var inside: bool = false
+	var blocked: bool = false
+	var ground: float = INF
+	for piece: Piece in pieces:
+		var rect: Rect2 = piece.rect
+		inside = inside or rect.has_point(hip)
+		blocked = blocked or rect.intersects(headroom)
+		# Suelo: la pieza cubre todo el ancho del cuerpo y su parte de arriba queda por debajo.
+		if rect.position.x <= left and rect.end.x >= right and rect.position.y >= hip.y:
+			ground = minf(ground, rect.position.y - hip.y)
+	if inside:
+		problems.append("el punto de aparicion %d esta dentro de la geometria" % point.index)
+		return problems
+	if blocked:
+		problems.append(
+			"el punto de aparicion %d tiene geometria a menos de %d px por encima"
+			% [point.index, SPAWN_HEADROOM]
+		)
+	if ground > MAX_SPAWN_GROUND:
+		problems.append(
+			"el punto de aparicion %d no tiene suelo debajo a menos de %d px"
+			% [point.index, MAX_SPAWN_GROUND]
+		)
+	elif ground < MIN_SPAWN_GROUND:
+		problems.append(
+			"el punto de aparicion %d esta a %d px del suelo (minimo %d)"
+			% [point.index, ground, MIN_SPAWN_GROUND]
+		)
+	return problems
+
+
+## Trampas previstas: con tipo, de tamano suficiente, a la vista y lejos de las apariciones.
+func _validate_hazards(points: Array[SpawnPoint]) -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	var view: Rect2 = get_camera_rect()
+	for anchor: HazardAnchor in get_hazard_anchors():
+		var rect: Rect2 = anchor.get_rect()
+		if anchor.kind == HazardAnchor.Kind.NONE:
+			problems.append("la trampa '%s' no tiene tipo" % anchor.name)
+		if minf(rect.size.x, rect.size.y) < MIN_HAZARD_SIZE:
+			problems.append("la trampa '%s' mide menos de %d px" % [anchor.name, MIN_HAZARD_SIZE])
+		if not view.encloses(rect):
+			problems.append("la trampa '%s' queda fuera del encuadre" % anchor.name)
+		for point: SpawnPoint in points:
+			var distance: float = get_point_gap(point.global_position, rect)
+			if distance < MIN_HAZARD_SPAWN_DISTANCE:
+				problems.append(
+					"la trampa '%s' esta a %d px del punto de aparicion %d (minimo %d)"
+					% [anchor.name, distance, point.index, MIN_HAZARD_SPAWN_DISTANCE]
 				)
 	return problems
 

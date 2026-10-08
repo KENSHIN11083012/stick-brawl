@@ -218,7 +218,8 @@ func test_more_rounds_reload_the_level_and_keep_counting_lives() -> void:
 	_force_playing()
 	_flow.host_end_round(0)
 	await wait_physics_frames(3)
-	assert_eq(MatchState.describe(), "COUNTDOWN/r2/l0")
+	# Con mas de un nivel en la tabla, cada ronda juega el siguiente.
+	assert_eq(MatchState.describe(), "COUNTDOWN/r2/l1")
 	assert_ne(_loader.get_level(), first_level, "cada ronda carga su nivel de nuevo")
 	assert_eq(_level_slot().get_child_count(), 1)
 	assert_eq(_spawner.describe(), "P0_L1 P1_L1", "otra ronda, otra vida")

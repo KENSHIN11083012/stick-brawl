@@ -1,0 +1,95 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/levels/level.gd" id="1_level"]
+[ext_resource type="Script" path="res://src/levels/spawn_point.gd" id="2_spawn"]
+[ext_resource type="Script" path="res://src/levels/hazard_anchor.gd" id="3_hazard"]
+
+[sub_resource type="RectangleShape2D" id="shape_island_a"]
+size = Vector2(260, 64)
+
+[sub_resource type="RectangleShape2D" id="shape_island_b"]
+size = Vector2(240, 64)
+
+[sub_resource type="RectangleShape2D" id="shape_island_d"]
+size = Vector2(280, 64)
+
+[sub_resource type="RectangleShape2D" id="shape_platform"]
+size = Vector2(200, 48)
+
+[node name="Level" type="Node2D"]
+script = ExtResource("1_level")
+display_name = "Islotes"
+blast_rect = Rect2(-1300, -980, 2540, 1680)
+
+[node name="IslandA" type="StaticBody2D" parent="."]
+position = Vector2(-650, -8)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="IslandA"]
+shape = SubResource("shape_island_a")
+
+[node name="IslandB" type="StaticBody2D" parent="."]
+position = Vector2(-260, -148)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="IslandB"]
+shape = SubResource("shape_island_b")
+
+[node name="IslandC" type="StaticBody2D" parent="."]
+position = Vector2(150, 92)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="IslandC"]
+shape = SubResource("shape_island_a")
+
+[node name="IslandD" type="StaticBody2D" parent="."]
+position = Vector2(580, -28)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="IslandD"]
+shape = SubResource("shape_island_d")
+
+[node name="IslandE" type="StaticBody2D" parent="."]
+position = Vector2(10, -298)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="IslandE"]
+shape = SubResource("shape_island_b")
+
+[node name="PlatformF" type="StaticBody2D" parent="."]
+position = Vector2(300, -196)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="PlatformF"]
+shape = SubResource("shape_platform")
+
+[node name="Spawn0" type="Marker2D" parent="."]
+position = Vector2(-650, -120)
+script = ExtResource("2_spawn")
+
+[node name="Spawn1" type="Marker2D" parent="."]
+position = Vector2(-260, -260)
+script = ExtResource("2_spawn")
+index = 1
+
+[node name="Spawn2" type="Marker2D" parent="."]
+position = Vector2(10, -410)
+script = ExtResource("2_spawn")
+index = 2
+
+[node name="Spawn3" type="Marker2D" parent="."]
+position = Vector2(580, -140)
+script = ExtResource("2_spawn")
+index = 3
+
+[node name="HazardLava" type="Marker2D" parent="."]
+position = Vector2(-30, 230)
+script = ExtResource("3_hazard")
+kind = 2
+size = Vector2(1640, 80)

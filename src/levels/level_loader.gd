@@ -16,8 +16,21 @@ signal level_loaded(level_id: int)
 signal level_unloaded
 
 const NO_LEVEL: int = -1
+## Numeros de nivel. Viajan en los mensajes: no se cambian ni se reutilizan.
 const LEVEL_TEST: int = 0
-const LEVELS: Array[PackedScene] = [preload("res://src/levels/level_test.tscn")]
+const LEVEL_01: int = 1
+const LEVEL_02: int = 2
+const LEVEL_03: int = 3
+const LEVEL_04: int = 4
+const LEVEL_05: int = 5
+const LEVELS: Array[PackedScene] = [
+	preload("res://src/levels/level_test.tscn"),
+	preload("res://src/levels/level_01.tscn"),
+	preload("res://src/levels/level_02.tscn"),
+	preload("res://src/levels/level_03.tscn"),
+	preload("res://src/levels/level_04.tscn"),
+	preload("res://src/levels/level_05.tscn"),
+]
 ## Valor de `debug_report_delay_ms` para no avisar nunca.
 const NEVER_REPORT: int = -1
 
@@ -60,6 +73,17 @@ static func has_level(level_id: int) -> bool:
 
 static func get_level_count() -> int:
 	return LEVELS.size()
+
+
+## Nombre del nivel para ensenar al jugador, leido de su escena sin instanciarla; "" si no existe.
+static func get_level_name(level_id: int) -> String:
+	if not has_level(level_id):
+		return ""
+	var state: SceneState = LEVELS[level_id].get_state()
+	for index: int in state.get_node_property_count(0):
+		if state.get_node_property_name(0, index) == &"display_name":
+			return str(state.get_node_property_value(0, index))
+	return ""
 
 
 ## Carga el nivel `level_id` (liberando el que hubiera). Devuelve false si ese nivel no existe.

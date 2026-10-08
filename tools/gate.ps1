@@ -37,7 +37,9 @@ $scenarios = @(
     @{ Name = 'lobby_shot'; Seconds = 4; Seeds = @(1, 2) },
     # Semillas pares: el atacante a la derecha, mirando a la izquierda.
     @{ Name = 'punch'; Seconds = 50; Seeds = @(1, 2, 3) },
-    @{ Name = 'camera_group'; Seconds = 40; Seeds = @(1, 2, 3) }
+    @{ Name = 'camera_group'; Seconds = 40; Seeds = @(1, 2, 3) },
+    # Los 6 niveles: validos, de pie en los 4 puntos, recorrido por todas las plataformas y caida por los lados.
+    @{ Name = 'levels_all'; Seconds = 120; Seeds = @(1, 2, 3) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.

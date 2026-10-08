@@ -1047,6 +1047,21 @@ traen a `main` con `git cherry-pick -n`, se pasa el gate completo aquí y se con
     0.45 (el 0.45 solo se alcanza en niveles más grandes). Si Erick prefiere ver más allá del borde, es una línea.
   - Sin probar: la sensación de la cámara con varios jugadores moviéndose (nadie la ha visto jugar).
 
+- **Fase 8 (geometría) — cinco niveles** (`src/levels/level_01..05.tscn`, `hazard_anchor.gd`; escenario
+  `levels_all`). Ids 1–5 en `LevelLoader` (el de prueba sigue siendo el 0): Clásico, Dos islas, La torre, El puente,
+  Islotes. Cada uno declara dónde irá su trampa (cajas, sierra, láser, pinchos, lava) sin comportamiento todavía.
+  `Level.validate()` comprueba ahora grosor, huecos donde un ragdoll pueda encajarse, 4 puntos de aparición con suelo
+  y techo libre, márgenes de la zona de muerte y anclas. Medido: los 4 stickmen de pie en el tick 25–26 en los 6
+  niveles, recorrido por todas las plataformas (tramo más lento 266 ticks), caída por los lados fuera en 137–190
+  ticks, pico de separación de articulaciones 0.88 px.
+  - **Al haber 6 niveles, la segunda ronda de una partida juega el nivel 1** (`RoundFlow` rota): `match_flow` y
+    `test_round_flow` esperan ya `l1` en la ronda 2.
+  - **Limitación del stickman encontrada (sin arreglar):** dos plataformas atravesables en la misma columna a menos
+    de ~410 px: al bajar de la de arriba el ragdoll se queda colgado (separación 57 px) y la de abajo hace de techo
+    al saltar. El stickman activa o desactiva TODAS las atravesables según la que tiene bajo la cadera. Por ahora es
+    una regla de `validate()` (≥ 410 px); arreglarlo de verdad es tocar `stickman.gd`.
+  - Capturas: `.out\shots\niveles\nivel_01..05.png`.
+
 ## Tests en cuarentena
 
 Ninguno.

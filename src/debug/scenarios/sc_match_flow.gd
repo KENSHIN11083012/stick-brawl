@@ -48,7 +48,8 @@ const MAX_LOAD_TIMEOUT_MS: int = 11000
 ## ROUND_END y MATCH_END duran esto en la prueba (en el juego, 3 s): solo es espera.
 const SHORT_PAUSE_MS: int = 1000
 const UNIX_WRAP_MS: int = 100000000
-const LOG_TWO_ROUNDS: String = "LOADING/r1/l0 > COUNTDOWN/r1/l0 > PLAYING/r1/l0 > ROUND_END/r1/l0/w0 > LOADING/r2/l0 > COUNTDOWN/r2/l0 > PLAYING/r2/l0 > ROUND_END/r2/l0/w1 > MATCH_END/r2/l0/w1 > LOBBY/r0/l-1"
+## La segunda ronda juega el nivel siguiente de la tabla (RoundFlow los va rotando).
+const LOG_TWO_ROUNDS: String = "LOADING/r1/l0 > COUNTDOWN/r1/l0 > PLAYING/r1/l0 > ROUND_END/r1/l0/w0 > LOADING/r2/l1 > COUNTDOWN/r2/l1 > PLAYING/r2/l1 > ROUND_END/r2/l1/w1 > MATCH_END/r2/l1/w1 > LOBBY/r0/l-1"
 const LOG_ONE_ROUND: String = "LOADING/r1/l0 > COUNTDOWN/r1/l0 > PLAYING/r1/l0 > ROUND_END/r1/l0/w0 > MATCH_END/r1/l0/w0 > LOBBY/r0/l-1"
 
 var _main: Main = null
