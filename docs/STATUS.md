@@ -1,8 +1,8 @@
 > **LEE PRIMERO `docs/HANDOFF.md`** (relevo del 2026-10-08): estado exacto, cambios sin commit en `main`, copias de
 > trabajo a medias, orden de trabajo, reglas y cómo usar subagentes. Luego `docs/ESTILO.md`.
-> Estado real: `main` limpio, con la sala de entrada jugable ya integrada (gate `gut 979/979 | M1 113/113 | M2 51/51`,
-> `Protocol.VERSION` 11). Siguiente: habilidades, armas y golpe con impulso. Las líneas de abajo sobre la "sub-fase
-> actual" son históricas.
+> Estado real (2026-10-08, tarde): `main` limpio, con la sala de entrada jugable y la **Fase 7 (habilidades) integradas**
+> (gate `gut 1048/1048 | M1 126/126 | M2 61/61`, `Protocol.VERSION` 12). Siguiente: armas 6c/6d (`wip-weapons`) y golpe
+> con impulso + brillo de carga (`wip-strike`). Las líneas de abajo sobre la "sub-fase actual" son históricas.
 
 **Fases 0 a 4 cerradas (tags `fase-0` … `fase-4`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
@@ -1407,6 +1407,12 @@ al correr (fricción de los pies), fuerza del aturdimiento, velocidad de carrera
 Desde 4c varios subagentes trabajan a la vez en copias aparte (`C:\Users\erick\Documents\stick-brawl-wt\<nombre>`,
 worktrees de git en HEAD suelto, sin ramas; `.tools` es un enlace al Godot de la copia principal). Sus commits se
 traen a `main` con `git cherry-pick -n`, se pasa el gate completo aquí y se confirma. Lo integrado:
+
+- **7a–7d — habilidades** (2026-10-08; copia `abilities`, commits `7db44a8`…`deff375`, rehechos sobre `faff515` y
+  traídos por fast-forward: el gate verde `gut 1048/1048 | M1 126/126 | M2 61/61` se corrió sobre ese mismo árbol en la
+  copia, con `_quiet.lock`). Embestida, blink, pisotón y onda de choque (la azul sustituye a la burbuja del plan),
+  HUD de tiempo de recarga, `Protocol.VERSION` 12, mensajes 90–91, `AttackData` 20–22; escenarios `ability_*` en M1
+  y M2. Detalle en la sección "Fase 7" más abajo y en `docs/TUNING.md`.
 
 - **5a — cámara de grupo** (`src/game/camera_rig.gd`, `camera_framing.gd`, `camera_shake.gd`; escenario
   `camera_group`). `CameraRig` hereda de `FixedCamera`: en partida encuadra a todos los jugadores (simulados y

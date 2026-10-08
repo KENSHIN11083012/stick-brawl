@@ -1,6 +1,7 @@
 # Relevo: cómo continuar este proyecto (escrito el 2026-10-08 para el modelo que siga)
 
-Erick cambia de modelo (de Opus a Fable 5.1) en un chat nuevo. Este archivo es **lo primero que hay que leer**.
+Escrito al cambiar de modelo (Opus → Fable 5.1); última actualización 2026-10-08 por la tarde (sesión de una hora
+con tres subagentes). Este archivo es **lo primero que hay que leer**.
 Con esto, `docs/ESTILO.md` y la cabecera de `docs/STATUS.md` se puede seguir sin el chat anterior.
 
 ## 1. Qué es y cómo trabaja Erick
@@ -31,51 +32,54 @@ Con esto, `docs/ESTILO.md` y la cabecera de `docs/STATUS.md` se puede seguir sin
 8. Poco ruido visual y sonoro: pocas partículas, sonidos repetidos discretos, ventanas de prueba sin audio.
 9. Commits en Conventional Commits, terminados con la línea de coautoría que indique el sistema.
 
-## 3. Estado exacto al dejarlo
+## 3. Estado exacto al dejarlo (actualizado 2026-10-08, 17:50)
 
-**`main`** tiene el árbol limpio y su último commit es
-`feat(lobby): add playable entry room with door, enter-crates and lan search` (ver `git log -1`), con gate verde
-`gut 979/979 | M1 113/113 | M2 51/51` y `Protocol.VERSION = 11`. Contiene: ragdoll activo blando, red completa (ENet,
-títeres), combate con golpes apuntados al ratón, escudo, reglas de partida (vidas, KO, reaparición), HUD pequeño con
-nombres, corona del ganador anterior, cámara de grupo, 5 niveles, opciones, sonido sintetizado, mando con compensación
-de drift y la **sala de entrada jugable** (caer desde arriba, eliminar a un amigo para empezar, puerta, cajas para
-meterse, búsqueda en red local), que sustituye al menú principal y al lobby de paneles. El flujo antiguo sigue
-existiendo con `--classic-menu` y es el que usan los escenarios.
+**`main`** tiene el árbol limpio y su último commit de código es `deff375 feat(abilities): add hud cooldown line and
+remeasure on match rules` (encima va solo un commit `docs:`), con gate verde
+`Gate: import OK | lint OK | fmt OK | gut 1048/1048 | M1 126/126 | M2 61/61` y `Protocol.VERSION = 12`. Contiene todo
+lo de antes (ragdoll blando, red, combate apuntado, escudo, vidas/KO, HUD, corona, cámara de grupo, 5 niveles,
+opciones, sonido, mandos, sala de entrada jugable) **más la Fase 7 completa: habilidades** (embestida, blink,
+pisotón, onda de choque, HUD de recarga). Ese gate se corrió en la copia `abilities` sobre el mismo árbol `deff375`
+(fast-forward desde `faff515`), no en la carpeta de `main`; es el mismo tree, así que vale.
 
-Nadie ha jugado todavía la sala de entrada a mano: todo lo comprobado es con entrada simulada y por 127.0.0.1.
+Nadie ha jugado todavía a mano ni la sala de entrada ni las habilidades: todo está comprobado con entrada simulada
+y por 127.0.0.1. Pendiente de proponer el tag `fase-7` cuando Erick las haya probado.
 
 **Copias de trabajo** en `C:\Users\erick\Documents\stick-brawl-wt\` (HEAD suelto, sin ramas; cada una con un enlace
-`.tools` hacia el `.tools` de `main`):
+`.tools` hacia el `.tools` de `main`). La copia `arena` ya se borró (estaba integrada).
 
-| Copia | Commits (ya rehechos sobre `2492a21`) | Sin commit | Qué falta |
-|---|---|---|---|
-| `arena` | sala jugable, sala online, búsqueda en red local, ajuste con las reglas | nada útil | ya integrada en `main`; solo borrar la copia |
-| `abilities` | 7a embestida, 7b blink, 7c pisotón, 7d onda de choque (`75d316d`) | 14 rutas (retoques tras el cambio de base) | revisar lo que hay en disco, gate completo, integrar |
-| `weapons` | 6a1 caída, 6a2 recoger/lanzar, 6a3 pistola, 6b espada y lanza (`63008d9`) | 18 rutas (6c recién empezada: clase de proyectil) | 6c uzi/escopeta/sniper, 6d lanzacohetes/lanzagranadas, integrar |
+| Copia | Base | Commits | Etiqueta | Qué falta |
+|---|---|---|---|---|
+| `abilities` | `faff515` | `7db44a8`…`deff375` = `main` | `wip-abilities` (apunta a `deff375`, ya integrada) | nada: borrar la copia (sección 7) |
+| `weapons` | `faff515` | 6a1 caída, 6a2 recoger/lanzar, 6a3 pistola, 6b espada/lanza (gateados sobre el árbol viejo) + `9b595a2 wip` (6b2 armas con reglas de partida: KO suelta el arma, invencible ignora balas, `AmmoHud`, escenario `weapon_rules`; tras el rebase: import, fmt, lint y GUT 1071/1071 OK) + `b176d8b wip` (6c: uzi, escopeta, sniper, datos + perdigones; **sin ejecutar nada**: faltan `.uid`, puede no compilar) + `952dc0a docs` | `wip-weapons` = `952dc0a` | ver "Siguiente paso" en `952dc0a`; línea de mira del sniper, escenario `guns` (M1 + M2), `TUNING.md`, comprobar que el empujón de la escopeta no tira al tirador; gate completo; convertir los wip en `feat(weapons): add uzi, shotgun and sniper`; luego 6d lanzacohetes/lanzagranadas. `VERSION` → 13 al integrar |
+| `strike` | `faff515` | `6f2b86a wip` (impulso hacia el apuntado al golpear: `AttackData.lunge_speed`, jab 220 px/s, fuerte 380; test `test_attack_lunge.gd`) + `922086a wip` (brillo de carga en el brazo: `src/fx/charge_glow.gd`, `StickmanView.set_charge_glow`, bit 7 `CHARGING` del snapshot en `RagdollCodec`, `docs/PROTOCOL.md`; test `test_charge_glow.gd`). **Nada ejecutado** (ni import ni tests: el lock estuvo puesto todo el tiempo); faltan 3 `.uid` | `wip-strike` = `922086a` | `import.ps1`, `run_tests.ps1` y ajustar los umbrales nuevos a lo medido; `run_scene punch` (la fase BEYOND del escenario `punch` fallará por diseño: el jab ahora llega a 80 px; proponer a Erick subir BEYOND a ~110 px), `aim_punch`, `jelly`, `attack_smoke`; captura del brillo; rebase sobre `main` (ya lleva `VERSION` 12 y toca `stickman.gd`, `ragdoll_codec.gd`, `protocol.gd`: habrá conflictos pequeños); `VERSION` → 13 (o 14 si armas entra antes) por el bit nuevo; gate completo; convertir los wip en `feat(combat): …` |
 
-**Mudanza de PC (2026-10-08):** el repo está en GitHub, privado (`git remote -v`). Para no perder lo que estaba sin
-commit en las copias, se guardó como un commit `wip(...)` **sin gate** encima de cada una, con etiqueta:
-`wip-abilities` (encima de `75d316d`) y `wip-weapons` (encima de `63008d9`). Al retomar una copia:
-`git reset --soft HEAD~1` y seguir desde ahí; ese commit `wip` nunca se integra tal cual. Ver sección 10.
+Los commits `wip(...)` **nunca se integran tal cual**: se retoman con `git reset --soft` o se arreglan encima, se pasa
+el gate y se reescriben como `feat(...)` con su línea `Gate:`. Los `wip-*` están subidos a GitHub como etiquetas.
 
-Los subagentes del chat anterior ya no existen: hay que **lanzar agentes nuevos** con un encargo completo (ver 5).
+Los subagentes de este chat ya no existen: hay que **lanzar agentes nuevos** con un encargo completo (ver 5).
 Su primer paso siempre: `git status` y `git log --oneline -5` en su copia, porque una corrida pudo quedar cortada.
 
 ## 4. Orden de trabajo recomendado
 
-1. `git status` en `main` (debe estar limpio). Enseñar a Erick capturas de la sala de entrada (`.out\shots\sala\`; las
-   de la copia están en `stick-brawl-wt\arena\.out\shots\`) y pedirle que la pruebe con `play.cmd`. Borrar la copia
-   `arena` (sección 7): ya está integrada.
-2. **Habilidades**: terminar e integrar (`Protocol.VERSION` → 12).
-3. **Armas**: terminar 6c y 6d e integrar (`VERSION` → 13). Erick insiste: el original tiene muchas armas y sin ellas
-   el juego "es aburrido". Es lo que más valor añade ahora.
-4. **Golpe con impulso y aviso de carga** (pedido nuevo de Erick, ver `docs/ESTILO.md`, "Tras jugar el original").
-5. Trampas por nivel (Fase 8 del plan), cámara lenta del KO final (5d), pulido de resultados y menús.
-6. Publicación (Fase 11): exportar para Windows. Necesita que Erick apruebe descargar las plantillas de exportación.
-7. Al cerrar cada tramo: viñeta en "Trabajo en paralelo integrado" de `docs/STATUS.md` y tag `fase-N` cuando una fase
-   del plan quede entera.
+1. `git status` en `main` (debe estar limpio). Pedir a Erick que pruebe a mano la sala de entrada y las habilidades
+   (`play.cmd`; tecla de habilidad por confirmar: Q / N / Y en el mando, ver `docs/ESTILO.md`). Borrar la copia
+   `abilities` (sección 7).
+2. **Armas** (`weapons`): terminar 6c, gate, integrar (`VERSION` → 13); luego 6d. Erick insiste: sin armas el juego
+   "es aburrido". Es lo que más valor añade ahora.
+3. **Golpe con impulso y brillo de carga** (`strike`): ejecutar, medir, rebase, gate, integrar (`VERSION` +1 por el
+   bit 7 del snapshot). Decisiones del agente que Erick debe ver: umbral BEYOND de `punch`; recortar la componente
+   vertical del impulso en el aire (hoy completa: 380 px/s cargado puede servir de salto extra); valores a ojo
+   (220/380 px/s, inclinación 0.35, blandura 0.5).
+4. Trampas por nivel (Fase 8 del plan), cámara lenta del KO final (5d), pulido de resultados y menús.
+5. Publicación (Fase 11): exportar para Windows. Necesita que Erick apruebe descargar las plantillas de exportación.
+6. Al cerrar cada tramo: viñeta en "Trabajo en paralelo integrado" de `docs/STATUS.md` y tag `fase-N` cuando una fase
+   del plan quede entera (`fase-7` está lista para proponerse).
 
-Los pasos 2, 3 y 4 pueden ir en paralelo con subagentes; `main` solo integra.
+Los pasos 2 y 3 pueden ir en paralelo con subagentes; `main` solo integra. Lección de hoy: un gate completo tarda
+**~36 min** con `-Jobs 2` (M2 ya tiene 61 pares), y mientras dura el `_quiet.lock` los demás agentes no pueden
+ejecutar nada; en sesiones de una hora solo cabe un gate. Si se quiere integrar dos tramos, que el segundo rebase
+sobre el primero y corra su gate después, no a la vez.
 
 ## 5. Trabajo en paralelo con subagentes
 
