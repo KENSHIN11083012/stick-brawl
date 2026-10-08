@@ -1323,6 +1323,15 @@ traen a `main` con `git cherry-pick -n`, se pasa el gate completo aquí y se con
   - **A juicio de Erick:** el humo del ataque es muy pequeño (quizá no se note); los textos grandes son blancos y
     brillantes, no gris apagado como el rótulo de fondo de su referencia; nadie lo ha visto en movimiento.
     Capturas en `.out\shots\estilo\`.
+- **Gate en paralelo** (`tools\gate.ps1 [-Jobs n] [-SkipM2] [-Only texto]`). Las corridas M1 van de 4 en 4 (las
+  semillas de un mismo escenario, en orden; `engine_probe` y `perf4` solos). M1 baja de ~147 s a ~50 s con 55
+  corridas; M2 sigue caso a caso en tiempo real y ya es la mayor parte del gate (~9 min de ~11 con 28 casos).
+  `-SkipM2` y `-Only` acaban con una línea distinta ("Gate (sin M2): …", "Gate (parcial: …): …") que NO vale para un
+  commit. Tiempos de cada paso en `.out\gate_times.txt`. `-Jobs 1` es el gate de siempre.
+  - Escenarios M1 sensibles al reloj de pared, con su margen medido bajo carga: `perf4` (media 1.19 de 1.5 ms por
+    tick: el más justo), `sfx` (render 175 de 500 ms), `respawn` (1.17 de 2.0), `levels_all` y `match_flow` (carga).
+  - `lobby_flow` dejaba de ver el estado "nadie listo" si el cliente daba un tirón (duraba ~0.1 s): fallaba 2 de
+    cada 4 gates con la máquina cargada. Ahora lo anota en el instante en que cambia el registro.
 - **Estilo y sensación pedidos por Erick el 2026-10-07:** ver `docs/ESTILO.md` (manda sobre el plan en esos puntos).
 - **Aviso sobre las copias de trabajo:** borrar una con `git worktree remove` sigue el enlace `.tools` y borra el
   formateador de la copia principal (pasó el 2026-10-07; se restauró de `%TEMP%\stick-brawl-setup\gdfmt\`, mismo

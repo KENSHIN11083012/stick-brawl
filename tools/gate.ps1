@@ -1,7 +1,30 @@
 # Gate de commit: import -> lint -> formato -> tests -> escenarios (M1) -> pares de red (M2).
 # Para al primer fallo y sale con 1.
 # Ningun commit sin gate verde. La ultima linea ("Gate: ...") va en el cuerpo del mensaje de commit.
-# Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\gate.ps1
+# Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\gate.ps1 [-Jobs n] [-SkipM2] [-Only texto]
+#
+# -Jobs n   Cuantas corridas M1 a la vez (por defecto 4). Son de un proceso, headless y --fixed-fps, asi
+#           que su resultado no depende del reloj y pueden compartir la maquina. Las semillas de un mismo
+#           escenario van siempre una detras de otra y en el orden de la lista; los escenarios de
+#           $soloScenarios corren solos, antes que los demas. Si una corrida falla no se lanza ninguna
+#           mas, se espera a las que estan en marcha y se informa de todas las que fallaron.
+#           Medido con 55 corridas (8 nucleos): M1 tarda 147 s con 1, 86 s con 2, 49-53 s con 4, 43 s
+#           con 6 y 42 s con 8. Por encima de 4 casi no se gana (manda la cadena de semillas mas larga)
+#           y las medidas de reloj de pared de algunos escenarios pierden margen.
+#           -Jobs 1 es el gate de siempre, corrida a corrida y en el orden de la lista: usarlo si se
+#           sospecha del paralelismo (un fallo que con -Jobs 1 no sale es de carga, no del juego).
+#           M2 corre en tiempo real: siempre caso a caso y con todo lo de M1 ya terminado.
+# -SkipM2   Todo menos M2. Para quien trabaja en otra copia a la vez que otros gates: las pruebas en
+#           tiempo real no valen con la maquina cargada. Acaba con "Gate (sin M2): ... | M2 OMITIDO",
+#           que NO es un gate completo y no sirve para un commit.
+# -Only t   Solo los escenarios M1 y los casos M2 cuyo nombre contiene t (mas import, lint y formato;
+#           sin GUT). Acaba con "Gate (parcial: t): ...", que tampoco es un gate completo.
+# Lo que tardo cada paso y cada corrida queda en .out\gate_times.txt.
+param(
+    [int]$Jobs = 4,
+    [switch]$SkipM2,
+    [string]$Only = ''
+)
 
 # Escenarios deterministas (un proceso, headless). Cada sub-fase anade los suyos y nunca se quitan:
 # el gate es tambien la regresion de todas las fases anteriores.
@@ -96,58 +119,321 @@ $netPairs = @(
     @{ Scenario = 'knockback_net'; Case = 'client_attacks' }
 )
 
+# Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el
+# orden de la lista de arriba. Con -Jobs 1 no cambia nada: todo corre solo y en el orden de la lista.
+#   engine_probe: si no corre el motor de fisicas configurado, nada de lo demas vale.
+#   perf4: mide con el reloj de la maquina lo que cuesta un tick; con otros procesos al lado saldria
+#          mas caro de lo que es (medido: media 0.95 ms solo, 1.14 ms con 4 corridas a la vez; max 1.5).
+$soloScenarios = @('engine_probe', 'perf4')
+
+# Margen del gate sobre el timeout propio de run_scene.ps1 (4 x Seconds + 60 s), por si lo que no
+# termina es el propio lanzador. Pasado ese tiempo se mata su arbol de procesos por su PID.
+$launcherGraceSec = 60
+# Memoria que se reserva por corrida en paralelo. Medido: ~130 MB el Godot headless de un escenario y
+# ~70 MB su PowerShell. Si no hay tanta libre para -Jobs corridas, se lanzan menos a la vez.
+$jobMemoryMb = 300
+
+$summary = @()
+$tags = @()
+if ($Only) { $tags += "parcial: $Only" }
+if ($SkipM2) { $tags += 'sin M2' }
+$gateLabel = 'Gate'
+if ($tags.Count -gt 0) { $gateLabel = 'Gate ({0})' -f ($tags -join ', ') }
+if ($Jobs -lt 1) { $Jobs = 1 }
+
+$outDir = Join-Path (Split-Path -Parent $PSScriptRoot) '.out'
+$gateLogDir = Join-Path $outDir 'logs\gate'
+$timesPath = Join-Path $outDir 'gate_times.txt'
+$times = New-Object System.Collections.ArrayList
+$gateClock = [System.Diagnostics.Stopwatch]::StartNew()
+# La salida de un PowerShell hijo redirigida a un archivo va en la codificacion de la consola.
+$childEncoding = [System.Text.Encoding]::Default
+try { $childEncoding = [Console]::OutputEncoding } catch { $childEncoding = [System.Text.Encoding]::Default }
+
+function Format-Sec {
+    param([double]$Value)
+    return $Value.ToString('0.0', [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
+function Add-Time {
+    # Una linea de .out\gate_times.txt: "<que> <segundos de reloj> [mas datos]".
+    param([string]$What, [double]$Sec, [string]$More = '')
+    $null = $script:times.Add(("{0} {1} {2}" -f $What, (Format-Sec $Sec), $More).Trim())
+}
+
+function Save-Times {
+    Add-Time 'total' $script:gateClock.Elapsed.TotalSeconds
+    New-Item -ItemType Directory -Force -Path $script:outDir | Out-Null
+    Set-Content -LiteralPath $script:timesPath -Value $script:times -Encoding ASCII
+}
+
 function Invoke-Step {
     # Corre un script de tools\ en un PowerShell hijo y devuelve su salida y su exit code.
     param([string]$Script, [string[]]$StepArgs = @())
     $path = Join-Path $PSScriptRoot $Script
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
     $output = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $path @StepArgs)
-    return [pscustomobject]@{ Code = $LASTEXITCODE; Output = $output }
+    return [pscustomobject]@{ Code = $LASTEXITCODE; Output = $output; Seconds = $clock.Elapsed.TotalSeconds }
 }
-
-$summary = @()
 
 function Stop-Gate {
     param([string]$Step, $Result)
     $Result.Output | ForEach-Object { Write-Output "  $_" }
-    Write-Output ("Gate: FAIL en {0} | {1}" -f $Step, ($script:summary -join ' | '))
+    Write-Output ("{0}: FAIL en {1} | {2}" -f $script:gateLabel, $Step, ($script:summary -join ' | '))
+    Save-Times
     exit 1
 }
 
+function Test-Selected {
+    # Sin -Only entra todo; con -Only, lo que contiene ese texto (sin distinguir mayusculas).
+    param([string]$Name)
+    if (-not $script:Only) { return $true }
+    return ($Name.IndexOf($script:Only, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+}
+
+function Get-SceneTimeout {
+    # El timeout de reloj que run_scene.ps1 da a una corrida de $Seconds segundos de simulacion.
+    param([int]$Seconds)
+    return (4 * $Seconds + 60)
+}
+
+function Invoke-SceneAlone {
+    # Una corrida M1 sola, como siempre: si falla, el gate acaba aqui.
+    param($Sc, [int]$Seed)
+    $r = Invoke-Step 'run_scene.ps1' @('-Scenario', $Sc.Name, '-Seconds', "$($Sc.Seconds)", '-Seed', "$Seed")
+    Add-Time 'm1_run' $r.Seconds ("{0} seed {1} timeout {2} solo" -f $Sc.Name, $Seed, (Get-SceneTimeout $Sc.Seconds))
+    if ($r.Code -ne 0) { Stop-Gate ("M1 {0} seed {1}" -f $Sc.Name, $Seed) $r }
+}
+
+function Read-ChildLines {
+    # Lineas de un archivo de salida de un proceso hijo. Lectura compartida: un nieto que siguiera vivo
+    # tendria heredado el archivo abierto para escribir.
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return @() }
+    $lines = @()
+    $stream = New-Object System.IO.FileStream($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read,
+        [System.IO.FileShare]::ReadWrite)
+    try {
+        $reader = New-Object System.IO.StreamReader($stream, $script:childEncoding)
+        while ($true) {
+            $line = $reader.ReadLine()
+            if ($null -eq $line) { break }
+            $lines += $line
+        }
+    } finally {
+        $stream.Dispose()
+    }
+    return $lines
+}
+
+function Start-SceneRun {
+    # Lanza run_scene.ps1 en un PowerShell hijo, con su salida a un archivo, y vuelve sin esperar.
+    # El veredicto de la corrida es el de siempre: lo calcula run_scene.ps1 (su exit code y su salida).
+    param($Chain, [int]$Seed)
+    $label = '{0}_s{1}' -f $Chain.Name, $Seed
+    $stdout = Join-Path $script:gateLogDir "$label.out.txt"
+    $stderr = Join-Path $script:gateLogDir "$label.err.txt"
+    Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
+    $scriptPath = Join-Path $PSScriptRoot 'run_scene.ps1'
+    $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -Scenario {1} -Seconds {2} -Seed {3}' -f `
+        $scriptPath, $Chain.Name, $Chain.Seconds, $Seed
+    $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $argLine -PassThru -WindowStyle Hidden `
+        -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+    $null = $proc.Handle  # necesario para que ExitCode se rellene
+    $limit = (Get-SceneTimeout $Chain.Seconds) + $script:launcherGraceSec
+    return [pscustomobject]@{
+        Chain    = $Chain
+        Name     = $Chain.Name
+        Seed     = $Seed
+        Order    = $Chain.Order * 1000 + $Chain.Next
+        Process  = $proc
+        Stdout   = $stdout
+        Stderr   = $stderr
+        Clock    = [System.Diagnostics.Stopwatch]::StartNew()
+        LimitSec = $limit
+        Deadline = (Get-Date).AddSeconds($limit)
+    }
+}
+
+function Complete-SceneRun {
+    # Recoge una corrida lanzada con Start-SceneRun que ya termino o a la que se le acabo el tiempo.
+    param($Run)
+    $proc = $Run.Process
+    $killed = $false
+    if (-not $proc.HasExited) {
+        $killed = $true
+        & taskkill /PID $proc.Id /T /F | Out-Null
+        $proc.WaitForExit(5000) | Out-Null
+    } else {
+        $proc.WaitForExit()
+    }
+    $seconds = $Run.Clock.Elapsed.TotalSeconds
+    $code = if ($killed) { -1 } else { $proc.ExitCode }
+    $output = @(Read-ChildLines $Run.Stdout)
+    $output += @(Read-ChildLines $Run.Stderr | Where-Object { $_.Trim() } | ForEach-Object { "stderr: $_" })
+    if ($killed) {
+        $output += ("GATE: el lanzador de {0} seed {1} no termino en {2} s; matado por su PID" -f `
+                $Run.Name, $Run.Seed, $Run.LimitSec)
+    }
+    Add-Time 'm1_run' $seconds ("{0} seed {1} timeout {2}" -f $Run.Name, $Run.Seed, (Get-SceneTimeout $Run.Chain.Seconds))
+    return [pscustomobject]@{
+        Name = $Run.Name; Seed = $Run.Seed; Order = $Run.Order; Code = $code; Output = $output; Seconds = $seconds
+    }
+}
+
+function Invoke-ScenePool {
+    # Corre los escenarios dados, como mucho $MaxJobs corridas a la vez. Las semillas de un mismo
+    # escenario van una detras de otra y en su orden. Al primer fallo no lanza ninguna mas y espera a
+    # las que estan en marcha. Devuelve el resultado de cada corrida lanzada.
+    param([object[]]$Scenarios, [int]$MaxJobs)
+    New-Item -ItemType Directory -Force -Path $script:gateLogDir | Out-Null
+    $chains = @()
+    $order = 0
+    foreach ($sc in $Scenarios) {
+        $chains += [pscustomobject]@{
+            Name = $sc.Name; Seconds = [int]$sc.Seconds; Seeds = @($sc.Seeds); Next = 0; Busy = $false; Order = $order
+        }
+        $order++
+    }
+    $running = @()
+    $done = @()
+    $failed = $false
+    try {
+        while ($true) {
+            $still = @()
+            foreach ($run in $running) {
+                if ($run.Process.HasExited -or (Get-Date) -gt $run.Deadline) {
+                    $result = Complete-SceneRun $run
+                    $run.Chain.Busy = $false
+                    if ($result.Code -ne 0) { $failed = $true }
+                    $done += $result
+                } else {
+                    $still += $run
+                }
+            }
+            $running = $still
+            while ((-not $failed) -and $running.Count -lt $MaxJobs) {
+                # La cadena libre a la que mas simulacion le queda: asi las largas no se quedan para el
+                # final, cuando ya no habria nada con que solaparlas.
+                $next = $null
+                $nextLeft = -1
+                foreach ($chain in $chains) {
+                    if ($chain.Busy -or $chain.Next -ge $chain.Seeds.Count) { continue }
+                    $left = ($chain.Seeds.Count - $chain.Next) * $chain.Seconds
+                    if ($left -gt $nextLeft) { $next = $chain; $nextLeft = $left }
+                }
+                if ($null -eq $next) { break }
+                $next.Busy = $true
+                $running += Start-SceneRun $next ([int]$next.Seeds[$next.Next])
+                $next.Next++
+            }
+            if ($running.Count -eq 0) { break }
+            Start-Sleep -Milliseconds 100
+        }
+    } finally {
+        # Solo se llega aqui con algo vivo si el gate se interrumpe: no dejar procesos huerfanos.
+        foreach ($run in $running) {
+            if (-not $run.Process.HasExited) { & taskkill /PID $run.Process.Id /T /F | Out-Null }
+        }
+    }
+    return $done
+}
+
+$m1 = @($scenarios | Where-Object { Test-Selected $_.Name })
+$m2 = @()
+if (-not $SkipM2) { $m2 = @($netPairs | Where-Object { Test-Selected ('{0}/{1}' -f $_.Scenario, $_.Case) }) }
+if ($Only -and ($m1.Count + $m2.Count) -eq 0) {
+    Stop-Gate 'seleccion' ([pscustomobject]@{ Output = @("ningun escenario M1 ni caso M2 de los que corren contiene '$Only'") })
+}
+Add-Time 'gate' 0 ("jobs {0} skipm2 {1} only '{2}'" -f $Jobs, [bool]$SkipM2, $Only)
+
 $r = Invoke-Step 'import.ps1'
+Add-Time 'import' $r.Seconds
 if ($r.Code -ne 0) { Stop-Gate 'import' $r }
 $summary += 'import OK'
 
 $r = Invoke-Step 'check_rules.ps1'
+Add-Time 'lint' $r.Seconds
 if ($r.Code -ne 0) { Stop-Gate 'lint' $r }
 $summary += 'lint OK'
 
 $r = Invoke-Step 'fmt.ps1'
+Add-Time 'fmt' $r.Seconds
 if ($r.Code -ne 0) { Stop-Gate 'fmt' $r }
 $summary += 'fmt OK'
 
-$r = Invoke-Step 'run_tests.ps1'
-if ($r.Code -ne 0) { Stop-Gate 'gut' $r }
-$gutLine = @($r.Output | Where-Object { $_ -match '^gut: tests=(\d+) failures=(\d+)' })[-1]
-$null = $gutLine -match 'tests=(\d+) failures=(\d+)'
-$summary += ("gut {0}/{0}" -f $Matches[1])
+if ($Only) {
+    $summary += 'gut OMITIDO'
+} else {
+    $r = Invoke-Step 'run_tests.ps1'
+    Add-Time 'gut' $r.Seconds
+    if ($r.Code -ne 0) { Stop-Gate 'gut' $r }
+    $gutLine = @($r.Output | Where-Object { $_ -match '^gut: tests=(\d+) failures=(\d+)' })[-1]
+    $null = $gutLine -match 'tests=(\d+) failures=(\d+)'
+    $summary += ("gut {0}/{0}" -f $Matches[1])
+}
 
+if ($Jobs -gt 1) {
+    $freeMb = 0
+    try { $freeMb = [int]((Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).FreePhysicalMemory / 1024) } catch { $freeMb = 0 }
+    $fit = [int][Math]::Max(1, [Math]::Floor($freeMb / $jobMemoryMb))
+    if ($freeMb -gt 0 -and $fit -lt $Jobs) {
+        Write-Output ("AVISO: {0} MB de memoria libre: M1 corre con -Jobs {1} en vez de {2}" -f $freeMb, $fit, $Jobs)
+        $Jobs = $fit
+    }
+    Add-Time 'm1_jobs' 0 ("jobs {0} libre_mb {1}" -f $Jobs, $freeMb)
+}
+
+$m1Clock = [System.Diagnostics.Stopwatch]::StartNew()
 $runs = 0
-foreach ($sc in $scenarios) {
+$wanted = 0
+$pooled = @()
+foreach ($sc in $m1) {
+    $wanted += @($sc.Seeds).Count
+    if ($Jobs -gt 1 -and ($soloScenarios -notcontains $sc.Name)) { $pooled += $sc; continue }
     foreach ($seed in $sc.Seeds) {
-        $r = Invoke-Step 'run_scene.ps1' @('-Scenario', $sc.Name, '-Seconds', "$($sc.Seconds)", '-Seed', "$seed")
-        if ($r.Code -ne 0) { Stop-Gate ("M1 {0} seed {1}" -f $sc.Name, $seed) $r }
+        Invoke-SceneAlone $sc $seed
         $runs++
     }
 }
+if ($pooled.Count -gt 0) {
+    $poolClock = [System.Diagnostics.Stopwatch]::StartNew()
+    $results = @(Invoke-ScenePool -Scenarios $pooled -MaxJobs $Jobs | Sort-Object Order)
+    Add-Time 'm1_pool' $poolClock.Elapsed.TotalSeconds ("jobs {0} corridas {1}" -f $Jobs, $results.Count)
+    $bad = @($results | Where-Object { $_.Code -ne 0 })
+    $runs += ($results.Count - $bad.Count)
+    if ($bad.Count -gt 0) {
+        # La salida de cada corrida que fallo, como siempre, y una linea con lo que paso con las demas.
+        $lines = @()
+        foreach ($item in $bad) { $lines += $item.Output }
+        $lines += ("M1 con -Jobs {0}: {1} OK, {2} FAIL, {3} sin lanzar; la salida de cada corrida esta en {4}" -f `
+                $Jobs, $runs, $bad.Count, ($wanted - $runs - $bad.Count), $gateLogDir)
+        $steps = @($bad | ForEach-Object { 'M1 {0} seed {1}' -f $_.Name, $_.Seed })
+        Add-Time 'm1' $m1Clock.Elapsed.TotalSeconds
+        Stop-Gate ($steps -join ', ') ([pscustomobject]@{ Output = $lines })
+    }
+}
+Add-Time 'm1' $m1Clock.Elapsed.TotalSeconds
+if ($runs -ne $wanted) {
+    Stop-Gate 'M1' ([pscustomobject]@{ Output = @("se esperaban $wanted corridas y terminaron $runs") })
+}
 $summary += ("M1 {0}/{0}" -f $runs)
 
-$runs = 0
-foreach ($pair in $netPairs) {
-    $r = Invoke-Step 'run_net_pair.ps1' @('-Scenario', $pair.Scenario, '-Case', $pair.Case)
-    if ($r.Code -ne 0) { Stop-Gate ("M2 {0}/{1}" -f $pair.Scenario, $pair.Case) $r }
-    $runs++
+if ($SkipM2) {
+    $summary += 'M2 OMITIDO'
+} else {
+    $m2Clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $runs = 0
+    foreach ($pair in $m2) {
+        $r = Invoke-Step 'run_net_pair.ps1' @('-Scenario', $pair.Scenario, '-Case', $pair.Case)
+        Add-Time 'm2_case' $r.Seconds ('{0}/{1}' -f $pair.Scenario, $pair.Case)
+        if ($r.Code -ne 0) { Stop-Gate ("M2 {0}/{1}" -f $pair.Scenario, $pair.Case) $r }
+        $runs++
+    }
+    Add-Time 'm2' $m2Clock.Elapsed.TotalSeconds
+    $summary += ("M2 {0}/{0}" -f $runs)
 }
-$summary += ("M2 {0}/{0}" -f $runs)
 
-Write-Output ("Gate: " + ($summary -join ' | '))
+Write-Output ("{0}: {1}" -f $gateLabel, ($summary -join ' | '))
+Save-Times
 exit 0

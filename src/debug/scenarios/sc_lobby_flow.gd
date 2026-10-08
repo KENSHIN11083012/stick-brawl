@@ -74,6 +74,10 @@ var _phase_log: PackedStringArray = PackedStringArray()
 var _round_nodes: PackedStringArray = PackedStringArray()
 var _world_nodes_at_start: int = 0
 var _world_nodes_in_lobby: Array[int] = []
+## Desde la ultima partida se vio, al menos una vez, el registro sin nadie listo. Se anota en el mismo
+## instante en que llega el cambio: sondearlo despues puede perderlo, porque el anfitrion vuelve a
+## ponerse listo ~0.1 s mas tarde y un tiron de este proceso se lo salta.
+var _saw_nobody_ready: bool = false
 var _registry_before_match: String = ""
 var _colors_before_match: String = ""
 var _own_moves: Dictionary[String, float] = { }
@@ -398,7 +402,7 @@ func _press_start_expect_refusal(reason: StringName, status_word: String) -> voi
 
 ## De vuelta en el lobby nadie esta listo: cada dispositivo de este proceso lo pide otra vez.
 func _ready_again(devices: Array[String]) -> void:
-	await _wait_until(_nobody_is_ready, WAIT_TICKS, "que nadie quede listo en el lobby")
+	await _wait_until(_nobody_was_ready, WAIT_TICKS, "que nadie quede listo en el lobby")
 	for device: String in devices:
 		await _toggle_ready(device, _player_of(device), true)
 
@@ -452,7 +456,7 @@ func _finish_match() -> void:
 	if NetManager.is_host():
 		await _tap_key(KEY_F6)
 	await _wait_until(_lobby_returns_are.bind(seen + 1), WAIT_TICKS, "volver al lobby")
-	await _wait_until(_nobody_is_ready, WAIT_TICKS, "que nadie quede listo en el lobby")
+	await _wait_until(_nobody_was_ready, WAIT_TICKS, "que nadie quede listo en el lobby")
 	_expect(_main.get_lobby().visible, "de vuelta en el lobby no se ve el lobby")
 	_expect(
 		PlayerRegistry.describe() == _registry_before_match,
@@ -536,6 +540,8 @@ func _on_phase_changed(phase: int, _previous: int) -> void:
 	if phase == MatchState.Phase.ROUND_END or phase == MatchState.Phase.MATCH_END:
 		entry += "/w%d" % MatchState.winner_id
 	_phase_log.append(entry)
+	if phase == MatchState.Phase.PLAYING:
+		_saw_nobody_ready = false
 	if phase == MatchState.Phase.LOBBY:
 		_check_empty_lobby()
 
@@ -561,6 +567,8 @@ func _check_empty_lobby() -> void:
 
 ## Dos jugadores nunca tienen el mismo color, en ningun momento.
 func _on_registry_changed() -> void:
+	if _nobody_is_ready():
+		_saw_nobody_ready = true
 	var seen: Dictionary[int, bool] = { }
 	for player_id: int in PlayerRegistry.get_player_ids():
 		var color_id: int = PlayerRegistry.get_color_id(player_id)
@@ -750,6 +758,10 @@ func _nobody_is_ready() -> bool:
 		if PlayerRegistry.is_ready(player_id):
 			return false
 	return true
+
+
+func _nobody_was_ready() -> bool:
+	return _saw_nobody_ready
 
 
 func _lobby_returns_are(count: int) -> bool:

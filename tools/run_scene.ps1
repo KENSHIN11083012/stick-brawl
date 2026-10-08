@@ -42,6 +42,9 @@ if ($Visual) { $userArgs += "--shot=$shot" }
 if ($Visual -and $ShotTick -gt 0) { $userArgs += "--shot-tick=$ShotTick" }
 foreach ($item in ($Extra -split ';')) { if ($item.Trim()) { $userArgs += ('--' + $item.Trim()) } }
 
+# El timeout de reloj (4 x Seconds + 60) lo conoce tambien gate.ps1 (Get-SceneTimeout), que da un margen
+# mas a este script antes de matarlo: si cambia aqui, cambiarlo alli. Medido con 16 corridas a la vez:
+# la que mas tarda usa menos de la decima parte.
 $r = Invoke-Godot -Name $name -GodotArgs ($engineArgs + $userArgs) -TimeoutSec (4 * $Seconds + 60) -Sentinel 'HARNESS_DONE ok'
 Write-GodotResult -Result $r
 if (Test-Path -LiteralPath $r.LogPath) {
