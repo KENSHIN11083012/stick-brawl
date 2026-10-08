@@ -41,6 +41,27 @@ El nombre del juego sigue sin poder contener "Stick Fight" ni "Smash".
 | Corona | La lleva puesta (sobre la cabeza del stickman, en el lobby y en la partida siguiente) **el ganador de la partida anterior**, y nadie más. No es por número de victorias acumuladas. Se pierde al terminar la sesión o si ese jugador se va |
 | Lobby | Arena jugable al abrir el juego (unirse pulsando, cambiar de modo caminando al borde, cajas para elegir). Se hace cuando exista el KO (después de 4f) |
 
+## Comentarios de Erick tras ver lo integrado (2026-10-08)
+
+Le gusta el resultado en general. En concreto:
+
+- **Stickmen (aspecto nuevo): bien, le gustó.** **La corona: "quedó súper".** No tocar.
+- **Escudo:** vale mientras no dure mucho. Hoy: 1 s como máximo y 1 s de espera. Se queda así. La cobertura es
+  amplia (200°); lo que le importa es el tiempo, no el ángulo.
+- **HUD: demasiado grande** (nombre, color y porcentaje). Hay que reducirlo: paneles claramente más pequeños y
+  discretos, sin perder legibilidad del porcentaje.
+- **Menú de inicio y lobby: lo único que no le convence.** El menú principal se ve "tosco y sencillo, un menú
+  normal de cualquier juego", y el lobby de paneles ("LOBBY - partida en este PC") se ve muy simple, con poca
+  jerarquía y contraste. Quiere lo del original, que recuerda así:
+  1. El juego abre directamente dentro de una sala (el recuadro de sus capturas), con un texto grande de fondo que
+     dice que te muevas para empezar.
+  2. Al moverte (o pulsar), **tu personaje cae desde arriba** dentro de la sala.
+  3. Quedarte en esa primera sala es jugar en **local**.
+  4. A la derecha hay una **puerta**: el personaje la **empuja**, se abre y pasa a una segunda sala donde hay unas
+     **cajitas**: la parte **online** (unirse) y la de **crear partida** (host).
+  Esto sustituye al menú principal y al lobby de paneles como forma normal de entrar. Opciones, controles y salir
+  siguen existiendo como menú superpuesto (Esc), con el estilo de botones blancos que ya le gustó.
+
 ## Cuerpos de gelatina
 
 En el original los ragdolls son blandos: al recibir un golpe se doblan y bambolean, los brazos cuelgan y oscilan, y
