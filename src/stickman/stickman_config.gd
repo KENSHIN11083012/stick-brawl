@@ -192,6 +192,9 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 @export var knockback_hit_bonus: float = 0.15
 ## Un lanzamiento hacia abajo a un stickman que esta en el suelo sale hacia arriba con esta fraccion.
 @export var knockback_ground_bounce: float = 0.8
+## Empujon (px/s) que reciben el pecho y la cabeza en un flinch (un golpe que no lanza); la cadera
+## recibe el contrario, asi que el personaje se dobla sin desplazarse.
+@export var flinch_recoil_speed: float = 45.0
 ## Fuerza muscular mientras dura el aturdimiento (0 = trapo, 1 = normal). Con 0.1 (el valor del plan) el
 ## stickman seguia de pie: el PD implicito sostiene la pose aunque se reduzca la ganancia. Con 0.02 se
 ## desploma (cadera a 10-28 px del suelo) y se levanta en menos de 1 s (medido en 1i).

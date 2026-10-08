@@ -99,16 +99,148 @@ Tras esto los 11 cuerpos llevan la misma velocidad y los joints no reciben tensi
 devuelve velocidad, aturdimiento y si es flinch. El angulo del ataque va en grados sobre la horizontal (90 = hacia
 arriba, negativo = hacia abajo) y `facing` es hacia donde mira el ATACANTE (+1 derecha, -1 izquierda).
 Flinch (KB < 30): no lanza; velocidad cero y aturdimiento minimo (0.1 s).
-Constantes de la formula (no son de tuning, estan en el codigo): 7.2 px/s por KB, 0.4/60 s de aturdimiento por KB,
-limites 0.1-0.9 s, flinch por debajo de 30, peso normal 100. Lo que si se afina con datos: el tope de lanzamiento
-(`max_launch_speed` en `data/stickman_config.tres`) y los numeros de cada ataque (`data/attacks/*.tres`, 4b).
+Constantes en el codigo (`Knockback`): `LAUNCH_FACTOR` (px/s por KB; **3.6 desde 4e**, el plan partia de 7.2),
+0.4/60 s de aturdimiento por KB, limites 0.1 s y `HITSTUN_MAX` (**1.2 s desde 4e**, el plan decia 0.9), flinch por
+debajo de 30, peso normal 100. Lo demas que se afina con datos: el tope de lanzamiento (`max_launch_speed` en
+`data/stickman_config.tres`) y los numeros de cada ataque (`data/attacks/*.tres`, 4b).
 
-Hitstun sin cambios: clamp(KB*0.4/60, 0.1, 0.9) s. Con KB 150 se satura en 0.9 s y la víctima sigue en el aire (el vuelo dura ~1.4 s), así que 'se levanta en <= 3 s' se mide desde el primer contacto con el suelo posterior al fin del hitstun.
+**Ojo:** el bloque de codigo y la tabla "Magnitud" de arriba estan calculados con los valores del plan (7.2 y
+0.9 s) y se conservan como referencia de partida. Lo que vale hoy es la seccion siguiente.
+
+## Knockback sobre el ragdoll, afinado (4e)
+
+Objetivo del plan (5.4): en `level_test` (plataforma de 1200 px, zona de muerte x = +-1260, arriba -1000, abajo
++680), el golpe fuerte mata entre el 90 % y el 160 % a una victima en el centro de la plataforma.
+
+**Que es "matar" (KO), definido:** la victima no toca el mando y el golpe, el solo, se lleva su centro (la
+cadera) fuera de la zona de muerte. Lo contrario es que acabe otra vez de pie en el nivel; todo caso termina en
+una de las dos cosas. El KO es *directo* si ninguna parte del cuerpo volvio a tocar el nivel antes de salir, e
+*indirecto* si toco algo y salio despues (aterriza en la plataforma y sale resbalando o rebotando, o roza una
+plataforma alta). Las dos cuentan. **"Empieza a matar"** = el % mas bajo desde el que todos los casos probados
+matan. Una victima de verdad puede saltar cuando se le pasa el aturdimiento, asi que en partida el % real de
+muerte estara entre el "empieza a matar" y el primer KO directo.
+
+Valores cambiados (todo lo demas, igual que en el plan):
+
+| Valor | Antes | Ahora | Donde | Por que |
+|---|---|---|---|---|
+| `Knockback.LAUNCH_FACTOR` (px/s por KB) | 7.2 | **3.6** | `src/combat/knockback.gd` | con 7.2 el golpe fuerte mataba desde el 60 % (medido; sobre el papel, 56 %) |
+| `Knockback.HITSTUN_MAX` (s) | 0.9 | **1.2** | `src/combat/knockback.gd` | con 0.9 el control volvia en pleno vuelo o justo al aterrizar, y el resultado dependia de eso (ver abajo) |
+| `flinch_recoil_speed` (px/s) | no existia | **45** | `data/stickman_config.tres` | el empujon de un flinch (ver "Flinch") |
+| `bkb`, `kbg`, dano y angulo de jab y golpe fuerte | - | sin cambios | `data/attacks/*.tres` | no hizo falta |
+| formula, gravedad, tick, nivel, tope de 2600 px/s, `hitstun_strength`, `hitstun_recover_ticks` | - | sin cambios | | |
+
+Con 3.6 el tope de 2600 px/s se alcanzaria con KB 722: ningun golpe sin arma llega (el golpe fuerte al 200 % son
+978 px/s). El aturdimiento sin recortar (KB/150 s) dura 1.41 veces el vuelo del lanzamiento a 40 grados
+(v/762 s), asi que la victima aterriza todavia aturdida mientras no se llegue al tope de 1.2 s (KB 180: el golpe
+fuerte desde el 113 %); a partir de ahi el vuelo sigue siendo mas corto que 1.2 s hasta el 183 %, y esos golpes
+ya matan.
+
+### Tabla medida: golpe fuerte (13 %, bkb 30, kbg 100, 40 grados)
+
+Escenario `knockback_sweep`, 3 semillas (las pares, con el atacante a la derecha; dan lo mismo, en espejo).
+Victima de pie en el centro, cara a cara con el atacante, sin tocar el mando. "Recorre" = distancia horizontal
+hasta que vuelve a tocar la plataforma (o, si no la toca, hasta salir de la zona). "Acaba a" = lo mas lejos que
+llega del punto del golpe antes de pararse o salir (lo que anade el deslizamiento y el rebote).
+
+| % antes | KB | Lanzamiento (px/s) | Recorre (px) | Sube (px) | Acaba a (px) | Resultado (3 semillas) | Aturdimiento (ticks) |
+|---|---|---|---|---|---|---|---|
+| 0 | 61.7 | 222 | 43 | 9 | 68 | se levanta | 49 |
+| 20 | 82.7 | 298 | 82 | 17 | 253-267 | se levanta | 66 |
+| 40 | 103.7 | 373 | 132 | 28 | 246-291 | se levanta | 83 |
+| 60 | 124.7 | 449 | 193-194 | 40 | 295-453 | se levanta | 100 |
+| 80 | 145.7 | 524 | 263-265 | 55 | 407-552 | se levanta | 117 |
+| 90 | 156.2 | 562 | 302-305 | 63 | 454-494 | se levanta | 125 |
+| 100 | 166.6 | 600 | 344-347 | 72 | 508-543 | se levanta | 133 |
+| 110 | 177.2 | 638 | 387-390 | 82 | 579-702 | **KO indirecto en 2 semillas, se levanta en 1** | 142 |
+| 120 | 187.6 | 676 | 434-435 | 92 | sale | KO indirecto | 144 |
+| 130 | 198.1 | 713 | 484-485 | 102 | sale | KO indirecto | 144 |
+| 140 | 208.6 | 751 | 537 | 114 | sale | KO indirecto | 144 |
+| 150 | 219.1 | 789 | 591 | 125 | sale | KO indirecto (toca el borde) | 144 |
+| 160 | 229.6 | 827 | sale (1112) | 138 | sale | **KO directo** | 144 |
+| 170 | 240.1 | 864 | sale (1181) | 150 | sale | KO directo | 144 |
+| 180 | 250.6 | 902 | sale (1253-1258) | 164 | sale | KO (roza una plataforma alta al pasar) | 144 |
+| 200 | 271.6 | 978 | sale (1257-1262) | 192 | sale | KO directo | 144 |
+
+- **Empieza a matar: 110 %, 120 % y 110 %** en las tres semillas (lo afinado es 120 +- 10; objetivo 90-160).
+  No mata nunca al 100 % o menos; mata siempre desde el 120 %; primer KO directo, al 160 %.
+- "Recorre" crece con el % en todo el barrido (es el vuelo, balistico: un 5-13 % menos que el alcance de un
+  tiro a 40 grados).
+- Lo que pasa DESPUES de aterrizar es lo que varia: la victima cae todavia aturdida, resbala y rebota entre
+  100 y 290 px mas (el ragdoll vuela derecho y aterriza con las piernas estiradas). Al 110 % eso la deja a
+  579 px (se queda) o la saca por el borde (a 600 px del centro).
+- Barrido fino (de 5 en 5, sonda de 3 semillas, misma configuracion): 105 %, se levanta en las 3 (acaba a
+  525-575 px); 110 %, KO en 2 de 3; 115 %, KO en 2 de 3 (la que se queda acaba a 604 px, en el borde); 120 % y
+  mas, KO siempre.
+- Sanidad fisica en los 81 golpes de las 3 semillas: pico de separacion de articulaciones 1.55 px (limite 6),
+  ningun estado no finito, ningun cuerpo dentro de la plataforma, cuerpo mas rapido 1567 px/s (ver "El salto al
+  levantarse"). El barrido no llega al tope de 2600 px/s.
+
+Con los valores del plan (7.2 y 0.9 s), la misma prueba daba: 444 px/s al 0 %, 746 px/s al 40 % (recorre 524 px
+y se queda) y **KO desde el 60 %** (898 px/s); del 80 % en adelante salia directa por el lateral.
+
+### Tabla medida: jab (5 %, bkb 20, kbg 40, 30 grados)
+
+| % antes | KB | Lanzamiento (px/s) | Se mueve en 60 ticks (px) | Pecho, inclinacion maxima (rad) | Resultado | Aturdimiento (ticks) |
+|---|---|---|---|---|---|---|
+| 0 | 28.2 | flinch | 8.2-8.5 | 0.115-0.116 | se queda de pie | 12 |
+| 5 | 29.2 | flinch | 8.3 | 0.115 | se queda de pie | 12 |
+| 10 | 30.1 | 108 | 19.1 | 0.140 | se levanta | 24 |
+| 50 | 38.0 | 137 | 32.7-32.9 | 0.148 | se levanta | 30 |
+| 100 | 47.8 | 172 | 61.5-61.6 | 0.077 | se levanta | 38 |
+| 150 | 57.6 | 207 | 86.7 | 0.070 | se levanta | 46 |
+| 195 | 66.4 | 239 | 80.1 | 0.297 | se levanta | 53 |
+
+El jab no mata nunca desde el centro (al 195 % acaba a 94 px). Justo por encima de KB 30 lanza a poco mas de
+100 px/s y desplaza 19 px: mas del doble que un flinch (8 px), pero menos que el tope que se le pone al flinch
+(20 px). Lo que distingue un lanzamiento de un flinch en la prueba es que la victima sale con la velocidad del
+golpe (entre el 98.6 % y el 101.3 %, medida al tick siguiente) y que se mueve mas que un flinch; "mas de 20 px" solo se exige desde
+KB 35.
+
+### Flinch (KB < 30)
+
+`Stickman.apply_flinch(direccion, segundos)`: no toca la velocidad del conjunto ni hace girar el torso. El
+pecho y la cabeza reciben `flinch_recoil_speed` (45 px/s) hacia donde miraba el atacante y la cadera el
+contrario, repartido por masa, asi que el centro de masas no se mueve: el personaje se dobla un momento y
+sigue. Aturdimiento: el minimo (12 ticks); no acorta uno mas largo que ya estuviera en curso. Medido de pie:
+la cadera se mueve 8.2-8.5 px (maximo 20), el pecho se inclina 0.115 rad (maximo 0.15, el de `stand`), no
+pierde el suelo y a los 60 ticks la cadera esta a 0.0-0.1 px de su altura (maximo 5). Antes de 4e un flinch
+pasaba por `apply_knockback` con velocidad cero: le daba al torso el giro de un lanzamiento (6 rad/s) y dejaba
+al personaje con el 20 % de la velocidad que llevara (un jugador corriendo se paraba en seco).
+Con 70 px/s el pecho llegaba a 0.153 rad (fuera de limite); con 30, a 0.041 (apenas se ve).
+A una victima que se mueve no la para: resbalando a 204 px/s hacia el atacante, un tick despues del flinch
+sigue a 201 px/s (por el camino del lanzamiento se quedaba en 40).
+
+### Aturdimiento y control
+
+Mientras dura el aturdimiento la entrada no hace nada: con la victima machacando correr, saltar y atacar en
+ticks alternos (golpe fuerte al 60 %, jab al 0 % y jab al 100 %), 0 ticks con velocidad pedida, giro, salto o
+ataque; el control vuelve 1 tick despues de acabar (101 de 100, 13 de 12 y 39 de 38). El aturdimiento dura
+exactamente los ticks que dice el golpe en los 81 casos. Sin entrada, la victima vuelve a estar de pie entre
+10 y 115 ticks despues de aterrizar (maximo 360).
+
+### El salto al levantarse (comportamiento de antes, no tocado)
+
+Cuando el aturdimiento se acaba con la victima todavia resbalando, a veces "salta": la fuerza que la pone de
+pie la levanta de golpe y sale despedida. Se ve en la columna "Acaba a": al 20 % recorre 82 px y acaba a
+253-267; al 60 %, en una semilla, un cuerpo llego a 1567 px/s. Es la recuperacion de la Fase 1 (1i), no el
+lanzamiento. Probado: subir `hitstun_recover_ticks` de 30 a 60 no lo quita (al 80 % sigue acabando a 493-498
+px). Es tambien lo que hace que el "empieza a matar" baile entre 110 y 120 %.
+
+### Lo que se probo y no se quedo
+
+- `LAUNCH_FACTOR` 3.9 con el aturdimiento del plan (0.9 s): al 100-105 % el aturdimiento se acababa
+  justo al tocar el suelo, la victima se ponia de pie resbalando a 400 px/s y salia del nivel; al 110-125 % el
+  control volvia en el aire, aterrizaba de pie, frenaba en 30 px y sobrevivia; desde el 130 %, KO. Es decir:
+  moria al 100 % y vivia al 120 %. Por eso se subio el tope del aturdimiento.
+- `HITSTUN_MAX` 1.2 con `LAUNCH_FACTOR` 3.9: empezaba a matar al 95-110 %, pegado al borde bajo del objetivo.
+- La victima de espaldas al atacante (golpe por detras) vuela y cae distinto: con 3.9 y 0.9 s empezaba a
+  matar al 130 %. Las tablas son cara a cara, que es lo normal en una pelea.
 
 ## Ataques sin arma (4b)
 
 Los numeros de cada ataque viven en `data/attacks/*.tres` (`AttackData`); `ContentDB` los encuentra por id.
-Son los del plan 5.4 y no se tocan sin OK de Erick (el ajuste de KO es de la sub-fase 4e).
+Son los del plan 5.4. En 4e (ajuste de KO) no hizo falta tocarlos: se afino `Knockback.LAUNCH_FACTOR`.
 
 | Campo (`AttackData`) | Jab (id 1) | Golpe fuerte (id 2) | Que es |
 |---|---|---|---|
@@ -161,8 +293,10 @@ tambien al braceo al correr).
   activos de un jab dado de pie: con 1.0, 24 px (13-15 en jabs seguidos); con 1.7, 32 px; con 3.0, 42-44 px
   (33-35 en jabs seguidos). Estirado del todo son 48 px. Rango admitido: 1 a 4.
 - Lo que el punetazo mueve al que lo da: 0.7 px hacia delante por jab. Separacion de articulaciones: 0.33 px.
-- Apano local temporal (hasta 4d): `CombatAuthority.TEMP_VICTIM_PERCENT = 50`. Un jab asi lanza a 273 px/s
-  (KB 38.0, aturdimiento 0.25 s) y mueve a la victima 95 px en 60 ticks; un golpe fuerte, a 822 px/s.
+- Desde 4d los golpes usan el % de verdad de la victima (el apano de "siempre al 50 %" ya no existe). Con el
+  lanzamiento afinado en 4e, un jab a una victima al 50 % lanza a 137 px/s (KB 38.0, aturdimiento 0.25 s) y la
+  mueve 33 px en 60 ticks; al 100 %, 172 px/s y 53-62 px. (Con los valores del plan eran 273 px/s y 95 px al
+  50 %.)
 
 ## Matriz del spike A/B (Fase 1d)
 

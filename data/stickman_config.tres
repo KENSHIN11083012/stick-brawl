@@ -52,6 +52,7 @@ knockback_carry = 0.2
 knockback_spin = 6.0
 knockback_hit_bonus = 0.15
 knockback_ground_bounce = 0.8
+flinch_recoil_speed = 45.0
 hitstun_strength = 0.02
 hitstun_recover_ticks = 30
 attack_muscle_speed = 3.0

@@ -7,7 +7,7 @@ extends RefCounted
 ## va dentro de los bytes y sube VERSION.
 
 ## Subir en cada cambio de formato de mensajes, de snapshot o de reglas que deban coincidir.
-const VERSION: int = 7
+const VERSION: int = 8
 const DEFAULT_PORT: int = 24565
 ## Un host y hasta 3 peers remotos (4 jugadores en total).
 const MAX_REMOTE_PEERS: int = 3
@@ -31,6 +31,19 @@ const MATCH_PHASE_COUNT: int = 6
 ## "Ninguno" en los campos de un byte: sin nivel cargado, sin ganador.
 const NONE_BYTE: int = 255
 const MATCH_PHASE_BYTES: int = 8
+## El % de dano viaja en decimas, en 16 bits: 25.0 % = 250. Tope 999.9 %.
+const PERCENT_SCALE: int = 10
+const MAX_PERCENT_TENTHS: int = 9999
+const HIT_REQUEST_BYTES: int = 16
+const HIT_EVENT_BYTES: int = 29
+const HIT_RESULT_BYTES: int = 3
+const HIT_COMMIT_BYTES: int = 8
+const PLAYER_PERCENT_BYTES: int = 3
+## El numero de golpe (lo pone el host) y el de ataque (lo pone el atacante) van de 1 a 65535 y dan
+## la vuelta a 1: el 0 es "ninguno".
+const MAX_SEQ_16: int = 0xFFFF
+const HIT_FLAG_FLINCH: int = 1
+const HIT_FLAG_FACING_LEFT: int = 2
 
 ## Peticiones de un peer al host (canal de eventos, fiable).
 enum Request {
@@ -53,6 +66,12 @@ enum Request {
 	LOBBY_OPTIONS = 40,
 	## (Lobby) Marcar o desmarcar "listo" a un jugador propio: player_id (u8) y listo (u8, 0 o 1).
 	SET_READY = 7,
+	## Golpe, paso 1: un ataque de un jugador propio ha tocado a otro jugador (ver HitRequest). El
+	## host lo valida; si no vale lo descarta en silencio, sin DENIED.
+	HIT = 8,
+	## Golpe, paso 3: el dueno de la victima dice que paso con el golpe `hit_id` (u16): resultado
+	## (u8, ver HitResult).
+	HIT_RESULT = 9,
 }
 
 ## Eventos del host (canal de eventos, fiable). Los numerados forman un unico flujo ordenado.
@@ -75,6 +94,25 @@ enum Event {
 	## El host no admite (o deja de admitir) a este peer, solo para el: motivo (u8, ver Goodbye).
 	## Quien lo recibe cierra su sesion y puede mostrar el motivo.
 	GOODBYE = 7,
+	## Golpe, paso 2: el host acepto un golpe y ya calculo dano, lanzamiento y aturdimiento (ver
+	## HitEvent). El % aun no cambia: lo cambia HIT_COMMIT.
+	HIT = 8,
+	## Golpe, paso 4: resultado definitivo del golpe y % ABSOLUTO de la victima (ver HitCommit).
+	HIT_COMMIT = 9,
+	## % absoluto de un jugador, fijado por el host fuera de un golpe: player_id (u8) y % en decimas
+	## (u16).
+	PLAYER_PERCENT = 10,
+}
+
+## Que paso con un golpe aceptado por el host. Lo decide el PC de la victima (paso 3) y lo confirma
+## el host (paso 4). PARRIED y REFLECTED llegan con la defensa (Fase 5).
+enum HitResult {
+	## La victima recibe el dano y sale lanzada.
+	HIT = 1,
+	PARRIED = 2,
+	REFLECTED = 3,
+	## El golpe no cuenta (la victima ya no esta en esa vida): no cambia nada.
+	VOID = 4,
 }
 
 ## Motivos por los que el host despide a un peer (evento GOODBYE).
@@ -332,6 +370,235 @@ static func decode_player_value(data: PackedByteArray, value_count: int) -> Play
 	result.player_id = data[0]
 	result.value = data[1]
 	return result
+
+
+## Golpe propuesto por el PC del atacante (paso 1), 16 bytes: atacante (u8) y su vida (u8), victima
+## (u8) y su vida (u8), id del ataque (u8), hacia donde mira el atacante (u8: 0 derecha, 1
+## izquierda), numero de ataque (u16) y punto de impacto (f32 x, f32 y).
+static func encode_hit_request(request: HitRequest) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u8(request.attacker_id & 0xFF)
+	buffer.put_u8(request.attacker_life & 0xFF)
+	buffer.put_u8(request.victim_id & 0xFF)
+	buffer.put_u8(request.victim_life & 0xFF)
+	buffer.put_u8(request.attack_id & 0xFF)
+	buffer.put_u8(1 if request.facing < 0 else 0)
+	buffer.put_u16(request.attack_seq & MAX_SEQ_16)
+	buffer.put_float(request.hit_position.x)
+	buffer.put_float(request.hit_position.y)
+	return buffer.data_array
+
+
+## Datos malformados (tamano, jugador imposible, numero de ataque 0, punto no finito) -> valid = false.
+## El id del ataque no se comprueba aqui: que exista lo decide quien valida el golpe.
+static func decode_hit_request(data: PackedByteArray) -> HitRequest:
+	var result: HitRequest = HitRequest.new()
+	if data.size() != HIT_REQUEST_BYTES or data[0] >= MAX_PLAYERS or data[2] >= MAX_PLAYERS:
+		return result
+	if data[5] > 1:
+		return result
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.data_array = data
+	result.attacker_id = buffer.get_u8()
+	result.attacker_life = buffer.get_u8()
+	result.victim_id = buffer.get_u8()
+	result.victim_life = buffer.get_u8()
+	result.attack_id = buffer.get_u8()
+	result.facing = -1 if buffer.get_u8() == 1 else 1
+	result.attack_seq = buffer.get_u16()
+	result.hit_position = Vector2(buffer.get_float(), buffer.get_float())
+	result.valid = result.attack_seq > 0 and result.hit_position.is_finite()
+	return result
+
+
+## Golpe aceptado por el host (paso 2), 29 bytes: numero de golpe (u16), atacante (u8; 255 = nadie),
+## victima (u8) y su vida (u8), id del ataque (u8), numero de ataque del atacante (u16), marcas (u8:
+## b0 flinch, b1 el atacante miraba a la izquierda), dano en decimas de % (u16), aturdimiento en ticks
+## de fisica (u16), velocidad de lanzamiento (f32 x, f32 y; cero si es flinch) y punto de impacto
+## (f32 x, f32 y).
+static func encode_hit_event(hit: HitEvent) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u16(hit.hit_id & MAX_SEQ_16)
+	buffer.put_u8(NONE_BYTE if hit.attacker_id < 0 else hit.attacker_id)
+	buffer.put_u8(hit.victim_id & 0xFF)
+	buffer.put_u8(hit.victim_life & 0xFF)
+	buffer.put_u8(hit.attack_id & 0xFF)
+	buffer.put_u16(hit.attack_seq & MAX_SEQ_16)
+	var flags: int = HIT_FLAG_FLINCH if hit.flinch else 0
+	if hit.facing < 0:
+		flags |= HIT_FLAG_FACING_LEFT
+	buffer.put_u8(flags)
+	buffer.put_u16(clampi(hit.damage_tenths, 0, MAX_PERCENT_TENTHS))
+	buffer.put_u16(clampi(hit.hitstun_ticks, 0, MAX_SEQ_16))
+	buffer.put_float(hit.velocity.x)
+	buffer.put_float(hit.velocity.y)
+	buffer.put_float(hit.hit_position.x)
+	buffer.put_float(hit.hit_position.y)
+	return buffer.data_array
+
+
+static func decode_hit_event(data: PackedByteArray) -> HitEvent:
+	var result: HitEvent = HitEvent.new()
+	if data.size() != HIT_EVENT_BYTES:
+		return result
+	var attacker_ok: bool = data[2] < MAX_PLAYERS or data[2] == NONE_BYTE
+	if not attacker_ok or data[3] >= MAX_PLAYERS:
+		return result
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.data_array = data
+	result.hit_id = buffer.get_u16()
+	var attacker_byte: int = buffer.get_u8()
+	result.attacker_id = -1 if attacker_byte == NONE_BYTE else attacker_byte
+	result.victim_id = buffer.get_u8()
+	result.victim_life = buffer.get_u8()
+	result.attack_id = buffer.get_u8()
+	result.attack_seq = buffer.get_u16()
+	var flags: int = buffer.get_u8()
+	result.flinch = flags & HIT_FLAG_FLINCH != 0
+	result.facing = -1 if flags & HIT_FLAG_FACING_LEFT != 0 else 1
+	result.damage_tenths = buffer.get_u16()
+	result.hitstun_ticks = buffer.get_u16()
+	result.velocity = Vector2(buffer.get_float(), buffer.get_float())
+	result.hit_position = Vector2(buffer.get_float(), buffer.get_float())
+	result.valid = (
+		result.hit_id > 0 and result.damage_tenths <= MAX_PERCENT_TENTHS
+		and result.velocity.is_finite() and result.hit_position.is_finite()
+	)
+	return result
+
+
+## Respuesta del dueno de la victima (paso 3): numero de golpe (u16) y resultado (u8, HitResult).
+static func encode_hit_result(hit_id: int, result: int) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u16(hit_id & MAX_SEQ_16)
+	buffer.put_u8(result & 0xFF)
+	return buffer.data_array
+
+
+static func decode_hit_result(data: PackedByteArray) -> HitAnswer:
+	var result: HitAnswer = HitAnswer.new()
+	if data.size() != HIT_RESULT_BYTES or not is_hit_result(data[2]):
+		return result
+	result.hit_id = data.decode_u16(0)
+	result.result = data[2]
+	result.valid = result.hit_id > 0
+	return result
+
+
+## Resultado definitivo de un golpe (paso 4), 8 bytes: numero de golpe (u16), resultado (u8),
+## atacante (u8; 255 = nadie), victima (u8) y su vida (u8), y el % ABSOLUTO con el que queda la
+## victima, en decimas (u16). Si el resultado no es HIT, el % es el que ya tenia.
+static func encode_hit_commit(commit: HitCommit) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u16(commit.hit_id & MAX_SEQ_16)
+	buffer.put_u8(commit.result & 0xFF)
+	buffer.put_u8(NONE_BYTE if commit.attacker_id < 0 else commit.attacker_id)
+	buffer.put_u8(commit.victim_id & 0xFF)
+	buffer.put_u8(commit.victim_life & 0xFF)
+	buffer.put_u16(clampi(commit.percent_tenths, 0, MAX_PERCENT_TENTHS))
+	return buffer.data_array
+
+
+static func decode_hit_commit(data: PackedByteArray) -> HitCommit:
+	var result: HitCommit = HitCommit.new()
+	if data.size() != HIT_COMMIT_BYTES or not is_hit_result(data[2]):
+		return result
+	var attacker_ok: bool = data[3] < MAX_PLAYERS or data[3] == NONE_BYTE
+	if not attacker_ok or data[4] >= MAX_PLAYERS:
+		return result
+	result.hit_id = data.decode_u16(0)
+	result.result = data[2]
+	result.attacker_id = -1 if data[3] == NONE_BYTE else data[3]
+	result.victim_id = data[4]
+	result.victim_life = data[5]
+	result.percent_tenths = data.decode_u16(6)
+	result.valid = result.hit_id > 0 and result.percent_tenths <= MAX_PERCENT_TENTHS
+	return result
+
+
+static func is_hit_result(value: int) -> bool:
+	return value >= HitResult.HIT and value <= HitResult.VOID
+
+
+## % absoluto de un jugador: player_id (u8) y % en decimas (u16).
+static func encode_player_percent(player_id: int, percent_tenths: int) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u8(player_id & 0xFF)
+	buffer.put_u16(clampi(percent_tenths, 0, MAX_PERCENT_TENTHS))
+	return buffer.data_array
+
+
+## Devuelve un PlayerValue con el % en decimas en `value`.
+static func decode_player_percent(data: PackedByteArray) -> PlayerValue:
+	var result: PlayerValue = PlayerValue.new()
+	if data.size() != PLAYER_PERCENT_BYTES or data[0] >= MAX_PLAYERS:
+		return result
+	result.player_id = data[0]
+	result.value = data.decode_u16(1)
+	result.valid = result.value <= MAX_PERCENT_TENTHS
+	return result
+
+
+## Decimas de % de un % dado como numero (5.0 -> 50), dentro del rango que viaja.
+static func percent_to_tenths(percent: float) -> int:
+	return clampi(roundi(percent * PERCENT_SCALE), 0, MAX_PERCENT_TENTHS)
+
+
+static func tenths_to_percent(tenths: int) -> float:
+	return float(tenths) / PERCENT_SCALE
+
+
+class HitRequest:
+	var valid: bool = false
+	var attacker_id: int = 0
+	var attacker_life: int = 0
+	var victim_id: int = 0
+	var victim_life: int = 0
+	var attack_id: int = 0
+	## Numero de ataque del atacante (1-65535).
+	var attack_seq: int = 0
+	var hit_position: Vector2 = Vector2.ZERO
+	## Hacia donde mira el atacante: +1 derecha, -1 izquierda.
+	var facing: int = 1
+
+
+class HitEvent:
+	var valid: bool = false
+	## Numero de golpe que le da el host (1-65535): con el se responde y se confirma.
+	var hit_id: int = 0
+	## -1 = nadie (trampas, mas adelante).
+	var attacker_id: int = -1
+	var victim_id: int = 0
+	var victim_life: int = 0
+	var attack_id: int = 0
+	var attack_seq: int = 0
+	## El golpe no lanza (KB bajo): velocidad cero y aturdimiento minimo.
+	var flinch: bool = false
+	var facing: int = 1
+	## Dano que sumara a la victima si el golpe se confirma, en decimas de %.
+	var damage_tenths: int = 0
+	var hitstun_ticks: int = 0
+	## Velocidad de lanzamiento (px/s).
+	var velocity: Vector2 = Vector2.ZERO
+	var hit_position: Vector2 = Vector2.ZERO
+
+
+class HitAnswer:
+	var valid: bool = false
+	var hit_id: int = 0
+	var result: int = 0
+
+
+class HitCommit:
+	var valid: bool = false
+	var hit_id: int = 0
+	## HitResult.
+	var result: int = 0
+	var attacker_id: int = -1
+	var victim_id: int = 0
+	var victim_life: int = 0
+	## % absoluto de la victima tras el golpe, en decimas.
+	var percent_tenths: int = 0
 
 
 class PlayerValue:

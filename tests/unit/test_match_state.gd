@@ -123,6 +123,78 @@ func test_players_can_only_be_added_in_the_lobby() -> void:
 	PlayerRegistry.host_clear()
 
 
+func test_percent_starts_at_zero_and_only_the_host_sets_it() -> void:
+	var changes: Array = []
+	var on_changed: Callable = func(player_id: int, percent: float) -> void:
+		changes.append([player_id, percent])
+	MatchState.percent_changed.connect(on_changed)
+	assert_eq(MatchState.get_percent(2), 0.0)
+	MatchState.host_set_percent(2, 37.5)
+	assert_eq(MatchState.get_percent(2), 37.5)
+	assert_eq(MatchState.get_percent_tenths(2), 375)
+	assert_eq(changes, [[2, 37.5]])
+	MatchState.host_set_percent(2, 37.5)
+	assert_eq(changes.size(), 1, "el mismo valor no avisa otra vez")
+	NetManager.mode = NetManager.Mode.CLIENT
+	MatchState.host_set_percent(2, 80.0)
+	assert_eq(MatchState.get_percent(2), 37.5, "un cliente no escribe el %")
+	NetManager.mode = NetManager.Mode.OFFLINE
+	MatchState.host_set_percent(-1, 10.0)
+	MatchState.host_set_percent(Protocol.MAX_PLAYERS, 10.0)
+	assert_eq(MatchState.get_percent(-1), 0.0, "un jugador imposible no tiene %")
+	assert_eq(MatchState.get_percent(Protocol.MAX_PLAYERS), 0.0)
+	assert_eq(changes.size(), 1)
+	MatchState.percent_changed.disconnect(on_changed)
+
+
+func test_hit_commit_sets_the_absolute_percent_only_when_it_is_a_hit() -> void:
+	var commit: Protocol.HitCommit = Protocol.HitCommit.new()
+	commit.hit_id = 1
+	commit.result = Protocol.HitResult.HIT
+	commit.attacker_id = 0
+	commit.victim_id = 1
+	commit.percent_tenths = 250
+	NetManager.broadcast_event(Protocol.Event.HIT_COMMIT, Protocol.encode_hit_commit(commit))
+	assert_eq(MatchState.get_percent(1), 25.0)
+	assert_eq(MatchState.get_percent(0), 0.0, "solo cambia la victima")
+	for result: int in [
+		Protocol.HitResult.VOID,
+		Protocol.HitResult.PARRIED,
+		Protocol.HitResult.REFLECTED,
+	]:
+		commit.result = result
+		commit.percent_tenths = 900
+		NetManager.broadcast_event(Protocol.Event.HIT_COMMIT, Protocol.encode_hit_commit(commit))
+		assert_eq(MatchState.get_percent(1), 25.0, "resultado %d: el %% no cambia" % result)
+	NetManager.broadcast_event(Protocol.Event.HIT_COMMIT, PackedByteArray([1, 2, 3]))
+	assert_eq(MatchState.get_percent(1), 25.0, "un evento malformado se ignora")
+
+
+func test_every_spawn_starts_at_zero_percent_and_the_lobby_clears_all() -> void:
+	MatchState.host_set_percent(0, 120.0)
+	MatchState.host_set_percent(3, 45.0)
+	NetManager.broadcast_event(
+		Protocol.Event.SPAWN_PLAYER,
+		Protocol.encode_spawn_player(0, 1, Vector2(10.0, -56.0)),
+	)
+	assert_eq(MatchState.get_percent(0), 0.0, "una vida nueva empieza sin dano")
+	assert_eq(MatchState.get_percent(3), 45.0)
+	MatchState.host_announce(MatchState.Phase.PLAYING, 1, 0)
+	assert_eq(MatchState.get_percent(3), 45.0, "cambiar de fase no lo toca")
+	_back_to_lobby()
+	assert_eq(MatchState.get_percent(3), 0.0, "en el lobby nadie tiene dano")
+
+
+func test_percents_are_described_for_the_joined_players() -> void:
+	PlayerRegistry.host_clear()
+	assert_eq(MatchState.describe_percents(), "")
+	PlayerRegistry.host_add_player(1, 0, 0)
+	PlayerRegistry.host_add_player(1, 1, 0)
+	MatchState.host_set_percent(1, 25.0)
+	assert_eq(MatchState.describe_percents(), "0:0.0 1:25.0")
+	PlayerRegistry.host_clear()
+
+
 func _back_to_lobby() -> void:
 	MatchState.host_announce(MatchState.Phase.LOBBY, 0, MatchState.NO_LEVEL)
 

@@ -42,7 +42,50 @@ $killAfterSec = 4
 # StartSync (opcional): ms. Cada proceso anota la hora de la maquina a la que empezo cada ronda
 #   (playing_unix_ms) y el host la hora a la que debia empezar (start_unix_ms): no pueden diferir mas.
 #   Todos los procesos corren en esta maquina, asi que su reloj es el mismo.
+# HitLatency (opcional): ms. Cada proceso anota la hora de la maquina a la que propuso cada golpe
+#   (proposal_unix_ms) y a la que aplico cada lanzamiento a una victima suya (applied_unix_ms), con la
+#   misma clave "atacante:ataque". De la propuesta al lanzamiento no puede pasar mas.
+# HitLatencyMin (opcional): ms. Y tampoco menos (para el caso en que el host espera su plazo).
+$hitCompare = @('percent_after_jabs', 'percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
+$hitShow = @('launches', 'reaction_ms', 'discards', 'commit_delays_ms', 'forged_sent')
 $cases = @{
+    # Golpes validados por el host. Atacante en el cliente y victima en el host: 5 jabs = 25.0 % en los
+    # dos procesos, mismos golpes confirmados en el mismo orden, y las peticiones falsas descartadas.
+    'hit_pipeline/client_attacks' = @{ Clients = 1; HostArgs = @('--attacker=1', '--victim=0')
+        ClientArgs = @('--attacker=1', '--victim=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $hitCompare; Show = $hitShow; HitLatency = 250 }
+    # Al reves: ataca el jugador del host y la victima la simula el cliente.
+    'hit_pipeline/host_attacks'   = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = $hitCompare; Show = $hitShow; HitLatency = 250 }
+    # M3: el host con 2 jugadores y un cliente con 1. Ataca el segundo jugador del host al del cliente.
+    'hit_pipeline/m3'             = @{ Clients = 1; HostArgs = @('--local-players=2', '--attacker=1', '--victim=2')
+        ClientArgs = @('--attacker=1', '--victim=2'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $hitCompare; Show = $hitShow; HitLatency = 250 }
+    # El proceso de la victima (el cliente) no responde nunca: el host da cada golpe por bueno a los
+    # 400 ms y la victima sale lanzada entonces. Un golpe a una victima que reaparece antes: VOID.
+    'hit_pipeline/mute'           = @{ Clients = 1; HostArgs = @('--plan=mute'); ClientArgs = @('--plan=mute')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $hitCompare; Show = $hitShow; HitLatency = 600; HitLatencyMin = 340 }
+    # Con mala red y dos clientes: ataca el jugador de un cliente al del otro (el camino mas largo:
+    # cliente -> host -> cliente). Mismo % en los tres procesos y lanzamiento en <= 250 ms.
+    'hit_pipeline/lag'            = @{ Clients = 2; HostArgs = @('--attacker=1', '--victim=2', $lagSim)
+        ClientArgs = @('--attacker=1', '--victim=2', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $hitCompare; Show = $hitShow; HitLatency = 250 }
+    # Knockback en red: el host pone a la victima al 100 % y el atacante le da un golpe fuerte. La lanza el
+    # proceso que la simula; el otro la ve volar en su titere, que debe seguirla con los limites de
+    # siempre (los de net_sync) y verse aturdido el mismo tiempo. Atacante en el host y victima en el cliente.
+    'knockback_net/host_attacks'  = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Traces = $syncLimits
+        Compare = @('percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
+        Show = @('launch_speed', 'hitstun_ticks', 'stun_ticks', 'victim_distance_px', 'get_up_ticks',
+            'peak_separation_px', 'puppet_distance_px', 'puppet_stun_ms', 'expected_stun_ms') }
+    # Al reves: ataca el jugador del cliente y la victima la simula el host.
+    'knockback_net/client_attacks' = @{ Clients = 1; HostArgs = @('--attacker=1', '--victim=0')
+        ClientArgs = @('--attacker=1', '--victim=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Traces = $syncLimits
+        Compare = @('percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
+        Show = @('launch_speed', 'hitstun_ticks', 'stun_ticks', 'victim_distance_px', 'get_up_ticks',
+            'peak_separation_px', 'puppet_distance_px', 'puppet_stun_ms', 'expected_stun_ms') }
     # Menu y lobby con teclas y botones simulados (M3): el host entra con "Crear partida" y dos jugadores
     # (teclado y mando), el cliente con "Unirse por IP" y uno. Colores, listo, empezar y dos partidas
     # seguidas; en la primera cada dispositivo mueve solo a su stickman y los titeres le siguen. Despues
@@ -252,7 +295,12 @@ if ($spec.Show) {
             if (-not $shown.PSObject.Properties[$metric]) { continue }
             $shownValue = $shown.$metric
             # Una medida con varias (un objeto) se imprime entera; una lista, separada por comas.
-            if ($shownValue -is [System.Management.Automation.PSCustomObject]) {
+            $shownItems = @($shownValue)
+            $isObjectList = ($shownItems.Count -gt 0) -and ($shownItems[0] -is [System.Management.Automation.PSCustomObject])
+            if ($isObjectList -and -not ($shownValue -is [System.Management.Automation.PSCustomObject])) {
+                # Una lista de medidas con varias: una por linea, entre corchetes.
+                $parts += ("{0} = [{1}]" -f $metric, (($shownItems | ForEach-Object { $_ | ConvertTo-Json -Compress }) -join ' '))
+            } elseif ($shownValue -is [System.Management.Automation.PSCustomObject]) {
                 $parts += ("{0} = {1}" -f $metric, ($shownValue | ConvertTo-Json -Compress))
             } else {
                 $parts += ("{0} = {1}" -f $metric, (@($shownValue) -join ','))
@@ -310,6 +358,45 @@ if ($spec.StartSync -and $failed -eq 0) {
         }
     }
     if ($checked -lt 2) { Write-Output 'FAIL: menos de 2 procesos anotaron el inicio de ronda'; $failed++ }
+}
+# De que un proceso propone un golpe a que el proceso de la victima la lanza: hora de la maquina de
+# cada cosa, cada una anotada por el proceso que la hizo.
+if ($spec.HitLatency -and $failed -eq 0) {
+    $proposed = @{}
+    $launched = @{}
+    for ($i = 0; $i -lt $dumps.Count; $i++) {
+        if ($i -eq $killedIndex) { continue }
+        $own = (Get-Content -LiteralPath $dumps[$i] -Raw | ConvertFrom-Json).metrics
+        if ($own.PSObject.Properties['proposal_unix_ms']) {
+            foreach ($entry in @($own.proposal_unix_ms.PSObject.Properties)) { $proposed[$entry.Name] = [long]$entry.Value }
+        }
+        if ($own.PSObject.Properties['applied_unix_ms']) {
+            foreach ($entry in @($own.applied_unix_ms.PSObject.Properties)) { $launched[$entry.Name] = [long]$entry.Value }
+        }
+    }
+    $hitDelays = @()
+    foreach ($hitKey in @($launched.Keys | Sort-Object)) {
+        if (-not $proposed.ContainsKey($hitKey)) {
+            Write-Output "FAIL: se lanzo a la victima por el golpe $hitKey y nadie anoto haberlo propuesto"
+            $failed++
+            continue
+        }
+        $hitDelays += [int]($launched[$hitKey] - $proposed[$hitKey])
+    }
+    $minDelay = if ($spec.HitLatencyMin) { $spec.HitLatencyMin } else { 0 }
+    if ($hitDelays.Count -eq 0) {
+        Write-Output 'FAIL: ningun proceso anoto un lanzamiento'
+        $failed++
+    } else {
+        $worstDelay = ($hitDelays | Measure-Object -Maximum).Maximum
+        $bestDelay = ($hitDelays | Measure-Object -Minimum).Minimum
+        if ($worstDelay -le $spec.HitLatency -and $bestDelay -ge $minDelay) {
+            Write-Output ("  de la propuesta al lanzamiento: {0} ms (entre {1} y {2})" -f ($hitDelays -join ', '), $minDelay, $spec.HitLatency)
+        } else {
+            Write-Output ("FAIL: de la propuesta al lanzamiento pasan {0} ms (debe estar entre {1} y {2})" -f ($hitDelays -join ', '), $minDelay, $spec.HitLatency)
+            $failed++
+        }
+    }
 }
 # Cada titere debe haber estado donde estaba el stickman real de otro proceso.
 if ($spec.Traces -and $failed -eq 0) {

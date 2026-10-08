@@ -1,42 +1,187 @@
 class_name CombatAuthority
 extends Node
-## Recoge las propuestas de golpe de los stickmen que simula este proceso (Stickman.hit_proposed).
-## Es el sitio donde ira el arbitraje del host: en la sub-fase 4d cada propuesta saldra como peticion
-## REQ_HIT, el host la validara y calculara dano y knockback, y el dueno de la victima lo aplicara.
+## Los golpes, de punta a punta. Detecta el PC del atacante, decide el host y aplica el PC que simula
+## a la victima. En partida local este proceso hace los tres papeles con el mismo codigo.
 ##
-## TEMPORAL (solo hasta 4d): en partida local, sin red, la propuesta se aplica aqui mismo sobre la
-## victima, como si estuviera al TEMP_VICTIM_PERCENT por ciento, para que los golpes se vean al
-## jugar. No hay dano ni vidas todavia. Con red no se aplica nada: las propuestas solo se cuentan.
+## Los 4 pasos (docs/PROTOCOL.md), con valores absolutos:
+##   1. Un stickman de este proceso toca a otro jugador (Stickman.hit_proposed) -> peticion HIT.
+##   2. El host la valida. Si no vale la descarta en silencio y cuenta el motivo (Discard). Si vale,
+##      calcula dano, lanzamiento y aturdimiento con el % que el lleva de la victima y difunde el
+##      evento HIT con un numero de golpe.
+##   3. El proceso que simula a la victima lo recibe y decide: si la victima sigue en esa vida, le
+##      aplica el lanzamiento EN ESE MOMENTO y responde HIT; si no, responde VOID y no aplica nada.
+##      (PARRIED y REFLECTED saldran de aqui en la Fase 5: ver _decide.)
+##   4. El host, con la respuesta -o a los RESULT_TIMEOUT_MS sin ella, dando por bueno HIT- difunde
+##      HIT_COMMIT con el resultado y el % ABSOLUTO de la victima. Solo entonces cambia el % en todos
+##      (MatchState). Si para entonces la victima ya no esta en esa vida, el resultado es VOID.
+##
+## Cuando sale lanzada la victima: en el paso 3, al aceptar el golpe su dueno (sin esperar la vuelta
+## al host). Y el paso 4 lo cierra: si llega un HIT_COMMIT con HIT de un golpe que este proceso NO
+## habia aplicado (no respondio a tiempo, o respondio otra cosa y llego tarde), lo aplica entonces.
+## Asi, en una vida que sigue en juego: golpe confirmado como HIT = % subido y victima lanzada, una
+## sola vez; golpe VOID = ni % ni lanzamiento. El unico VOID con lanzamiento ya aplicado es el de una
+## victima que el host hizo desaparecer o reaparecer entre medias: esa vida ya no existe.
+##
+## Nada se hace dentro del reparto de un evento ni de los avisos del motor de fisicas: las propuestas
+## y los golpes recibidos se apuntan y se atienden en el _physics_process de este nodo (ahi si se
+## pueden tocar los cuerpos, y un evento difundido desde ahi no se cuela delante de otro).
 
-## Un stickman de este proceso ha tocado a otro jugador con un ataque.
+## Motivos por los que el host descarta una peticion de golpe, en el orden en que se comprueban.
+enum Discard {
+	## Bytes que no son una peticion de golpe.
+	MALFORMED,
+	## La partida no esta en PLAYING.
+	PHASE,
+	## El atacante no es un jugador de quien envia la peticion.
+	NOT_OWNER,
+	## Atacante y victima son el mismo jugador.
+	SELF,
+	## Id de ataque que no existe.
+	UNKNOWN_ATTACK,
+	## El atacante no esta en juego o esta en otra vida.
+	ATTACKER_LIFE,
+	## La victima no esta en juego.
+	VICTIM_GONE,
+	## La victima esta en otra vida.
+	VICTIM_LIFE,
+	## Ese (atacante, numero de ataque, victima) ya se acepto, o el numero de ataque es viejo.
+	DUPLICATE_SEQ,
+	## Ataque nuevo antes de que pase el cooldown del anterior.
+	COOLDOWN,
+	## La victima es invencible ahora.
+	INVINCIBLE,
+	## Atacante y victima, tal como los ve el host, estan mas lejos que el alcance + REACH_MARGIN.
+	DISTANCE,
+}
+
+## Un stickman de este proceso ha tocado a otro jugador con un ataque (paso 1, antes de enviarlo).
 signal hit_proposed(proposal: HitProposal)
+## Llego un golpe aceptado por el host (paso 2). En todos los procesos.
+signal hit_confirmed(hit: Protocol.HitEvent)
+## Este proceso aplico el lanzamiento de ese golpe a una victima que simula el.
+signal hit_applied(hit: Protocol.HitEvent)
+## Llego el resultado definitivo de un golpe (paso 4). En todos los procesos; MatchState ya tiene el %.
+signal hit_committed(commit: Protocol.HitCommit)
+## (Host) Se descarto una peticion de golpe.
+signal hit_discarded(reason: Discard)
 
-## TEMPORAL: % que se le supone a la victima antes de cada golpe mientras no existe el dano.
-const TEMP_VICTIM_PERCENT: float = 50.0
+const DISCARD_NAMES: PackedStringArray = [
+	"MALFORMED",
+	"PHASE",
+	"NOT_OWNER",
+	"SELF",
+	"UNKNOWN_ATTACK",
+	"ATTACKER_LIFE",
+	"VICTIM_GONE",
+	"VICTIM_LIFE",
+	"DUPLICATE_SEQ",
+	"COOLDOWN",
+	"INVINCIBLE",
+	"DISTANCE",
+]
+## Sin respuesta del dueno de la victima en este tiempo (ms de red), el host da el golpe por bueno.
+const RESULT_TIMEOUT_MS: int = 400
+## Lo que se perdona al cooldown: el host mide con la hora a la que le llega cada golpe, y entre que
+## se dispara un ataque y toca a alguien pasan de 8 a 15 ticks, mas el vaiven de la red.
+const COOLDOWN_TOLERANCE_MS: int = 100
+## Holgura sobre el alcance del ataque al comparar con lo que ve el host (px): los titeres van con
+## retraso y un jugador a la carrera recorre 420 px por segundo.
+const REACH_MARGIN: float = 250.0
+const NO_DISCARD: int = -1
 
-## Propuestas vistas desde que arranco el proceso.
+## Propuestas de los stickmen de este proceso y peticiones enviadas al host.
 var proposals_seen: int = 0
-## TEMPORAL: propuestas aplicadas aqui mismo (solo en partida local).
-var local_hits_applied: int = 0
+var requests_sent: int = 0
+## Lanzamientos aplicados por este proceso a sus victimas; cuantos de ellos al llegar el HIT_COMMIT
+## porque el paso 3 no se habia aplicado.
+var hits_applied: int = 0
+var late_applies: int = 0
+## (Host) Golpes aceptados, confirmados por plazo vencido, y respuestas que no se atendieron (golpe
+## ya cerrado o desconocido, quien responde no es el dueno, o un resultado que aun no existe).
+var hits_accepted: int = 0
+var timeout_commits: int = 0
+var ignored_answers: int = 0
+## (Host) Ms de red que tardo en cerrarse cada golpe, del paso 2 al 4, en orden.
+var commit_delays_ms: PackedInt32Array = PackedInt32Array()
+## Solo para pruebas: este proceso no atiende el paso 3 de los golpes a sus jugadores (ni aplica ni
+## responde), como un PC que se ha quedado colgado. El paso 4 si lo atiende.
+var debug_never_answer: bool = false
 
-## TEMPORAL: propuestas a la espera del siguiente tick de fisica de este nodo. Llegan en mitad del
-## reparto de avisos del motor de fisicas, y ahi no se tocan cuerpos.
-var _pending: Array[HitProposal] = []
+var _discards: PackedInt32Array = PackedInt32Array()
+var _ledger: AttackLedger = AttackLedger.new()
+var _next_hit_id: int = 1
+## (Host) Golpes difundidos que esperan la respuesta del dueno de la victima: numero de golpe -> datos.
+var _pending: Dictionary[int, PendingHit] = { }
+## (Host) Hora de red hasta la que cada jugador es invencible.
+var _invincible_until_ms: Dictionary[int, int] = { }
+## Propuestas de este tick, a la espera del _physics_process de este nodo.
+var _outbox: Array[HitProposal] = []
+## Golpes a jugadores de este proceso que aun no estan cerrados: numero de golpe -> datos.
+var _own: Dictionary[int, OwnHit] = { }
+## Numeros de golpe de _own con algo que hacer en el siguiente _physics_process.
+var _todo: PackedInt32Array = PackedInt32Array()
 
 @onready var _spawner: SpawnManager = get_node("../SpawnManager") as SpawnManager
 
 
 func _ready() -> void:
+	_discards.resize(Discard.size())
 	_spawner.player_spawned.connect(_on_player_spawned)
+	NetManager.request_received.connect(_on_request)
+	NetManager.event_received.connect(_on_event)
+	NetManager.session_started.connect(_on_session_changed)
+	NetManager.session_ended.connect(_on_session_changed)
+	MatchState.phase_changed.connect(_on_phase_changed)
 
 
 func _physics_process(_delta: float) -> void:
-	if _pending.is_empty():
-		return
-	var batch: Array[HitProposal] = _pending.duplicate()
-	_pending.clear()
-	for proposal: HitProposal in batch:
-		_apply_local_hit(proposal)
+	_send_proposals()
+	_resolve_own_hits()
+	if NetManager.is_host() and not _pending.is_empty():
+		host_commit_expired(NetManager.now_ms())
+
+# --- Consultas ---
+
+
+## (Host) Peticiones de golpe descartadas por ese motivo en esta sesion.
+func get_discard_count(reason: Discard) -> int:
+	return _discards[reason]
+
+
+func get_total_discards() -> int:
+	var total: int = 0
+	for count: int in _discards:
+		total += count
+	return total
+
+
+## (Host) Los descartes en texto, solo los motivos con alguno: "DUPLICATE_SEQ:1 DISTANCE:2".
+func describe_discards() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for reason: int in _discards.size():
+		if _discards[reason] > 0:
+			parts.append("%s:%d" % [DISCARD_NAMES[reason], _discards[reason]])
+	return " ".join(parts)
+
+
+## (Host) Golpes difundidos que aun esperan respuesta.
+func get_pending_count() -> int:
+	return _pending.size()
+
+
+## (Host) Hace invencible a un jugador hasta esa hora de red: los golpes que le lleguen antes se
+## descartan (INVINCIBLE). Lo usara la reaparicion (4f). 0 = ya no lo es.
+func host_set_invincible_until(player_id: int, time_ms: int) -> void:
+	if time_ms <= 0:
+		_invincible_until_ms.erase(player_id)
+	else:
+		_invincible_until_ms[player_id] = time_ms
+
+
+func is_invincible(player_id: int, now_ms: int) -> bool:
+	return now_ms < _invincible_until_ms.get(player_id, 0)
+
+# --- Paso 1: el PC del atacante propone ---
 
 
 func _on_player_spawned(_player_id: int, node: Node2D) -> void:
@@ -45,30 +190,325 @@ func _on_player_spawned(_player_id: int, node: Node2D) -> void:
 		stickman.hit_proposed.connect(_on_hit_proposed)
 
 
+## Llega en mitad de los avisos del motor de fisicas: solo se apunta.
 func _on_hit_proposed(proposal: HitProposal) -> void:
 	proposals_seen += 1
 	hit_proposed.emit(proposal)
-	if not NetManager.is_online():
-		_pending.append(proposal)
+	_outbox.append(proposal)
 
 
-## TEMPORAL (lo sustituye la cadena REQ_HIT / EV_HIT de 4d): aplica el golpe directamente a la
-## victima, que en partida local siempre es un stickman simulado por este proceso.
-func _apply_local_hit(proposal: HitProposal) -> void:
-	var attack: AttackData = ContentDB.get_attack(proposal.attack_id)
-	var victim: Stickman = _spawner.get_stickman(proposal.victim_id)
-	if attack == null or victim == null:
+func _send_proposals() -> void:
+	if _outbox.is_empty():
 		return
-	if _spawner.get_life_id(proposal.victim_id) != proposal.victim_life:
+	var batch: Array[HitProposal] = _outbox.duplicate()
+	_outbox.clear()
+	for proposal: HitProposal in batch:
+		var request: Protocol.HitRequest = Protocol.HitRequest.new()
+		request.attacker_id = proposal.attacker_id
+		request.attacker_life = proposal.attacker_life
+		request.victim_id = proposal.victim_id
+		request.victim_life = proposal.victim_life
+		request.attack_id = proposal.attack_id
+		request.attack_seq = proposal.attack_seq
+		request.hit_position = proposal.hit_position
+		request.facing = proposal.facing
+		requests_sent += 1
+		NetManager.send_request(Protocol.Request.HIT, Protocol.encode_hit_request(request))
+
+# --- Pasos 2 y 4: el host valida y confirma ---
+
+
+func _on_request(sender: int, kind: int, data: PackedByteArray) -> void:
+	if kind == Protocol.Request.HIT:
+		_host_handle_hit(sender, data)
+	elif kind == Protocol.Request.HIT_RESULT:
+		_host_handle_answer(sender, data)
+
+
+func _host_handle_hit(sender: int, data: PackedByteArray) -> void:
+	var request: Protocol.HitRequest = Protocol.decode_hit_request(data)
+	var now_ms: int = NetManager.now_ms()
+	var reason: int = _find_discard_reason(sender, request, now_ms)
+	if reason != NO_DISCARD:
+		_discards[reason] += 1
+		hit_discarded.emit(reason as Discard)
 		return
+	var attack: AttackData = ContentDB.get_attack(request.attack_id)
+	_ledger.record(
+		request.attacker_id,
+		request.attacker_life,
+		request.attack_seq,
+		request.victim_id,
+		roundi(attack.get_cooldown_seconds() * 1000.0),
+		now_ms,
+	)
+	var pending: PendingHit = PendingHit.new()
+	pending.hit = _build_hit(request, attack)
+	pending.created_ms = now_ms
+	_pending[pending.hit.hit_id] = pending
+	hits_accepted += 1
+	NetManager.broadcast_event(Protocol.Event.HIT, Protocol.encode_hit_event(pending.hit))
+
+
+## Por que no vale esta peticion (Discard), o NO_DISCARD si vale. No cambia nada.
+func _find_discard_reason(sender: int, request: Protocol.HitRequest, now_ms: int) -> int:
+	if not request.valid:
+		return Discard.MALFORMED
+	if MatchState.phase != MatchState.Phase.PLAYING:
+		return Discard.PHASE
+	if PlayerRegistry.get_owner_peer(request.attacker_id) != sender:
+		return Discard.NOT_OWNER
+	if request.attacker_id == request.victim_id:
+		return Discard.SELF
+	var attack: AttackData = ContentDB.get_attack(request.attack_id)
+	if attack == null:
+		return Discard.UNKNOWN_ATTACK
+	if _spawner.get_life_id(request.attacker_id) != request.attacker_life:
+		return Discard.ATTACKER_LIFE
+	var victim_life: int = _spawner.get_life_id(request.victim_id)
+	if victim_life == SpawnManager.NO_LIFE:
+		return Discard.VICTIM_GONE
+	if victim_life != request.victim_life:
+		return Discard.VICTIM_LIFE
+	var verdict: AttackLedger.Verdict = _ledger.check(
+		request.attacker_id,
+		request.attacker_life,
+		request.attack_seq,
+		request.victim_id,
+		now_ms,
+		COOLDOWN_TOLERANCE_MS,
+	)
+	if verdict == AttackLedger.Verdict.DUPLICATE:
+		return Discard.DUPLICATE_SEQ
+	if verdict == AttackLedger.Verdict.TOO_FAST:
+		return Discard.COOLDOWN
+	if is_invincible(request.victim_id, now_ms):
+		return Discard.INVINCIBLE
+	var attacker_center: Vector2 = _spawner.get_player_center(request.attacker_id)
+	var victim_center: Vector2 = _spawner.get_player_center(request.victim_id)
+	if attacker_center.distance_to(victim_center) > attack.reach + REACH_MARGIN:
+		return Discard.DISTANCE
+	return NO_DISCARD
+
+
+## El golpe con sus numeros ya calculados. El KB usa el % que tendra la victima con este golpe y con
+## los que aun esperan respuesta (como si todos fueran a contar).
+func _build_hit(request: Protocol.HitRequest, attack: AttackData) -> Protocol.HitEvent:
+	var hit: Protocol.HitEvent = Protocol.HitEvent.new()
+	hit.valid = true
+	hit.hit_id = _next_hit_id
+	_next_hit_id = _next_hit_id % Protocol.MAX_SEQ_16 + 1
+	hit.attacker_id = request.attacker_id
+	hit.victim_id = request.victim_id
+	hit.victim_life = request.victim_life
+	hit.attack_id = request.attack_id
+	hit.attack_seq = request.attack_seq
+	hit.facing = request.facing
+	hit.hit_position = request.hit_position
+	hit.damage_tenths = Protocol.percent_to_tenths(attack.damage)
+	var before_tenths: int = MatchState.get_percent_tenths(request.victim_id)
+	for other: PendingHit in _pending.values():
+		if other.hit.victim_id == request.victim_id:
+			before_tenths += other.hit.damage_tenths
+	var after_tenths: int = mini(before_tenths + hit.damage_tenths, Protocol.MAX_PERCENT_TENTHS)
 	var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
-	var kb: float = attack.compute_knockback(TEMP_VICTIM_PERCENT + attack.damage)
 	var result: Knockback.Result = Knockback.resolve(
-		kb,
+		attack.compute_knockback(Protocol.tenths_to_percent(after_tenths)),
 		attack.angle_degrees,
-		proposal.facing,
+		request.facing,
 		SpawnManager.CONFIG.max_launch_speed,
 		gravity,
 	)
-	victim.apply_knockback(result.velocity, result.hitstun_seconds, proposal.hit_position)
-	local_hits_applied += 1
+	hit.flinch = result.flinch
+	hit.velocity = result.velocity
+	hit.hitstun_ticks = roundi(result.hitstun_seconds * Engine.physics_ticks_per_second)
+	return hit
+
+
+func _host_handle_answer(sender: int, data: PackedByteArray) -> void:
+	var answer: Protocol.HitAnswer = Protocol.decode_hit_result(data)
+	var pending: PendingHit = _pending.get(answer.hit_id) if answer.valid else null
+	var accepted: bool = (
+		pending != null and PlayerRegistry.get_owner_peer(pending.hit.victim_id) == sender
+		and _is_result_enabled(answer.result)
+	)
+	if not accepted:
+		# El plazo decidira (o ya decidio) por ese golpe.
+		ignored_answers += 1
+		return
+	_host_commit(answer.hit_id, answer.result, NetManager.now_ms())
+
+
+## Resultados que el dueno de una victima puede dar hoy. PARRIED y REFLECTED entran con la defensa.
+func _is_result_enabled(result: int) -> bool:
+	return result == Protocol.HitResult.HIT or result == Protocol.HitResult.VOID
+
+
+## (Host) Da por buenos (HIT) los golpes que llevan RESULT_TIMEOUT_MS sin respuesta a la hora de red
+## `now_ms`. Lo llama este nodo en cada tick.
+func host_commit_expired(now_ms: int) -> void:
+	for hit_id: int in _pending.keys():
+		var pending: PendingHit = _pending.get(hit_id)
+		if pending != null and now_ms - pending.created_ms >= RESULT_TIMEOUT_MS:
+			timeout_commits += 1
+			_host_commit(hit_id, Protocol.HitResult.HIT, now_ms)
+
+
+## Cierra un golpe: difunde el resultado y el % absoluto de la victima. Si la victima ya no esta en
+## la vida que recibio el golpe (desaparecio, reaparecio o se fue), el golpe no cuenta.
+func _host_commit(hit_id: int, result: int, now_ms: int) -> void:
+	var pending: PendingHit = _pending[hit_id]
+	_pending.erase(hit_id)
+	var hit: Protocol.HitEvent = pending.hit
+	if _spawner.get_life_id(hit.victim_id) != hit.victim_life:
+		result = Protocol.HitResult.VOID
+	var commit: Protocol.HitCommit = Protocol.HitCommit.new()
+	commit.hit_id = hit_id
+	commit.result = result
+	commit.attacker_id = hit.attacker_id
+	commit.victim_id = hit.victim_id
+	commit.victim_life = hit.victim_life
+	commit.percent_tenths = MatchState.get_percent_tenths(hit.victim_id)
+	if result == Protocol.HitResult.HIT:
+		commit.percent_tenths = mini(
+			commit.percent_tenths + hit.damage_tenths,
+			Protocol.MAX_PERCENT_TENTHS,
+		)
+	commit_delays_ms.append(now_ms - pending.created_ms)
+	NetManager.broadcast_event(Protocol.Event.HIT_COMMIT, Protocol.encode_hit_commit(commit))
+
+# --- Paso 3 (y cierre del 4): el PC que simula a la victima ---
+
+
+func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:
+	if kind == Protocol.Event.HIT:
+		var hit: Protocol.HitEvent = Protocol.decode_hit_event(data)
+		if not hit.valid:
+			return
+		if PlayerRegistry.is_local(hit.victim_id):
+			var own: OwnHit = OwnHit.new()
+			own.hit = hit
+			_own[hit.hit_id] = own
+			_todo.append(hit.hit_id)
+		hit_confirmed.emit(hit)
+	elif kind == Protocol.Event.HIT_COMMIT:
+		var commit: Protocol.HitCommit = Protocol.decode_hit_commit(data)
+		if not commit.valid:
+			return
+		var own: OwnHit = _own.get(commit.hit_id)
+		if own != null:
+			own.commit_result = commit.result
+			if not _todo.has(commit.hit_id):
+				_todo.append(commit.hit_id)
+		hit_committed.emit(commit)
+
+
+func _resolve_own_hits() -> void:
+	if _todo.is_empty():
+		return
+	var batch: PackedInt32Array = _todo.duplicate()
+	_todo.clear()
+	for hit_id: int in batch:
+		var own: OwnHit = _own.get(hit_id)
+		if own == null:
+			continue
+		if own.commit_result == 0 and not own.answered and not debug_never_answer:
+			own.answered = true
+			var result: int = _decide(own.hit)
+			if result == Protocol.HitResult.HIT:
+				_apply(own)
+			# En el host o en local la respuesta se atiende en el acto y el HIT_COMMIT llega antes de
+			# volver de esta llamada.
+			NetManager.send_request(
+				Protocol.Request.HIT_RESULT,
+				Protocol.encode_hit_result(hit_id, result),
+			)
+		if own.commit_result == 0:
+			continue
+		if own.commit_result == Protocol.HitResult.HIT and not own.applied:
+			# El host dio el golpe por bueno y aqui no se habia aplicado: se aplica ahora.
+			if _apply(own):
+				late_applies += 1
+		_own.erase(hit_id)
+		var again: int = _todo.find(hit_id)
+		if again >= 0:
+			_todo.remove_at(again)
+
+
+## Que le pasa a una victima de este proceso con un golpe recien llegado. Aqui entrara la defensa
+## (Fase 5): con un parry activo, PARRIED o REFLECTED en vez de HIT.
+func _decide(hit: Protocol.HitEvent) -> int:
+	if _get_victim(hit) == null:
+		return Protocol.HitResult.VOID
+	return Protocol.HitResult.HIT
+
+
+## Lanza y aturde a la victima (o, si el golpe es un flinch, solo la sacude). Devuelve false si ya no esta en la vida que recibio el golpe.
+func _apply(own: OwnHit) -> bool:
+	var victim: Stickman = _get_victim(own.hit)
+	if victim == null:
+		return false
+	own.applied = true
+	hits_applied += 1
+	var hitstun_seconds: float = float(own.hit.hitstun_ticks) / Engine.physics_ticks_per_second
+	if own.hit.flinch:
+		# Un golpe flojo no lanza: sacude a la victima en el sitio.
+		victim.apply_flinch(own.hit.facing, hitstun_seconds)
+	else:
+		victim.apply_knockback(own.hit.velocity, hitstun_seconds, own.hit.hit_position)
+	hit_applied.emit(own.hit)
+	return true
+
+
+## Stickman de la victima si este proceso lo simula y sigue en la vida del golpe; si no, null.
+func _get_victim(hit: Protocol.HitEvent) -> Stickman:
+	if _spawner.get_life_id(hit.victim_id) != hit.victim_life:
+		return null
+	return _spawner.get_stickman(hit.victim_id)
+
+# --- Limpieza ---
+
+
+## Al cargar una ronda y al volver al lobby el mundo se vacia: los golpes a medias ya no son de nadie.
+func _on_phase_changed(phase: int, _previous: int) -> void:
+	if phase == MatchState.Phase.LOADING or phase == MatchState.Phase.LOBBY:
+		_forget_hits()
+
+
+func _on_session_changed(_what: Variant) -> void:
+	_forget_hits()
+	_discards.fill(0)
+	_next_hit_id = 1
+	proposals_seen = 0
+	requests_sent = 0
+	hits_applied = 0
+	late_applies = 0
+	hits_accepted = 0
+	timeout_commits = 0
+	ignored_answers = 0
+	commit_delays_ms.clear()
+
+
+func _forget_hits() -> void:
+	_outbox.clear()
+	_own.clear()
+	_todo.clear()
+	_pending.clear()
+	_ledger.clear()
+	_invincible_until_ms.clear()
+
+
+class PendingHit:
+	var hit: Protocol.HitEvent = null
+	## Hora de red a la que el host difundio el golpe.
+	var created_ms: int = 0
+
+
+class OwnHit:
+	var hit: Protocol.HitEvent = null
+	## Este proceso ya respondio al host (paso 3).
+	var answered: bool = false
+	## Este proceso ya aplico el lanzamiento.
+	var applied: bool = false
+	## Resultado del HIT_COMMIT (Protocol.HitResult), o 0 si aun no ha llegado.
+	var commit_result: int = 0

@@ -47,7 +47,14 @@ $scenarios = @(
     # Semilla 1: elegir nivel en el lobby y jugar 5 partidas. Semilla 2: el lobby quieto con un nivel elegido.
     @{ Name = 'level_select'; Seconds = 80; Seeds = @(1, 2) },
     # Semilla 1: el menu de la partida de principio a fin. Semillas 2 y 3: quieto (lista y confirmacion).
-    @{ Name = 'match_menu'; Seconds = 60; Seeds = @(1, 2, 3) }
+    @{ Name = 'match_menu'; Seconds = 60; Seeds = @(1, 2, 3) },
+    # Semillas pares: el atacante a la derecha. Semilla 4: el dueno de la victima no responde (plazo
+    # de 400 ms) y un golpe a una victima que reaparece antes de cerrarse.
+    @{ Name = 'hit_pipeline'; Seconds = 45; Seeds = @(1, 2, 3, 4) },
+    # Barrido de % (golpe fuerte y jab) sobre el nivel de prueba: tabla de KO, flinch y aturdimiento.
+    # Semillas pares: el atacante a la derecha.
+    @{ Name = 'knockback_sweep'; Seconds = 150; Seeds = @(1, 2, 3) },
+    @{ Name = 'knockback_net'; Seconds = 40; Seeds = @(1) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -74,7 +81,17 @@ $netPairs = @(
     # M3: host con 2 jugadores locales + 1 cliente = 3 stickmen, por el menu y el lobby.
     @{ Scenario = 'lobby_flow'; Case = 'm3' },
     @{ Scenario = 'level_select'; Case = 'basic' },
-    @{ Scenario = 'match_menu'; Case = 'basic' }
+    @{ Scenario = 'match_menu'; Case = 'basic' },
+    # Golpes validados por el host: atacante en el cliente, en el host, 2 + 1 (M3), dueno de la victima
+    # que no responde, y mala red con dos clientes.
+    @{ Scenario = 'hit_pipeline'; Case = 'client_attacks' },
+    @{ Scenario = 'hit_pipeline'; Case = 'host_attacks' },
+    @{ Scenario = 'hit_pipeline'; Case = 'm3' },
+    @{ Scenario = 'hit_pipeline'; Case = 'mute' },
+    @{ Scenario = 'hit_pipeline'; Case = 'lag' },
+    # Knockback en red: la victima vuela en el proceso que la simula y su titere la sigue en el otro.
+    @{ Scenario = 'knockback_net'; Case = 'host_attacks' },
+    @{ Scenario = 'knockback_net'; Case = 'client_attacks' }
 )
 
 function Invoke-Step {

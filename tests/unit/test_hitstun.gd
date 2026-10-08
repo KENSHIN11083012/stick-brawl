@@ -75,6 +75,62 @@ func test_zero_hitstun_does_not_stun() -> void:
 	assert_false(_stickman.is_stunned())
 
 
+func test_flinch_bends_the_torso_without_moving_the_whole_body() -> void:
+	_stickman.set_uniform_velocity(Vector2(120.0, -30.0))
+	var before: Vector2 = _stickman.get_velocity()
+	_stickman.apply_flinch(1, 0.1)
+	var recoil: float = CONFIG.flinch_recoil_speed
+	assert_gt(recoil, 0.0)
+	var chest: Segment = _stickman.segments[Segment.Id.CHEST]
+	var head: Segment = _stickman.segments[Segment.Id.HEAD]
+	var hip: Segment = _stickman.segments[Segment.Id.HIP]
+	assert_almost_eq(chest.linear_velocity.x, 120.0 + recoil, 0.01, "el pecho, hacia atras")
+	assert_almost_eq(head.linear_velocity.x, 120.0 + recoil, 0.01)
+	assert_lt(hip.linear_velocity.x, 120.0, "la cadera, al reves")
+	assert_almost_eq(
+		_stickman.segments[Segment.Id.SHIN_NEAR].linear_velocity.x,
+		120.0,
+		0.01,
+		"las piernas ni se enteran",
+	)
+	var after: Vector2 = _stickman.get_velocity()
+	assert_almost_eq(after.x, before.x, 0.01, "el conjunto sigue con la velocidad que llevaba")
+	assert_almost_eq(after.y, before.y, 0.01)
+	assert_almost_eq(chest.linear_velocity.y, -30.0, 0.01, "no lanza hacia arriba")
+
+
+func test_flinch_does_not_spin_and_stuns_the_minimum() -> void:
+	var flinches: Array = []
+	var launches: Array = []
+	_stickman.flinched.connect(
+		func(direction: int) -> void:
+			flinches.append(direction),
+	)
+	_stickman.knocked_back.connect(
+		func(launch: Vector2) -> void:
+			launches.append(launch),
+	)
+	_stickman.apply_flinch(-1, Knockback.HITSTUN_MIN)
+	for segment: Segment in _stickman.segments:
+		assert_eq(segment.angular_velocity, 0.0, "%s no gira" % segment.name)
+	assert_true(_stickman.is_stunned())
+	assert_lt(
+		_stickman.segments[Segment.Id.CHEST].linear_velocity.x,
+		0.0,
+		"hacia donde miraba el atacante",
+	)
+	assert_eq(flinches, [-1])
+	assert_eq(launches, [], "un flinch no es un lanzamiento")
+
+
+func test_flinch_does_not_shorten_a_longer_stun() -> void:
+	_stickman.apply_knockback(Vector2(600.0, -300.0), 0.8)
+	_stickman.apply_flinch(1, 0.1)
+	assert_eq(_stickman.get_hitstun_ticks_left(), 96, "siguen siendo los 0.8 s del lanzamiento")
+	_stickman.apply_flinch(1, 1.0)
+	assert_eq(_stickman.get_hitstun_ticks_left(), 120, "uno mas largo si lo alarga")
+
+
 func test_downward_knockback_in_the_air_keeps_its_direction() -> void:
 	# Recien creado no hay suelo detectado: cuenta como estar en el aire.
 	_stickman.apply_knockback(Vector2(600.0, 800.0), 0.5)

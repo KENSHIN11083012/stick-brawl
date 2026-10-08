@@ -216,3 +216,233 @@ func test_version_was_bumped_for_match_phases() -> void:
 	assert_true(Protocol.Event.values().has(Protocol.Event.MATCH_PHASE))
 	assert_true(Protocol.Event.values().has(Protocol.Event.GOODBYE))
 	assert_true(Protocol.Request.values().has(Protocol.Request.LEVEL_LOADED))
+
+
+func test_version_was_bumped_for_the_hit_pipeline() -> void:
+	# HIT, HIT_RESULT, HIT_COMMIT y PLAYER_PERCENT entraron en la version 7.
+	assert_gte(Protocol.VERSION, 7)
+	assert_eq(Protocol.Request.HIT, 8)
+	assert_eq(Protocol.Request.HIT_RESULT, 9)
+	assert_eq(Protocol.Event.HIT, 8)
+	assert_eq(Protocol.Event.HIT_COMMIT, 9)
+	assert_eq(Protocol.Event.PLAYER_PERCENT, 10)
+	assert_eq(Protocol.HitResult.HIT, 1, "los resultados viajan: no cambian de numero")
+	assert_eq(Protocol.HitResult.PARRIED, 2)
+	assert_eq(Protocol.HitResult.REFLECTED, 3)
+	assert_eq(Protocol.HitResult.VOID, 4)
+
+
+func test_hit_request_round_trip() -> void:
+	var request: Protocol.HitRequest = _make_hit_request()
+	var data: PackedByteArray = Protocol.encode_hit_request(request)
+	assert_eq(data.size(), Protocol.HIT_REQUEST_BYTES)
+	var decoded: Protocol.HitRequest = Protocol.decode_hit_request(data)
+	assert_true(decoded.valid)
+	assert_eq(decoded.attacker_id, 2)
+	assert_eq(decoded.attacker_life, 7)
+	assert_eq(decoded.victim_id, 3)
+	assert_eq(decoded.victim_life, 255)
+	assert_eq(decoded.attack_id, 2)
+	assert_eq(decoded.attack_seq, 65535, "el numero de ataque ocupa 16 bits")
+	assert_eq(decoded.facing, -1)
+	assert_almost_eq(decoded.hit_position.x, -1234.5, 0.001)
+	assert_almost_eq(decoded.hit_position.y, 678.25, 0.001)
+	request.facing = 1
+	assert_eq(Protocol.decode_hit_request(Protocol.encode_hit_request(request)).facing, 1)
+
+
+func test_hit_request_rejects_bad_data() -> void:
+	var good: PackedByteArray = Protocol.encode_hit_request(_make_hit_request())
+	assert_false(Protocol.decode_hit_request(PackedByteArray()).valid, "vacio")
+	assert_false(Protocol.decode_hit_request(good.slice(0, 15)).valid, "cortado")
+	var longer: PackedByteArray = good.duplicate()
+	longer.append(0)
+	assert_false(Protocol.decode_hit_request(longer).valid, "de mas")
+	var bad_attacker: PackedByteArray = good.duplicate()
+	bad_attacker[0] = Protocol.MAX_PLAYERS
+	assert_false(Protocol.decode_hit_request(bad_attacker).valid, "atacante imposible")
+	var bad_victim: PackedByteArray = good.duplicate()
+	bad_victim[2] = 200
+	assert_false(Protocol.decode_hit_request(bad_victim).valid, "victima imposible")
+	var bad_facing: PackedByteArray = good.duplicate()
+	bad_facing[5] = 2
+	assert_false(Protocol.decode_hit_request(bad_facing).valid, "orientacion imposible")
+	var no_seq: Protocol.HitRequest = _make_hit_request()
+	no_seq.attack_seq = 0
+	assert_false(
+		Protocol.decode_hit_request(Protocol.encode_hit_request(no_seq)).valid,
+		"el numero de ataque 0 es ninguno",
+	)
+	var not_finite: Protocol.HitRequest = _make_hit_request()
+	not_finite.hit_position = Vector2(NAN, 0.0)
+	assert_false(
+		Protocol.decode_hit_request(Protocol.encode_hit_request(not_finite)).valid,
+		"punto de impacto no finito",
+	)
+	var unknown_attack: Protocol.HitRequest = _make_hit_request()
+	unknown_attack.attack_id = 250
+	assert_true(
+		Protocol.decode_hit_request(Protocol.encode_hit_request(unknown_attack)).valid,
+		"que el ataque exista lo decide el host, no el formato",
+	)
+
+
+func test_hit_event_round_trip() -> void:
+	var hit: Protocol.HitEvent = _make_hit_event()
+	var data: PackedByteArray = Protocol.encode_hit_event(hit)
+	assert_eq(data.size(), Protocol.HIT_EVENT_BYTES)
+	var decoded: Protocol.HitEvent = Protocol.decode_hit_event(data)
+	assert_true(decoded.valid)
+	assert_eq(decoded.hit_id, 40000)
+	assert_eq(decoded.attacker_id, 1)
+	assert_eq(decoded.victim_id, 0)
+	assert_eq(decoded.victim_life, 9)
+	assert_eq(decoded.attack_id, 2)
+	assert_eq(decoded.attack_seq, 513)
+	assert_false(decoded.flinch)
+	assert_eq(decoded.facing, -1)
+	assert_eq(decoded.damage_tenths, 130)
+	assert_eq(decoded.hitstun_ticks, 108)
+	assert_almost_eq(decoded.velocity.x, -919.25, 0.001)
+	assert_almost_eq(decoded.velocity.y, -771.5, 0.001)
+	assert_almost_eq(decoded.hit_position.x, 12.5, 0.001)
+	assert_almost_eq(decoded.hit_position.y, -77.0, 0.001)
+	# El mismo golpe decodificado dos veces da exactamente lo mismo: todos aplican los mismos numeros.
+	var again: Protocol.HitEvent = Protocol.decode_hit_event(data)
+	assert_eq(again.velocity, decoded.velocity)
+
+
+func test_hit_event_flinch_and_no_attacker() -> void:
+	var hit: Protocol.HitEvent = _make_hit_event()
+	hit.flinch = true
+	hit.facing = 1
+	hit.attacker_id = -1
+	hit.velocity = Vector2.ZERO
+	var decoded: Protocol.HitEvent = Protocol.decode_hit_event(Protocol.encode_hit_event(hit))
+	assert_true(decoded.valid)
+	assert_true(decoded.flinch)
+	assert_eq(decoded.facing, 1)
+	assert_eq(decoded.attacker_id, -1, "255 = golpe sin atacante")
+	assert_eq(decoded.velocity, Vector2.ZERO)
+
+
+func test_hit_event_rejects_bad_data() -> void:
+	var good: PackedByteArray = Protocol.encode_hit_event(_make_hit_event())
+	assert_false(Protocol.decode_hit_event(PackedByteArray()).valid, "vacio")
+	assert_false(Protocol.decode_hit_event(good.slice(0, 28)).valid, "cortado")
+	var bad_victim: PackedByteArray = good.duplicate()
+	bad_victim[3] = Protocol.MAX_PLAYERS
+	assert_false(Protocol.decode_hit_event(bad_victim).valid, "victima imposible")
+	var bad_attacker: PackedByteArray = good.duplicate()
+	bad_attacker[2] = 100
+	assert_false(Protocol.decode_hit_event(bad_attacker).valid, "atacante imposible")
+	var no_id: Protocol.HitEvent = _make_hit_event()
+	no_id.hit_id = 0
+	assert_false(Protocol.decode_hit_event(Protocol.encode_hit_event(no_id)).valid, "golpe 0")
+	var not_finite: Protocol.HitEvent = _make_hit_event()
+	not_finite.velocity = Vector2(INF, 0.0)
+	assert_false(Protocol.decode_hit_event(Protocol.encode_hit_event(not_finite)).valid, "velocidad no finita")
+
+
+func test_hit_result_round_trip_and_rejects_bad_data() -> void:
+	for result: int in Protocol.HitResult.values():
+		var data: PackedByteArray = Protocol.encode_hit_result(65535, result)
+		assert_eq(data.size(), Protocol.HIT_RESULT_BYTES)
+		var answer: Protocol.HitAnswer = Protocol.decode_hit_result(data)
+		assert_true(answer.valid)
+		assert_eq(answer.hit_id, 65535)
+		assert_eq(answer.result, result)
+	assert_false(Protocol.decode_hit_result(PackedByteArray([1, 0])).valid, "cortado")
+	assert_false(Protocol.decode_hit_result(Protocol.encode_hit_result(1, 0)).valid, "resultado 0")
+	assert_false(Protocol.decode_hit_result(Protocol.encode_hit_result(1, 5)).valid, "resultado 5")
+	assert_false(Protocol.decode_hit_result(Protocol.encode_hit_result(0, Protocol.HitResult.HIT)).valid, "golpe 0")
+
+
+func test_hit_commit_round_trip_and_rejects_bad_data() -> void:
+	var commit: Protocol.HitCommit = Protocol.HitCommit.new()
+	commit.hit_id = 300
+	commit.result = Protocol.HitResult.HIT
+	commit.attacker_id = 3
+	commit.victim_id = 1
+	commit.victim_life = 4
+	commit.percent_tenths = 1255
+	var data: PackedByteArray = Protocol.encode_hit_commit(commit)
+	assert_eq(data.size(), Protocol.HIT_COMMIT_BYTES)
+	var decoded: Protocol.HitCommit = Protocol.decode_hit_commit(data)
+	assert_true(decoded.valid)
+	assert_eq(decoded.hit_id, 300)
+	assert_eq(decoded.result, Protocol.HitResult.HIT)
+	assert_eq(decoded.attacker_id, 3)
+	assert_eq(decoded.victim_id, 1)
+	assert_eq(decoded.victim_life, 4)
+	assert_eq(decoded.percent_tenths, 1255, "el % viaja en decimas y es absoluto")
+	commit.attacker_id = -1
+	assert_eq(Protocol.decode_hit_commit(Protocol.encode_hit_commit(commit)).attacker_id, -1)
+	assert_false(Protocol.decode_hit_commit(data.slice(0, 7)).valid, "cortado")
+	var bad_result: PackedByteArray = data.duplicate()
+	bad_result[2] = 9
+	assert_false(Protocol.decode_hit_commit(bad_result).valid, "resultado imposible")
+	var bad_victim: PackedByteArray = data.duplicate()
+	bad_victim[4] = Protocol.MAX_PLAYERS
+	assert_false(Protocol.decode_hit_commit(bad_victim).valid, "victima imposible")
+	var too_much: PackedByteArray = data.duplicate()
+	too_much.encode_u16(6, Protocol.MAX_PERCENT_TENTHS + 1)
+	assert_false(Protocol.decode_hit_commit(too_much).valid, "% fuera de rango")
+
+
+func test_player_percent_round_trip_and_rejects_bad_data() -> void:
+	var data: PackedByteArray = Protocol.encode_player_percent(3, 9999)
+	assert_eq(data.size(), Protocol.PLAYER_PERCENT_BYTES)
+	var decoded: Protocol.PlayerValue = Protocol.decode_player_percent(data)
+	assert_true(decoded.valid)
+	assert_eq(decoded.player_id, 3)
+	assert_eq(decoded.value, 9999)
+	var clamped: Protocol.PlayerValue = Protocol.decode_player_percent(
+		Protocol.encode_player_percent(0, 50000),
+	)
+	assert_eq(clamped.value, Protocol.MAX_PERCENT_TENTHS, "al codificar se recorta al tope")
+	assert_false(Protocol.decode_player_percent(PackedByteArray([0, 1])).valid, "cortado")
+	assert_false(Protocol.decode_player_percent(PackedByteArray([4, 0, 0])).valid, "jugador")
+	var over: PackedByteArray = PackedByteArray([0, 0, 0])
+	over.encode_u16(1, 20000)
+	assert_false(Protocol.decode_player_percent(over).valid, "% fuera de rango")
+
+
+func test_percent_tenths_are_exact_for_the_damage_values() -> void:
+	assert_eq(Protocol.percent_to_tenths(5.0), 50)
+	assert_eq(Protocol.percent_to_tenths(13.0), 130)
+	assert_eq(Protocol.percent_to_tenths(2.5), 25)
+	assert_eq(Protocol.percent_to_tenths(-3.0), 0)
+	assert_eq(Protocol.percent_to_tenths(5000.0), Protocol.MAX_PERCENT_TENTHS)
+	assert_eq(Protocol.tenths_to_percent(250), 25.0, "5 jabs de 5 % son 25.0 exactos")
+	assert_eq(Protocol.tenths_to_percent(5 * Protocol.percent_to_tenths(5.0)), 25.0)
+
+
+func _make_hit_request() -> Protocol.HitRequest:
+	var request: Protocol.HitRequest = Protocol.HitRequest.new()
+	request.attacker_id = 2
+	request.attacker_life = 7
+	request.victim_id = 3
+	request.victim_life = 255
+	request.attack_id = 2
+	request.attack_seq = 65535
+	request.hit_position = Vector2(-1234.5, 678.25)
+	request.facing = -1
+	return request
+
+
+func _make_hit_event() -> Protocol.HitEvent:
+	var hit: Protocol.HitEvent = Protocol.HitEvent.new()
+	hit.hit_id = 40000
+	hit.attacker_id = 1
+	hit.victim_id = 0
+	hit.victim_life = 9
+	hit.attack_id = 2
+	hit.attack_seq = 513
+	hit.flinch = false
+	hit.facing = -1
+	hit.damage_tenths = 130
+	hit.hitstun_ticks = 108
+	hit.velocity = Vector2(-919.25, -771.5)
+	hit.hit_position = Vector2(12.5, -77.0)
+	return hit

@@ -10,8 +10,10 @@ extends Scenario
 ##   puppet_near   el rival es un titere (solo pose, sin cuerpos) a 60 px: igual que uno simulado
 ##   puppet_far    titere a 300 px: 0 propuestas
 ##   solo          corre, salta, ataca sin parar y recibe un golpe: nunca se propone a si mismo
-##   wiring        dos jugadores de verdad (registro + SpawnManager): con el cableado temporal de
-##                 CombatAuthority, un jab lanza y aturde a la victima
+##   wiring        dos jugadores de verdad (registro + SpawnManager) con la partida en PLAYING: el
+##                 jab recorre la cadena entera de CombatAuthority (peticion, validacion del host,
+##                 respuesta y confirmacion), lanza y aturde a la victima, que estaba al 100 %, y le
+##                 sube el % en lo que hace de dano el jab
 ## Hasta `solo` los stickmen los crea el escenario y nadie aplica los golpes: solo se cuentan las
 ## propuestas. Un stickman recien aparecido tarda unos 5 s en asentarse (se desplaza ~12 px), y cada
 ## jab adelanta al atacante algo menos de 1 px: por eso se espera al principio y, antes de cada
@@ -109,6 +111,10 @@ const SOLO_KNOCKBACK: Vector2 = Vector2(600.0, -400.0)
 const WIRING_WARMUP: int = 120
 const WIRING_MIN_MOVE: float = 40.0
 const WIRING_WINDOW_TICKS: int = 60
+## % de la victima antes del jab de `wiring`: con el, el jab lanza (al 0 % solo seria un flinch).
+## Era 50 con los numeros del plan (95 px en 60 ticks); con el lanzamiento afinado en 4e un jab al
+## 50 % mueve 33 px, y al 100 %, 62: el minimo de 40 px no se toca.
+const WIRING_VICTIM_PERCENT: float = 100.0
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _spawner: SpawnManager = null
@@ -756,6 +762,10 @@ func _step_wiring_setup() -> bool:
 			VICTIM_ID,
 			Vector2(_base_x + _side * NEAR_DISTANCE, -SPAWN_HEIGHT),
 		)
+	# El host solo acepta golpes con la partida en juego. Y cada aparicion deja el % en 0: se fija
+	# despues de aparecer.
+	MatchState.host_announce(MatchState.Phase.PLAYING, 1, MatchState.NO_LEVEL)
+	MatchState.host_set_percent(VICTIM_ID, WIRING_VICTIM_PERCENT)
 	_attacker = _spawner.get_stickman(ATTACKER_ID)
 	_victim = _spawner.get_stickman(VICTIM_ID)
 	if _attacker == null or _victim == null:
@@ -795,7 +805,11 @@ func _close_wiring(label: String, report: Dictionary) -> void:
 	report["victim_stunned"] = _wiring_stunned
 	report["knockbacks"] = _wiring_knockbacks
 	report["authority_proposals"] = _authority.proposals_seen
-	report["authority_applied"] = _authority.local_hits_applied
+	report["authority_accepted"] = _authority.hits_accepted
+	report["authority_applied"] = _authority.hits_applied
+	report["authority_discards"] = _authority.describe_discards()
+	report["victim_percent"] = MatchState.get_percent(VICTIM_ID)
+	report["attacker_percent"] = MatchState.get_percent(ATTACKER_ID)
 	report["victim_life"] = _spawner.get_life_id(VICTIM_ID)
 	if _spawner.get_life_id(VICTIM_ID) != 1 or _victim.life_id != 1:
 		_problems.append("%s: la victima deberia ir por la vida 1" % label)
@@ -807,10 +821,29 @@ func _close_wiring(label: String, report: Dictionary) -> void:
 	var proposal: HitProposal = _proposals[0]
 	if proposal.victim_id != VICTIM_ID or proposal.victim_life != _spawner.get_life_id(VICTIM_ID):
 		_problems.append("%s: victima equivocada: %s" % [label, proposal.describe()])
-	if _authority.proposals_seen != 1 or _authority.local_hits_applied != 1:
+	if (
+		_authority.proposals_seen != 1 or _authority.hits_accepted != 1
+		or _authority.hits_applied != 1
+	):
 		_problems.append(
-			"%s: CombatAuthority vio %d propuestas y aplico %d (se esperaba 1 y 1)"
-			% [label, _authority.proposals_seen, _authority.local_hits_applied]
+			"%s: CombatAuthority vio %d propuestas, acepto %d y aplico %d (se esperaba 1, 1 y 1)"
+			% [label, _authority.proposals_seen, _authority.hits_accepted, _authority.hits_applied]
+		)
+	if _authority.get_total_discards() != 0 or _authority.get_pending_count() != 0:
+		_problems.append(
+			"%s: el host descarto '%s' y dejo %d golpes sin cerrar"
+			% [label, _authority.describe_discards(), _authority.get_pending_count()]
+		)
+	# El % solo cambia al confirmarse el golpe, y solo el de la victima: el que tenia + el dano del jab.
+	var expected_tenths: int = Protocol.percent_to_tenths(WIRING_VICTIM_PERCENT + _jab.damage)
+	if MatchState.get_percent_tenths(VICTIM_ID) != expected_tenths:
+		_problems.append(
+			"%s: la victima acaba al %.1f %% (se esperaba %.1f)"
+			% [label, MatchState.get_percent(VICTIM_ID), expected_tenths / 10.0]
+		)
+	if MatchState.get_percent_tenths(ATTACKER_ID) != 0:
+		_problems.append(
+			"%s: el atacante acaba al %.1f %%" % [label, MatchState.get_percent(ATTACKER_ID)]
 		)
 	if _wiring_knockbacks != 1:
 		_problems.append("%s: la victima recibio %d lanzamientos" % [label, _wiring_knockbacks])

@@ -12,12 +12,17 @@ signal jumped(air: bool)
 signal dropped
 ## Emitida al recibir un knockback, con la velocidad de lanzamiento ya recortada al tope.
 signal knocked_back(launch: Vector2)
+## Emitida al recibir un golpe que no lanza (flinch): hacia donde empuja (+1 derecha, -1 izquierda).
+signal flinched(direction: int)
 ## Emitida cuando un ataque de este stickman toca a otro jugador: como mucho una vez por ataque y
 ## victima. Es una propuesta: no hace dano ni lanza a nadie (eso lo decide el host, sub-fase 4d).
 signal hit_proposed(proposal: HitProposal)
 
 ## Por debajo de esta velocidad vertical (px/s, negativa = hacia arriba) el stickman "esta subiendo".
 const ONEWAY_RISING_SPEED: float = -20.0
+## Cuerpos que un flinch empuja hacia atras (y la cadera, hacia delante, lo que haga falta para que
+## el conjunto no se desplace): el golpe se nota arriba y el personaje no se mueve del sitio.
+const FLINCH_SEGMENTS: Array[int] = [Segment.Id.CHEST, Segment.Id.HEAD]
 
 var player_id: int = -1
 ## Vida del jugador a la que pertenece este nodo (la pone SpawnManager). Sus hurtbox la llevan.
@@ -154,8 +159,34 @@ func apply_knockback(
 	knocked_back.emit(launch)
 
 
+## Golpe flojo ("flinch", KB por debajo de Knockback.FLINCH_KB): no lanza. El stickman conserva la
+## velocidad que llevaba (ni se frena ni sale despedido) y el torso no gira como en un lanzamiento.
+## Solo se dobla un momento: el pecho y la cabeza reciben un empujon corto hacia `direction` (+1
+## derecha, -1 izquierda: hacia donde miraba el atacante) y la cadera el contrario, repartido por
+## masa para que el centro de masas no se mueva. Queda aturdido `hitstun_seconds` (el minimo). Un
+## flinch no acorta un aturdimiento mas largo que ya estuviera en curso.
+func apply_flinch(direction: int, hitstun_seconds: float) -> void:
+	var side: int = -1 if direction < 0 else 1
+	var push: Vector2 = Vector2(side * _config.flinch_recoil_speed, 0.0)
+	var pushed_mass: float = 0.0
+	for id: int in FLINCH_SEGMENTS:
+		segments[id].linear_velocity += push
+		pushed_mass += segments[id].mass
+	var hip: Segment = segments[Segment.Id.HIP]
+	hip.linear_velocity -= push * (pushed_mass / hip.mass)
+	var ticks: int = maxi(roundi(hitstun_seconds * Engine.physics_ticks_per_second), 0)
+	_hitstun_ticks_left = maxi(_hitstun_ticks_left, ticks)
+	_recover_ticks_left = 0
+	flinched.emit(side)
+
+
 func is_stunned() -> bool:
 	return _hitstun_ticks_left > 0
+
+
+## Ticks de aturdimiento que le quedan (0 = no esta aturdido).
+func get_hitstun_ticks_left() -> int:
+	return _hitstun_ticks_left
 
 
 ## Verdadero durante todo un ataque: preparacion, golpe y recuperacion (no mientras solo se carga).

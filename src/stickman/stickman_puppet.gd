@@ -16,6 +16,8 @@ var life_id: int = 0:
 
 var _view: StickmanView = null
 var _pose: PackedFloat32Array = PackedFloat32Array()
+## Marcas del snapshot que se esta mostrando (RagdollCodec.Flag): en suelo, aturdido, atacando...
+var _flags: int = 0
 var _hurtboxes: Array[Hurtbox] = []
 var _hurtboxes_dirty: bool = false
 
@@ -63,6 +65,21 @@ func set_pose(pose: PackedFloat32Array) -> void:
 
 func get_pose() -> PackedFloat32Array:
 	return _pose
+
+
+## Marcas (RagdollCodec.Flag) de la pose que se muestra. Las pone PuppetDriver con cada pose.
+func set_flags(flags: int) -> void:
+	_flags = flags
+
+
+func has_flag(flag: int) -> bool:
+	return _flags & flag != 0
+
+
+## Verdadero mientras su dueno lo tiene aturdido (lanzado o encogido por un golpe): lo mismo que
+## Stickman.is_stunned(), visto con el retraso con el que se dibuja el titere.
+func is_stunned() -> bool:
+	return has_flag(RagdollCodec.Flag.HITSTUN)
 
 
 ## Los tres hurtbox (cabeza, pecho, cadera), en el orden de Hurtbox.SEGMENTS.

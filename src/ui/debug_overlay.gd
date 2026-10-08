@@ -78,10 +78,24 @@ func build_text() -> String:
 		if _router.get_keyboard_device() != InputRouter.NO_DEVICE:
 			lines += "     teclado = dispositivo %d" % _router.get_keyboard_device()
 	lines += "\n%s" % build_match_line()
+	var damage: String = build_damage_line()
+	if not damage.is_empty():
+		lines += "\n%s" % damage
 	var notice: String = get_notice()
 	if not notice.is_empty():
 		lines += "\n\n>> %s" % notice
 	return lines
+
+
+## El % de dano de cada jugador ("J1  25.0 %     J2  0.0 %"), o "" si no hay nadie. Es lo minimo
+## para jugar mientras no existe el HUD.
+func build_damage_line() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for player_id: int in PlayerRegistry.get_player_ids():
+		parts.append("J%d  %.1f %%" % [player_id + 1, MatchState.get_percent(player_id)])
+	if parts.is_empty():
+		return ""
+	return "dano  %s" % "     ".join(parts)
 
 
 ## En que fase esta la partida, y lo que falta para empezar durante la cuenta atras.

@@ -66,23 +66,48 @@ func test_more_damage_growth_and_base_give_more_knockback() -> void:
 	assert_gt(Knockback.compute(60.0, 10.0, 100.0, 100.0, 40.0), reference, "mas base")
 
 
+func test_launch_factor_is_the_tuned_one() -> void:
+	# Afinado en 4e (docs/TUNING.md): el plan partia de 7.2 y el golpe fuerte mataba desde el 60 %.
+	assert_almost_eq(Knockback.LAUNCH_FACTOR, 3.6, 0.0001)
+	assert_almost_eq(Knockback.BASE_GRAVITY, 980.0, 0.0001)
+
+
 func test_launch_speed_is_proportional_until_the_cap() -> void:
 	var cap: float = CONFIG.max_launch_speed
+	var factor: float = Knockback.LAUNCH_FACTOR
 	assert_almost_eq(cap, 2600.0, 0.001, "el tope sale de la configuracion del stickman")
-	assert_almost_eq(Knockback.get_launch_speed(100.0, cap), 720.0, 0.001)
-	assert_almost_eq(Knockback.get_launch_speed(148.8, cap), 1071.36, 0.01)
-	assert_almost_eq(Knockback.get_launch_speed(361.0, cap), 2599.2, 0.01, "justo por debajo")
-	assert_almost_eq(Knockback.get_launch_speed(362.0, cap), cap, 0.001, "justo por encima")
+	assert_almost_eq(Knockback.get_launch_speed(100.0, cap), 100.0 * factor, 0.001)
+	assert_almost_eq(Knockback.get_launch_speed(148.8, cap), 148.8 * factor, 0.01)
+	assert_almost_eq(
+		Knockback.get_launch_speed(200.0, cap),
+		2.0 * Knockback.get_launch_speed(100.0, cap),
+		0.001,
+		"el doble de KB, el doble de velocidad",
+	)
+	# El tope se alcanza con KB = tope / factor.
+	var cap_kb: float = cap / factor
+	assert_almost_eq(
+		Knockback.get_launch_speed(cap_kb - 1.0, cap),
+		cap - factor,
+		0.01,
+		"justo por debajo",
+	)
+	assert_almost_eq(Knockback.get_launch_speed(cap_kb + 1.0, cap), cap, 0.001, "justo por encima")
 	assert_almost_eq(Knockback.get_launch_speed(5000.0, cap), cap, 0.001)
 	assert_eq(Knockback.get_launch_speed(-10.0, cap), 0.0, "un KB negativo no lanza hacia atras")
 
 
 func test_launch_k_scales_with_the_square_root_of_gravity() -> void:
-	assert_almost_eq(Knockback.get_launch_k(), 7.2, 0.0001)
-	assert_almost_eq(Knockback.get_launch_k(980.0), 7.2, 0.0001)
-	assert_almost_eq(Knockback.get_launch_k(1400.0), 7.2 * sqrt(1400.0 / 980.0), 0.0001)
-	assert_almost_eq(Knockback.get_launch_k(1400.0), 8.6, 0.01, "el valor de docs/TUNING.md")
-	assert_almost_eq(Knockback.get_launch_speed(100.0, 2600.0, 1400.0), 860.6, 0.1)
+	var factor: float = Knockback.LAUNCH_FACTOR
+	assert_almost_eq(Knockback.get_launch_k(), factor, 0.0001)
+	assert_almost_eq(Knockback.get_launch_k(980.0), factor, 0.0001)
+	assert_almost_eq(Knockback.get_launch_k(1400.0), factor * sqrt(1400.0 / 980.0), 0.0001)
+	assert_almost_eq(Knockback.get_launch_k(4.0 * 980.0), 2.0 * factor, 0.0001, "4 g, el doble")
+	assert_almost_eq(
+		Knockback.get_launch_speed(100.0, 2600.0, 1400.0),
+		100.0 * factor * sqrt(1400.0 / 980.0),
+		0.01,
+	)
 
 
 func test_launch_direction_follows_the_angle() -> void:
@@ -112,9 +137,10 @@ func test_facing_mirrors_the_launch() -> void:
 
 func test_launch_velocity_combines_speed_and_direction() -> void:
 	var velocity: Vector2 = Knockback.get_launch_velocity(100.0, 40.0, -1, CONFIG.max_launch_speed)
-	assert_almost_eq(velocity.length(), 720.0, 0.01)
-	assert_almost_eq(velocity.x, -720.0 * cos(deg_to_rad(40.0)), 0.01)
-	assert_almost_eq(velocity.y, -720.0 * sin(deg_to_rad(40.0)), 0.01)
+	var speed: float = 100.0 * Knockback.LAUNCH_FACTOR
+	assert_almost_eq(velocity.length(), speed, 0.01)
+	assert_almost_eq(velocity.x, -speed * cos(deg_to_rad(40.0)), 0.01)
+	assert_almost_eq(velocity.y, -speed * sin(deg_to_rad(40.0)), 0.01)
 	var capped: Vector2 = Knockback.get_launch_velocity(9000.0, 40.0, 1, CONFIG.max_launch_speed)
 	assert_almost_eq(
 		capped.length(),
@@ -129,8 +155,11 @@ func test_hitstun_is_clamped() -> void:
 	assert_almost_eq(Knockback.get_hitstun_seconds(15.0), 0.1, 0.0001, "justo en el minimo")
 	assert_almost_eq(Knockback.get_hitstun_seconds(60.0), 0.4, 0.0001)
 	assert_almost_eq(Knockback.get_hitstun_seconds(90.0), 0.6, 0.0001)
-	assert_almost_eq(Knockback.get_hitstun_seconds(135.0), 0.9, 0.0001, "justo en el maximo")
-	assert_almost_eq(Knockback.get_hitstun_seconds(400.0), 0.9, 0.0001, "maximo")
+	assert_almost_eq(Knockback.get_hitstun_seconds(135.0), 0.9, 0.0001)
+	# El tope se subio de 0.9 a 1.2 s en 4e (docs/TUNING.md).
+	assert_almost_eq(Knockback.HITSTUN_MAX, 1.2, 0.0001)
+	assert_almost_eq(Knockback.get_hitstun_seconds(180.0), 1.2, 0.0001, "justo en el maximo")
+	assert_almost_eq(Knockback.get_hitstun_seconds(400.0), 1.2, 0.0001, "maximo")
 
 
 func test_low_knockback_is_only_a_flinch() -> void:
@@ -146,7 +175,11 @@ func test_low_knockback_is_only_a_flinch() -> void:
 func test_resolve_gives_velocity_and_hitstun_for_a_real_hit() -> void:
 	var hit: Knockback.Result = Knockback.resolve(90.0, 40.0, -1, CONFIG.max_launch_speed)
 	assert_false(hit.flinch)
-	assert_almost_eq(hit.velocity.length(), 648.0, 0.01)
+	assert_almost_eq(hit.velocity.length(), 90.0 * Knockback.LAUNCH_FACTOR, 0.01)
 	assert_lt(hit.velocity.x, 0.0)
 	assert_lt(hit.velocity.y, 0.0)
 	assert_almost_eq(hit.hitstun_seconds, 0.6, 0.0001)
+	# El aturdimiento dura mas que el vuelo mientras no llegue a su tope: asi la victima aterriza
+	# todavia aturdida (docs/TUNING.md).
+	var flight_seconds: float = 2.0 * absf(hit.velocity.y) / Knockback.BASE_GRAVITY
+	assert_gt(hit.hitstun_seconds, flight_seconds)

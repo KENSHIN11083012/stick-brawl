@@ -7,13 +7,13 @@ extends RefCounted
 ##     w = peso de la victima (100 = normal)     kbg = crecimiento     bkb = knockback base
 ##
 ## De KB salen las tres cosas que recibe la victima:
-##   velocidad de lanzamiento = min(KB * LAUNCH_K, tope), con LAUNCH_K = 7.2 * sqrt(g / 980)
+##   velocidad de lanzamiento = min(KB * LAUNCH_K, tope), con LAUNCH_K = LAUNCH_FACTOR * sqrt(g / 980)
 ##   direccion                = el angulo del ataque sobre la horizontal, hacia donde mira el atacante
-##   aturdimiento             = clamp(KB * 0.4 / 60, 0.1, 0.9) segundos
+##   aturdimiento             = clamp(KB * 0.4 / 60, 0.1, 1.2) segundos
 ##
 ## "Flinch": con KB < 30 el golpe NO lanza. La victima no recibe velocidad y queda aturdida el minimo
-## (0.1 s): se encoge en el sitio y sigue. Como se ve eso sobre el ragdoll lo decide la sub-fase 4e;
-## aqui solo se calcula (resolve() devuelve velocidad cero y flinch = true).
+## (0.1 s): se sacude en el sitio y sigue (Stickman.apply_flinch). Aqui solo se calcula (resolve()
+## devuelve velocidad cero y flinch = true).
 ##
 ## Quien usa esto: el host, al validar un golpe (4d), con el % que el lleva de la victima. El dueno de
 ## la victima aplica el resultado tal cual le llega; no recalcula.
@@ -22,12 +22,19 @@ extends RefCounted
 const DEFAULT_WEIGHT: float = 100.0
 ## Gravedad con la que se calibro LAUNCH_FACTOR (px/s^2).
 const BASE_GRAVITY: float = 980.0
-## Velocidad de lanzamiento (px/s) por unidad de KB, con la gravedad base.
-const LAUNCH_FACTOR: float = 7.2
+## Velocidad de lanzamiento (px/s) por unidad de KB, con la gravedad base. Es el mando principal de
+## "a que % mata un golpe": afinado en 4e (el plan partia de 7.2) para que, en el nivel de
+## referencia, el golpe fuerte empiece a matar hacia el 115 % a una victima en el centro de la
+## plataforma (docs/TUNING.md tiene la tabla medida). Con 7.2 mataba desde el 60 %.
+const LAUNCH_FACTOR: float = 3.6
 ## Segundos de aturdimiento por unidad de KB (0.4 frames de 60 Hz).
 const HITSTUN_PER_KB: float = 0.4 / 60.0
 const HITSTUN_MIN: float = 0.1
-const HITSTUN_MAX: float = 0.9
+## Tope del aturdimiento. El plan decia 0.9 s; afinado en 4e: con 0.9 los golpes fuertes devolvian el
+## control a la victima en pleno vuelo o justo al tocar el suelo, y lo que pasaba despues dependia de
+## eso (al 100 % salia rebotada del nivel y al 120 % aterrizaba de pie y frenaba). Con 1.2 el
+## aturdimiento dura mas que el vuelo de cualquier golpe que no saca a la victima de la plataforma.
+const HITSTUN_MAX: float = 1.2
 ## Por debajo de este KB el golpe es solo un "flinch".
 const FLINCH_KB: float = 30.0
 

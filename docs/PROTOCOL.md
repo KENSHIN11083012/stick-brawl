@@ -1,6 +1,6 @@
 # Protocolo de red
 
-Version de protocolo: `Protocol.VERSION = 6` (3d: peticiones `SET_COLOR` y `SET_READY`, y "listo" en la tabla del registro; la 5 fue de 3c: evento `MATCH_PHASE`, evento `GOODBYE`, peticion `LEVEL_LOADED`; la 4 de 2f, peticion `RESPAWN`; la 3 de 2e1, snapshots de ragdoll por el canal de estado). Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
+Version de protocolo: `Protocol.VERSION = 7` (4d: peticiones `HIT` y `HIT_RESULT`, eventos `HIT`, `HIT_COMMIT` y `PLAYER_PERCENT`; la 6 fue de 3d: peticiones `SET_COLOR` y `SET_READY`, y "listo" en la tabla del registro; la 5 fue de 3c: evento `MATCH_PHASE`, evento `GOODBYE`, peticion `LEVEL_LOADED`; la 4 de 2f, peticion `RESPAWN`; la 3 de 2e1, snapshots de ragdoll por el canal de estado). Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
 
 ## Estado de la implementacion
 
@@ -33,7 +33,10 @@ Version de protocolo: `Protocol.VERSION = 6` (3d: peticiones `SET_COLOR` y `SET_
 | Formula de knockback (la usara el host al validar un golpe) | `src/combat/knockback.gd` | 4a |
 | Ids estables de contenido (ataques) | `src/core/content_db.gd`, `src/combat/attack_data.gd`, `data/attacks/` | 4b |
 | Deteccion del golpe en el PC del atacante y propuesta local | `src/combat/hitbox.gd`, `src/combat/hurtbox.gd`, `src/combat/hit_proposal.gd`, `src/stickman/attack_controller.gd` | 4c |
-| Recogida de propuestas (hoy sin red: apano local temporal) | `src/combat/combat_authority.gd` | 4c |
+| Golpe en 4 pasos: peticion, validacion del host, respuesta del dueno de la victima y confirmacion | `src/combat/combat_authority.gd` | 4d |
+| Memoria del host para golpes repetidos y cooldown | `src/combat/attack_ledger.gd` | 4d |
+| % de dano de cada jugador (replicado, valores absolutos) | `src/autoload/match_state.gd` | 4d |
+| Aplicacion del golpe en el dueno de la victima: lanzamiento o flinch; marcas del snapshot en el titere | `src/stickman/stickman.gd`, `src/stickman/stickman_puppet.gd` | 4e |
 
 Diferencias de lo implementado respecto a la especificacion de abajo:
 - Los metodos publicos son `send_request`, `broadcast_event`, `send_event_to`, `send_state_to_host` y
@@ -90,14 +93,110 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
   rechazo es local, sin enviar nada. En modo `CONNECTING` no se pide nada. Salir y mando desconectado =
   `REMOVE_PLAYER` del jugador de ese dispositivo; el dispositivo queda libre cuando el registro confirma la baja.
   No hay mensajes nuevos: la version de protocolo sigue en 4.
-- Golpes (4c): todavia no hay ningun mensaje de golpe. El PC del atacante ya detecta (hitbox contra los
-  hurtbox de los demas, tambien los de los titeres) y emite una propuesta local por (atacante, `attack_seq`,
-  victima) con lo que llevara `REQ_HIT`: jugador y vida del atacante, jugador y vida de la victima, id del
-  ataque, `attack_seq` (1-65535, da la vuelta a 1), punto de impacto y hacia donde mira el atacante. Los ids de
-  ataque (1 = jab, 2 = golpe fuerte) estan en `ContentDB`. `REQ_HIT` / `EV_HIT` llegan en 4d.
+- Golpes: el PC del atacante detecta (hitbox contra los hurtbox de los demas, tambien los de los titeres) y
+  emite una propuesta local por (atacante, `attack_seq`, victima) (4c). Desde 4d esa propuesta sale como
+  peticion `HIT` y recorre los 4 pasos: ver "Golpe validado por el host (4d)" mas abajo. Los ids de ataque
+  (1 = jab, 2 = golpe fuerte) estan en `ContentDB`.
 - Desde 3c las altas (`ADD_PLAYER`) solo se atienden con la partida en LOBBY; fuera, `DENIED`. Las bajas
   (`REMOVE_PLAYER`), siempre. `DeviceJoin` solo atiende los botones de unirse y salir en el lobby (lo activa
   `Main` segun la fase); un mando que se desconecta pierde a su jugador en cualquier fase.
+
+### Golpe validado por el host (4d)
+
+Todo en `CombatAuthority` (nodo `Main/CombatAuthority`), igual en local, en el host y en los clientes. El % de
+dano vive en `MatchState` (en decimas de %, enteras: las sumas son exactas) y solo cambia al aplicar un evento
+del host.
+
+Mensajes nuevos (version 7), todos por el canal de eventos (fiable y ordenado):
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| `Request.HIT` (8) | atacante u8, vida del atacante u8, victima u8, vida de la victima u8, id de ataque u8, orientacion u8 (0 derecha, 1 izquierda), `attack_seq` u16, punto de impacto f32 x, f32 y = 16 B | PC del atacante -> host | paso 1: "mi ataque numero `attack_seq` ha tocado a este jugador" |
+| `Event.HIT` (8) | numero de golpe u16, atacante u8 (255 = nadie), victima u8, vida de la victima u8, id de ataque u8, `attack_seq` u16, marcas u8 (b0 flinch, b1 el atacante miraba a la izquierda), dano u16 (decimas de %), aturdimiento u16 (ticks de fisica), velocidad de lanzamiento f32 x, f32 y, punto de impacto f32 x, f32 y = 29 B | host -> todos, numerado | paso 2: el golpe vale y estos son sus numeros. El % AUN NO cambia |
+| `Request.HIT_RESULT` (9) | numero de golpe u16, resultado u8 = 3 B | PC que simula a la victima -> host | paso 3: que paso con ese golpe |
+| `Event.HIT_COMMIT` (9) | numero de golpe u16, resultado u8, atacante u8 (255 = nadie), victima u8, vida de la victima u8, % de la victima u16 (decimas, ABSOLUTO) = 8 B | host -> todos, numerado | paso 4: resultado definitivo. Con `HIT`, el % de la victima pasa a ser ese |
+| `Event.PLAYER_PERCENT` (10) | jugador u8, % u16 (decimas, absoluto) = 3 B | host -> todos, numerado | fija el % de un jugador fuera de un golpe (`MatchState.host_set_percent`; hoy solo lo usan las pruebas) |
+
+Resultados (`Protocol.HitResult`): `HIT` 1, `PARRIED` 2, `REFLECTED` 3, `VOID` 4. Hoy el dueno de una victima
+solo puede responder `HIT` o `VOID`; `PARRIED` y `REFLECTED` estan en el formato y en los codecs, pero el host
+ignora una respuesta con ellos hasta que exista la defensa (Fase 5: se activa en
+`CombatAuthority._is_result_enabled` y se decide en `CombatAuthority._decide`).
+
+Los 4 pasos, tal como estan implementados:
+
+1. **Propone el PC del atacante.** `Stickman.hit_proposed` llega en mitad de los avisos del motor de fisicas;
+   `CombatAuthority` lo apunta y envia `HIT` en su `_physics_process` de ese mismo tick.
+2. **Valida el host**, contra su estado de ese instante y en este orden; al primer fallo descarta la peticion
+   **en silencio** (sin `DENIED`) y cuenta el motivo (`CombatAuthority.Discard`, `get_discard_count`,
+   `describe_discards`):
+
+   | Motivo | Cuando |
+   |---|---|
+   | `MALFORMED` | los bytes no son una peticion de golpe (tamano, jugador imposible, `attack_seq` 0, punto no finito) |
+   | `PHASE` | la partida no esta en `PLAYING` |
+   | `NOT_OWNER` | el atacante no es un jugador de quien envia |
+   | `SELF` | atacante y victima son el mismo jugador |
+   | `UNKNOWN_ATTACK` | `ContentDB` no conoce ese id de ataque |
+   | `ATTACKER_LIFE` | el atacante no esta en juego o esta en otra vida |
+   | `VICTIM_GONE` | la victima no esta en juego |
+   | `VICTIM_LIFE` | la victima esta en otra vida |
+   | `DUPLICATE_SEQ` | ese (atacante, `attack_seq`, victima) ya se acepto, o el `attack_seq` es anterior al ultimo aceptado de ese atacante |
+   | `COOLDOWN` | es un ataque nuevo y desde el anterior aceptado de ese atacante ha pasado menos que el cooldown de aquel menos 100 ms (hora de red a la que le LLEGAN al host) |
+   | `INVINCIBLE` | la victima es invencible ahora (`CombatAuthority.host_set_invincible_until`; nadie lo usa hasta 4f) |
+   | `DISTANCE` | entre las caderas de atacante y victima, tal como las ve el host (stickman o titere), hay mas que el alcance del ataque + 250 px |
+
+   Si vale: lo apunta (para los repetidos y el cooldown; un descarte no apunta nada, asi que una peticion
+   falsa no "gasta" el numero de ataque siguiente), le da un numero de golpe (1-65535, da la vuelta) y calcula
+   dano, lanzamiento y aturdimiento con `Knockback.resolve` y el % que tendra la victima con este golpe y con
+   los que aun esperan respuesta. Difunde `Event.HIT`. Un mismo ataque puede golpear a varias victimas: cada
+   una es un golpe distinto.
+3. **Decide el PC que simula a la victima**, en su `_physics_process` siguiente (no dentro del reparto del
+   evento): si la victima sigue en esa vida, **le aplica el lanzamiento y el aturdimiento en ese momento** y
+   responde `HIT`; si no, responde `VOID` y no aplica nada.
+4. **Confirma el host** al recibir la respuesta, o **a los 400 ms de red sin respuesta, dando `HIT`**
+   (`RESULT_TIMEOUT_MS`; lo mira en cada tick de fisica). Si para entonces la victima ya no esta en la vida
+   que recibio el golpe (desaparecio, reaparecio o su jugador se fue), el resultado es `VOID`. Difunde
+   `Event.HIT_COMMIT` con el % absoluto: el que tenia mas el dano si es `HIT`, el que tenia si no. Una
+   respuesta que no es del dueno de la victima, de un golpe ya cerrado o con un resultado que aun no existe no
+   se atiende (`ignored_answers`).
+
+**Cuando sale lanzada la victima, exactamente:** en el paso 3 (latencia: atacante -> host -> dueno de la
+victima). Y el paso 4 lo cierra: si a un proceso le llega un `HIT_COMMIT` con `HIT` de un golpe a un jugador
+suyo que NO habia aplicado (no respondio a tiempo, o respondio otra cosa y llego tarde), lo aplica entonces.
+Con eso, para una vida que sigue en juego: confirmado como `HIT` = el % sube y la victima sale lanzada una
+sola vez; `VOID` = ni % ni lanzamiento. El unico `VOID` con lanzamiento ya aplicado es el de una victima a la
+que el host hizo desaparecer o reaparecer entre medias, y esa vida ya no existe en ningun proceso. El % en
+pantalla va, eso si, una ida y vuelta por detras del lanzamiento.
+
+**El %:** `MatchState.get_percent(jugador)` / `get_percent_tenths` y la senal `percent_changed`. Cambia solo
+al aplicar `HIT_COMMIT` (con `HIT`), `PLAYER_PERCENT` o `SPAWN_PLAYER` (cada vida empieza en 0, en todos los
+procesos, sin mensaje aparte), y al volver a `LOBBY` (todos a 0).
+
+**Nada se hace dentro del reparto de un evento ni de los avisos del motor de fisicas** (la misma trampa que en
+`RoundFlow`): propuestas y golpes recibidos se apuntan y se atienden en el `_physics_process` de
+`CombatAuthority`. En local y en el host la respuesta del paso 3 llega al host dentro de la propia llamada,
+asi que un golpe entre jugadores del mismo proceso recorre los 4 pasos en un solo tick.
+
+Diferencias con el bloque "GOLPE" de la especificacion de abajo: los mensajes llevan tambien la vida del
+atacante, el punto de impacto y la orientacion (en vez de `dir`), y `Event.HIT` el `attack_seq` (para que el
+atacante sepa cual de sus ataques se acepto); el aturdimiento viaja en ticks, no en ms; atacante y victima
+"no ALIVE" son hoy "no esta en juego"; el `hit_ack` del snapshot sigue a 0 (nadie lo necesita todavia: el
+titere muestra el aturdimiento con su marca `HITSTUN`); no hay efectos locales inmediatos en el atacante
+(hit-stop y chispas son de la Fase 5); y lo de "si la victima es del host se resuelve en el mismo frame" se
+cumple en el tick de fisica en que llega la peticion.
+
+Desde 4e el paso 3 distingue dos formas de aplicar el golpe, segun la marca `flinch` del evento `HIT`: un
+flinch sacude a la victima en el sitio (`Stickman.apply_flinch`, con la orientacion del evento) y lo demas la
+lanza (`Stickman.apply_knockback`, con la velocidad y el punto de impacto del evento). El formato no cambia y
+la version de protocolo sigue en 7: los numeros los calcula el host y viajan en el evento, asi que afinar
+`Knockback.LAUNCH_FACTOR` (3.6) o el tope del aturdimiento (1.2 s = 144 ticks) no afecta a los mensajes. Los
+demas procesos ven el resultado en el titere, sin nada nuevo en el cable: la pose de siempre y la marca
+`HITSTUN` del snapshot, que ahora llega tambien al titere (`StickmanPuppet.is_stunned()`).
+
+Latencias medidas (`hit_pipeline`, de la propuesta en el PC del atacante al lanzamiento en el PC de la
+victima, con el reloj de la maquina): 8-13 ms en 127.0.0.1 sin simulador; 112-145 ms con `--net-sim=50,10,3` y
+el camino mas largo (cliente -> host -> otro cliente). El atacante ve reaccionar al titere de la victima
+101-126 ms despues de su golpe en limpio (es el retraso de interpolacion) y 284-325 ms con esa mala red.
 
 ### Fases de partida y carga de nivel (3c)
 

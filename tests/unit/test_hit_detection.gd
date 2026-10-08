@@ -215,6 +215,28 @@ func test_proposal_carries_everything_the_host_needs() -> void:
 	assert_string_contains(proposal.describe(), "P0(L3) -> P1(L6)")
 
 
+func test_puppet_shows_its_owners_stun_through_the_snapshot_flags() -> void:
+	assert_false(_victim.is_stunned(), "sin datos, no esta aturdido")
+	_victim.set_flags(RagdollCodec.Flag.HITSTUN | RagdollCodec.Flag.GROUNDED)
+	assert_true(_victim.is_stunned())
+	assert_true(_victim.has_flag(RagdollCodec.Flag.GROUNDED))
+	assert_false(_victim.has_flag(RagdollCodec.Flag.ATTACKING))
+	_victim.set_flags(RagdollCodec.Flag.GROUNDED)
+	assert_false(_victim.is_stunned())
+
+
+func test_puppet_driver_passes_the_flags_of_the_shown_snapshot() -> void:
+	var driver: PuppetDriver = PuppetDriver.attach(_victim)
+	_stickman.apply_knockback(Vector2(300.0, -200.0), 0.5)
+	var now_ms: int = NetManager.now_ms()
+	# Dos snapshots del stickman aturdido, anteriores a la hora que toca mostrar.
+	for offset_ms: int in [400, 300]:
+		driver.push(RagdollCodec.capture(_stickman, 0, now_ms - offset_ms))
+	driver._process(0.0)
+	assert_true(driver.has_flag(RagdollCodec.Flag.HITSTUN))
+	assert_true(_victim.is_stunned(), "el titere se entera por la marca del snapshot")
+
+
 func test_set_facing_turns_without_moving() -> void:
 	_stickman.set_facing(-1)
 	assert_eq(_stickman.facing, -1)

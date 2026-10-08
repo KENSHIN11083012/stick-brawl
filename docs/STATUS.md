@@ -1,17 +1,20 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 4c terminada: el botón de atacar ya hace algo. Un toque es un jab y mantener 0.30 s y
-soltar es el golpe fuerte; cada stickman tiene hitbox y hurtbox, y el PC del atacante detecta a quién toca.
-**Todavía no hay daño ni vidas.** En una partida en este PC los golpes ya lanzan y aturden al rival, pero con
-un apaño temporal (como si el rival estuviera siempre al 50 %); en red, los golpes aún no hacen nada.
+**Sub-fase actual:** 4e terminada: los golpes hacen daño y lanzan con los números ya afinados, igual en este
+PC y en red. Cada jugador tiene un % (se ve en la ayuda de la partida: "dano  J1 25.0 %  J2 0.0 %"); el jab suma
+5 % y el golpe fuerte 13 %, y cuanto más % tiene el rival, más lejos sale. Un golpe flojo (los dos primeros
+jabs a alguien al 0 %) solo lo sacude en el sitio. **El golpe fuerte empieza a sacar del nivel a un rival que
+está en el centro de la plataforma hacia el 110-120 %** (el objetivo era entre 90 y 160). Lo decide el
+anfitrión: el PC del atacante detecta, el anfitrión valida y calcula, y el PC del golpeado aplica el
+lanzamiento. **Todavía no hay vidas ni KO** (quien se sale del nivel reaparece con 0 %).
 La Fase 3 quedó terminada sin tag `fase-3` (lo pones tú, o me lo pides).
 El juego arranca en un menú (Jugar en este PC, Crear partida, Unirse por IP, Salir) y de ahí a un lobby con 4
 huecos donde cada dispositivo entra, elige color y se marca listo; el anfitrión empieza, se juega, y al acabar
 se vuelve al lobby con los mismos jugadores. Probado con 3 stickmen (2 en el host + 1 en un cliente) y con
 teclas y mandos simulados; las pantallas son de depuración (el acabado es de la Fase 9).
-**Siguiente:** 4d = golpe validado por el host (`REQ_HIT` → `EV_HIT` → resultado → `EV_HIT_COMMIT`): sustituye
-al apaño local y hace que los golpes funcionen igual en red.
+**Siguiente:** 4f = zonas de muerte, vidas y reaparición (salir de la zona resta una vida en todos; 2 s de
+invencibilidad al reaparecer).
 **Siguen pendientes de la Fase 2 y son tuyos:** el hito H2 (2g: jugar con dos ventanas y latencia simulada, ver
 "Hito H2" más abajo) y el export de Windows de 2f, que necesita descargar las export templates (ver "Pendiente de
 Erick"). Ninguno de los dos bloquea la Fase 3.
@@ -35,6 +38,39 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   (`attack_muscle_speed`), porque con los músculos del plan el puño llegaba tarde; la pose de preparación
   (brazo recogido) se ve al mantener el botón más de 0.1 s, no en cada jab; el apaño local trata al rival como
   si estuviera al 50 %.
+- **Los golpes con daño de 4d no los has visto.** Igual que arriba (`play.cmd --quick=2` y Enter dos veces en
+  el teclado 2), o en red con `host.cmd --quick` y `join.cmd --quick`. Qué mirar: la línea "dano" de la ayuda
+  sube 5 % por jab y 13 % por golpe fuerte; los dos primeros jabs a alguien al 0 % solo lo sacuden y a partir
+  del tercero ya lo desplazan; en red, ¿se nota tarde la reacción del rival? (en la pantalla del que pega, el
+  rival reacciona unos 0.1 s después del golpe en la misma máquina, y unos 0.3 s con 50 ms de latencia).
+- **Cómo vuelan y caen los golpeados (4e) hay que verlo jugando; yo solo lo he medido.** Lo que me parece
+  más discutible, por si al verlo quieres otra cosa:
+  - *Los lanzamientos son la mitad de rápidos que en el plan* (3.6 px/s por punto de KB en vez de 7.2). Con los
+    números del plan el golpe fuerte mataba desde el 60 %. Ahora, al 0 % apenas desplaza (un saltito de 43 px),
+    al 100 % manda a 344 px y deja al rival a unos 520 px del centro (el borde está a 600), y desde el 120 %
+    lo saca siempre. El jab casi no mueve (33 px al 50 %, 62 px al 100 %).
+  - *El aturdimiento máximo pasa de 0.9 a 1.2 s.* Con 0.9, a un rival al 100 % se le devolvía el control justo
+    al tocar el suelo y salía resbalando del nivel, mientras que al 120 % lo recuperaba en el aire, caía de pie
+    y se salvaba. Con 1.2 siempre cae aturdido. ¿1.2 s sin control se hace largo?
+  - *El rival vuela tieso y cae de pie.* En el aire el ragdoll conserva la pose (el pecho se inclina apenas 0.1
+    rad en los primeros 60 ticks) y aterriza con las piernas estiradas; aturdido, resbala y rebota 100-290 px más. Lo
+    que pasa después de aterrizar es bastante caprichoso: por eso el "empieza a matar" baila entre 110 y 120 %.
+  - *Al levantarse, a veces salta.* Si el aturdimiento se acaba mientras aún resbala, la fuerza que lo pone de
+    pie lo levanta de golpe (al 20 % recorre 82 px volando y acaba a 250-270 px). Es de la recuperación de la
+    Fase 1, no lo he tocado.
+  - *El % real de muerte en partida será más alto que 110-120*: esa cifra es con el rival sin tocar nada. Uno
+    que salte al recuperar el control se salvará de algunos golpes hasta el 160 %, que es desde donde el golpe
+    lo saca sin volver a tocar la plataforma. Eso lo dirá el hito H3.
+  - *El flinch* es un doblarse corto (el pecho 0.115 rad hacia atrás, la cadera se mueve 8 px) y 0.1 s sin
+    control. ¿Se ve? ¿Molesta perder el control con un jab flojo?
+  Todo está en `docs/TUNING.md` ("Knockback sobre el ragdoll, afinado (4e)"), con las tablas medidas.
+- **Decisiones de 4d tomadas sin ti**, por si quieres otras: el golpeado sale lanzado en cuanto SU PC recibe
+  el golpe ya validado, sin esperar la confirmación del anfitrión (el % en pantalla sube un instante después);
+  si el PC del golpeado no responde en 0.4 s, el anfitrión da el golpe por bueno y el lanzamiento se aplica
+  cuando llega esa confirmación; un golpe a alguien que acaba de reaparecer o de irse no cuenta; el anfitrión
+  perdona 0.1 s al cooldown y 250 px al alcance (para no rechazar golpes buenos por la latencia); un golpe
+  rechazado no avisa a nadie (ni al tramposo ni al que falló por latencia); el % máximo es 999.9; quien se
+  sale del nivel y reaparece vuelve a 0 %; en fin de ronda los golpes ya no cuentan.
 - El 2026-10-07 Erick fijó el objetivo de la sesión: completar el plan entero, con subagentes, sin OK por sub-fase.
   `CLAUDE.md` sigue diciendo "esperar el OK": si quiere que valga en otras sesiones, lo cambia él.
 - Hito H1 (jugar 10 min `play.cmd`): sin comentarios de sensación todavía.
@@ -107,6 +143,180 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   sobre cabeza, pecho y cadera, un hitbox, `hit_proposed`, `is_attacking()`, `get_attack_id()`,
   `get_attack_seq()`, `set_facing()` y `life_id`; `StickmanPuppet`, 3 hurtbox movidos por la pose y `life_id`.
   El snapshot marca `ATTACKING`. Escenario `punch` (M1, 3 semillas) y 42 tests nuevos. 368 tests.
+
+- 4d: el golpe en 4 pasos, validado por el host. `CombatAuthority` deja de ser un apaño y pasa a llevar la
+  cadena entera (petición `HIT` → evento `HIT` con daño, lanzamiento y aturdimiento → respuesta `HIT_RESULT`
+  del PC del golpeado → evento `HIT_COMMIT` con el % absoluto), con 12 motivos de descarte contados, el plazo
+  de 400 ms y el gancho de invencibilidad para 4f. `AttackLedger` (`src/combat/`: lo que el host recuerda para
+  golpes repetidos y cooldown). `MatchState` guarda el % de cada jugador (`get_percent`, `percent_changed`,
+  `host_set_percent`; cada aparición lo deja en 0). `Protocol` en versión 7 con los 5 mensajes nuevos. La
+  ayuda de la partida muestra el %. Escenario `hit_pipeline` (M1 con 4 semillas, 4 casos de M2 y M3
+  `hit_pipeline/m3`); `punch` usa ya la cadena de verdad. 58 tests nuevos. 426 tests.
+
+- 4e: knockback y aturdimiento sobre el ragdoll, afinados. `Stickman.apply_flinch` (un golpe flojo sacude en
+  el sitio: sin lanzar, sin giro de torso y sin tocar la velocidad del conjunto) y `CombatAuthority` elige
+  entre flinch y lanzamiento según la marca del golpe. `Knockback.LAUNCH_FACTOR` 7.2 → 3.6 y `HITSTUN_MAX`
+  0.9 → 1.2 s; `flinch_recoil_speed` nuevo en la configuración del stickman. El títere recibe las marcas del
+  snapshot (`StickmanPuppet.is_stunned()`), sin nada nuevo en el cable. Escenarios `knockback_sweep` (M1, 3
+  semillas: 27 golpes por semilla) y `knockback_net` (M1 y 2 casos de M2). 8 tests nuevos. 434 tests.
+
+## Observaciones de 4e
+
+- **Tabla de KO del golpe fuerte** (`knockback_sweep`, 3 semillas; víctima en el centro de la plataforma, cara
+  a cara, sin tocar el mando; "recorre" = hasta volver a tocar la plataforma o salir de la zona):
+
+  | % antes | KB | Lanzamiento (px/s) | Recorre (px) | Sube (px) | Resultado | Aturdimiento (ticks) |
+  |---|---|---|---|---|---|---|
+  | 0 | 61.7 | 222 | 43 | 9 | se levanta | 49 |
+  | 20 | 82.7 | 298 | 82 | 17 | se levanta | 66 |
+  | 40 | 103.7 | 373 | 132 | 28 | se levanta | 83 |
+  | 60 | 124.7 | 449 | 193-194 | 40 | se levanta | 100 |
+  | 80 | 145.7 | 524 | 263-265 | 55 | se levanta | 117 |
+  | 90 | 156.2 | 562 | 302-305 | 63 | se levanta | 125 |
+  | 100 | 166.6 | 600 | 344-347 | 72 | se levanta | 133 |
+  | 110 | 177.2 | 638 | 387-390 | 82 | KO en 2 semillas (resbala y sale), se levanta en 1 | 142 |
+  | 120 | 187.6 | 676 | 434-435 | 92 | KO (aterriza y sale) | 144 |
+  | 130 | 198.1 | 713 | 484-485 | 102 | KO (aterriza y sale) | 144 |
+  | 140 | 208.6 | 751 | 537 | 114 | KO (aterriza y sale) | 144 |
+  | 150 | 219.1 | 789 | 591 | 125 | KO (toca el borde y sale) | 144 |
+  | 160 | 229.6 | 827 | sale (1112) | 138 | KO directo | 144 |
+  | 170 | 240.1 | 864 | sale (1181) | 150 | KO directo | 144 |
+  | 180 | 250.6 | 902 | sale (1253-1258) | 164 | KO (roza una plataforma alta) | 144 |
+  | 200 | 271.6 | 978 | sale (1257-1262) | 192 | KO directo | 144 |
+
+- **Qué es KO en esa tabla:** la víctima no toca nada y el golpe, él solo, se lleva su cadera fuera de la zona
+  de muerte; lo contrario es que acabe otra vez de pie. "Directo" si no volvió a tocar el nivel; si aterrizó y
+  salió después, también cuenta. **Empieza a matar** (el % desde el que todos los casos probados matan): 110,
+  120 y 110 en las tres semillas. Nunca mata al 100 % o menos y siempre desde el 120 %. Primer KO directo: 160 %.
+- **La distancia crece con el %** en todo el barrido de 20 en 20 (43, 82, 132, 194, 265, 344, 434, 537, y de
+  ahí a salir del nivel): es el vuelo, que es balístico. Lo que varía entre semillas es lo de después de
+  aterrizar (ver "Pendiente de Erick").
+- **Jab:** flinch al 0 % y al 5 % (KB 28.2 y 29.2): la cadera se mueve 8.2-8.5 px (máximo 20), el pecho se
+  inclina 0.115-0.116 rad (máximo 0.15), no pierde el suelo, a los 60 ticks la cadera está a 0.0-0.1 px de su
+  altura (máximo 5) y queda aturdida 12 ticks. Desde el 10 % (KB 30.1) lanza: sale con la velocidad del golpe
+  (108 px/s) y se mueve 19.1 px; al 50 %, 33 px; al 100 %, 62; al 150 %, 87; al 195 %, 80 (y acaba a 94 px del
+  sitio). Nunca mata desde el centro.
+- **"Lanza por encima de KB 30" se comprueba distinto de como venía pedido.** Justo por encima de KB 30 el jab
+  lanza a 108 px/s y desplaza 19 px: menos que los 20 px que se le permiten a un flinch. Lo que comprueba el
+  escenario: que la víctima sale con la velocidad del golpe (medido: entre el 98.6 y el 101.3 %), que se mueve
+  más que un flinch (19.1 frente a 8.5) y, desde KB 35, más de 20 px.
+- **Aturdida, la entrada no hace nada** (víctima machacando correr, saltar y atacar; golpe fuerte al 60 %, jab
+  al 0 % y jab al 100 %): 0 ticks con velocidad pedida, giro, salto o ataque mientras dura, y el control
+  vuelve 1 tick después de acabar (101 de 100, 13 de 12, 39 de 38; margen ±2). El aturdimiento medido es
+  exactamente el del golpe en los 81 casos. Sin entrada, vuelve a estar de pie 10-115 ticks después de
+  aterrizar (máximo 360).
+- **Un flinch no para a quien se mueve.** Jab al 0 % a una víctima que viene resbalando hacia el atacante a
+  204-205 px/s: un tick después sigue a 201 px/s (conserva el 98 %; mínimo 60 %), aturdida 12 ticks, y se
+  levanta en 42-43 ticks.
+- **La prueba detecta los fallos que busca** (cambios a propósito, probados y deshechos): con los números del
+  plan fallaba (KO al 60 %); si el aturdimiento no bloquea la entrada, falla en los tres casos de machacar
+  ("la entrada tuvo efecto en 98 ticks de aturdimiento"); y si el flinch pasa por el camino del lanzamiento,
+  falla en el caso en movimiento ("iba a -204 px/s y el flinch la deja a -40"). Ojo: de pie y quieta, el camino
+  viejo también cumplía los límites del flinch (se movía 7 px); lo que cambia de verdad es que el nuevo no le
+  quita la velocidad al golpeado y que empuja hacia donde miraba el atacante, y eso lo fijan además los tests.
+- **Sanidad física en los 81 golpes:** pico de separación de articulaciones 1.55 px (límite 6), ningún estado
+  no finito, ningún cuerpo dentro de la plataforma. El barrido no llega al tope de 2600 px/s (el golpe más
+  fuerte, 978 px/s; haría falta KB 722). El cuerpo más rápido, 1567 px/s, es de un "salto al levantarse".
+- **En red** (`knockback_net`, golpe fuerte a una víctima al 100 %; atacante en el host y víctima en el
+  cliente, y al revés; 4 corridas de cada): la víctima sale a 600 px/s en el proceso que la simula, aturdida
+  133 ticks de 133, recorre 518-545 px y se levanta en 42-51 ticks. En el otro proceso el títere recorre lo
+  mismo (517-550 px) y se ve aturdido 1092-1101 ms (el aturdimiento son 1111). **Con los límites de siempre**
+  (media ≤ 2 px, p95 ≤ 6 px): error medio 0.15-0.20 px, p95 0.20-0.35 px, máximo 1.2-4.4 px (el frame del
+  lanzamiento), retraso 97-103 ms. No hizo falta ningún límite aparte para el lanzamiento.
+- **Antes de afinar** (valores del plan: 7.2 y 0.9 s), la misma prueba: KO desde el 60 % (al 40 % recorría
+  524 px y se quedaba; del 80 % en adelante salía directa por el lateral).
+- **Por qué también el tope del aturdimiento.** Solo con el factor de lanzamiento (probé 3.9) el
+  resultado no era monótono: al 100-105 % el aturdimiento se acababa justo al aterrizar y la víctima salía
+  resbalando; al 110-125 % recuperaba el control en el aire, caía de pie, frenaba en 30 px y sobrevivía; desde
+  el 130 %, KO. Con el tope en 1.2 s siempre aterriza aturdida y el resultado solo depende de lo lejos que cae.
+- **Golpe de frente o por la espalda no es lo mismo.** Con la víctima de espaldas al atacante el ragdoll cae
+  distinto (en una versión intermedia del afinado, un jab al 10 % la movía 39 px en vez de 22).
+  Las tablas son cara a cara. La víctima mira al atacante en `knockback_sweep` y `knockback_net`; en
+  `hit_pipeline` y `punch` no se toca hacia dónde mira.
+- **Cambios en pruebas de antes, por el afinado:** `test_knockback` ya no lleva el 7.2 ni el 0.9 escritos
+  (compara con `Knockback.LAUNCH_FACTOR` y `HITSTUN_MAX`, y fija sus valores en un test aparte); la tabla de 6
+  filas de la fórmula no se tocó. `punch` (fase `wiring`) pone a la víctima al 100 % en vez de al 50 %: con el
+  lanzamiento afinado un jab al 50 % mueve 33 px en 60 ticks y el mínimo de la prueba, que no se toca, son
+  40; al 100 % mueve 52.7. `hit_pipeline` no cambió: el golpe fuerte al 25 % mueve 110-120 px (mínimo 40).
+- **Para 4f:** un rival sale del nivel sin haber vuelto a tocarlo desde el 160 %; entre 110 y 150 % aterriza
+  antes de salir. La zona de muerte la sigue mirando `Main` (pide reaparecer); `knockback_sweep` depende de
+  eso para volver a tener víctima tras cada KO, así que cuando 4f cambie quién decide el KO habrá que
+  adaptarlo (hoy: sale de la zona → reaparece al instante con 0 %).
+- Tiempos: `knockback_sweep` son unos 11 000 ticks por semilla.
+
+## Observaciones de 4d
+
+- **Mismo % en todos los procesos, exacto** (`hit_pipeline`; el mismo guion en local, 1+1 con el atacante en
+  el cliente, 1+1 con el atacante en el host, 2+1 y 1+2 con mala red): tras 5 jabs de un atacante guionizado
+  la víctima está al 25.0 % en todos (el % viaja y se guarda en décimas enteras: 5 × 50 = 250), tras el golpe
+  fuerte al 38.0 % y al final al 43.0 %. La lista de golpes confirmados es idéntica y en el mismo orden en
+  todos los procesos (`1:1>0:HIT:50 2:1>0:HIT:100 ... 7:1>0:HIT:430`), igual que el registro, los nodos y el
+  número de evento (23 con 2 jugadores, 26 con 3). El % cambió exactamente una vez por golpe confirmado.
+- **Quién sale lanzado y cuánto** (medido en el proceso que simula a la víctima, 60 ticks tras cada golpe;
+  mismos números en local y en red): los dos primeros jabs (0 → 5 % y 5 → 10 %, KB 28.2 y 29.2) son flinch y
+  mueven la cadera 7.1 px (máximo 20); los jabs 3 a 5 (KB 30.1-32.1, 217-231 px/s) la mueven 59-72 px; el
+  golpe fuerte al 25 % (633 px/s) la mueve 250-251 px (mínimo 40); el jab al 38 % (257 px/s), 83-85 px. Todos
+  la dejan aturdida. La víctima estaba de pie al recibir cada golpe (7 de 7).
+- **Peticiones falsas, una por motivo, todas descartadas sin cambiar nada** (las envía el proceso del
+  atacante saltándose a `CombatAuthority`): atacante ajeno (`NOT_OWNER`; en local no se puede falsificar
+  porque todos los jugadores son del mismo proceso, ahí lo cubre un test), a sí mismo (`SELF`), ataque 99
+  (`UNKNOWN_ATTACK`), otra vida de la víctima (`VICTIM_LIFE`), otra vida del atacante (`ATTACKER_LIFE`), el
+  último golpe repetido (`DUPLICATE_SEQ`), 3 bytes sueltos (`MALFORMED`), un "ataque siguiente" pegado a un jab
+  de verdad (`COOLDOWN`; el jab de verdad sí cuenta), con los dos a 1000 px (`DISTANCE`) y, con la ronda ya
+  cerrada, una petición por lo demás válida (`PHASE`). El host cuenta exactamente 1 por motivo (10 en red, 9
+  en local), acepta 7 golpes, no ignora ninguna respuesta y no cierra ninguno por plazo. También con mala red.
+  Los otros dos motivos (`VICTIM_GONE`, `INVINCIBLE`) y los bordes de cada uno están en `test_combat_authority`.
+- **Plazo de 400 ms** (`hit_pipeline/mute`: el proceso de la víctima no responde nunca): el host cierra los 7
+  golpes como `HIT` a los 400 ms justos (límite ±60; en local, 48 ticks), el % queda igual en todos, y la
+  víctima sale lanzada al llegar esa confirmación: 410-412 ms después de la propuesta del atacante.
+- **La prueba detecta los fallos que busca** (tres cambios a propósito, probados y deshechos): sin el plazo
+  no se cierra ningún golpe y el % se queda en 0 ("se cerraron 0 golpes (se esperaban 7)"); sin aplicar el
+  lanzamiento al confirmar, la víctima tiene el % y no se movió ("recibió 0 lanzamientos (se esperaban 6)");
+  sin descartar los repetidos, los descartes del host no cuadran y el golpe repetido se cuela.
+- **Golpe a alguien que reaparece** (mismo caso): con un golpe a medias, el host hace reaparecer a la víctima;
+  el golpe se cierra como `VOID`, la vida nueva está al 0.0 % en todos, no sale lanzada (el proceso de la
+  víctima aplicó 6 lanzamientos de 7 golpes) y el golpe siguiente, ya a la vida nueva, cuenta (5.0 %).
+- **Latencia** (reloj de la máquina, entre procesos): de la propuesta del atacante al lanzamiento en el PC de
+  la víctima pasan 8-13 ms en limpio (un tramo o ninguno) y **112-145 ms con `--net-sim=50,10,3` y dos
+  clientes** (atacante en un cliente, víctima en el otro: dos tramos; límite 250). El host cierra cada golpe
+  en 8-17 ms en limpio y en 100-142 ms con esa mala red.
+- **Cómo lo ve el que pega:** la víctima es un títere que va con el retraso de interpolación. Desde que su PC
+  detecta el golpe hasta que ve al rival pasar a "aturdido": 101-126 ms en limpio (los 100 ms del retraso
+  mínimo más el intervalo de envío) y 284-325 ms con la mala red de arriba (dos tramos de ida, el retraso
+  adaptativo y el tramo de vuelta). No hay nada que tape ese hueco todavía: el "flinch local" inmediato sobre
+  el títere y las chispas son de la Fase 5.
+- **El lanzamiento se aplica en el paso 3 y se remata en el 4.** La alternativa (aplicar solo al llegar la
+  confirmación) hace imposible por construcción el "% sin lanzamiento", pero añade una ida y vuelta entera al
+  golpe: con 50 ms de latencia y dos clientes serían unos 250 ms. Con lo implementado el caso raro (el dueño
+  responde tarde) se arregla al llegar el `HIT_COMMIT`, y el caso normal va rápido. El precio: el % en
+  pantalla sube una ida y vuelta después de que el rival salga volando.
+- **`punch` cambió solo en su última fase** (era la del apaño): ahora anuncia `PLAYING`, pone a la víctima al
+  50 % con `MatchState.host_set_percent` y comprueba lo mismo que antes y más: 1 propuesta, 1 golpe aceptado, 1
+  aplicado, ningún descarte, ninguno a medias, víctima aturdida y 95.2 px en 60 ticks (mínimo 40, el mismo
+  número que con el apaño), y además que la víctima acaba al 55.0 % y el atacante al 0.
+- **Trampas vistas al escribirlo:**
+  - En local la respuesta del paso 3 llega al host DENTRO de la llamada que la envía, y el `HIT_COMMIT` vuelve
+    antes de que esa llamada termine: la lista de golpes pendientes del dueño cambia mientras se recorre. Se
+    recorre una copia.
+  - Un evento difundido desde dentro del reparto de otro llega a algunos nodos antes que el primero (lo mismo
+    que en `RoundFlow`): por eso el dueño de la víctima no responde al recibir el evento `HIT`, sino en su
+    tick de física.
+  - El número de ataque vuelve a 1 en cada vida del atacante: lo que el host recuerda de un atacante solo vale
+    para la vida en la que lo apuntó.
+- **Para 4f y 4g** (lo que hay y cómo engancharlo):
+  - El %: `MatchState.get_percent(id)` (o `get_percent_tenths`) y la señal `MatchState.percent_changed(id, %)`,
+    en todos los procesos. Cada `SPAWN_PLAYER` lo deja en 0 solo; `MatchState.host_set_percent(id, %)` lo fija
+    a mano. Las vidas pueden ir al lado, igual: un array en `MatchState`, un evento con el valor absoluto.
+  - Invencibilidad: `CombatAuthority.host_set_invincible_until(id, hora_de_red)` en el host al reaparecer; los
+    golpes que lleguen antes se descartan (`INVINCIBLE`). Falta avisar a los demás para dibujarlo (la marca
+    `INVINCIBLE` del snapshot existe y está a 0) y el `invincible_until` del evento de aparición.
+  - Quién dio el último golpe a quién (para acreditar el KO): señal `CombatAuthority.hit_committed(commit)`,
+    con `attacker_id`, `victim_id`, `result` y el % absoluto; llega a todos, el host incluido.
+  - `CombatAuthority.hit_confirmed(hit)` llega a todos con el golpe ya validado (para efectos) y
+    `hit_applied(hit)` solo al proceso que lanzó a su víctima.
+  - Un golpe a medias cuando la víctima cruza la zona de muerte se cierra como `VOID` solo con que el host
+    cambie su vida (`host_spawn_player` o `host_despawn_player`).
+- Tiempos: `hit_pipeline` en local son 3265 ticks (2461 el plan mudo); cada caso de red dura unos 32 s.
 
 ## Observaciones de 4c
 
@@ -330,8 +540,8 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 - Los demás argumentos siguen pasando tal cual (`--net-sim=50,10,3`, `--port=...`, `--bind=*`).
 - En la partida siguen la ayuda de prueba en pantalla, F3 (datos de red), K (golpe de prueba) y R (reaparecer).
 - **Para probar los puñetazos entre dos en este PC:** `play.cmd --quick=2` y, en el teclado 2, Enter dos veces.
-  F ataca con el teclado 1 y el 1 del numérico con el teclado 2. En red (`host.cmd` + `join.cmd`) los golpes se
-  ven (la pose), pero al rival no le pasa nada hasta 4d.
+  F ataca con el teclado 1 y el 1 del numérico con el teclado 2. En red (`host.cmd` + `join.cmd`) funciona
+  igual desde 4d. El % de cada jugador sale en la línea "dano" de la ayuda de la partida.
 
 ## Controles
 
@@ -1007,8 +1217,14 @@ al correr (fricción de los pies), fuerza del aturdimiento, velocidad de carrera
 
 ## Problemas conocidos
 
-- **Los golpes solo "pegan" en partidas en este PC, y con un apaño** (4c): el rival sale despedido como si
-  estuviera siempre al 50 %, sin daño ni vidas. En red, atacar mueve el brazo y nada más. Lo arregla 4d.
+- **Hay daño pero no vidas ni KO** (4d): el % sube y lanza cada vez más lejos, pero quien se sale del nivel
+  reaparece con 0 % y nadie gana. Llega con 4f y 4g.
+- **El golpeado vuela tieso, cae de pie y a veces "salta" al levantarse** (4e): el ragdoll conserva la pose
+  en el aire y, si el aturdimiento se acaba mientras resbala, la fuerza que lo pone de pie lo levanta de
+  golpe. No rompe nada (separación de articulaciones 1.55 px), pero se ve raro y hace caprichoso lo que pasa
+  tras aterrizar cerca del borde. Es de la recuperación de la Fase 1; ver "Pendiente de Erick".
+- **El que pega ve reaccionar al rival con retraso en red** (0.1 s en la misma máquina, unos 0.3 s con 50 ms de
+  latencia): es el retraso con el que se dibujan los demás jugadores. Los efectos inmediatos son de la Fase 5.
 - **A un rival tumbado no se le puede pegar:** el hitbox va a la altura del pecho de quien ataca.
 - **El jab sale al soltar el botón**, así que un toque lento es un jab lento. Pendiente de que Erick lo pruebe.
 - **Si un proceso se queda parado más de 4 s en plena partida, pierde la sesión** (si es el host, se van todos
