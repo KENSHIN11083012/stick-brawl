@@ -1,9 +1,11 @@
 class_name DebugOverlay
 extends Label
-## Texto de ayuda y estado del jugador para la escena de prueba, mas un aviso temporal (conectando,
-## el anfitrion cerro la partida...). Solo escucha: no cambia nada del juego.
+## Texto de ayuda y estado del jugador durante la partida (interfaz de prueba: el HUD llega en la
+## Fase 4), mas un aviso temporal (conectado, la partida esta llena...). Main lo muestra solo con la
+## partida en marcha; en el lobby el aviso se ve en la pantalla del lobby. Solo escucha: no cambia
+## nada del juego.
 
-const HELP: String = "A / D  mover     W o Espacio  saltar (2 veces = salto aereo)     S + salto  bajar de plataforma\nK  golpe de prueba     R  reaparecer     F3  datos de red     Anfitrion: F5 empezar, F6 fin de ronda, F7 fin de partida\nEn el lobby, unirse: Espacio o F (KB1), Enter (KB2: flechas), A o Start (mando)     Salir: Esc, Retroceso, Back"
+const HELP: String = "A / D  mover     W o Espacio  saltar (2 veces = salto aereo)     S + salto  bajar de plataforma\nK  golpe de prueba     R  reaparecer     F3  datos de red     Anfitrion: F6 fin de ronda, F7 fin de partida"
 const FONT_SIZE: int = 26
 const MARGIN: Vector2 = Vector2(32.0, 24.0)
 ## Lo que dura en pantalla un aviso (salvo los fijos, que duran hasta el siguiente).

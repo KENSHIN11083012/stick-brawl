@@ -1,27 +1,29 @@
 class_name Main
 extends Node
-## Raiz de la unica escena del juego. Abre la sesion que pidan los argumentos y deja el juego en el
-## lobby (MatchState.Phase.LOBBY):
-##   sin argumentos                  sesion local
-##   --host [--port=N] [--bind=IP]   hostea (por defecto solo en 127.0.0.1; --bind=* para otros PCs)
-##   --join=IP [--port=N]            se une a un host
-##   --quick[=N]                     partida rapida, sin esperar en el lobby (ver enable_quick)
-## Con --scenario no arranca nada: el escenario monta lo que necesita (o llama a start_from_args).
+## Raiz de la unica escena del juego. Lleva al jugador del menu a una sesion (local, hosteada o de
+## otro) y de vuelta, y muestra en cada momento la pantalla que toca:
+##   sin sesion                 menu principal (MainMenu)
+##   sesion en la fase LOBBY    lobby (Lobby)
+##   sesion en otra fase        la partida, con la ayuda de prueba y, con F3, los datos de red
+## Argumentos:
+##   sin argumentos                  abre el menu
+##   --host [--port=N] [--bind=IP]   hostea y va directo al lobby (por defecto solo en 127.0.0.1;
+##                                   --bind=* para otros PCs)
+##   --join=IP [--port=N]            se une a un host y va directo a su lobby
+##   --quick[=N]                     partida rapida, sin esperar en el lobby (ver enable_quick); sin
+##                                   --host ni --join abre una sesion local
+## Con --scenario no arranca nada: el escenario llama a open_menu, a start_from_args o a start_*.
 ##
 ## Este nodo no decide nada de la partida: las fases las lleva RoundFlow (en el host), el nivel
-## LevelLoader y los jugadores SpawnManager. Aqui solo se junta lo que depende de la fase en cada
-## proceso: en el lobby se puede entrar y salir pulsando un boton (DeviceJoin) y fuera de el no;
-## durante la carga y la cuenta atras la entrada esta bloqueada (InputRouter.frozen); al cargar un
-## nivel se encuadra la camara; jugando, el jugador de este proceso que se sale del nivel pide otra
-## vida al host. Y las teclas de prueba: K golpe, R reaparecer, F3 datos de red y, en el anfitrion,
-## F5 empezar la partida, F6 cerrar la ronda y F7 cerrar la partida.
+## LevelLoader, los jugadores SpawnManager y los botones del lobby DeviceJoin. Aqui solo se junta lo
+## que depende de la fase en cada proceso: en el lobby se atienden los botones de unirse y fuera de
+## el no; durante la carga y la cuenta atras la entrada esta bloqueada (InputRouter.frozen); al
+## cargar un nivel se encuadra la camara; jugando, el jugador de este proceso que se sale del nivel
+## pide otra vida al host. Y las teclas de prueba: K golpe, R reaparecer, F3 datos de red y, en el
+## anfitrion, F6 cerrar la ronda y F7 cerrar la partida.
 ##
-## La entrada no se lee aqui: InputRouter (primer hijo de este nodo) lee todos los dispositivos al
-## empezar cada tick, antes que los stickmen, y este nodo solo enlaza cada jugador local que entra con
-## la entrada de su dispositivo. Las teclas K y R actuan sobre el jugador de indice local 0.
-##
-## Si la sesion se pierde (el host se fue, no se pudo conectar, la partida ya habia empezado), se
-## avisa en pantalla y se sigue en una sesion local.
+## Si la sesion termina sin que este proceso lo pidiera (el host se fue, no se pudo conectar, la
+## partida ya habia empezado), se vuelve al menu y el menu dice por que.
 
 ## Indice local del jugador al que siguen las teclas de prueba y la ayuda en pantalla: el primero de
 ## este PC, que en la partida rapida es el del teclado KB1.
@@ -35,17 +37,22 @@ const DEBUG_HITSTUN_SECONDS: float = 0.6
 const QUICK_HOST_PLAYERS: int = 2
 
 var _debug_input: DebugInput = DebugInput.new()
+var _menu: MainMenu = null
+var _lobby: Lobby = null
 var _overlay: DebugOverlay = null
 var _net_overlay: NetDebugOverlay = null
 var _lives_spawned: int = 0
 ## "ip:puerto" de la sesion pedida, para los avisos.
 var _session_target: String = ""
 var _started: bool = false
+## Hay una sesion abierta (local, hosteando, conectando o conectado). Sin sesion se ve el menu.
+var _in_session: bool = false
 var _quick: bool = false
 ## Jugadores que espera la partida rapida (0 = lo normal: 1 en local, QUICK_HOST_PLAYERS hosteando).
 var _quick_players: int = 0
 ## La partida rapida aun no ha empezado en esta sesion: empezara en cuanto pueda.
 var _quick_armed: bool = false
+var _quick_ready_asked: bool = false
 
 @onready var _router: InputRouter = $InputRouter as InputRouter
 @onready var _device_join: DeviceJoin = $DeviceJoin as DeviceJoin
@@ -64,6 +71,8 @@ func _ready() -> void:
 	PlayerRegistry.player_added.connect(_on_player_added)
 	MatchState.phase_changed.connect(_on_phase_changed)
 	_device_join.join_refused.connect(_on_join_refused)
+	_device_join.start_pressed.connect(_on_start_pressed)
+	_device_join.back_pressed.connect(_on_back_pressed)
 	NetManager.session_started.connect(_on_session_started)
 	NetManager.session_ended.connect(_on_session_ended)
 	if not CmdArgs.has_flag("scenario"):
@@ -71,13 +80,15 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	# Los datos de red se pueden mirar aunque no haya jugador (lobby, conectando).
+	# Los datos de red se pueden mirar en cualquier pantalla.
 	if _net_overlay != null and _debug_input.just_pressed(DebugInput.KEY_NET_OVERLAY):
 		_net_overlay.toggle()
 	if not _started:
 		return
 	if _quick_armed:
-		_try_quick_start()
+		_step_quick()
+	if _lobby.visible:
+		_lobby.set_status(_overlay.get_notice())
 	_poll_host_keys()
 	var level: Level = _level_loader.get_level()
 	if level != null and MatchState.phase == MatchState.Phase.PLAYING:
@@ -96,64 +107,98 @@ func _physics_process(_delta: float) -> void:
 		request_respawn()
 
 
-## Abre la sesion que pidan los argumentos: --host, --join=IP o, sin ninguno, local. Con --quick[=N],
-## partida rapida.
+## Hace lo que pidan los argumentos: --host o --join=IP van directos a su lobby; sin ninguno se abre
+## el menu (con --quick, una sesion local con partida rapida).
 func start_from_args() -> void:
 	if CmdArgs.has_flag("quick"):
 		enable_quick(CmdArgs.get_int("quick", 0))
-	var port: int = CmdArgs.get_int("port", Protocol.DEFAULT_PORT)
 	if CmdArgs.has_flag("host"):
-		var bind_ip: String = CmdArgs.get_string("bind")
-		start_host_game(port, bind_ip if not bind_ip.is_empty() else DEFAULT_BIND_IP)
+		start_host_game(_get_arg_port(), _get_arg_bind_ip())
 	elif CmdArgs.has_flag("join"):
-		var address: String = CmdArgs.get_string("join")
-		start_join_game(address if not address.is_empty() else DEFAULT_JOIN_ADDRESS, port)
-	else:
+		start_join_game(_get_arg_address(), _get_arg_port())
+	elif _quick:
 		start_local_game()
+	else:
+		open_menu()
 
 
 ## Partida rapida, para probar sin pasar por el lobby: el teclado KB1 de este proceso entra solo y
-## el anfitrion (o la sesion local) empieza la partida en cuanto hay `players` jugadores: por
-## defecto 1 en local y 2 hosteando (el anfitrion espera a que entre alguien). Solo la primera
-## partida de cada sesion; despues, el lobby normal. Llamar antes de abrir la sesion.
+## se marca listo, y el anfitrion (o la sesion local) empieza la partida en cuanto hay `players`
+## jugadores listos: por defecto 1 en local y 2 hosteando (el anfitrion espera a que entre alguien).
+## Solo la primera partida de cada sesion; despues, el lobby normal. Llamar antes de abrir la sesion.
 func enable_quick(players: int = 0) -> void:
 	_quick = true
 	_quick_players = maxi(players, 0)
 
 
+## Muestra el menu principal. `reason`: por que termino la sesion anterior ("" si no hay nada que
+## contar). No hace nada con una sesion abierta.
+func open_menu(reason: String = "") -> void:
+	_begin()
+	if _in_session:
+		return
+	_menu.open(reason)
+	_update_view()
+
+
 ## Abre una sesion local (sin red) y queda en el lobby.
 func start_local_game() -> void:
-	if _begin():
-		_arm_quick()
+	_begin()
+	if _in_session:
+		return
+	_in_session = true
+	_lobby.set_session_text("partida en este PC")
+	_update_view()
+	_arm_quick()
 
 
-## Hostea y queda en el lobby. Si no se puede (puerto ocupado), avisa y queda en una sesion local.
+## Hostea y queda en el lobby. Si no se puede (puerto ocupado), vuelve al menu con el motivo.
 func start_host_game(port: int, bind_ip: String = DEFAULT_BIND_IP) -> Error:
-	if not _begin():
+	_begin()
+	if _in_session:
 		return ERR_ALREADY_IN_USE
 	_session_target = "%s:%d" % [bind_ip, port]
 	var error: Error = NetManager.host(port, bind_ip)
-	if error == OK:
-		_overlay.show_notice("Hosteando en %s. Los demas entran con join.cmd" % _session_target)
-	else:
-		_overlay.show_notice("No se pudo hostear en %s. Sesion local." % _session_target)
-	_arm_quick()
+	if error != OK:
+		_notify("No se pudo hostear en %s." % _session_target)
+		open_menu(get_notice())
+		return error
+	# NetManager ya aviso de que la sesion empezo (_on_session_started).
+	_notify("Hosteando en %s. Los demas entran con join.cmd" % _session_target)
 	return error
 
 
-## Empieza a conectarse. Cuando el host acepta se queda en su lobby; si la conexion falla, se avisa y
-## se sigue en una sesion local.
+## Empieza a conectarse y muestra el lobby. Cuando el host acepta se ve el suyo; si la conexion falla
+## (o el host no admite a nadie), se vuelve al menu con el motivo.
 func start_join_game(address: String, port: int) -> Error:
-	if not _begin():
+	_begin()
+	if _in_session:
 		return ERR_ALREADY_IN_USE
 	_session_target = "%s:%d" % [address, port]
 	var error: Error = NetManager.join(address, port)
-	if error == OK:
-		_overlay.show_notice("Conectando con %s ..." % _session_target, true)
-	else:
-		_overlay.show_notice("No se pudo conectar con %s. Sesion local." % _session_target)
-		_arm_quick()
+	if error != OK:
+		_notify("No se pudo conectar con %s." % _session_target)
+		open_menu(get_notice())
+		return error
+	_in_session = true
+	_lobby.set_session_text("conectando con %s" % _session_target)
+	_notify("Conectando con %s ..." % _session_target, true)
+	_update_view()
 	return error
+
+
+## Cierra la sesion (si es de red, avisando a los demas) y vuelve al menu.
+func leave_to_menu() -> void:
+	if not _in_session:
+		return
+	if NetManager.mode != NetManager.Mode.OFFLINE:
+		# El menu lo abre _on_session_ended.
+		NetManager.leave()
+		return
+	PlayerRegistry.host_clear()
+	_in_session = false
+	_quick_armed = false
+	open_menu()
 
 
 ## Pide otra vida para el jugador de teclado de este proceso (tecla R). Decide el host.
@@ -201,79 +246,167 @@ func get_level_loader() -> LevelLoader:
 	return _level_loader
 
 
+## Menu principal, o null si aun no se ha abierto nada.
+func get_menu() -> MainMenu:
+	return _menu
+
+
+## Pantalla del lobby, o null si aun no se ha abierto nada.
+func get_lobby() -> Lobby:
+	return _lobby
+
+
+func is_in_session() -> bool:
+	return _in_session
+
+
 ## Apariciones del jugador de este proceso desde que arranco.
 func get_lives_spawned() -> int:
 	return _lives_spawned
 
 
-## Aviso que hay ahora en pantalla, o "" (sin sesion abierta, tambien "").
+## Ultimo aviso (mientras dura), o "" (sin nada abierto, tambien ""). En el lobby se ve en su linea
+## de estado, en la partida bajo la ayuda, y el que explica por que termino una sesion, en el menu.
 func get_notice() -> String:
 	return _overlay.get_notice() if _overlay != null else ""
 
 
-## Textos en pantalla y reparto por fases. Devuelve false si ya estaba arrancado.
-func _begin() -> bool:
+## Crea las pantallas (menu, lobby, ayuda de la partida y datos de red). Solo la primera vez.
+func _begin() -> void:
 	if _started:
-		return false
+		return
 	_started = true
+	_menu = MainMenu.new()
+	_menu.visible = false
+	_menu.set_target(_get_arg_address(), _get_arg_port())
+	_ui.add_child(_menu)
+	_lobby = Lobby.new()
+	_lobby.visible = false
+	_lobby.set_router(_router)
+	_ui.add_child(_lobby)
 	_overlay = DebugOverlay.new()
 	_overlay.name = "DebugOverlay"
 	_overlay.set_router(_router)
 	_ui.add_child(_overlay)
 	_net_overlay = NetDebugOverlay.create(_relay)
 	_ui.add_child(_net_overlay)
-	_apply_phase(MatchState.phase)
-	return true
+	_menu.play_local_pressed.connect(start_local_game)
+	_menu.host_pressed.connect(_on_menu_host)
+	_menu.join_pressed.connect(_on_menu_join)
+	_menu.quit_pressed.connect(_on_menu_quit)
+	_lobby.start_pressed.connect(_on_start_pressed)
+	_lobby.back_pressed.connect(leave_to_menu)
+	_update_view()
 
 
-## Lo que en este proceso depende de la fase: unirse y salir solo en el lobby, y la entrada
-## bloqueada desde que se carga el nivel hasta que empieza la ronda.
-func _apply_phase(phase: int) -> void:
-	_device_join.join_enabled = phase == MatchState.Phase.LOBBY
+## Muestra la pantalla que toca y reparte lo que depende de la fase: unirse, listo, color y salir
+## solo en el lobby, y la entrada bloqueada desde que se carga el nivel hasta que empieza la ronda.
+func _update_view() -> void:
+	var phase: int = MatchState.phase
+	var in_lobby: bool = _in_session and phase == MatchState.Phase.LOBBY
+	_device_join.join_enabled = in_lobby
 	_router.frozen = phase == MatchState.Phase.LOADING or phase == MatchState.Phase.COUNTDOWN
+	if _in_session:
+		_menu.close()
+	_lobby.visible = in_lobby
+	_overlay.visible = _in_session and not in_lobby
+
+
+## Aviso corto: se ve en el lobby y en la partida (ver get_notice).
+func _notify(message: String, fixed: bool = false) -> void:
+	_overlay.show_notice(message, fixed)
 
 
 ## Prepara la partida rapida de la sesion que acaba de empezar: mete al teclado KB1 sin esperar a
-## que pulse unirse y deja pendiente el arranque.
+## que pulse unirse y deja pendiente el resto.
 func _arm_quick() -> void:
 	if not _quick:
 		return
 	_quick_armed = true
+	_quick_ready_asked = false
 	_device_join.join_device(InputRouter.DeviceKind.KB1)
 
 
-## (Anfitrion o local) Empieza la partida rapida en cuanto estan los jugadores que espera.
-func _try_quick_start() -> void:
-	if not NetManager.is_host() or MatchState.phase != MatchState.Phase.LOBBY:
+## Partida rapida: marca listo al jugador de teclado de este proceso en cuanto entra y, si este
+## proceso decide (anfitrion o local), empieza la partida cuando estan los jugadores que espera.
+func _step_quick() -> void:
+	if MatchState.phase != MatchState.Phase.LOBBY:
+		# Ya empezo: la partida rapida es solo la primera de la sesion.
+		_quick_armed = false
+		return
+	var own_id: int = get_local_player_id()
+	if own_id != PlayerRegistry.NO_PLAYER and not _quick_ready_asked:
+		_quick_ready_asked = true
+		PlayerRegistry.request_set_ready(own_id, true)
+	if not NetManager.is_host():
 		return
 	var wanted: int = _quick_players
 	if wanted <= 0:
 		wanted = QUICK_HOST_PLAYERS if NetManager.mode == NetManager.Mode.HOSTING else 1
-	if PlayerRegistry.get_player_count() < wanted:
+	if PlayerRegistry.get_player_count() < wanted or not PlayerRegistry.are_all_ready():
 		return
 	_round_flow.min_players = mini(_round_flow.min_players, wanted)
 	if _round_flow.host_start_match():
 		_quick_armed = false
 
 
-## Teclas de prueba del anfitrion: empezar la partida, cerrar la ronda, cerrar la partida.
+## Teclas de prueba del anfitrion: cerrar la ronda y cerrar la partida.
 func _poll_host_keys() -> void:
-	var start: bool = _debug_input.just_pressed(DebugInput.KEY_START_MATCH)
 	var end_round: bool = _debug_input.just_pressed(DebugInput.KEY_END_ROUND)
 	var end_match: bool = _debug_input.just_pressed(DebugInput.KEY_END_MATCH)
 	if not NetManager.is_host():
 		return
-	if start:
-		_round_flow.host_start_match()
 	if end_round:
 		_round_flow.host_end_round()
 	if end_match:
 		_round_flow.host_end_match()
 
 
-func _on_phase_changed(phase: int, _previous: int) -> void:
+func _get_arg_port() -> int:
+	return CmdArgs.get_int("port", Protocol.DEFAULT_PORT)
+
+
+func _get_arg_address() -> String:
+	var address: String = CmdArgs.get_string("join")
+	return address if not address.is_empty() else DEFAULT_JOIN_ADDRESS
+
+
+func _get_arg_bind_ip() -> String:
+	var bind_ip: String = CmdArgs.get_string("bind")
+	return bind_ip if not bind_ip.is_empty() else DEFAULT_BIND_IP
+
+
+func _on_menu_host(port: int) -> void:
+	start_host_game(port, _get_arg_bind_ip())
+
+
+func _on_menu_join(address: String, port: int) -> void:
+	start_join_game(address, port)
+
+
+func _on_menu_quit() -> void:
+	get_tree().quit()
+
+
+## Alguien pulso "empezar" en el lobby (F5, la Y de un mando o el boton de pantalla).
+func _on_start_pressed() -> void:
+	if not _in_session or MatchState.phase != MatchState.Phase.LOBBY:
+		return
+	if not NetManager.is_host():
+		_notify("Solo el anfitrion puede empezar la partida.")
+		return
+	# Si no se puede, RoundFlow avisa con start_refused.
+	_round_flow.host_start_match()
+
+
+## Un dispositivo sin jugador pulso su boton de salir en el lobby: volver al menu.
+func _on_back_pressed(_kind: InputRouter.DeviceKind, _device_id: int) -> void:
+	leave_to_menu()
+
+
+func _on_phase_changed(_phase: int, _previous: int) -> void:
 	if _started:
-		_apply_phase(phase)
+		_update_view()
 
 
 func _on_level_loaded(_level_id: int) -> void:
@@ -304,7 +437,7 @@ func _on_player_spawned(player_id: int, node: Node2D) -> void:
 ## Un dispositivo de este PC quiso unirse y no hay sitio (4 jugadores aqui, o el host esta lleno).
 func _on_join_refused(kind: InputRouter.DeviceKind, device_id: int) -> void:
 	if _started:
-		_overlay.show_notice(
+		_notify(
 			"La partida esta llena: no hay hueco para %s."
 			% InputRouter.device_name(kind, device_id),
 		)
@@ -315,45 +448,54 @@ func _on_start_refused(reason: StringName) -> void:
 	if not _started:
 		return
 	if reason == RoundFlow.REFUSED_FEW_PLAYERS:
-		_overlay.show_notice(
+		_notify(
 			"Para empezar hacen falta %d jugadores (hay %d)."
 			% [_round_flow.min_players, PlayerRegistry.get_player_count()],
 		)
+	elif reason == RoundFlow.REFUSED_NOT_READY:
+		_notify("No se puede empezar: no todos estan listos.")
 	elif reason == RoundFlow.REFUSED_NOT_IN_LOBBY:
-		_overlay.show_notice("La partida ya esta en marcha.")
+		_notify("La partida ya esta en marcha.")
 
 
-## El host acepto a este proceso: ya esta en su lobby.
+## Empezo una sesion de red: hosteando, o aceptado por el host. Se ve su lobby.
 func _on_session_started(mode: int) -> void:
-	if not _started or mode != NetManager.Mode.CLIENT:
+	if not _started:
 		return
-	_overlay.show_notice("Conectado a %s" % _session_target)
+	_in_session = true
+	if mode == NetManager.Mode.CLIENT:
+		_lobby.set_session_text("conectado a %s" % _session_target)
+		_notify("Conectado a %s" % _session_target)
+	else:
+		_lobby.set_session_text("anfitrion en %s" % _session_target)
+	_update_view()
 	_arm_quick()
 
 
-## La sesion termino y ya se esta en modo local, en el lobby, con el registro y el mundo vacios (los
-## vaciaron PlayerRegistry, MatchState y SpawnManager, que escuchan la misma senal antes que este
-## nodo). Si no fue este proceso quien salio, se avisa y se sigue en una sesion local.
+## La sesion de red termino y ya se esta en modo local, en la fase LOBBY, con el registro y el mundo
+## vacios (los vaciaron PlayerRegistry, MatchState y SpawnManager, que escuchan la misma senal antes
+## que este nodo). Se vuelve al menu; si no fue este proceso quien salio, el menu dice por que.
 func _on_session_ended(reason: StringName) -> void:
-	if not _started or reason == NetManager.REASON_LEFT:
+	if not _started:
 		return
+	_in_session = false
+	_quick_armed = false
+	var text: String = ""
 	if reason == NetManager.REASON_HOST_CLOSED:
-		_overlay.show_notice(
-			"El anfitrion cerro la partida o se perdio la conexion. Sigues en local."
-		)
+		text = "El anfitrion cerro la partida o se perdio la conexion."
 	elif reason == NetManager.REASON_VERSION_MISMATCH:
-		_overlay.show_notice("El anfitrion usa otra version del juego. Sesion local.")
+		text = "El anfitrion usa otra version del juego."
 	elif reason == NetManager.REASON_MATCH_IN_PROGRESS:
-		_overlay.show_notice(
-			"La partida de %s ya ha empezado: no se puede entrar a mitad. Sesion local."
-			% _session_target,
+		text = (
+			"La partida de %s ya ha empezado: no se puede entrar a mitad. Prueba cuando vuelvan al lobby."
+			% _session_target
 		)
 	elif reason == NetManager.REASON_LOAD_TIMEOUT:
-		_overlay.show_notice(
-			"El anfitrion te saco de la partida: el nivel tardo demasiado en cargar. Sesion local."
-		)
+		text = "El anfitrion te saco de la partida: el nivel tardo demasiado en cargar."
 	elif reason == NetManager.REASON_KICKED:
-		_overlay.show_notice("El anfitrion te saco de la partida. Sesion local.")
-	else:
-		_overlay.show_notice("No se pudo conectar con %s. Sesion local." % _session_target)
-	_arm_quick()
+		text = "El anfitrion te saco de la partida."
+	elif reason != NetManager.REASON_LEFT:
+		text = "No se pudo conectar con %s." % _session_target
+	if not text.is_empty():
+		_notify(text)
+	open_menu(text)

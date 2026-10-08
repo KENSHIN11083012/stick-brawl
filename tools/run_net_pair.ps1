@@ -43,6 +43,14 @@ $killAfterSec = 4
 #   (playing_unix_ms) y el host la hora a la que debia empezar (start_unix_ms): no pueden diferir mas.
 #   Todos los procesos corren en esta maquina, asi que su reloj es el mismo.
 $cases = @{
+    # Menu y lobby con teclas y botones simulados (M3): el host entra con "Crear partida" y dos jugadores
+    # (teclado y mando), el cliente con "Unirse por IP" y uno. Colores, listo, empezar y dos partidas
+    # seguidas; en la primera cada dispositivo mueve solo a su stickman y los titeres le siguen. Despues
+    # el cliente vuelve al menu (su hueco queda libre en el host en <= 1 s), entra otra vez, y se va el host.
+    'lobby_flow/m3'              = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = @('registry', 'colors', 'phase_log', 'round_nodes', 'last_event_seq')
+        Show = @('own_move_px', 'puppet_move_px', 'worst_other_move_px', 'worst_puppet_drift_px',
+            'slot_free_ms', 'refusals', 'taken_color_denied', 'menu_reason') }
     # Fases de partida: una partida de 2 rondas, lobby, otra de 1 ronda, lobby. Los dos procesos pasan
     # por las mismas fases en el mismo orden y cada ronda empieza a la vez en los dos.
     'match_flow/basic'           = @{ Clients = 1; HostArgs = @('--plan=basic'); ClientArgs = @('--plan=basic')
@@ -226,7 +234,14 @@ if ($spec.Show) {
         $shown = (Get-Content -LiteralPath $dump -Raw | ConvertFrom-Json).metrics
         $parts = @()
         foreach ($metric in $spec.Show) {
-            if ($shown.PSObject.Properties[$metric]) { $parts += ("{0} = {1}" -f $metric, (@($shown.$metric) -join ',')) }
+            if (-not $shown.PSObject.Properties[$metric]) { continue }
+            $shownValue = $shown.$metric
+            # Una medida con varias (un objeto) se imprime entera; una lista, separada por comas.
+            if ($shownValue -is [System.Management.Automation.PSCustomObject]) {
+                $parts += ("{0} = {1}" -f $metric, ($shownValue | ConvertTo-Json -Compress))
+            } else {
+                $parts += ("{0} = {1}" -f $metric, (@($shownValue) -join ','))
+            }
         }
         if ($parts.Count -gt 0) { Write-Output ("  {0}: {1}" -f [System.IO.Path]::GetFileName($dump), ($parts -join ' | ')) }
     }

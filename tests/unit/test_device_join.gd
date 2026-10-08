@@ -18,11 +18,17 @@ const KEYS: Array[Key] = [
 	KEY_BACKSPACE,
 	KEY_W,
 	KEY_D,
+	KEY_A,
+	KEY_LEFT,
+	KEY_RIGHT,
+	KEY_F5,
 ]
 
 var _router: InputRouter = null
 var _join: DeviceJoin = null
 var _refused: PackedStringArray = PackedStringArray()
+var _starts: int = 0
+var _backs: PackedStringArray = PackedStringArray()
 
 
 func before_each() -> void:
@@ -37,7 +43,11 @@ func before_each() -> void:
 	_join.set_physics_process(false)
 	_join.join_enabled = true
 	_join.join_refused.connect(_on_refused)
+	_join.start_pressed.connect(_on_start)
+	_join.back_pressed.connect(_on_back)
 	_refused.clear()
+	_starts = 0
+	_backs.clear()
 
 
 func after_each() -> void:
@@ -312,7 +322,142 @@ func test_leave_device_removes_the_player_of_that_device() -> void:
 	_join.leave_device(InputRouter.DeviceKind.PAD, PAD_C)
 	assert_eq(PlayerRegistry.get_player_count(), 3)
 
+
+func test_join_button_of_a_joined_device_toggles_ready() -> void:
+	_tap_key(KEY_SPACE)
+	_tap_pad(PAD_A, JOY_BUTTON_A)
+	_join.process_tick()
+	assert_eq(PlayerRegistry.describe_ready(), "0:no 1:no", "unirse no es estar listo")
+	_tap_key(KEY_F)
+	_join.process_tick()
+	assert_eq(PlayerRegistry.describe_ready(), "0:si 1:no", "solo el suyo")
+	_tap_pad(PAD_A, JOY_BUTTON_START)
+	_join.process_tick()
+	assert_eq(PlayerRegistry.describe_ready(), "0:si 1:si")
+	_tap_key(KEY_SPACE)
+	_join.process_tick()
+	assert_eq(PlayerRegistry.describe_ready(), "0:no 1:si", "pulsar otra vez lo desmarca")
+	assert_eq(PlayerRegistry.get_player_count(), 2)
+
+
+func test_ready_is_not_toggled_while_join_mode_is_off() -> void:
+	_tap_key(KEY_SPACE)
+	_join.process_tick()
+	_join.join_enabled = false
+	_tap_key(KEY_SPACE)
+	_join.process_tick()
+	assert_false(PlayerRegistry.is_ready(0))
+
+
+func test_left_and_right_cycle_to_the_next_free_color() -> void:
+	_tap_key(KEY_SPACE)
+	_tap_key(KEY_ENTER)
+	_tap_pad(PAD_A, JOY_BUTTON_A)
+	_join.process_tick()
+	_poll_and_tick()
+	assert_eq(PlayerRegistry.describe_colors(), "0:c0 1:c1 2:c2")
+	# KB1 empuja a la derecha: el 1 y el 2 estan cogidos, le toca el 3.
+	DebugInput.simulate_key(KEY_D, true)
+	_poll_and_tick()
+	assert_eq(PlayerRegistry.describe_colors(), "0:c3 1:c1 2:c2")
+	# Mantenerlo no sigue cambiando.
+	_poll_and_tick()
+	_poll_and_tick()
+	assert_eq(PlayerRegistry.describe_colors(), "0:c3 1:c1 2:c2")
+	DebugInput.simulate_key(KEY_D, false)
+	_poll_and_tick()
+	# KB2 empuja a la izquierda: desde el 1, el 0 quedo libre.
+	DebugInput.simulate_key(KEY_LEFT, true)
+	_poll_and_tick()
+	DebugInput.simulate_key(KEY_LEFT, false)
+	_poll_and_tick()
+	assert_eq(PlayerRegistry.describe_colors(), "0:c3 1:c0 2:c2")
+	# El mando, con el stick: desde el 2 hacia la derecha el 3 esta cogido y el 0 tambien: el 1.
+	DebugInput.simulate_joy_axis(PAD_A, JOY_AXIS_LEFT_X, 1.0)
+	_poll_and_tick()
+	DebugInput.simulate_joy_axis(PAD_A, JOY_AXIS_LEFT_X, 0.0)
+	_poll_and_tick()
+	assert_eq(PlayerRegistry.describe_colors(), "0:c3 1:c0 2:c1")
+	assert_eq(_colors_in_use(), 3, "nunca dos iguales")
+
+
+func test_color_does_not_change_while_join_mode_is_off_or_with_four_players() -> void:
+	_join_four()
+	_poll_and_tick()
+	DebugInput.simulate_key(KEY_D, true)
+	_poll_and_tick()
+	DebugInput.simulate_key(KEY_D, false)
+	_poll_and_tick()
+	assert_eq(PlayerRegistry.describe_colors(), "0:c0 1:c1 2:c2 3:c3", "no hay color libre")
+	_join.leave_device(InputRouter.DeviceKind.PAD, PAD_B)
+	_join.join_enabled = false
+	DebugInput.simulate_key(KEY_D, true)
+	_poll_and_tick()
+	DebugInput.simulate_key(KEY_D, false)
+	_poll_and_tick()
+	assert_eq(PlayerRegistry.describe_colors(), "0:c0 1:c1 2:c2", "fuera del lobby no se cambia")
+
+
+func test_a_direction_already_held_when_joining_does_not_change_the_color() -> void:
+	DebugInput.simulate_key(KEY_D, true)
+	_tap_key(KEY_SPACE)
+	_join.process_tick()
+	_poll_and_tick()
+	_poll_and_tick()
+	assert_eq(PlayerRegistry.get_color_id(0), 0)
+
+
+func test_start_buttons_ask_to_start() -> void:
+	_tap_key(KEY_F5)
+	assert_eq(_starts, 0, "se atiende en el tick")
+	_join.process_tick()
+	assert_eq(_starts, 1)
+	_tap_pad(PAD_A, JOY_BUTTON_Y)
+	_join.process_tick()
+	assert_eq(_starts, 2, "tambien la Y de un mando, aunque no maneje a nadie")
+	_join.join_enabled = false
+	_tap_key(KEY_F5)
+	_join.process_tick()
+	assert_eq(_starts, 2, "solo en el lobby")
+	assert_eq(PlayerRegistry.get_player_count(), 0)
+
+
+func test_leave_button_without_a_player_asks_to_go_back() -> void:
+	_tap_key(KEY_ESCAPE)
+	_join.process_tick()
+	assert_eq(" ".join(_backs), "KB1")
+	_tap_key(KEY_SPACE)
+	_join.process_tick()
+	_tap_key(KEY_ESCAPE)
+	_join.process_tick()
+	assert_eq(" ".join(_backs), "KB1", "con jugador, salir es dar de baja al jugador")
+	assert_eq(PlayerRegistry.get_player_count(), 0)
+	_tap_pad(PAD_A, JOY_BUTTON_BACK)
+	_join.process_tick()
+	assert_eq(" ".join(_backs), "KB1 PAD6")
+
 # --- Ayudas ---
+
+
+## Un tick completo: el router lee los dispositivos y DeviceJoin atiende lo pulsado.
+func _poll_and_tick() -> void:
+	_router.poll_tick(0)
+	_join.process_tick()
+
+
+func _colors_in_use() -> int:
+	var seen: Dictionary[int, bool] = { }
+	for player_id: int in PlayerRegistry.get_player_ids():
+		seen[PlayerRegistry.get_color_id(player_id)] = true
+	return seen.size()
+
+
+func _on_start() -> void:
+	_starts += 1
+
+
+func _on_back(kind: InputRouter.DeviceKind, device_id: int) -> void:
+	_backs.append(InputRouter.device_name(kind, device_id))
 
 
 ## KB1, KB2, mando A y mando B, en ese orden: jugadores 0 a 3.

@@ -1,14 +1,21 @@
 class_name DeviceJoin
 extends Node
-## Unirse y salir pulsando un boton. Mientras `join_enabled` esta activo (sera el lobby; hoy lo activa
-## la partida de prueba de Main), un dispositivo que no maneja a nadie y pulsa su boton de unirse
-## reserva el indice local libre mas bajo, queda enlazado en InputRouter y pide un hueco al host con
-## PlayerRegistry.request_add_player. Si el host lo rechaza (no hay hueco), el dispositivo vuelve a
-## quedar libre y puede intentarlo mas tarde. Un dispositivo que ya maneja a alguien y pulsa su
-## boton de salir pide la baja de su jugador.
+## Los botones del lobby: unirse, listo, color, salir, empezar y volver. Mientras `join_enabled` esta
+## activo (lo activa Main en el lobby y lo apaga con la partida en marcha), un dispositivo que no
+## maneja a nadie y pulsa su boton de unirse reserva el indice local libre mas bajo, queda enlazado
+## en InputRouter y pide un hueco al host con PlayerRegistry.request_add_player. Si el host lo
+## rechaza (no hay hueco), el dispositivo vuelve a quedar libre y puede intentarlo mas tarde.
+## Un dispositivo que ya maneja a alguien:
+##   - con su boton de unirse marca o desmarca "listo" a su jugador;
+##   - con izquierda o derecha pide el siguiente color libre en ese sentido;
+##   - con su boton de salir pide la baja de su jugador.
+## El boton de salir de un dispositivo que no maneja a nadie es "volver" (back_pressed: Main sale
+## del lobby), y F5 o la Y de un mando es "empezar" (start_pressed: Main se lo pide a RoundFlow).
 ##
-##   unirse   KB1: Espacio o F      KB2: Enter o numerico 1     mando: A o Start
-##   salir    KB1: Esc              KB2: Retroceso              mando: Back, o B mantenido 0.5 s
+##   unirse / listo   KB1: Espacio o F      KB2: Enter o numerico 1     mando: A o Start
+##   color            KB1: A / D            KB2: flechas                mando: stick o cruceta
+##   salir / volver   KB1: Esc              KB2: Retroceso              mando: Back, o B mantenido 0.5 s
+##   empezar          F5                                                mando: Y
 ##
 ## El enlace de un dispositivo dura lo que dure su jugador en el registro: cuando el jugador sale
 ## (lo pidio, lo quito el host, se acabo la sesion), el dispositivo queda libre. Si un mando se
@@ -19,6 +26,16 @@ extends Node
 
 ## Ese dispositivo quiso unirse y no pudo: ya hay 4 jugadores en este PC, o el host no tiene hueco.
 signal join_refused(kind: InputRouter.DeviceKind, device_id: int)
+## Alguien pulso "empezar la partida" (F5 o la Y de un mando) en el lobby.
+signal start_pressed
+## Un dispositivo que no maneja a nadie pulso su boton de salir en el lobby: volver al menu.
+signal back_pressed(kind: InputRouter.DeviceKind, device_id: int)
+
+enum Action {
+	JOIN,
+	LEAVE,
+	START,
+}
 
 const KB1_JOIN_KEYS: Array[Key] = [KEY_SPACE, KEY_F]
 const KB2_JOIN_KEYS: Array[Key] = [KEY_ENTER, KEY_KP_ENTER, KEY_KP_1]
@@ -29,6 +46,12 @@ const PAD_LEAVE_BUTTON: JoyButton = JOY_BUTTON_BACK
 ## Mantener este boton LEAVE_HOLD_TICKS seguidos tambien es salir (0.5 s a 120 ticks por segundo).
 const PAD_LEAVE_HOLD_BUTTON: JoyButton = JOY_BUTTON_B
 const LEAVE_HOLD_TICKS: int = 60
+const START_KEYS: Array[Key] = [KEY_F5]
+const PAD_START_BUTTON: JoyButton = JOY_BUTTON_Y
+## Cuanto hay que inclinar hacia un lado para que cuente como "cambiar de color".
+const COLOR_PUSH: float = 0.5
+## Aun no se sabe hacia donde empujaba un dispositivo recien enlazado.
+const PUSH_UNKNOWN: int = 2
 
 ## Se atienden los botones de unirse y de salir. Apagado, no hacen nada.
 var join_enabled: bool = false
@@ -50,6 +73,9 @@ var _leaving: Dictionary[int, bool] = { }
 var _drop_on_join: Dictionary[int, bool] = { }
 ## Ticks seguidos con el boton de "salir manteniendo" pulsado, por `device` de mando.
 var _hold_ticks: Dictionary[int, int] = { }
+## Hacia donde empujaba cada indice local en el tick anterior (-1, 0, 1): el color cambia al empujar,
+## no mientras se mantiene.
+var _color_push: Dictionary[int, int] = { }
 
 
 func _ready() -> void:
@@ -78,20 +104,25 @@ func _input(event: InputEvent) -> void:
 	if key_event != null:
 		var key: Key = key_event.physical_keycode
 		if KB1_JOIN_KEYS.has(key):
-			_presses.append(Press.new(InputRouter.DeviceKind.KB1, 0, false))
+			_presses.append(Press.new(InputRouter.DeviceKind.KB1, 0, Action.JOIN))
 		elif KB2_JOIN_KEYS.has(key):
-			_presses.append(Press.new(InputRouter.DeviceKind.KB2, 0, false))
+			_presses.append(Press.new(InputRouter.DeviceKind.KB2, 0, Action.JOIN))
 		elif KB1_LEAVE_KEYS.has(key):
-			_presses.append(Press.new(InputRouter.DeviceKind.KB1, 0, true))
+			_presses.append(Press.new(InputRouter.DeviceKind.KB1, 0, Action.LEAVE))
 		elif KB2_LEAVE_KEYS.has(key):
-			_presses.append(Press.new(InputRouter.DeviceKind.KB2, 0, true))
+			_presses.append(Press.new(InputRouter.DeviceKind.KB2, 0, Action.LEAVE))
+		elif START_KEYS.has(key):
+			_presses.append(Press.new(InputRouter.DeviceKind.KB1, 0, Action.START))
 		return
 	var button_event: InputEventJoypadButton = event as InputEventJoypadButton
 	if button_event != null:
+		var device: int = button_event.device
 		if PAD_JOIN_BUTTONS.has(button_event.button_index):
-			_presses.append(Press.new(InputRouter.DeviceKind.PAD, button_event.device, false))
+			_presses.append(Press.new(InputRouter.DeviceKind.PAD, device, Action.JOIN))
 		elif button_event.button_index == PAD_LEAVE_BUTTON:
-			_presses.append(Press.new(InputRouter.DeviceKind.PAD, button_event.device, true))
+			_presses.append(Press.new(InputRouter.DeviceKind.PAD, device, Action.LEAVE))
+		elif button_event.button_index == PAD_START_BUTTON:
+			_presses.append(Press.new(InputRouter.DeviceKind.PAD, device, Action.START))
 
 
 ## Atiende lo llegado desde el tick anterior. Lo llama _physics_process; los tests, a mano.
@@ -107,16 +138,25 @@ func process_tick() -> void:
 	_presses = []
 	if not join_enabled:
 		_hold_ticks.clear()
+		_color_push.clear()
 		return
 	for press: Press in presses:
+		if press.action == Action.START:
+			start_pressed.emit()
+			continue
 		var local_index: int = router.find_device(press.kind, press.device_id)
-		if press.leave:
+		if press.action == Action.LEAVE:
 			if local_index != InputRouter.NO_INDEX:
 				_request_leave(local_index)
+			else:
+				back_pressed.emit(press.kind, press.device_id)
 		elif local_index == InputRouter.NO_INDEX:
-			# Si ya maneja a alguien (o espera respuesta), pulsar otra vez no crea otro jugador.
 			join_device(press.kind, press.device_id)
+		else:
+			# Ya maneja a alguien: pulsar otra vez no crea otro jugador, lo marca listo (o no listo).
+			_toggle_ready(local_index)
 	_count_leave_holds()
+	_poll_colors()
 
 
 ## Mete en la partida a un dispositivo que no maneja a nadie, como si hubiera pulsado unirse (vale
@@ -184,6 +224,42 @@ func _request_leave(local_index: int) -> void:
 	PlayerRegistry.request_remove_player(player_id)
 
 
+## Marca o desmarca "listo" al jugador de ese indice local. Sin jugador todavia (el alta va de
+## camino) o con la baja pedida, no hace nada.
+func _toggle_ready(local_index: int) -> void:
+	var player_id: int = PlayerRegistry.find_player(NetManager.get_local_peer_id(), local_index)
+	if player_id == PlayerRegistry.NO_PLAYER or _leaving.has(local_index):
+		return
+	PlayerRegistry.request_set_ready(player_id, not PlayerRegistry.is_ready(player_id))
+
+
+## Izquierda o derecha en un dispositivo que maneja a alguien: pide el siguiente color libre en ese
+## sentido. Cuenta el empujon, no el mantenerlo; y lo que ya estuviera empujado al enlazarse, tampoco.
+func _poll_colors() -> void:
+	var peer_id: int = NetManager.get_local_peer_id()
+	for local_index: int in router.get_bound_indexes():
+		var move_x: float = router.get_input(local_index).move.x
+		var push: int = 0
+		if move_x > COLOR_PUSH:
+			push = 1
+		elif move_x < -COLOR_PUSH:
+			push = -1
+		# El primer tick con el dispositivo ya leido solo se apunta hacia donde empuja.
+		var before: int = _color_push.get(local_index, PUSH_UNKNOWN)
+		if not _color_push.has(local_index):
+			_color_push[local_index] = PUSH_UNKNOWN
+			continue
+		_color_push[local_index] = push
+		if before == PUSH_UNKNOWN or push == 0 or push == before:
+			continue
+		var player_id: int = PlayerRegistry.find_player(peer_id, local_index)
+		if player_id == PlayerRegistry.NO_PLAYER or _leaving.has(local_index):
+			continue
+		var wanted: int = PlayerRegistry.get_next_free_color(player_id, push)
+		if wanted != PlayerRegistry.get_color_id(player_id):
+			PlayerRegistry.request_set_color(player_id, wanted)
+
+
 ## B mantenido en un mando que maneja a alguien: al llegar a LEAVE_HOLD_TICKS seguidos, sale.
 func _count_leave_holds() -> void:
 	for local_index: int in router.get_bound_indexes():
@@ -203,6 +279,7 @@ func _count_leave_holds() -> void:
 ## Deja libre un indice local: su dispositivo ya no maneja a nadie.
 func _release(local_index: int) -> void:
 	_hold_ticks.erase(router.get_device_id(local_index))
+	_color_push.erase(local_index)
 	router.unbind(local_index)
 	_pending.erase(local_index)
 	_joined.erase(local_index)
@@ -265,10 +342,14 @@ func _on_joy_connection_changed(device: int, connected: bool) -> void:
 class Press:
 	var kind: InputRouter.DeviceKind
 	var device_id: int
-	var leave: bool
+	var action: DeviceJoin.Action
 
 
-	func _init(p_kind: InputRouter.DeviceKind, p_device_id: int, p_leave: bool) -> void:
+	func _init(
+		p_kind: InputRouter.DeviceKind,
+		p_device_id: int,
+		p_action: DeviceJoin.Action,
+	) -> void:
 		kind = p_kind
 		device_id = p_device_id
-		leave = p_leave
+		action = p_action

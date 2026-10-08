@@ -10,8 +10,7 @@ extends RefCounted
 const KEY_KNOCKBACK: Key = KEY_K
 const KEY_RESPAWN: Key = KEY_R
 const KEY_NET_OVERLAY: Key = KEY_F3
-## (Anfitrion) Empezar la partida desde el lobby, cerrar la ronda y cerrar la partida.
-const KEY_START_MATCH: Key = KEY_F5
+## (Anfitrion) Cerrar la ronda y cerrar la partida. Empezarla es un boton del lobby (DeviceJoin).
 const KEY_END_ROUND: Key = KEY_F6
 const KEY_END_MATCH: Key = KEY_F7
 const STICK_AXES: Array[JoyAxis] = [

@@ -1,6 +1,6 @@
 # Protocolo de red
 
-Version de protocolo: `Protocol.VERSION = 5` (3c: evento `MATCH_PHASE`, evento `GOODBYE`, peticion `LEVEL_LOADED`; la 4 fue de 2f, peticion `RESPAWN`; la 3 de 2e1, snapshots de ragdoll por el canal de estado). Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
+Version de protocolo: `Protocol.VERSION = 6` (3d: peticiones `SET_COLOR` y `SET_READY`, y "listo" en la tabla del registro; la 5 fue de 3c: evento `MATCH_PHASE`, evento `GOODBYE`, peticion `LEVEL_LOADED`; la 4 de 2f, peticion `RESPAWN`; la 3 de 2e1, snapshots de ragdoll por el canal de estado). Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
 
 ## Estado de la implementacion
 
@@ -27,6 +27,9 @@ Version de protocolo: `Protocol.VERSION = 5` (3c: evento `MATCH_PHASE`, evento `
 | Maquina de fases, solo en el host | `src/game/round_flow.gd` | 3c |
 | Carga del nivel por numero y aviso de "nivel cargado" | `src/levels/level_loader.gd` | 3c |
 | Admision: despedida con motivo a quien llega con la partida en marcha, o a quien el host echa | `src/autoload/net_manager.gd` | 3c |
+| Color y "listo" de cada jugador (peticiones del lobby) | `src/autoload/player_registry.gd` | 3d |
+| Botones del lobby: unirse, listo, color, salir, empezar, volver | `src/input/device_join.gd` | 3d |
+| Menu, lobby y paso de una pantalla a otra | `src/ui/main_menu.gd`, `src/ui/lobby.gd`, `src/game/main.gd` | 3d |
 
 Diferencias de lo implementado respecto a la especificacion de abajo:
 - Los metodos publicos son `send_request`, `broadcast_event`, `send_event_to`, `send_state_to_host` y
@@ -35,11 +38,11 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
   ultimo numero de secuencia emitido.
 - Los eventos a un solo peer llevan `seq = 0` (`Protocol.SEQ_DIRECT`).
 - Mensajes de 2c (`Protocol.Request` / `Protocol.Event`): `ADD_PLAYER` (indice local u8, color preferido u8),
-  `REMOVE_PLAYER` (player_id u8, 0), `REGISTRY` (4 x [ocupado u8, peer_id u32, indice local u8, color u8] = 28 B),
-  `DENIED` (tipo de peticion u8, solo a quien la hizo), `SPAWN_PLAYER` (player_id u8, vida u8, x f32, y f32),
-  `DESPAWN_PLAYER` (player_id u8, vida u8).
-- El slot del registro todavia no lleva `ready` ni `name` ni el estado `LEFT`: un slot esta ocupado o vacio.
-  `REQ_SET_COLOR` y `REQ_SET_READY` llegan con el lobby (Fase 3).
+  `REMOVE_PLAYER` (player_id u8, 0), `REGISTRY` (4 x [ocupado u8, peer_id u32, indice local u8, color u8,
+  listo u8] = 32 B desde 3d; antes 28 B, sin "listo"), `DENIED` (tipo de peticion u8, solo a quien la hizo),
+  `SPAWN_PLAYER` (player_id u8, vida u8, x f32, y f32), `DESPAWN_PLAYER` (player_id u8, vida u8).
+- El slot del registro lleva `ready` desde 3d (ver "Lobby (3d)"). Sigue sin `name` ni el estado `LEFT`: un slot
+  esta ocupado o vacio.
 - Al aceptar a un peer, el host le envia solo a el (seq 0) el registro y una aparicion por cada jugador ya en
   juego, con su posicion actual: los eventos difundidos antes de su bienvenida no le llegaron.
 - Una desaparicion solo se aplica si su vida coincide con la vida actual de ese jugador.
@@ -146,7 +149,8 @@ Reglas:
 - **Reaparecer** (`RESPAWN`) solo se concede en `PLAYING`. Quien detecta la caida es el dueno, solo en `PLAYING`.
 - Si un cliente se va a mitad, sus jugadores desaparecen (registro y `DESPAWN_PLAYER`, como en 2f), el host deja
   de esperarle en `LOADING` y la partida sigue. Si no queda ningun jugador, el host vuelve a `LOBBY`. Si se va
-  el host, cada cliente termina la sesion, vuelve a `LOBBY` en local y se queda sin mundo (2f).
+  el host, cada cliente termina la sesion, vuelve a `LOBBY` en local y se queda sin mundo (2f); desde 3d,
+  ademas, en el menu.
 - Un peer nuevo recibe, ademas del registro, el `MATCH_PHASE` actual solo para el (siempre sera `LOBBY`).
 - **La carga no bloquea:** los niveles estan precargados con el script (`preload`), asi que cargar es instanciar
   (medido: 0.6-0.8 ms el nivel de prueba). `LevelLoader.get_last_load_ms()` lo mide y el escenario `match_flow`
@@ -159,6 +163,42 @@ Reloj en las corridas de un proceso: con `--tick-clock` (lo pasa `tools\run_scen
 `--fixed-fps`) el reloj de referencia de `NetManager` cuenta ticks de fisica en vez de tiempo real, porque en esas
 corridas el juego va mas deprisa que el reloj de la maquina: 3 s de cuenta atras son siempre 360 ticks. En red y
 con ventana no se usa.
+
+### Lobby (3d)
+
+Mensajes nuevos (version 6), los dos del canal de eventos y solo validos con la partida en `LOBBY`:
+
+| Mensaje | Bytes | Que hace el host |
+|---|---|---|
+| `Request.SET_COLOR` | player_id u8, color u8 (0-3) | si el jugador es de quien lo pide y **ningun otro jugador tiene ese color**, lo cambia y difunde `REGISTRY`; si no, `DENIED` y no cambia nada |
+| `Request.SET_READY` | player_id u8, listo u8 (0 o 1) | si el jugador es de quien lo pide, lo marca y difunde `REGISTRY`; si no, `DENIED` |
+
+- **Colores unicos, dos reglas distintas.** Al entrar (`ADD_PLAYER`) el host da el color pedido si esta libre y,
+  si no, el siguiente libre (como en 2c). Al cambiar (`SET_COLOR`) se pide un color concreto y, **si esta
+  cogido, se rechaza** (no se da "el siguiente"): quien elige el siguiente libre es quien pide
+  (`PlayerRegistry.get_next_free_color(jugador, sentido)`, que es lo que hace el lobby con izquierda y derecha).
+  Si dos piden a la vez el mismo, gana el primero que llega al host y el otro recibe `DENIED` y se queda como
+  estaba. Con los 4 colores cogidos no hay a cual cambiar. Pedir el color que ya se tiene vale y no difunde nada.
+- **"Listo"** nace en falso al entrar, lo cambia solo el dueno, y el host lo pone a falso a todos al volver al
+  lobby (`PlayerRegistry.host_clear_ready()`, justo despues de anunciar `LOBBY`). Durante la partida se queda
+  como estaba (todos listos).
+- **Empezar** no es un mensaje: lo hace el host en local (`RoundFlow.host_start_match`), que ahora exige ademas
+  que todos los jugadores esten listos (`REFUSED_NOT_READY`). Un cliente que pulsa "empezar" solo ve un aviso.
+- **Botones** (`DeviceJoin`, solo con la fase en `LOBBY` y una sesion abierta): el boton de unirse de un
+  dispositivo sin jugador pide el alta; el de uno con jugador alterna `SET_READY`; izquierda o derecha (el
+  empujon, no el mantenerlo) pide `SET_COLOR` con el siguiente libre; el de salir de uno con jugador pide la
+  baja y el de uno sin jugador es "volver al menu" (`back_pressed`); F5 o la Y de un mando es "empezar"
+  (`start_pressed`). Nada de esto lleva `peer_id` ni dispositivo: solo `player_id`.
+- **Sesion y pantallas** (`Main`): sin sesion se ve el menu; con sesion y fase `LOBBY`, el lobby; con sesion y
+  otra fase, la partida. "Volver" es `NetManager.leave()` (el host deja de existir para sus clientes, que
+  terminan con `host_closed`; un cliente que se va deja libres sus huecos en el host, como cualquier
+  desconexion). Cuando una sesion termina por lo que sea, `Main` vuelve al menu, y si no fue este proceso quien
+  salio el menu muestra el motivo (`host_closed`, `connect_failed`, `version_mismatch`, `match_in_progress`,
+  `load_timeout`, `kicked`). Ya no se sigue en una partida local por cuenta propia (era lo de 2f y 3c).
+- La IP y el puerto del menu salen de `--join` y `--port` si se pasaron; "Crear partida" escucha en `--bind`
+  (por defecto `127.0.0.1`).
+- `--quick[=N]` (desde 3c) ademas marca listo al jugador de teclado de cada proceso; el anfitrion empieza cuando
+  hay N jugadores y todos estan listos.
 
 ### Desconexiones y partida manual (2f)
 
@@ -195,13 +235,14 @@ Caida brusca de un proceso (sin despedida):
 
 Partida manual (`Main`, sin `--scenario`): `--host [--port=N] [--bind=IP]` hostea (por defecto en `127.0.0.1`;
 `--bind=*` para todas las interfaces), `--join=IP [--port=N]` se une, sin argumentos es local. Puerto por defecto
-`Protocol.DEFAULT_PORT` (24565). Desde 3c los tres modos dejan el juego en el LOBBY: los jugadores entran
-pulsando su boton de unirse y el anfitrion empieza la partida (ver "Fases de partida"). Con `--quick[=N]` el
-teclado KB1 de cada proceso entra solo y el anfitrion (o la sesion local) empieza la primera partida en cuanto
-hay N jugadores (por defecto 1 en local y 2 hosteando). Si la sesion termina sin que este proceso lo pidiera
-(`host_closed`, `connect_failed`, `version_mismatch`, `match_in_progress`, `load_timeout`), `Main` avisa en
-pantalla y sigue en una sesion local. `host.cmd` y `join.cmd [IP]` lanzan esos modos y pasan el resto de
-argumentos (`--net-sim=50,10,3`, `--port=...`, `--quick`).
+`Protocol.DEFAULT_PORT` (24565). Desde 3c `--host` y `--join` dejan el juego en el LOBBY: los jugadores entran
+pulsando su boton de unirse y el anfitrion empieza la partida (ver "Fases de partida"). Desde 3d, sin
+argumentos se abre el menu (ver "Lobby (3d)"). Con `--quick[=N]` el teclado KB1 de cada proceso entra solo y
+se marca listo, y el anfitrion (o la sesion local) empieza la primera partida en cuanto hay N jugadores (por
+defecto 1 en local y 2 hosteando). Si la sesion termina sin que este proceso lo pidiera (`host_closed`,
+`connect_failed`, `version_mismatch`, `match_in_progress`, `load_timeout`), `Main` vuelve al menu y muestra
+el motivo. `play.cmd`, `host.cmd` y `join.cmd [IP]` lanzan esos modos y pasan el resto de argumentos
+(`--net-sim=50,10,3`, `--port=...`, `--quick`).
 
 ### Retraso de interpolacion adaptativo (2e3)
 

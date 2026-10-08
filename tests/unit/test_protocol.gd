@@ -60,6 +60,7 @@ func test_registry_round_trip() -> void:
 	slots[1].peer_id = 1894732561
 	slots[1].local_index = 2
 	slots[1].color_id = 3
+	slots[1].ready = true
 	var data: PackedByteArray = Protocol.encode_registry(slots)
 	assert_eq(data.size(), Protocol.MAX_PLAYERS * Protocol.REGISTRY_SLOT_BYTES)
 	var decoded: Array[Protocol.PlayerSlot] = Protocol.decode_registry(data)
@@ -69,6 +70,9 @@ func test_registry_round_trip() -> void:
 	assert_eq(decoded[1].peer_id, 1894732561, "el peer_id ocupa 32 bits")
 	assert_eq(decoded[1].local_index, 2)
 	assert_eq(decoded[1].color_id, 3)
+	assert_true(decoded[1].ready)
+	assert_false(decoded[0].ready)
+	assert_true(slots[1].duplicate().ready, "la copia conserva el listo")
 	assert_eq(Protocol.decode_registry(data.slice(1)).size(), 0, "tamano incorrecto")
 
 
@@ -179,6 +183,31 @@ func test_goodbye_round_trip_and_rejects_bad_data() -> void:
 		assert_eq(Protocol.decode_goodbye(Protocol.encode_goodbye(reason)), reason)
 	assert_eq(Protocol.decode_goodbye(PackedByteArray()), 0, "vacio")
 	assert_eq(Protocol.decode_goodbye(PackedByteArray([1, 2])), 0, "de mas")
+
+
+func test_player_value_round_trip_and_rejects_bad_data() -> void:
+	var wish: Protocol.PlayerValue = Protocol.decode_player_value(
+		Protocol.encode_player_value(2, 3),
+		Protocol.MAX_PLAYERS,
+	)
+	assert_true(wish.valid)
+	assert_eq(wish.player_id, 2)
+	assert_eq(wish.value, 3)
+	assert_false(Protocol.decode_player_value(PackedByteArray([0]), 4).valid, "cortado")
+	assert_false(Protocol.decode_player_value(PackedByteArray([4, 0]), 4).valid, "jugador")
+	assert_false(Protocol.decode_player_value(PackedByteArray([0, 4]), 4).valid, "color")
+	assert_false(
+		Protocol.decode_player_value(Protocol.encode_player_value(1, 2), 2).valid,
+		"listo solo admite 0 o 1",
+	)
+
+
+func test_version_was_bumped_for_the_lobby() -> void:
+	# SET_COLOR, SET_READY y el "listo" del registro entraron en la version 6.
+	assert_gte(Protocol.VERSION, 6)
+	assert_eq(Protocol.REGISTRY_SLOT_BYTES, 8)
+	assert_true(Protocol.Request.values().has(Protocol.Request.SET_COLOR))
+	assert_true(Protocol.Request.values().has(Protocol.Request.SET_READY))
 
 
 func test_version_was_bumped_for_match_phases() -> void:

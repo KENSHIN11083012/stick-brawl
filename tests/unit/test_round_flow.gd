@@ -73,18 +73,47 @@ func test_loader_keeps_one_level_named_level() -> void:
 func test_start_needs_two_players() -> void:
 	assert_false(_flow.host_start_match())
 	PlayerRegistry.host_add_player(HOST, 0, 0)
+	PlayerRegistry.host_set_ready(0, true)
 	assert_false(_flow.can_start_match())
 	assert_false(_flow.host_start_match())
 	assert_eq(_refusals, [RoundFlow.REFUSED_FEW_PLAYERS, RoundFlow.REFUSED_FEW_PLAYERS])
 	assert_eq(MatchState.phase, MatchState.Phase.LOBBY)
 	PlayerRegistry.host_add_player(HOST, 1, 0)
+	PlayerRegistry.host_set_ready(1, true)
 	assert_true(_flow.can_start_match())
 	assert_true(_flow.host_start_match())
 	assert_eq(MatchState.describe(), "LOADING/r1/l0")
 
 
+func test_start_needs_everyone_ready() -> void:
+	PlayerRegistry.host_add_player(HOST, 0, 0)
+	PlayerRegistry.host_add_player(REMOTE, 0, 0)
+	assert_false(_flow.host_start_match(), "nadie listo")
+	PlayerRegistry.host_set_ready(0, true)
+	assert_false(_flow.host_start_match(), "falta uno")
+	assert_eq(_refusals, [RoundFlow.REFUSED_NOT_READY, RoundFlow.REFUSED_NOT_READY])
+	assert_eq(MatchState.phase, MatchState.Phase.LOBBY)
+	PlayerRegistry.host_set_ready(1, true)
+	assert_true(_flow.host_start_match())
+
+
+func test_returning_to_the_lobby_clears_ready_and_keeps_players_and_colors() -> void:
+	_add_two_players()
+	PlayerRegistry.host_set_color(1, 3)
+	_flow.host_start_match()
+	await wait_physics_frames(2)
+	assert_true(PlayerRegistry.are_all_ready(), "durante la partida siguen marcados")
+	_flow.host_end_match()
+	await wait_physics_frames(3)
+	assert_eq(MatchState.phase, MatchState.Phase.LOBBY)
+	assert_eq(PlayerRegistry.describe(), "0:p1/0/c0 1:p1/1/c3 2:- 3:-")
+	assert_eq(PlayerRegistry.describe_ready(), "0:no 1:no")
+	assert_false(_flow.host_start_match(), "la siguiente partida hay que pedirla otra vez")
+
+
 func test_one_player_can_start_only_with_the_debug_minimum() -> void:
 	PlayerRegistry.host_add_player(HOST, 0, 0)
+	PlayerRegistry.host_set_ready(0, true)
 	_flow.min_players = 1
 	assert_true(_flow.host_start_match())
 
@@ -227,6 +256,8 @@ func test_match_without_players_returns_to_lobby() -> void:
 func test_a_leaving_peer_does_not_stop_the_match() -> void:
 	PlayerRegistry.host_add_player(HOST, 0, 0)
 	PlayerRegistry.host_add_player(REMOTE, 0, 0)
+	PlayerRegistry.host_set_ready(0, true)
+	PlayerRegistry.host_set_ready(1, true)
 	_flow.host_start_match()
 	await wait_physics_frames(2)
 	_force_playing()
@@ -259,9 +290,12 @@ func test_host_refuses_new_peers_outside_the_lobby() -> void:
 	assert_eq(NetManager.get_join_refusal(), NetManager.NO_REFUSAL)
 
 
+## Dos jugadores de este proceso, los dos listos.
 func _add_two_players() -> void:
 	PlayerRegistry.host_add_player(HOST, 0, 0)
 	PlayerRegistry.host_add_player(HOST, 1, 0)
+	PlayerRegistry.host_set_ready(0, true)
+	PlayerRegistry.host_set_ready(1, true)
 
 
 ## Salta la cuenta atras: anuncia PLAYING como si el reloj ya hubiera llegado a la hora.

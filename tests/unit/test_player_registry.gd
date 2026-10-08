@@ -126,6 +126,83 @@ func test_clear_removes_everyone() -> void:
 	assert_eq(_removed, [0, 1])
 
 
+func test_color_changes_only_to_a_free_one() -> void:
+	for local_index: int in 3:
+		PlayerRegistry.host_add_player(HOST, local_index, 0)
+	assert_eq(PlayerRegistry.describe_colors(), "0:c0 1:c1 2:c2")
+	assert_false(PlayerRegistry.host_set_color(0, 1), "el 1 lo tiene otro")
+	assert_eq(PlayerRegistry.describe_colors(), "0:c0 1:c1 2:c2", "nada cambia")
+	assert_true(PlayerRegistry.host_set_color(0, 3))
+	assert_eq(PlayerRegistry.describe_colors(), "0:c3 1:c1 2:c2")
+	assert_true(PlayerRegistry.host_set_color(0, 3), "pedir el que ya tiene vale")
+	assert_false(PlayerRegistry.host_set_color(0, 4), "no existe")
+	assert_false(PlayerRegistry.host_set_color(3, 0), "ese jugador no existe")
+	assert_true(PlayerRegistry.is_color_free(0))
+	assert_false(PlayerRegistry.is_color_free(1))
+	assert_true(PlayerRegistry.is_color_free(1, 1), "sin contar al que lo tiene")
+
+
+func test_next_free_color_skips_taken_ones_in_both_directions() -> void:
+	for local_index: int in 3:
+		PlayerRegistry.host_add_player(HOST, local_index, 0)
+	assert_eq(PlayerRegistry.get_next_free_color(0, 1), 3, "1 y 2 estan cogidos")
+	assert_eq(PlayerRegistry.get_next_free_color(0, -1), 3)
+	assert_eq(PlayerRegistry.get_next_free_color(2, 1), 3)
+	PlayerRegistry.host_add_player(REMOTE_A, 0, 0)
+	assert_eq(
+		PlayerRegistry.get_next_free_color(0, 1),
+		0,
+		"sin colores libres se queda con el suyo",
+	)
+
+
+func test_set_color_request_is_denied_for_taken_colors_and_other_players() -> void:
+	PlayerRegistry.request_add_player(0, 0)
+	PlayerRegistry.host_add_player(REMOTE_A, 0, 0)
+	PlayerRegistry.request_set_color(0, 2)
+	assert_eq(PlayerRegistry.describe_colors(), "0:c2 1:c1")
+	assert_eq(_denied, [])
+	PlayerRegistry.request_set_color(0, 1)
+	assert_eq(PlayerRegistry.describe_colors(), "0:c2 1:c1", "el 1 es de otro: no cambia")
+	PlayerRegistry.request_set_color(1, 3)
+	assert_eq(PlayerRegistry.describe_colors(), "0:c2 1:c1", "no es su jugador")
+	PlayerRegistry.request_set_color(3, 0)
+	assert_eq(
+		_denied,
+		[Protocol.Request.SET_COLOR, Protocol.Request.SET_COLOR, Protocol.Request.SET_COLOR],
+	)
+
+
+func test_ready_is_per_player_and_only_its_owner_sets_it() -> void:
+	PlayerRegistry.request_add_player(0, 0)
+	PlayerRegistry.host_add_player(REMOTE_A, 0, 0)
+	assert_false(PlayerRegistry.is_ready(0), "al entrar nadie esta listo")
+	assert_false(PlayerRegistry.are_all_ready())
+	PlayerRegistry.request_set_ready(0, true)
+	assert_true(PlayerRegistry.is_ready(0))
+	assert_false(PlayerRegistry.are_all_ready(), "falta el otro")
+	PlayerRegistry.request_set_ready(1, true)
+	assert_false(PlayerRegistry.is_ready(1), "no es su jugador")
+	assert_eq(_denied, [Protocol.Request.SET_READY])
+	PlayerRegistry.host_set_ready(1, true)
+	assert_true(PlayerRegistry.are_all_ready())
+	assert_eq(PlayerRegistry.describe_ready(), "0:si 1:si")
+	PlayerRegistry.request_set_ready(0, false)
+	assert_eq(PlayerRegistry.describe_ready(), "0:no 1:si")
+	PlayerRegistry.host_clear_ready()
+	assert_eq(PlayerRegistry.describe_ready(), "0:no 1:no")
+	assert_eq(PlayerRegistry.describe(), "0:p1/0/c0 1:p77/0/c1 2:- 3:-", "los jugadores siguen")
+
+
+func test_nobody_ready_in_an_empty_table_and_a_new_player_is_not_ready() -> void:
+	assert_false(PlayerRegistry.are_all_ready(), "sin jugadores nadie esta listo")
+	PlayerRegistry.host_add_player(HOST, 0, 0)
+	PlayerRegistry.host_set_ready(0, true)
+	PlayerRegistry.host_remove_player(0)
+	PlayerRegistry.host_add_player(REMOTE_A, 0, 0)
+	assert_false(PlayerRegistry.is_ready(0), "el hueco se reutiliza sin heredar el listo")
+
+
 func _ids() -> Array:
 	return Array(PlayerRegistry.get_player_ids())
 

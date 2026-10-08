@@ -5,14 +5,15 @@ extends Node
 ## procesos solo aplican lo anunciado. Todos los cambios salen de _physics_process o de una llamada
 ## de fuera (nunca desde dentro del reparto de un evento).
 ##
-##   LOBBY      host_start_match()                            -> LOADING (ronda 1)
+##   LOBBY      host_start_match(): hacen falta min_players jugadores y que todos esten listos
+##                                                            -> LOADING (ronda 1)
 ##   LOADING    todos avisaron "nivel cargado", o pasaron LOAD_TIMEOUT_MS (a quien falte se le echa
 ##              de la sesion con el motivo load_timeout)      -> COUNTDOWN
 ##   COUNTDOWN  aparecen los jugadores; la ronda empieza a la hora de red now + COUNTDOWN_MS
 ##              (lo aplica cada proceso con su reloj: MatchState) -> PLAYING
 ##   PLAYING    host_end_round(ganador)                       -> ROUND_END
 ##   ROUND_END  a los round_end_ms: otra ronda (LOADING) o, si era la ultima, MATCH_END
-##   MATCH_END  a los match_end_ms                            -> LOBBY
+##   MATCH_END  a los match_end_ms                            -> LOBBY (nadie queda "listo")
 ##
 ## Partidas y rondas. Una partida son `rounds_per_match` rondas (1 por defecto: el modo por rondas
 ## queda fuera de v1); cada ronda carga un nivel (rotan por orden desde el primero), hace aparecer a
@@ -34,6 +35,7 @@ const DEFAULT_MIN_PLAYERS: int = 2
 const REFUSED_NOT_HOST: StringName = &"not_host"
 const REFUSED_NOT_IN_LOBBY: StringName = &"not_in_lobby"
 const REFUSED_FEW_PLAYERS: StringName = &"few_players"
+const REFUSED_NOT_READY: StringName = &"not_ready"
 const REFUSED_NO_LEVEL: StringName = &"no_level"
 
 ## Jugadores que hacen falta para empezar. Bajarlo a 1 es solo para pruebas (--quick, escenarios).
@@ -99,6 +101,8 @@ func get_start_problem(level_id: int = LevelLoader.LEVEL_TEST) -> StringName:
 		return REFUSED_NO_LEVEL
 	if PlayerRegistry.get_player_count() < maxi(min_players, 1):
 		return REFUSED_FEW_PLAYERS
+	if not PlayerRegistry.are_all_ready():
+		return REFUSED_NOT_READY
 	return &""
 
 
@@ -107,7 +111,7 @@ func can_start_match(level_id: int = LevelLoader.LEVEL_TEST) -> bool:
 
 
 ## (Host) Empieza una partida en el nivel `level_id`. Devuelve false (y emite start_refused) si no
-## se puede: no se esta en LOBBY, faltan jugadores o el nivel no existe.
+## se puede: no se esta en LOBBY, faltan jugadores, alguno no esta listo o el nivel no existe.
 func host_start_match(level_id: int = LevelLoader.LEVEL_TEST) -> bool:
 	var problem: StringName = get_start_problem(level_id)
 	if not problem.is_empty():
@@ -223,8 +227,10 @@ func _announce_match_end(now_ms: int) -> void:
 	)
 
 
+## Vuelta al lobby con los mismos jugadores, y ninguno "listo": la siguiente partida hay que pedirla.
 func _enter_lobby() -> void:
 	MatchState.host_announce(MatchState.Phase.LOBBY, 0, MatchState.NO_LEVEL)
+	PlayerRegistry.host_clear_ready()
 
 
 ## Punto de aparicion mas alejado de los demas jugadores en juego. Sin nadie mas (o a igual

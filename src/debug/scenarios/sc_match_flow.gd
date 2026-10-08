@@ -105,8 +105,12 @@ func setup() -> void:
 		metrics["role"] = _role
 		_run_late()
 		return
-	# El mismo arranque que sin escenario: Main decide con --host / --join / nada.
-	_main.start_from_args()
+	# El mismo arranque que host.cmd y join.cmd (Main decide con --host / --join). Sin red, la
+	# sesion local que abre "Jugar en este PC" (el menu lo prueba lobby_flow).
+	if CmdArgs.has_flag("host") or CmdArgs.has_flag("join"):
+		_main.start_from_args()
+	else:
+		_main.start_local_game()
 	if CmdArgs.has_flag("host"):
 		_role = "host"
 		if NetManager.mode != NetManager.Mode.HOSTING:
@@ -148,7 +152,7 @@ func step(tick: int) -> void:
 func _run_host() -> void:
 	_flow.round_end_ms = SHORT_PAUSE_MS
 	_flow.match_end_ms = SHORT_PAUSE_MS
-	_join_own_players()
+	await _join_own_players()
 	var default_players: int = 2 if _role == "local" else CmdArgs.get_int("expect-peers", 1) + 1
 	var wanted: int = CmdArgs.get_int("start-players", default_players)
 	await _wait_until(_players_are.bind(wanted), WAIT_TICKS, "los jugadores en el lobby")
@@ -189,8 +193,11 @@ func _run_host() -> void:
 	_close()
 
 
-## (Host) Una partida entera: empezarla, cerrar cada ronda cuando todos han corrido, y al lobby.
+## (Host) Una partida entera: empezarla cuando todos estan listos, cerrar cada ronda cuando todos
+## han corrido, y al lobby.
 func _play_match(rounds: int) -> void:
+	_ready_own_players()
+	await _wait_until(PlayerRegistry.are_all_ready, WAIT_TICKS, "que todos esten listos")
 	_expect(_flow.host_start_match(), "el host no pudo empezar la partida")
 	_expect(not _flow.host_start_match(), "se pudo empezar otra partida con una en marcha")
 	for round_index: int in rounds:
@@ -206,7 +213,7 @@ func _play_match(rounds: int) -> void:
 ## (Cliente) Sigue lo que anuncia el host: tantas rondas y tantas vueltas al lobby como diga el plan.
 func _run_client() -> void:
 	await _wait_until(_is_client, WAIT_TICKS, "entrar en la sesion del host")
-	_join_own_players()
+	await _join_own_players()
 	var matches: Array[int] = [2]
 	if _plan == "basic":
 		matches = [2, 1]
@@ -216,6 +223,9 @@ func _run_client() -> void:
 		for round_index: int in rounds:
 			await _play_round()
 		await _back_to_lobby()
+		# Al volver al lobby nadie queda listo: para otra partida hay que pedirlo otra vez.
+		await _wait_until(_nobody_is_ready, WAIT_TICKS, "que nadie quede listo en el lobby")
+		_ready_own_players()
 	if _plan == "late":
 		await _wait_until(_players_are.bind(3), WAIT_TICKS, "el que llega tarde")
 	await _wait(HOLD_TICKS)
@@ -227,7 +237,7 @@ func _run_client() -> void:
 ## (Cliente que nunca avisa de que cargo el nivel) El host debe echarlo a los 10 s con su motivo.
 func _run_mute() -> void:
 	await _wait_until(_is_client, WAIT_TICKS, "entrar en la sesion del host")
-	_join_own_players()
+	await _join_own_players()
 	await _wait_until(_is_phase.bind(MatchState.Phase.LOADING), WAIT_TICKS, "que empiece la carga")
 	var started_ms: int = Time.get_ticks_msec()
 	await _wait_until(_session_has_ended, LOAD_TIMEOUT_WAIT_TICKS, "que el host lo eche")
@@ -268,7 +278,7 @@ func _run_late() -> void:
 	var error: Error = NetManager.join(_join_address(), _join_port())
 	_expect(error == OK, "no se pudo empezar a conectar (error %d)" % error)
 	await _wait_until(_is_client, WAIT_TICKS, "que el host lo acepte en el lobby")
-	_join_own_players()
+	await _join_own_players()
 	await _wait_until(_players_are.bind(3), WAIT_TICKS, "tener jugador en el lobby del host")
 	_expect(_main.get_local_player_id() == 2, "el que llega tarde no es el jugador 2")
 	_expect(MatchState.phase == MatchState.Phase.LOBBY, "el que llega tarde no esta en el lobby")
@@ -515,11 +525,33 @@ func _wrap(value_ms: int) -> int:
 # --- Jugadores y teclas ---
 
 
-## Mete a los jugadores de este proceso: su teclado KB1 y, en la partida local, tambien KB2.
+## Mete a los jugadores de este proceso (su teclado KB1 y, en la partida local, tambien KB2) y,
+## cuando ya estan en el registro, los marca listos.
 func _join_own_players() -> void:
+	var wanted: int = 1
 	_expect(_join.join_device(InputRouter.DeviceKind.KB1), "KB1 no pudo pedir su jugador")
 	if _role == "local":
+		wanted = 2
 		_expect(_join.join_device(InputRouter.DeviceKind.KB2), "KB2 no pudo pedir su jugador")
+	await _wait_until(_own_players_are.bind(wanted), WAIT_TICKS, "tener jugador en el registro")
+	_ready_own_players()
+
+
+func _nobody_is_ready() -> bool:
+	for player_id: int in PlayerRegistry.get_player_ids():
+		if PlayerRegistry.is_ready(player_id):
+			return false
+	return true
+
+
+func _own_players_are(count: int) -> bool:
+	return PlayerRegistry.get_local_player_ids().size() == count
+
+
+## Marca "listo" a los jugadores de este proceso (pedirlo dos veces no cambia nada).
+func _ready_own_players() -> void:
+	for player_id: int in PlayerRegistry.get_local_player_ids():
+		PlayerRegistry.request_set_ready(player_id, true)
 
 
 ## Tecla de correr del dispositivo de ese jugador: el indice local 0 es KB1 y el 1 es KB2.

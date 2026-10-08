@@ -1,7 +1,12 @@
 extends Node
 ## Quien juega la partida: 4 slots, uno por player_id (0-3). Solo el host cambia la tabla y la difunde
-## entera en cada cambio; todos (el host incluido) la aplican al recibirla. Las altas solo se
-## atienden en el lobby (MatchState): con la partida en marcha se rechazan. Las bajas, siempre.
+## entera en cada cambio; todos (el host incluido) la aplican al recibirla. Las altas, el cambio de
+## color y el "listo" solo se atienden en el lobby (MatchState): con la partida en marcha se
+## rechazan. Las bajas, siempre.
+##
+## Colores: unicos. Al entrar se da el pedido si esta libre y, si no, el siguiente libre. Al cambiar
+## (SET_COLOR) se pide uno concreto: si lo tiene otro jugador, la peticion se rechaza y no cambia
+## nada; quien pide (el lobby) elige antes el siguiente libre con get_next_free_color.
 ##
 ## Un mismo peer puede aportar varios jugadores locales. Son tres identificadores distintos:
 ##   player_id   0-3, lo asigna el host; es el que viaja en todos los mensajes del juego
@@ -48,6 +53,22 @@ func request_add_player(local_index: int, color_preference: int = 0) -> void:
 ## Pide quitar a un jugador propio.
 func request_remove_player(player_id: int) -> void:
 	NetManager.send_request(Protocol.Request.REMOVE_PLAYER, Protocol.encode_player_ref(player_id))
+
+
+## Pide ese color para un jugador propio (lobby). Si lo tiene otro, el host lo rechaza.
+func request_set_color(player_id: int, color_id: int) -> void:
+	NetManager.send_request(
+		Protocol.Request.SET_COLOR,
+		Protocol.encode_player_value(player_id, color_id),
+	)
+
+
+## Pide marcar o desmarcar "listo" a un jugador propio (lobby).
+func request_set_ready(player_id: int, ready: bool) -> void:
+	NetManager.send_request(
+		Protocol.Request.SET_READY,
+		Protocol.encode_player_value(player_id, 1 if ready else 0),
+	)
 
 # --- Host ---
 
@@ -96,6 +117,44 @@ func host_remove_peer(peer_id: int) -> void:
 func host_clear() -> void:
 	if NetManager.is_host() and get_player_count() > 0:
 		_broadcast(_make_empty_table())
+
+
+## (Host) Cambia el color de un jugador. Devuelve false, sin cambiar nada, si ese color lo tiene
+## otro jugador (o el jugador no existe). Pedir el que ya tiene vale y no difunde nada.
+func host_set_color(player_id: int, color_id: int) -> bool:
+	if not NetManager.is_host() or not is_joined(player_id):
+		return false
+	if color_id < 0 or color_id >= Protocol.MAX_PLAYERS or not is_color_free(color_id, player_id):
+		return false
+	if _slots[player_id].color_id != color_id:
+		var table: Array[Protocol.PlayerSlot] = _copy_table()
+		table[player_id].color_id = color_id
+		_broadcast(table)
+	return true
+
+
+## (Host) Marca o desmarca "listo" a un jugador.
+func host_set_ready(player_id: int, ready: bool) -> bool:
+	if not NetManager.is_host() or not is_joined(player_id):
+		return false
+	if _slots[player_id].ready != ready:
+		var table: Array[Protocol.PlayerSlot] = _copy_table()
+		table[player_id].ready = ready
+		_broadcast(table)
+	return true
+
+
+## (Host) Nadie esta listo: al volver al lobby despues de una partida.
+func host_clear_ready() -> void:
+	if not NetManager.is_host():
+		return
+	var table: Array[Protocol.PlayerSlot] = _copy_table()
+	var cleared: bool = false
+	for slot: Protocol.PlayerSlot in table:
+		cleared = cleared or (slot.joined and slot.ready)
+		slot.ready = false
+	if cleared:
+		_broadcast(table)
 
 # --- Consultas ---
 
@@ -146,6 +205,58 @@ func get_color(player_id: int) -> Color:
 	return COLORS[get_color_id(player_id)]
 
 
+func is_ready(player_id: int) -> bool:
+	return is_joined(player_id) and _slots[player_id].ready
+
+
+## Verdadero si hay algun jugador y todos estan listos.
+func are_all_ready() -> bool:
+	var players: int = 0
+	for slot: Protocol.PlayerSlot in _slots:
+		if slot.joined:
+			players += 1
+			if not slot.ready:
+				return false
+	return players > 0
+
+
+## Verdadero si ningun jugador (salvo `except_player`) tiene ese color.
+func is_color_free(color_id: int, except_player: int = NO_PLAYER) -> bool:
+	for player_id: int in Protocol.MAX_PLAYERS:
+		var slot: Protocol.PlayerSlot = _slots[player_id]
+		if player_id != except_player and slot.joined and slot.color_id == color_id:
+			return false
+	return true
+
+
+## Siguiente color libre para un jugador, buscando hacia delante (`direction` > 0) o hacia atras
+## desde el que tiene. Si no hay ninguno libre, el suyo.
+func get_next_free_color(player_id: int, direction: int) -> int:
+	var current: int = get_color_id(player_id)
+	var step: int = 1 if direction > 0 else -1
+	for offset: int in range(1, Protocol.MAX_PLAYERS):
+		var color_id: int = posmod(current + step * offset, Protocol.MAX_PLAYERS)
+		if is_color_free(color_id, player_id):
+			return color_id
+	return current
+
+
+## Los colores de los jugadores en texto: "0:c2 1:c3 2:c1" (para volcados y comparaciones).
+func describe_colors() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for player_id: int in get_player_ids():
+		parts.append("%d:c%d" % [player_id, _slots[player_id].color_id])
+	return " ".join(parts)
+
+
+## Quien esta listo, en texto: "0:si 1:no".
+func describe_ready() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for player_id: int in get_player_ids():
+		parts.append("%d:%s" % [player_id, "si" if _slots[player_id].ready else "no"])
+	return " ".join(parts)
+
+
 ## player_id del jugador con ese indice local en ese peer, o NO_PLAYER.
 func find_player(peer_id: int, local_index: int) -> int:
 	for player_id: int in Protocol.MAX_PLAYERS:
@@ -190,6 +301,25 @@ func _on_request(sender: int, kind: int, data: PackedByteArray) -> void:
 			host_remove_player(target.player_id)
 		else:
 			_deny(sender, kind)
+	elif kind == Protocol.Request.SET_COLOR:
+		var wish: Protocol.PlayerValue = Protocol.decode_player_value(data, Protocol.MAX_PLAYERS)
+		if not (_is_lobby_request_of(sender, wish) and host_set_color(wish.player_id, wish.value)):
+			_deny(sender, kind)
+	elif kind == Protocol.Request.SET_READY:
+		var mark: Protocol.PlayerValue = Protocol.decode_player_value(data, 2)
+		if not (
+			_is_lobby_request_of(sender, mark) and host_set_ready(mark.player_id, mark.value != 0)
+		):
+			_deny(sender, kind)
+
+
+## Una peticion del lobby vale si esta bien formada, se esta en el lobby y el jugador es de quien la
+## hace.
+func _is_lobby_request_of(sender: int, request: Protocol.PlayerValue) -> bool:
+	return (
+		request.valid and MatchState.is_in_lobby() and is_joined(request.player_id)
+		and _slots[request.player_id].peer_id == sender
+	)
 
 
 func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:

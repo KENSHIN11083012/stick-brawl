@@ -94,7 +94,14 @@ func _wait_for_round(harness_tick: int) -> void:
 
 func _report(player: Stickman) -> void:
 	var overlay: DebugOverlay = _main.get_node_or_null("UI/DebugOverlay") as DebugOverlay
-	var has_help: bool = overlay != null and overlay.text.contains("saltar")
+	var has_help: bool = (
+		overlay != null and overlay.is_visible_in_tree() and overlay.text.contains("saltar")
+	)
+	var lobby: Lobby = _main.get_lobby()
+	var menu: MainMenu = _main.get_menu()
+	var only_match_on_screen: bool = (
+		lobby != null and not lobby.visible and menu != null and not menu.visible
+	)
 	var respawned: bool = player != _first_player and _main.get_lives_spawned() == 2
 	var standing_again: bool = player.is_grounded() and player.get_velocity().length() < 30.0
 	metrics["level_loaded"] = _main.get_level() != null
@@ -117,6 +124,8 @@ func _report(player: Stickman) -> void:
 		problems.append("no se cargo el nivel")
 	if not has_help:
 		problems.append("no hay ayuda en pantalla")
+	if not only_match_on_screen:
+		problems.append("en plena partida se ve el menu o el lobby")
 	if not _stood_at_start:
 		problems.append("el jugador no esta de pie al empezar")
 	if _run_distance < MIN_RUN_DISTANCE:

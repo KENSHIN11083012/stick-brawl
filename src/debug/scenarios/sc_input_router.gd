@@ -82,8 +82,8 @@ func setup() -> void:
 	_router = _main.get_router()
 	_spawner.player_spawned.connect(_on_player_spawned)
 	# Sesion local en el lobby: el jugador 0 (KB1) entra como si pulsara unirse y los otros tres se
-	# enlazan a mano. Con los cuatro dentro empieza la partida; el guion espera a que acabe la
-	# cuenta atras (hasta entonces la entrada esta bloqueada).
+	# enlazan a mano. Con los cuatro dentro y listos empieza la partida; el guion espera a que
+	# acabe la cuenta atras (hasta entonces la entrada esta bloqueada).
 	_main.start_local_game()
 	_main.get_device_join().join_device(InputRouter.DeviceKind.KB1)
 	_router.bind_device(KB2, InputRouter.DeviceKind.KB2)
@@ -91,6 +91,8 @@ func setup() -> void:
 	_router.bind_device(PAD_B, InputRouter.DeviceKind.PAD, PAD_B_DEVICE)
 	for local_index: int in range(1, DEVICES):
 		PlayerRegistry.request_add_player(local_index)
+	for player_id: int in DEVICES:
+		PlayerRegistry.request_set_ready(player_id, true)
 	if not _main.get_round_flow().host_start_match():
 		_problems.append("no se pudo empezar la partida con los cuatro jugadores")
 	_plan.append(Vector2i(Kind.GATHER, 0))

@@ -7,7 +7,7 @@ extends RefCounted
 ## va dentro de los bytes y sube VERSION.
 
 ## Subir en cada cambio de formato de mensajes, de snapshot o de reglas que deban coincidir.
-const VERSION: int = 5
+const VERSION: int = 6
 const DEFAULT_PORT: int = 24565
 ## Un host y hasta 3 peers remotos (4 jugadores en total).
 const MAX_REMOTE_PEERS: int = 3
@@ -21,8 +21,9 @@ const MAX_UNRELIABLE_BYTES: int = 1000
 const SEQ_DIRECT: int = 0
 const MAX_VERSION_TEXT_BYTES: int = 64
 const MAX_PLAYERS: int = 4
-## Bytes por jugador en la tabla del registro: ocupado (u8), peer (u32), indice local (u8), color (u8).
-const REGISTRY_SLOT_BYTES: int = 7
+## Bytes por jugador en la tabla del registro: ocupado (u8), peer (u32), indice local (u8), color (u8)
+## y listo (u8).
+const REGISTRY_SLOT_BYTES: int = 8
 ## Fases de partida que existen (MatchState.Phase): un mensaje con una fase mayor no vale.
 const MATCH_PHASE_COUNT: int = 6
 ## "Ninguno" en los campos de un byte: sin nivel cargado, sin ganador.
@@ -42,6 +43,11 @@ enum Request {
 	## Este peer ya tiene cargado el nivel de la ronda: ronda (u8) y nivel (u8). No lleva jugador:
 	## lo envia cada proceso, tenga o no jugadores.
 	LEVEL_LOADED = 5,
+	## (Lobby) Cambiar el color de un jugador propio: player_id (u8) y color (u8). Si el color lo
+	## tiene otro jugador, se rechaza.
+	SET_COLOR = 6,
+	## (Lobby) Marcar o desmarcar "listo" a un jugador propio: player_id (u8) y listo (u8, 0 o 1).
+	SET_READY = 7,
 }
 
 ## Eventos del host (canal de eventos, fiable). Los numerados forman un unico flujo ordenado.
@@ -209,6 +215,7 @@ static func encode_registry(slots: Array[PlayerSlot]) -> PackedByteArray:
 		buffer.put_u32(slot.peer_id)
 		buffer.put_u8(slot.local_index)
 		buffer.put_u8(slot.color_id)
+		buffer.put_u8(1 if slot.ready else 0)
 	return buffer.data_array
 
 
@@ -225,6 +232,7 @@ static func decode_registry(data: PackedByteArray) -> Array[PlayerSlot]:
 		slot.peer_id = buffer.get_u32()
 		slot.local_index = buffer.get_u8() % MAX_PLAYERS
 		slot.color_id = buffer.get_u8() % MAX_PLAYERS
+		slot.ready = buffer.get_u8() != 0
 		slots.append(slot)
 	return slots
 
@@ -288,6 +296,28 @@ static func decode_goodbye(data: PackedByteArray) -> int:
 	return data[0] if data.size() == 1 else 0
 
 
+## Un jugador y un valor de un byte: el color que pide (SET_COLOR) o si esta listo (SET_READY).
+static func encode_player_value(player_id: int, value: int) -> PackedByteArray:
+	return PackedByteArray([player_id & 0xFF, value & 0xFF])
+
+
+## `value_count`: cuantos valores distintos admite el campo (4 colores, 2 estados de "listo").
+static func decode_player_value(data: PackedByteArray, value_count: int) -> PlayerValue:
+	var result: PlayerValue = PlayerValue.new()
+	if data.size() != 2 or data[0] >= MAX_PLAYERS or data[1] >= value_count:
+		return result
+	result.valid = true
+	result.player_id = data[0]
+	result.value = data[1]
+	return result
+
+
+class PlayerValue:
+	var valid: bool = false
+	var player_id: int = 0
+	var value: int = 0
+
+
 class MatchPhase:
 	var valid: bool = false
 	var phase: int = 0
@@ -331,6 +361,8 @@ class PlayerSlot:
 	var local_index: int = 0
 	## Color elegido (0-3), unico por partida: decide tambien su habilidad.
 	var color_id: int = 0
+	## Listo para empezar (lobby). El host lo pone a false al volver al lobby.
+	var ready: bool = false
 
 
 	func duplicate() -> PlayerSlot:
@@ -339,4 +371,5 @@ class PlayerSlot:
 		copy.peer_id = peer_id
 		copy.local_index = local_index
 		copy.color_id = color_id
+		copy.ready = ready
 		return copy

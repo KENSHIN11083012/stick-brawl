@@ -31,7 +31,10 @@ $scenarios = @(
     @{ Name = 'net_play'; Seconds = 14; Seeds = @(1) },
     @{ Name = 'input_router'; Seconds = 50; Seeds = @(1) },
     @{ Name = 'device_join'; Seconds = 90; Seeds = @(1) },
-    @{ Name = 'match_flow'; Seconds = 30; Seeds = @(1) }
+    @{ Name = 'match_flow'; Seconds = 30; Seeds = @(1) },
+    @{ Name = 'lobby_flow'; Seconds = 75; Seeds = @(1) },
+    # Semilla 1: el menu. Semilla 2: el lobby con 3 huecos ocupados.
+    @{ Name = 'lobby_shot'; Seconds = 4; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -54,7 +57,9 @@ $netPairs = @(
     @{ Scenario = 'match_flow'; Case = 'basic' },
     @{ Scenario = 'match_flow'; Case = 'lag' },
     @{ Scenario = 'match_flow'; Case = 'late_join' },
-    @{ Scenario = 'match_flow'; Case = 'load_timeout' }
+    @{ Scenario = 'match_flow'; Case = 'load_timeout' },
+    # M3: host con 2 jugadores locales + 1 cliente = 3 stickmen, por el menu y el lobby.
+    @{ Scenario = 'lobby_flow'; Case = 'm3' }
 )
 
 function Invoke-Step {

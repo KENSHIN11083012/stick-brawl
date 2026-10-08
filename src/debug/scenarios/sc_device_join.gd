@@ -96,8 +96,12 @@ func setup() -> void:
 	_join.join_refused.connect(_on_join_refused)
 	NetManager.peer_left.connect(_on_peer_left)
 	NetManager.session_ended.connect(_on_session_ended)
-	# El mismo arranque que sin escenario: Main decide con --host / --join / nada.
-	_main.start_from_args()
+	# El mismo arranque que host.cmd y join.cmd (Main decide con --host / --join). Sin red, la
+	# sesion local que abre "Jugar en este PC" (el menu lo prueba lobby_flow).
+	if CmdArgs.has_flag("host") or CmdArgs.has_flag("join"):
+		_main.start_from_args()
+	else:
+		_main.start_local_game()
 	if CmdArgs.has_flag("host"):
 		_role = "host"
 		if NetManager.mode != NetManager.Mode.HOSTING:
@@ -365,6 +369,7 @@ func _run_client() -> void:
 	)
 	_expect(_main.get_notice().contains("llena"), "no se avisa de que la partida esta llena")
 	# Primera partida: cada dispositivo del cliente maneja solo a su jugador.
+	_ready_local_players()
 	await _wait_until(_is_playing, NET_WAIT_TICKS, "que el host empiece la partida")
 	await _wait_until(_all_local_spawned, NET_WAIT_TICKS, "los stickmen de los mandos")
 	await _check_move(PAD0)
@@ -372,6 +377,8 @@ func _run_client() -> void:
 	# De vuelta en el lobby, uno de los mandos se va: quedan 3 jugadores.
 	await _wait_until(_is_lobby, NET_WAIT_TICKS, "volver al lobby")
 	_tap_leave(PAD1)
+	await _wait_until(_table_has.bind(3), NET_WAIT_TICKS, "que salga el mando")
+	_ready_local_players()
 	await _wait_until(_client_sees_final_table, NET_WAIT_TICKS, "la tabla final de 3 jugadores")
 	await _wait(CLIENT_HOLD_TICKS)
 	_record_final()
@@ -456,10 +463,19 @@ func _record_final() -> void:
 # --- Pasos comunes ---
 
 
-## (Host o local) Empieza una partida y espera a que termine la cuenta atras.
+## (Host o local) Marca listos a sus jugadores, espera a que lo esten todos, empieza una partida y
+## espera a que termine la cuenta atras.
 func _start_match(timeout_ticks: int = START_TICKS) -> void:
+	_ready_local_players()
+	await _wait_until(PlayerRegistry.are_all_ready, timeout_ticks, "que todos esten listos")
 	_expect(_flow.host_start_match(), "no se pudo empezar la partida")
 	await _wait_until(_is_playing, timeout_ticks, "que empiece la ronda")
+
+
+## Marca "listo" a todos los jugadores de este proceso (pedirlo dos veces no cambia nada).
+func _ready_local_players() -> void:
+	for player_id: int in PlayerRegistry.get_local_player_ids():
+		PlayerRegistry.request_set_ready(player_id, true)
 
 
 ## (Host o local) Cierra la partida y espera la vuelta al lobby.

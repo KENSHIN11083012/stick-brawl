@@ -1,11 +1,12 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 3c terminada (fases de partida: lobby → carga del nivel → cuenta atrás de 3 s → juego → fin
-de ronda → fin de partida → lobby, iguales y a la vez en todos los PCs; quien intenta entrar con la partida
-empezada es rechazado con su motivo). El juego ya no arranca directo en la partida de prueba: arranca en un lobby
-todavía sin pantalla propia (ver "Cómo probar"; `--quick` salta el lobby).
-**Siguiente:** 3d = lobby funcional (menú, 4 huecos, color, listo).
+**Sub-fase actual:** 3d terminada, y con ella la Fase 3 (sin tag `fase-3` todavía: lo pones tú, o me lo pides).
+El juego arranca en un menú (Jugar en este PC, Crear partida, Unirse por IP, Salir) y de ahí a un lobby con 4
+huecos donde cada dispositivo entra, elige color y se marca listo; el anfitrión empieza, se juega, y al acabar
+se vuelve al lobby con los mismos jugadores. Probado con 3 stickmen (2 en el host + 1 en un cliente) y con
+teclas y mandos simulados; las pantallas son de depuración (el acabado es de la Fase 9).
+**Siguiente:** Fase 4 = combate Smash, empezando por 4a (fórmula de knockback).
 **Siguen pendientes de la Fase 2 y son tuyos:** el hito H2 (2g: jugar con dos ventanas y latencia simulada, ver
 "Hito H2" más abajo) y el export de Windows de 2f, que necesita descargar las export templates (ver "Pendiente de
 Erick"). Ninguno de los dos bloquea la Fase 3.
@@ -32,12 +33,24 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   que vuelva: se decide con las fases de partida); si se pierde la sesión, solo el teclado KB1 vuelve a entrar solo
   en la partida local, los demás tienen que pulsar unirse otra vez; todos piden el color 0 y reciben el primero
   libre (elegir color llega con el lobby).
+- **Las pantallas de 3d no las has visto.** Dos capturas hechas sin persona delante:
+  `.out\shots\scene_lobby_shot_s1_visual.png` (menú) y `scene_lobby_shot_s2_visual.png` (lobby con 3 huecos).
+  Para verlas de verdad: `play.cmd`. Qué mirar: ¿se entiende sin leer la ayuda cómo entrar, ponerse listo y
+  empezar?, ¿molesta que "empezar" sea F5 (o la Y del mando) y no Enter?
+- **Decisiones de 3d tomadas sin ti**, por si quieres otras: en el lobby no hay foco ni cursor (Enter, Espacio y
+  A son botones de unirse, así que todo va por los botones de cada dispositivo); el botón de unirse, pulsado otra
+  vez, es "listo"; empezar es F5 o la Y de un mando, solo el anfitrión, y hace falta pulsarlo (no empieza solo
+  cuando todos están listos); "volver al menú" es el botón de salir de un dispositivo que ya no tiene jugador
+  (Esc, Retroceso, Back), **sin confirmar**: si lo pulsa el anfitrión, la partida se cierra para todos; pedir un
+  color cogido se rechaza (izquierda y derecha saltan al siguiente libre); al perder la sesión se vuelve al menú
+  con el motivo, ya no a una partida local; al volver al lobby tras una partida nadie queda listo; los colores se
+  llaman Amarillo, Rojo, Verde y Azul; "Crear partida" desde el menú escucha solo en este PC (para otros PCs,
+  `host.cmd --bind=*`).
 - **Decisiones de 3c tomadas sin ti**, por si quieres otras: una partida es 1 ronda (el "modo rondas" está fuera
   de v1; el código admite más con `RoundFlow.rounds_per_match`); el fin de ronda y el fin de partida duran 3 s
   cada uno antes de seguir; para empezar hacen falta 2 jugadores (1 solo con `--quick`); si un cliente tarda más
   de 10 s en cargar el nivel, el host lo echa y sigue sin él; si en plena partida no queda ningún jugador, se
-  vuelve al lobby; al perder al host se vuelve a un lobby local (con `--quick`, a una partida local) y con 3d
-  será al menú; en fin de ronda y fin de partida los jugadores se pueden seguir moviendo, pero quien se cae ya no
+  vuelve al lobby; en fin de ronda y fin de partida los jugadores se pueden seguir moviendo, pero quien se cae ya no
   reaparece; `--quick` solo salta el lobby de la primera partida de cada sesión.
 - ¿Apareció el aviso del Firewall de Windows durante las pruebas de red? (no debería: se escucha en 127.0.0.1).
 - Caso de knockback a 2600 px/s: el pico de separación de articulaciones llega a 5.8 px con límite 6 (margen < 20 %).
@@ -83,28 +96,49 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   (`--tick-clock`). Escenario `match_flow` (M1 y 4 casos de M2); `boot_local`, `net_play`, `input_router` y
   `device_join` adaptados al lobby. Protocolo en versión 5. 271 tests.
 
+- 3d: `MainMenu` y `Lobby` (`src/ui/`, interfaz de depuración hecha con `Control`s por código). `Main` pasa a
+  llevar "hay sesión o no": sin sesión se ve el menú, con sesión en fase LOBBY el lobby y en otra fase la
+  partida; "volver" cierra la sesión, y una sesión que termina sola vuelve al menú con el motivo. El registro
+  gana color elegible y "listo" (`SET_COLOR`, `SET_READY`; colores únicos, pedir uno cogido se rechaza) y
+  `RoundFlow` exige que todos estén listos para empezar y los desmarca al volver al lobby. `DeviceJoin` lleva
+  todos los botones del lobby (unirse, listo, color, salir, empezar, volver) y solo los atiende en el lobby.
+  `play.cmd` abre el menú y pasa sus argumentos; `host.cmd` y `join.cmd` van directos a su lobby; `--quick`
+  salta menú y lobby. Escenarios `lobby_flow` (M1 y M3 `lobby_flow/m3`) y `lobby_shot` (menú y lobby: lo que se
+  ve y que nada se sale ni se pisa); `net_play`, `device_join`, `match_flow`, `input_router` y `boot_local`
+  adaptados al "listo" y al menú. Protocolo en versión 6. 287 tests.
+
 ## Cómo probar (qué hace cada .cmd ahora)
 
-- `play.cmd`: sesión local **en el lobby**. De momento el lobby no tiene pantalla propia (llega con 3d): se ve la
-  ayuda de siempre y una línea `partida  LOBBY  jugadores N`. Cada dispositivo entra con su botón de unirse
-  (Espacio o F, Enter, A o Start) y, con 2 o más dentro, **F5 empieza la partida**: se carga el nivel, cuenta
-  atrás de 3 s (nadie se puede mover) y a jugar. **F6** cierra la ronda y **F7** la partida (3 s después se
-  vuelve al lobby).
-- `play.cmd --quick`: como antes de 3c, sin pasar por el lobby: tu stickman de teclado aparece solo y a los 3 s
-  lo manejas. Es lo que hay que usar para el hito H1.
-- `host.cmd` y `join.cmd [IP]`: lo mismo en red; los dos quedan en el lobby y F5 solo vale en el anfitrión. Quien
-  haga `join.cmd` con la partida ya empezada ve "La partida de ... ya ha empezado" y se queda en local.
-- `host.cmd --quick` y `join.cmd --quick`: el teclado de cada ventana entra solo y la partida empieza en cuanto
-  hay 2 jugadores (el anfitrión espera al primero que entre). Es lo que hay que usar para el hito H2. Para probar
-  con 3: `host.cmd --quick=3` y dos `join.cmd --quick`.
+- **`play.cmd`: abre el menú.** Flechas (o cruceta) y Enter, Espacio o A para elegir:
+  - *Jugar en este PC*: lobby local. Cada dispositivo entra con su botón de unirse (Espacio o F en el teclado 1,
+    Enter en el teclado 2 —flechas—, A o Start en un mando); izquierda y derecha cambian de color; el mismo botón
+    de unirse, otra vez, marca "listo". Con 2 o más dentro y todos listos, **F5 (o la Y de un mando) empieza**:
+    se carga el nivel, cuenta atrás de 3 s (nadie se puede mover) y a jugar. **F6** cierra la ronda y **F7** la
+    partida; unos segundos después se vuelve al lobby con los mismos jugadores (hay que ponerse listo otra vez).
+    Para volver al menú: sal con tu botón de salir (Esc, Retroceso, Back) y púlsalo otra vez.
+  - *Crear partida*: lo mismo hosteando en este PC, en el puerto del campo "Puerto".
+  - *Unirse por IP*: a la IP y el puerto de los campos (por defecto 127.0.0.1 y 24565; con Tab o → se llega a
+    ellos). Si la partida ya empezó, vuelves al menú con el aviso "La partida de ... ya ha empezado".
+- `host.cmd` va directo a "Crear partida" y `join.cmd [IP]` a "Unirse" (sin pasar por el menú). En el lobby de un
+  cliente no vale F5: empieza el anfitrión.
+- **`--quick` en cualquiera de los tres salta menú y lobby** (para probar deprisa): tu teclado entra solo y se
+  marca listo. `play.cmd --quick` empieza una partida local contigo solo (es lo que hay que usar para el hito
+  H1). `host.cmd --quick` espera en el lobby a que entre alguien y empieza en cuanto hay 2 jugadores listos;
+  `join.cmd --quick` entra y se marca listo (los dos juntos son el hito H2 en un paso). Para 3 jugadores:
+  `host.cmd --quick=3` y dos `join.cmd --quick`. Solo la primera partida de la sesión es "rápida"; al volver al
+  lobby es el lobby normal.
 - Los demás argumentos siguen pasando tal cual (`--net-sim=50,10,3`, `--port=...`, `--bind=*`).
+- En la partida siguen la ayuda de prueba en pantalla, F3 (datos de red), K (golpe de prueba) y R (reaparecer).
 
 ## Controles
 
 | Acción | KB1 | KB2 | Mando (nombres de Xbox) |
 |---|---|---|---|
-| Unirse (solo en el lobby) | Espacio o F | Enter (también el del numérico) o numérico 1 | A o Start |
-| Salir (solo en el lobby) | Esc | Retroceso | Back, o B mantenido 0.5 s |
+| Lobby: unirse, y otra vez = listo | Espacio o F | Enter (también el del numérico) o numérico 1 | A o Start |
+| Lobby: cambiar de color | A / D | flechas izquierda / derecha | stick izquierdo o cruceta |
+| Lobby: salir; ya sin jugador, volver al menú | Esc | Retroceso | Back (salir también con B mantenido 0.5 s) |
+| Lobby: empezar la partida (anfitrión) | F5 | F5 | Y |
+| Menú: moverse y elegir | flechas, Enter o Espacio | lo mismo | cruceta (el stick, sin comprobar), A |
 | Mover | A / D (W / S arriba y abajo) | flechas | stick izquierdo o cruceta |
 | Saltar | W o Espacio | flecha arriba o Ctrl (cualquiera de los dos) | A |
 | Bajar de una plataforma | S + saltar | flecha abajo + saltar | abajo + A |
@@ -117,21 +151,24 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 Zona muerta de los sticks: 0.25 (circular; de ahí al tope la salida va de 0 a 1). Atacar, bloquear, habilidad y
 lanzar ya llegan al `PlayerInput`, pero el stickman todavía no hace nada con ellos (Fases 4, 6 y 7).
 Teclas de prueba (no son del juego, valen con cualquier dispositivo): K golpe de prueba y R reaparecer (las dos
-sobre el jugador de índice local 0), F3 datos de red y, solo en el anfitrión, F5 empezar la partida, F6 cerrar
-la ronda y F7 cerrar la partida. Las teclas están en `src/input/keyboard_input_provider.gd`, los botones en
-`src/input/gamepad_input_provider.gd`, los de unirse y salir en `src/input/device_join.gd` y las de prueba en
-`src/input/debug_input.gd`.
+sobre el jugador de índice local 0), F3 datos de red y, solo en el anfitrión, F6 cerrar la ronda y F7 cerrar la
+partida. Las teclas están en `src/input/keyboard_input_provider.gd`, los botones en
+`src/input/gamepad_input_provider.gd`, los del lobby en `src/input/device_join.gd` y las de prueba en
+`src/input/debug_input.gd`. El menú usa el foco de Godot (acciones `ui_*` de serie).
 El botón con el que alguien se une no cuenta como acción hasta soltarlo (unirse con A o con Espacio no salta).
 KB1 solo entra sin pulsar nada con `--quick`. Durante la cuenta atrás nadie se mueve; lo que se tenga pulsado al
 acabar no cuenta hasta soltarlo (los botones; la dirección sí).
 
 ## Qué probar con un mando de verdad (nadie lo ha hecho)
 
-En `play.cmd` (también en `host.cmd` y `join.cmd`), con el mando conectado, en el lobby:
-0. Pulsa A o Start: la línea "dispositivos" de la ayuda debe decir `0:PAD0` (o el `device` que le dé Godot) y
-   "jugadores" sube en 1. Mantén B medio segundo, o pulsa Back: sale. Entra otra vez, entra también con el
-   teclado (Espacio) y pulsa F5: aparecen los dos stickmen. Desenchufa el mando en plena partida: su stickman
-   desaparece y el del teclado sigue igual. En plena partida, B mantenido ya no saca a nadie.
+En `play.cmd`, con el mando conectado: el menú se debe poder recorrer con la cruceta y elegir con A (la cruceta
+está probada con un mando simulado; **el stick, no**: con un evento de stick simulado el foco no se mueve, y no
+sé si con uno de verdad sí). Elige "Jugar en este PC" y, en el lobby:
+0. Pulsa A o Start: un hueco pasa a decir "Este PC - PAD0" (o el `device` que le dé Godot). Izquierda y derecha
+   le cambian el color; A otra vez lo pone "LISTO". Mantén B medio segundo, o pulsa Back: sale (y Back otra vez
+   vuelve al menú). Entra de nuevo, entra también con el teclado (Espacio), poned los dos listo y pulsa Y:
+   aparecen los dos stickmen. Desenchufa el mando en plena partida: su stickman desaparece y el del teclado
+   sigue igual. En plena partida, B mantenido ya no saca a nadie.
 1. ¿Los botones son los de la tabla? (A saltar, X atacar... en un mando de PlayStation: X saltar, cuadrado atacar).
 2. Con el stick suelto, ¿el stickman se queda quieto? Si se mueve solo, la zona muerta (0.25) se queda corta.
 3. ¿Un toque muy rápido de A salta siempre una vez, nunca cero ni dos?
@@ -141,6 +178,64 @@ En `play.cmd` (también en `host.cmd` y `join.cmd`), con el mando conectado, en 
    puede comprobar sin mando qué hace con los eventos sintéticos de las pruebas).
 5. La línea "dispositivos" de la ayuda en pantalla dice qué `device` tiene cada mando.
 6. ¿Godot avisa de verdad al desenchufar? (`Input.joy_connection_changed`: en las pruebas la señal se emite a mano).
+
+## Observaciones de 3d
+
+- **M3 por el camino de verdad** (`lobby_flow/m3`: host con teclado y un mando simulado, cliente con teclado; 6
+  de 6 corridas, más las 2 del gate). Todo con teclas y botones simulados que entran por `Input`: abajo y Enter
+  en el menú ("Crear partida" en uno, "Unirse por IP" en el otro), y en el lobby F o A para unirse, izquierda o
+  derecha para el color, F o A otra vez para "listo", F5 para empezar y F6 para cerrar la ronda. La única llamada
+  directa es una petición falsa a propósito (pedir un color cogido). Los dos procesos acaban con el mismo
+  registro (`0:p1/0/c2 1:p1/1/c3 2:p<cliente>/0/c1`), los mismos colores, las mismas 12 fases, los mismos nodos
+  (`P0_L0 P1_L0 P2_L0` y `P0_L1 P1_L1 P2_L1`) y el mismo número de evento (30).
+- **Cada dispositivo mueve solo a su stickman.** Por turnos fijados con la hora de red (el mismo instante en los
+  dos procesos), quien simula al jugador del turno pulsa "correr" 0.7 s: su stickman avanza 282-425 px (mínimo
+  150; el que más, porque se cae de su plataforma corriendo) y los demás stickmen de ese proceso se mueven como
+  mucho 0.6 px (máximo 25). En el otro proceso, el títere de ese jugador avanza 282-425 px (mínimo 120) y los
+  demás títeres 0.5 px como mucho. **La prueba detecta el fallo que busca:** con todos los stickmen leyendo la
+  entrada del dispositivo 0, falla ("en el turno del jugador 0, el 1 se mueve 796 px").
+- **Colores:** tres jugadores entran con 0, 1 y 2. El mando pulsa derecha y pasa del 1 al 3 (el 2 está cogido);
+  el cliente pulsa izquierda y pasa del 2 al 1 (que quedó libre); el teclado del host pulsa izquierda y pasa del
+  0 al 2 (el 3 está cogido). Pedir a mano un color cogido: `DENIED` y nada cambia. En cada cambio del registro,
+  en los dos procesos, se comprueba que no hay dos jugadores con el mismo color: nunca los hubo.
+- **Empezar se rechaza cuando toca:** con 1 jugador listo ("Para empezar hacen falta 2 jugadores (hay 1)."), con
+  2 y uno sin listo ("No se puede empezar: no todos estan listos."), y F5 en el cliente no empieza nada ("Solo el
+  anfitrion puede empezar la partida."). Los avisos se ven en la línea de estado del lobby.
+- **Dos veces seguidas lobby → partida → lobby**, en local y en red: en cada vuelta el mundo tiene los mismos 5
+  nodos que al arrancar, 0 jugadores, 0 entidades y 0 niveles; los jugadores siguen en sus huecos con su color y
+  ninguno está listo. Sin líneas de error en ningún log.
+- **Volver.** El cliente pulsa "volver" (Back de un mando sin jugador) con su jugador aún dentro: su hueco queda
+  libre en el host a los 5-9 ms (máximo 1000; medido con el reloj de la máquina entre los dos procesos) y el
+  cliente queda en el menú, en modo local, sin motivo, sin jugadores ni dispositivos enlazados. Después entra otra
+  vez desde su menú (y le toca el color 0, el primero libre). Entonces se va el host (Retroceso, teclado 2 sin
+  jugador) y el cliente acaba en el menú con "El anfitrion cerro la partida o se perdio la conexion."
+- **Lo mismo en local** (`lobby_flow`, 2 jugadores: KB1 y KB2; 2366 ticks): menú, "Jugar en este PC", rechazos
+  de empezar, colores (`0:c3 1:c2`), dos partidas, y vuelta al menú con Esc dos veces (la primera saca al
+  jugador, la segunda vuelve; el jugador del otro teclado desaparece con la sesión).
+- **Capturas revisadas** (1280x720, sin nadie tocando): menú con el motivo en naranja, las 4 opciones, IP y
+  puerto en su fila y la ayuda debajo; lobby con 3 huecos ocupados (Amarillo KB1 LISTO, Azul KB2 no listo, Verde
+  PAD0 LISTO) y el cuarto "Libre". Nada se sale ni se pisa: además de mirarlo, `lobby_shot` lo comprueba con los
+  rectángulos de cada texto (11 en el menú, 20 en el lobby), con ventana y sin ella.
+- **El foco de Godot funciona sin ventana y con teclas simuladas:** abajo mueve el foco y Enter pulsa el botón,
+  también en `--headless`. La cruceta de un mando simulado, también. **El stick simulado no mueve el foco** (no
+  sé por qué; con un mando de verdad está sin probar).
+- **Por qué el lobby no usa el foco:** Enter, Espacio y A son a la vez "aceptar" de Godot y botones de unirse.
+  Con un botón "Empezar" enfocado, unirse lo pulsaría. En el lobby los botones de pantalla son solo para el
+  ratón y todo lo demás va por `DeviceJoin`.
+- **Trampa de la prueba, primer intento:** el cliente esperaba ver los colores `0:c0 1:c3 2:c1` exactos después
+  de cambiar el suyo, pero el host ya había cambiado el siguiente; ahora cada espera mira solo el color de un
+  jugador.
+- **Lo que cambió en los escenarios de antes y por qué:** hace falta "listo" para empezar, así que `match_flow`,
+  `device_join` e `input_router` marcan listos a sus jugadores (con la petición de verdad) antes de empezar cada
+  partida; sin argumentos `Main` abre el menú, así que su variante local abre la sesión local directamente; y al
+  perder la sesión ya no se sigue en local, así que `net_play/host_killed` y `net_play/no_host` comprueban el menú
+  con su motivo y eligen "Jugar en este PC" con Enter para seguir jugando (8014 ms hasta rendirse sin host,
+  3993 ms hasta dar al host por perdido: igual que antes). `boot_local` comprueba además que en la partida no se
+  ve ni el menú ni el lobby y sí la ayuda.
+- **Sin probar por falta de persona o de hardware:** el ratón sobre los botones, escribir en los campos de IP y
+  puerto, un mando de verdad en el menú, y cómo se ve todo a pantalla completa.
+- El gate completo son ahora 42 corridas de un proceso y 19 casos de red. No lo cronometré esta vez: el de 3c
+  tardó 5 min 12 s y `lobby_flow/m3` añade unos 30 s (3257 ticks en el host).
 
 ## Observaciones de 3c
 
@@ -369,7 +464,8 @@ En `play.cmd` (también en `host.cmd` y `join.cmd`), con el mando conectado, en 
 
 ## Hito H2: qué tiene que probar Erick
 
-Desde 3c hay que lanzarlos desde una consola con `--quick` (sin él se quedan en el lobby: ver "Cómo probar").
+Lo más corto es lanzarlos desde una consola con `--quick`; sin él se pasa por el lobby (ver "Cómo probar"), que
+también conviene probar así: entrar los dos, color, listo y F5 en el anfitrión.
 
 1. `host.cmd --quick`: se abre una ventana con el aviso "Hosteando en 127.0.0.1:24565", en el lobby, esperando.
 2. `join.cmd --quick`: segunda ventana, aviso "Conectado a ..."; la partida empieza sola: aparecen los dos
@@ -381,9 +477,9 @@ Desde 3c hay que lanzarlos desde una consola con `--quick` (sin él se quedan en
 4. Tres jugadores: un `host.cmd --quick=3` y dos `join.cmd --quick`.
 5. Qué mirar: ¿tu personaje responde igual que en `play.cmd`?, ¿el rival se ve fluido o a saltos?, ¿el golpe de
    prueba (K) y reaparecer (R, o tirarte del nivel) se ven bien desde la otra ventana?
-6. Cierra la ventana del host: en la del cliente debe salir "El anfitrion cerro la partida..." y, a los 3 s,
-   seguir tú solo en una partida local. Si en vez de cerrarla la matas desde el Administrador de tareas, lo mismo
-   pero 4 s después.
+6. Cierra la ventana del host: la del cliente debe volver al menú con el aviso "El anfitrion cerro la partida o
+   se perdio la conexion." Si en vez de cerrarla la matas desde el Administrador de tareas, lo mismo pero 4 s
+   después.
 
 Para jugar desde otro PC de tu red: en el que hostea, `host.cmd --bind=*` (Windows preguntará por el Firewall:
 permitir en redes privadas; puerto 24565/UDP); en el otro, `join.cmd <IP del host>` (la IP sale de `ipconfig`).
@@ -517,8 +613,8 @@ El otro PC necesita la carpeta del proyecto con `.tools\godot\`, porque todavía
 
 ## Hito H1: qué tiene que probar Erick
 
-`play.cmd --quick` (desde 3c; sin `--quick` se queda en el lobby) abre el nivel de prueba con un stickman
-amarillo, que se puede mover a los 3 s. A/D mover, W o Espacio saltar (otra vez en el aire =
+`play.cmd --quick` (sin `--quick` abre el menú y hay que pasar por el lobby, que pide 2 jugadores) abre el nivel
+de prueba con un stickman amarillo, que se puede mover a los 3 s. A/D mover, W o Espacio saltar (otra vez en el aire =
 salto aéreo), S + salto bajar de una plataforma, K golpe de prueba, R reaparecer. Diez minutos y tres respuestas:
 ¿responde al control?, ¿se cae solo?, ¿el salto se siente bien? Candidatos conocidos a retocar: balanceo de piernas
 al correr (fricción de los pies), fuerza del aturdimiento, velocidad de carrera y de salto. Todo está en
@@ -712,8 +808,13 @@ al correr (fricción de los pies), fuerza del aturdimiento, velocidad de carrera
   (0.6-0.8 ms el de prueba; `match_flow` falla si pasa de 500 ms). Un nivel futuro que tarde segundos en
   instanciarse habría que cargarlo por trozos. Solo con ENet ya pasaba a los pocos segundos.
 - Sin exe exportado: para probar en otro PC hay que copiar el proyecto con Godot dentro.
-- **El lobby aún no tiene pantalla** (3d): se maneja con los botones de unirse y F5, y solo se ve una línea de
-  texto. No se puede elegir color ni marcar "listo".
+- **"Volver" no pide confirmación:** el botón de salir de un dispositivo que no tiene jugador (Esc si el teclado
+  1 no está dentro, Retroceso, Back de cualquier mando) saca del lobby al menú; en el anfitrión eso cierra la
+  partida para todos. Se pulirá con el menú de la Fase 9.
+- **Un solo jugador no puede jugar desde el menú** (hacen falta 2 para empezar): para jugar solo,
+  `play.cmd --quick`.
+- **Con mando no se puede escribir la IP** (sí elegir "Unirse por IP" con la que haya). Hace falta teclado.
+- **Sin nombres:** el lobby dice "Este PC - KB1" u "Otro PC"; con dos clientes no se distingue cuál es cuál.
 - **`--quick` en el anfitrión empieza con 2 jugadores**: un tercero que llegue después es rechazado ("la partida
   ya ha empezado"). Para 3, `host.cmd --quick=3`.
 - **Dos ventanas en el mismo PC y un mando:** lo previsible es que el mando actúe en las dos a la vez (sin

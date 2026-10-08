@@ -9,10 +9,11 @@ extends Scenario
 ##   --join=...              lo mismo en el cliente: su jugador se sale del nivel y reaparece
 ##                           pidiendoselo al host; ademas envia dos peticiones que el host rechaza
 ##   --wait-kill             (host) lo van a matar: juega sin terminar nunca
-##   --expect-end=host_closed      (cliente) va a caer el host: aviso en pantalla y partida local
+##   --expect-end=host_closed      (cliente) va a caer el host: vuelve al menu, que dice por que, y
+##                           desde el menu ("Jugar en este PC") sigue en una partida local
 ##   --deaf                  (host) no hostea: es un "nadie escucha" para el caso siguiente
 ##   --expect-end=connect_failed   (cliente) no hay host: debe rendirse en MAX_CONNECT_FAIL_MS,
-##                           avisar en pantalla y seguir en una partida local
+##                           volver al menu con el motivo y poder seguir en una partida local
 ## Al final, el registro y los nodos de jugador deben ser iguales en host y cliente: lo compara
 ## tools\run_net_pair.ps1. Cada reaparicion sube la vida del jugador, y la vida va en el nombre del
 ## nodo: host P0_L1 (una tecla R) y cliente P1_L2 (una caida y una tecla R).
@@ -180,8 +181,14 @@ func step(tick: int) -> void:
 			if held > LOSS_WAIT_TICKS:
 				_time_out("la sesion no termino (se esperaba '%s')" % _expect_end)
 		Stage.AFTER_LOSS:
-			# Main abre una sesion local y, como es partida rapida, la empieza sola: hay que
-			# esperar a que pase su cuenta atras.
+			# Main volvio al menu con el motivo. Desde ahi se elige "Jugar en este PC" (Enter sobre
+			# la opcion con el foco) y, como es partida rapida, la sesion local empieza sola: hay
+			# que esperar a que pase su cuenta atras.
+			if first:
+				_check_menu_after_loss()
+				DebugInput.simulate_key(KEY_ENTER, true)
+			elif held == KEY_HOLD_TICKS:
+				DebugInput.simulate_key(KEY_ENTER, false)
 			if MatchState.phase != MatchState.Phase.PLAYING:
 				_local_wait_tick = tick
 				if held > WAIT_TICKS:
@@ -482,7 +489,30 @@ func _on_session_ended(reason: StringName) -> void:
 	_next()
 
 
-## (Cliente, tras perder al host) Main siguio en una partida local: un solo jugador, el propio,
+## (Cliente, recien perdida la sesion) Se esta en el menu, que dice por que termino; sin sesion, sin
+## jugadores y sin mundo, y con el foco en la primera opcion.
+func _check_menu_after_loss() -> void:
+	var menu: MainMenu = _main.get_menu()
+	var word: String = "anfitrion"
+	if _expect_end == String(NetManager.REASON_CONNECT_FAILED):
+		word = "No se pudo conectar"
+	metrics["menu_reason"] = menu.get_reason() if menu != null else ""
+	if menu == null or not menu.visible or not menu.get_reason().contains(word):
+		_problems.append("tras perder la sesion el menu no muestra el motivo")
+	elif menu.get_focused_text() != "Jugar en este PC":
+		_problems.append("el menu no tiene el foco en la primera opcion")
+	if _main.is_in_session() or NetManager.mode != NetManager.Mode.OFFLINE:
+		_problems.append("tras perder la sesion sigue habiendo sesion")
+	if PlayerRegistry.get_player_count() != 0 or not _spawner.get_spawned_ids().is_empty():
+		_problems.append(
+			"tras perder la sesion queda el registro '%s' y los nodos '%s'"
+			% [PlayerRegistry.describe(), _spawner.describe()],
+		)
+	if _main.get_level() != null or MatchState.phase != MatchState.Phase.LOBBY:
+		_problems.append("tras perder la sesion sigue habiendo nivel")
+
+
+## (Cliente, despues) Desde el menu se abrio una partida local: un solo jugador, el propio,
 ## simulado aqui, y nada mas sale por red.
 func _check_local_after_loss() -> void:
 	metrics["registry"] = PlayerRegistry.describe()
