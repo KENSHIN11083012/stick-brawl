@@ -42,17 +42,9 @@ const TEXT_CONFIRM_YES: String = "Si, salir"
 const HINT: String = "Flechas o cruceta: moverse     Enter o A: elegir\nEsc, B o Start: cerrar"
 const HINT_CONFIRM: String = "Flechas o cruceta: moverse     Enter o A: elegir\nEsc o B: volver     Start: cerrar"
 const VIEW_NAMES: PackedStringArray = ["LIST", "CONFIRM", "OPTIONS"]
-const TITLE_SIZE: int = 64
-const FONT_SIZE: int = 40
 const NOTE_SIZE: int = 30
-const HINT_SIZE: int = 26
 const BUTTON_SIZE: Vector2 = Vector2(560.0, 84.0)
-const PANEL_MARGIN: int = 48
-const COLOR_TEXT: Color = Color(0.92, 0.92, 0.95)
 const COLOR_NOTE: Color = Color(1.0, 0.72, 0.3)
-const COLOR_DIM: Color = Color(0.0, 0.0, 0.0, 0.6)
-const COLOR_PANEL: Color = Color(0.09, 0.1, 0.14, 0.97)
-const COLOR_PANEL_BORDER: Color = Color(0.4, 0.42, 0.48)
 
 ## Se puede abrir (hay partida en marcha). Al apagarlo con el menu abierto, se cierra.
 var available: bool = false:
@@ -79,9 +71,8 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	# Con el menu abierto, los clics no llegan a lo que haya debajo.
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var dim: ColorRect = ColorRect.new()
+	var dim: ColorRect = MenuBlur.new()
 	dim.name = "Dim"
-	dim.color = COLOR_DIM
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
@@ -91,37 +82,32 @@ func _init() -> void:
 	add_child(center)
 	_panel = PanelContainer.new()
 	_panel.name = "Panel"
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = COLOR_PANEL
-	style.border_color = COLOR_PANEL_BORDER
-	style.set_border_width_all(2)
-	style.set_content_margin_all(PANEL_MARGIN)
-	_panel.add_theme_stylebox_override("panel", style)
+	_panel.theme_type_variation = UiTheme.TYPE_PANEL_CLEAR
 	center.add_child(_panel)
 	var stack: VBoxContainer = VBoxContainer.new()
 	_panel.add_child(stack)
 
 	_list_box = _make_box("List")
 	stack.add_child(_list_box)
-	_list_box.add_child(_make_label(TITLE, TITLE_SIZE, COLOR_TEXT))
+	_list_box.add_child(UiTheme.make_heading(TITLE))
 	_list_box.add_child(_make_label(NOTE, NOTE_SIZE, COLOR_NOTE))
 	_resume_button = _make_button(TEXT_RESUME, "Resume")
 	_options_button = _make_button(TEXT_OPTIONS, "Options")
 	_leave_button = _make_button(TEXT_LEAVE_HOST, "Leave")
 	for button: Button in [_resume_button, _options_button, _leave_button]:
 		_list_box.add_child(button)
-	_list_box.add_child(_make_label(HINT, HINT_SIZE, COLOR_TEXT.darkened(0.3)))
+	_list_box.add_child(UiTheme.make_hint(HINT))
 
 	_confirm_box = _make_box("Confirm")
 	stack.add_child(_confirm_box)
-	_confirm_box.add_child(_make_label(CONFIRM_TITLE, TITLE_SIZE, COLOR_TEXT))
+	_confirm_box.add_child(UiTheme.make_heading(CONFIRM_TITLE))
 	_confirm_text = _make_label(CONFIRM_HOST, NOTE_SIZE, COLOR_NOTE)
 	_confirm_box.add_child(_confirm_text)
 	_no_button = _make_button(TEXT_CONFIRM_NO, "No")
 	_yes_button = _make_button(TEXT_CONFIRM_YES, "Yes")
 	_confirm_box.add_child(_no_button)
 	_confirm_box.add_child(_yes_button)
-	_confirm_box.add_child(_make_label(HINT_CONFIRM, HINT_SIZE, COLOR_TEXT.darkened(0.3)))
+	_confirm_box.add_child(UiTheme.make_hint(HINT_CONFIRM))
 
 	_resume_button.pressed.connect(close)
 	_options_button.pressed.connect(_on_options)
@@ -130,7 +116,7 @@ func _init() -> void:
 	_yes_button.pressed.connect(_on_confirm_yes)
 	for button: Button in _get_all_buttons():
 		button.focus_entered.connect(_on_button_focused.bind(button))
-	# Las opciones tapan la pantalla entera mientras estan abiertas (traen su propio fondo).
+	# Las opciones ocupan la pantalla entera mientras estan abiertas, sobre el mismo fondo.
 	_options = Options.new()
 	_options.visible = false
 	add_child(_options)
@@ -321,7 +307,6 @@ func _make_button(text: String, node_name: String) -> Button:
 	button.text = text
 	button.custom_minimum_size = BUTTON_SIZE
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	button.add_theme_font_size_override("font_size", FONT_SIZE)
 	return button
 
 

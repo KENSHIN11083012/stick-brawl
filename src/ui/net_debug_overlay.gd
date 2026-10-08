@@ -34,6 +34,7 @@ static func create(relay: RagdollRelay) -> NetDebugOverlay:
 
 func _ready() -> void:
 	position = MARGIN
+	theme_type_variation = UiTheme.TYPE_DEBUG
 	add_theme_font_size_override("font_size", FONT_SIZE)
 	add_theme_color_override("font_color", Color(0.6, 0.95, 0.75))
 	set_shown(false)

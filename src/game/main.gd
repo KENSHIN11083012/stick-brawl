@@ -80,6 +80,8 @@ var _quick_ready_asked: bool = false
 
 func _ready() -> void:
 	Settings.boot()
+	# Todo lo que cuelgue de la capa de la interfaz hereda el tema comun.
+	UiTheme.attach(_ui)
 	_lobby_options = LobbyOptions.new()
 	add_child(_lobby_options)
 	add_child(SfxPlayer.create(_spawn_manager))

@@ -22,7 +22,6 @@ const COLOR_NAMES: PackedStringArray = ["Amarillo", "Rojo", "Verde", "Azul"]
 const HELP: String = "Unirse y despues listo: Espacio o F (teclado 1), Enter (teclado 2, flechas), A o Start (mando)\nColor: izquierda / derecha     Nivel: arriba / abajo (lo elige el anfitrion)\nSalir: Esc, Retroceso, Back     Volver al menu: salir otra vez, ya sin jugador"
 const LEVEL_CAPTION_HOST: String = "NIVEL  -  arriba / abajo para cambiarlo"
 const LEVEL_CAPTION_CLIENT: String = "NIVEL  -  lo elige el anfitrion"
-const TITLE_SIZE: int = 64
 const FONT_SIZE: int = 34
 const SMALL_SIZE: int = 26
 const LEVEL_NAME_SIZE: int = 52
@@ -32,11 +31,10 @@ const SLOT_SIZE: Vector2 = Vector2(400.0, 330.0)
 const SWATCH_SIZE: Vector2 = Vector2(360.0, 70.0)
 const BUTTON_SIZE: Vector2 = Vector2(520.0, 84.0)
 const COLOR_TEXT: Color = Color(0.92, 0.92, 0.95)
-const COLOR_DIM: Color = Color(0.55, 0.57, 0.62)
+const COLOR_DIM: Color = UiTheme.COLOR_TEXT_DIM
 const COLOR_READY: Color = Color(0.45, 0.95, 0.5)
 const COLOR_STATUS: Color = Color(1.0, 0.72, 0.3)
 const COLOR_LEVEL: Color = Color(1.0, 0.85, 0.2)
-const COLOR_BACKGROUND: Color = Color(0.07, 0.08, 0.11)
 const COLOR_EMPTY: Color = Color(0.18, 0.19, 0.23)
 
 var _router: InputRouter = null
@@ -58,11 +56,7 @@ var _status_text: String = ""
 func _init() -> void:
 	name = "Lobby"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var background: ColorRect = ColorRect.new()
-	background.color = COLOR_BACKGROUND
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(background)
+	add_child(MenuBackdrop.new())
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
@@ -70,7 +64,7 @@ func _init() -> void:
 	column.add_theme_constant_override("separation", 22)
 	center.add_child(column)
 
-	_title = _make_label("LOBBY", TITLE_SIZE, COLOR_TEXT)
+	_title = UiTheme.make_heading("LOBBY")
 	_title.name = "Title"
 	column.add_child(_title)
 	var row: HBoxContainer = HBoxContainer.new()
@@ -95,7 +89,7 @@ func _init() -> void:
 	_back_button = _make_button("Volver al menu", "Back")
 	buttons.add_child(_start_button)
 	buttons.add_child(_back_button)
-	column.add_child(_make_label(HELP, SMALL_SIZE, COLOR_DIM))
+	column.add_child(UiTheme.make_hint(HELP))
 	_start_button.pressed.connect(_on_start)
 	_back_button.pressed.connect(_on_back)
 	_level_prev.pressed.connect(_on_level_step.bind(-1))
@@ -213,7 +207,6 @@ func _make_button(text: String, node_name: String) -> Button:
 	button.text = text
 	button.custom_minimum_size = BUTTON_SIZE
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", FONT_SIZE)
 	return button
 
 

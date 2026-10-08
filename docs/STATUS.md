@@ -1332,6 +1332,19 @@ traen a `main` con `git cherry-pick -n`, se pasa el gate completo aquí y se con
     tick: el más justo), `sfx` (render 175 de 500 ms), `respawn` (1.17 de 2.0), `levels_all` y `match_flow` (carga).
   - `lobby_flow` dejaba de ver el estado "nadie listo" si el cliente daba un tirón (duraba ~0.1 s): fallaba 2 de
     cada 4 gates con la máquina cargada. Ahora lo anota en el instante en que cambia el registro.
+- **Menús con tema compartido** (`src/ui/ui_theme.gd`, `ui_button_box.gd`, `ui_hover_focus.gd`,
+  `menu_backdrop.gd`, `menu_blur.gd`; escenario `ui_style`). Un único `Theme` hecho por código
+  (`UiTheme.attach(capa)`, porque un `CanvasLayer` no propaga temas): botones rectangulares blancos con brillo y
+  texto oscuro en Impact, el enfocado más blanco, más grande y con flecha; filas oscuras para ajustes; viñeta
+  detrás del menú principal y del lobby; el juego oscurecido y desenfocado detrás del menú de partida.
+  Ayudas para otras pantallas: `UiTheme.make_title / make_heading / make_hint / make_backdrop_text`, variaciones
+  `TYPE_ROW`, `TYPE_VALUE`, `TYPE_KEY`, `TYPE_BACKDROP_TEXT`, `TYPE_DEBUG`.
+  - **La etiqueta por defecto bajo `UI` mide ahora 34 px en Impact** (antes 16 px): una pantalla nueva que no fije
+    tamaños se verá más grande. Un fondo opaco propio tapa la viñeta o el desenfoque.
+  - Contraste mínimo medido 5.1:1; desenfoque + brillo con 4 jugadores: p95 3.1 ms por frame.
+  - Distinto de la referencia de Erick (a su juicio): solo el botón enfocado es blanco puro; texto en mayúsculas y
+    minúsculas; la fila "Unirse por IP" queda descentrada; el lobby sigue siendo de paneles.
+    Capturas en `.out\shots\menus\`.
 - **Estilo y sensación pedidos por Erick el 2026-10-07:** ver `docs/ESTILO.md` (manda sobre el plan en esos puntos).
 - **Aviso sobre las copias de trabajo:** borrar una con `git worktree remove` sigue el enlace `.tools` y borra el
   formateador de la copia principal (pasó el 2026-10-07; se restauró de `%TEMP%\stick-brawl-setup\gdfmt\`, mismo

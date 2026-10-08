@@ -39,14 +39,12 @@ const STEPS: Dictionary[StringName, int] = {
 }
 const TEXT_ON: String = "Si"
 const TEXT_OFF: String = "No"
-const TITLE_SIZE: int = 80
-const FONT_SIZE: int = 38
-const HINT_SIZE: int = 26
-const ROW_SIZE: Vector2 = Vector2(1040.0, 76.0)
+const ROW_SIZE: Vector2 = Vector2(1040.0, 68.0)
 const VALUE_MARGIN: float = 36.0
-const COLOR_TEXT: Color = Color(0.92, 0.92, 0.95)
-const COLOR_VALUE: Color = Color(1.0, 0.85, 0.2)
-const COLOR_BACKGROUND: Color = Color(0.07, 0.08, 0.11)
+## Tamano y colores de las filas: los del tema (las filas ya no los fijan una a una).
+const FONT_SIZE: int = UiTheme.SIZE_ROW
+const COLOR_TEXT: Color = UiTheme.COLOR_TEXT
+const COLOR_VALUE: Color = UiTheme.COLOR_ACCENT
 
 var _rows: Array[RowView] = []
 ## Fila que tenia el foco la ultima vez: si el foco se pierde, vuelve a ella.
@@ -59,18 +57,14 @@ func _init() -> void:
 	name = "OptionsScreen"
 	add_pad_actions()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var background: ColorRect = ColorRect.new()
-	background.color = COLOR_BACKGROUND
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(background)
+	# Sin fondo propio: se ve el de quien la abre (el del menu principal, o el juego desenfocado).
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 14)
 	center.add_child(column)
-	column.add_child(_make_label(TITLE, TITLE_SIZE, COLOR_TEXT))
+	column.add_child(UiTheme.make_title(TITLE))
 	var keys: Array[StringName] = Settings.KEYS.duplicate()
 	keys.append(BACK)
 	for key: StringName in keys:
@@ -81,7 +75,7 @@ func _init() -> void:
 		row.button.pressed.connect(_on_row_pressed.bind(index))
 		row.button.gui_input.connect(_on_row_input.bind(index))
 		row.button.focus_entered.connect(_on_row_focused.bind(index))
-	column.add_child(_make_label(HINT, HINT_SIZE, COLOR_TEXT.darkened(0.3)))
+	column.add_child(UiTheme.make_hint(HINT))
 	refresh()
 
 
@@ -310,9 +304,9 @@ class RowView:
 		button.name = "Row_%s" % key
 		button.text = Options.LABELS[key]
 		button.custom_minimum_size = Options.ROW_SIZE
-		button.add_theme_font_size_override("font_size", Options.FONT_SIZE)
 		if key == Options.BACK:
 			return
+		button.theme_type_variation = UiTheme.TYPE_ROW
 		# Alineado a la izquierda, con el mismo margen que el valor tiene a la derecha.
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = "   %s" % Options.LABELS[key]
@@ -320,8 +314,7 @@ class RowView:
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		value.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		value.add_theme_font_size_override("font_size", Options.FONT_SIZE)
-		value.add_theme_color_override("font_color", Options.COLOR_VALUE)
+		value.theme_type_variation = UiTheme.TYPE_VALUE
 		value.set_anchors_preset(Control.PRESET_FULL_RECT)
 		value.offset_left = Options.VALUE_MARGIN
 		value.offset_right = -Options.VALUE_MARGIN

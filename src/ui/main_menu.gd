@@ -13,13 +13,10 @@ signal quit_pressed
 
 const TITLE: String = "STICK BRAWL"
 const HINT: String = "Flechas o cruceta: moverse     Enter, Espacio o A: elegir     Tab: pasar a la IP y al puerto"
-const TITLE_SIZE: int = 96
 const FONT_SIZE: int = 40
-const HINT_SIZE: int = 26
 const BUTTON_SIZE: Vector2 = Vector2(520.0, 84.0)
 const COLOR_TEXT: Color = Color(0.92, 0.92, 0.95)
 const COLOR_REASON: Color = Color(1.0, 0.72, 0.3)
-const COLOR_BACKGROUND: Color = Color(0.07, 0.08, 0.11)
 
 var _reason_label: Label = null
 var _play_button: Button = null
@@ -36,11 +33,7 @@ var _options: Options = null
 func _init() -> void:
 	name = "MainMenu"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var background: ColorRect = ColorRect.new()
-	background.color = COLOR_BACKGROUND
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(background)
+	add_child(MenuBackdrop.new())
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
@@ -49,7 +42,7 @@ func _init() -> void:
 	column.add_theme_constant_override("separation", 22)
 	center.add_child(column)
 
-	column.add_child(_make_label(TITLE, TITLE_SIZE, COLOR_TEXT))
+	column.add_child(UiTheme.make_title(TITLE))
 	_reason_label = _make_label("", FONT_SIZE - 8, COLOR_REASON)
 	_reason_label.name = "Reason"
 	_reason_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -76,7 +69,7 @@ func _init() -> void:
 	column.add_child(join_row)
 	column.add_child(_centered(_options_button))
 	column.add_child(_centered(_quit_button))
-	column.add_child(_make_label(HINT, HINT_SIZE, COLOR_TEXT.darkened(0.3)))
+	column.add_child(UiTheme.make_hint(HINT))
 
 	_play_button.pressed.connect(_on_play)
 	_host_button.pressed.connect(_on_host)
@@ -184,7 +177,6 @@ func _make_button(text: String, node_name: String) -> Button:
 	button.name = node_name
 	button.text = text
 	button.custom_minimum_size = BUTTON_SIZE
-	button.add_theme_font_size_override("font_size", FONT_SIZE)
 	return button
 
 
@@ -193,7 +185,6 @@ func _make_edit(node_name: String, text: String, width: float) -> LineEdit:
 	edit.name = node_name
 	edit.text = text
 	edit.custom_minimum_size = Vector2(width, BUTTON_SIZE.y)
-	edit.add_theme_font_size_override("font_size", FONT_SIZE)
 	edit.select_all_on_focus = true
 	return edit
 

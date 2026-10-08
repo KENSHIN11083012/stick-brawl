@@ -20,6 +20,8 @@ var _notice_until_ms: int = 0
 
 func _ready() -> void:
 	position = MARGIN
+	# Datos de prueba: la fuente normal del motor, no la de la interfaz.
+	theme_type_variation = UiTheme.TYPE_DEBUG
 	add_theme_font_size_override("font_size", FONT_SIZE)
 	add_theme_color_override("font_color", Color(0.92, 0.92, 0.95))
 	text = build_text()
