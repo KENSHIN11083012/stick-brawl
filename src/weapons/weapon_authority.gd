@@ -102,6 +102,8 @@ enum Discard {
 	VICTIM_FAR,
 	## (Disparar) Entre el origen y donde dice que dio hay mundo solido.
 	BLOCKED,
+	## (Disparar) Un perdigon que no sigue al primero de su disparo (orden o numero imposibles).
+	PELLET,
 }
 
 ## Llego el anuncio de un arma nueva (aun no ha aparecido).
@@ -661,8 +663,27 @@ func _step_trigger(player_id: int, stickman: Stickman, weapon_id: int) -> void:
 
 ## Dispara: lanza el rayo aqui, lo ensena ya y se lo cuenta al host.
 func _fire(player_id: int, stickman: Stickman, record: Record) -> void:
-	var direction: Vector2 = stickman.get_aim_direction()
-	var origin: Vector2 = get_shot_origin(player_id, direction)
+	var aim: Vector2 = stickman.get_aim_direction()
+	var origin: Vector2 = get_shot_origin(player_id, aim)
+	_fire_ready_tick[player_id] = Engine.get_physics_frames() + record.data.fire_cooldown_ticks
+	shots_triggered += 1
+	stickman.kick_arm(record.data.recoil_degrees)
+	if record.data.recoil_push > 0.0:
+		stickman.apply_knockback(-aim * record.data.recoil_push, 0.0)
+	for pellet: int in range(record.data.pellets):
+		_fire_pellet(player_id, stickman, record, origin, aim, pellet)
+
+
+## Un rayo del disparo: el unico de una pistola, o cada perdigon de una escopeta.
+func _fire_pellet(
+	player_id: int,
+	stickman: Stickman,
+	record: Record,
+	origin: Vector2,
+	aim: Vector2,
+	pellet: int,
+) -> void:
+	var direction: Vector2 = record.data.get_pellet_direction(aim, pellet)
 	var space: PhysicsDirectSpaceState2D = stickman.get_world_2d().direct_space_state
 	var result: Hitscan.Result = null
 	# Del pecho a la boca del canon: si ahi hay pared (el brazo asoma al otro lado, o el canon esta
@@ -684,17 +705,15 @@ func _fire(player_id: int, stickman: Stickman, record: Record) -> void:
 	fire.life_id = _players.get_life_id(player_id)
 	fire.weapon_id = record.weapon_id
 	fire.shot_seq = _shot_seq.get(player_id, 0) % MAX_SHOT_SEQ + 1
+	fire.pellet = pellet
 	fire.origin = origin
 	fire.direction = direction
 	fire.distance = result.distance
 	fire.victim_id = result.victim_id
 	fire.victim_life = result.victim_life
 	_shot_seq[player_id] = fire.shot_seq
-	_fire_ready_tick[player_id] = Engine.get_physics_frames() + record.data.fire_cooldown_ticks
-	shots_triggered += 1
-	stickman.kick_arm(record.data.recoil_degrees)
 	_own_shots[_shot_key(player_id, fire.shot_seq)] = true
-	_show_shot(origin, result.point, true, result.blocked)
+	_show_shot(origin, result.point, pellet == 0, result.blocked)
 	shot_triggered.emit(player_id, fire.shot_seq)
 	NetManager.send_request(Protocol.Request.WEAPON_FIRE, WeaponMessages.encode_fire_request(fire))
 
@@ -867,16 +886,22 @@ func _host_handle_fire(sender: int, fire: WeaponMessages.Fire) -> void:
 	var victim_id: int = fire.victim_id
 	if victim_id != NO_PLAYER and _players.get_life_id(victim_id) != fire.victim_life:
 		victim_id = NO_PLAYER
-	var cooldown_ms: int = record.data.get_fire_cooldown_ms()
-	record.fire_allowed_ms = (
-		maxi(record.fire_allowed_ms, now_ms - FIRE_RATE_TOLERANCE_MS) + cooldown_ms
-	)
+	if fire.pellet == 0:
+		var cooldown_ms: int = record.data.get_fire_cooldown_ms()
+		record.fire_allowed_ms = (
+			maxi(record.fire_allowed_ms, now_ms - FIRE_RATE_TOLERANCE_MS) + cooldown_ms
+		)
+		record.pellets_left = record.data.pellets - 1
+		record.pellet_ammo = record.ammo - 1
+	else:
+		record.pellets_left -= 1
 	var shot: WeaponMessages.Shot = WeaponMessages.Shot.new()
 	shot.weapon_id = fire.weapon_id
 	shot.player_id = fire.player_id
 	shot.impact = victim_id != NO_PLAYER or distance < record.data.max_range - 1.0
+	shot.follow_up = fire.pellet > 0
 	shot.shot_seq = fire.shot_seq
-	shot.ammo = record.ammo - 1
+	shot.ammo = record.pellet_ammo
 	shot.origin = fire.origin
 	shot.direction = direction
 	shot.distance = distance
@@ -915,10 +940,16 @@ func _find_fire_problem(sender: int, fire: WeaponMessages.Fire, now_ms: int) -> 
 		return Discard.BAD_DIRECTION
 	if record.data.kind != WeaponData.Kind.HITSCAN:
 		return Discard.NOT_A_GUN
-	if record.ammo <= 0:
-		return Discard.NO_AMMO
-	if now_ms < record.fire_allowed_ms - FIRE_RATE_TOLERANCE_MS:
-		return Discard.FIRE_RATE
+	if fire.pellet > 0:
+		# Un perdigon mas del disparo en curso: ni municion ni cadencia, solo su orden.
+		var expected: int = record.data.pellets - record.pellets_left
+		if record.pellets_left <= 0 or fire.pellet != expected:
+			return Discard.PELLET
+	else:
+		if record.ammo <= 0:
+			return Discard.NO_AMMO
+		if now_ms < record.fire_allowed_ms - FIRE_RATE_TOLERANCE_MS:
+			return Discard.FIRE_RATE
 	if fire.origin.distance_to(get_hand_position(fire.player_id)) > FIRE_ORIGIN_TOLERANCE:
 		return Discard.ORIGIN
 	var direction: Vector2 = fire.direction.normalized()
@@ -1460,7 +1491,7 @@ func _apply_shot(shot: WeaponMessages.Shot) -> void:
 		not shot.reflected and _own_shots.erase(_shot_key(shot.player_id, shot.shot_seq))
 	)
 	if not own:
-		_show_shot(shot.origin, shot.get_end(), not shot.reflected, shot.impact)
+		_show_shot(shot.origin, shot.get_end(), not shot.reflected and not shot.follow_up, shot.impact)
 	shot_fired.emit(shot)
 
 
@@ -1647,6 +1678,9 @@ class Record:
 	var drop_velocity: Vector2 = Vector2.ZERO
 	## (Host) Hora de red desde la que acepta su siguiente disparo.
 	var fire_allowed_ms: int = 0
+	## (Host) Perdigones que faltan por llegar del disparo en curso, y la municion que anuncian.
+	var pellets_left: int = 0
+	var pellet_ammo: int = 0
 
 
 ## (Host) Un disparo que dio a alguien, mientras su golpe no se cierra (por si el escudo lo devuelve).

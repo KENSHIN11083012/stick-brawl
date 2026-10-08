@@ -102,7 +102,7 @@ func test_fire_request_round_trip() -> void:
 	fire.life_id = 7
 	fire.weapon_id = 500
 	fire.shot_seq = 65535
-	fire.shot_seed = 4242
+	fire.pellet = 4242
 	fire.origin = Vector2(-10.5, 20.25)
 	fire.direction = Vector2(0.6, -0.8)
 	fire.distance = 312.5
@@ -114,7 +114,7 @@ func test_fire_request_round_trip() -> void:
 	var decoded: WeaponMessages.Fire = WeaponMessages.decode_fire_request(data)
 	assert_true(decoded.valid)
 	assert_eq([decoded.player_id, decoded.life_id, decoded.weapon_id], [3, 7, 500])
-	assert_eq([decoded.shot_seq, decoded.shot_seed], [65535, 4242])
+	assert_eq([decoded.shot_seq, decoded.pellet], [65535, 4242])
 	assert_eq(decoded.origin, Vector2(-10.5, 20.25))
 	assert_almost_eq(decoded.direction.distance_to(Vector2(0.6, -0.8)), 0.0, 0.0001)
 	assert_eq(decoded.distance, 312.5)

@@ -60,6 +60,8 @@ const FIRE_REQUEST_BYTES: int = 30
 const SHOT_BYTES: int = 29
 const SHOT_FLAG_REFLECTED: int = 1
 const SHOT_FLAG_IMPACT: int = 2
+## El perdigon no es el primero de su disparo: trazo sin fogonazo ni sonido.
+const SHOT_FLAG_FOLLOW_UP: int = 4
 const NO_PLAYER: int = -1
 const DROPPED_FLAG_THROWN: int = 1
 const REST_BYTES: int = 18
@@ -274,7 +276,7 @@ static func encode_fire_request(fire: Fire) -> PackedByteArray:
 	buffer.put_u8(fire.life_id & 0xFF)
 	buffer.put_u16(fire.weapon_id & MAX_WEAPON_ID)
 	buffer.put_u16(fire.shot_seq & 0xFFFF)
-	buffer.put_u16(fire.shot_seed & 0xFFFF)
+	buffer.put_u16(fire.pellet & 0xFFFF)
 	buffer.put_float(fire.origin.x)
 	buffer.put_float(fire.origin.y)
 	buffer.put_float(fire.direction.x)
@@ -299,7 +301,7 @@ static func decode_fire_request(data: PackedByteArray) -> Fire:
 	result.life_id = buffer.get_u8()
 	result.weapon_id = buffer.get_u16()
 	result.shot_seq = buffer.get_u16()
-	result.shot_seed = buffer.get_u16()
+	result.pellet = buffer.get_u16()
 	result.origin = Vector2(buffer.get_float(), buffer.get_float())
 	result.direction = Vector2(buffer.get_float(), buffer.get_float())
 	result.distance = buffer.get_float()
@@ -320,6 +322,8 @@ static func encode_shot(shot: Shot) -> PackedByteArray:
 	var flags: int = SHOT_FLAG_REFLECTED if shot.reflected else 0
 	if shot.impact:
 		flags |= SHOT_FLAG_IMPACT
+	if shot.follow_up:
+		flags |= SHOT_FLAG_FOLLOW_UP
 	buffer.put_u8(flags)
 	buffer.put_u16(shot.shot_seq & 0xFFFF)
 	buffer.put_u16(clampi(shot.ammo, 0, 0xFFFF))
@@ -345,6 +349,7 @@ static func decode_shot(data: PackedByteArray) -> Shot:
 	var flags: int = buffer.get_u8()
 	result.reflected = flags & SHOT_FLAG_REFLECTED != 0
 	result.impact = flags & SHOT_FLAG_IMPACT != 0
+	result.follow_up = flags & SHOT_FLAG_FOLLOW_UP != 0
 	result.shot_seq = buffer.get_u16()
 	result.ammo = buffer.get_u16()
 	result.origin = Vector2(buffer.get_float(), buffer.get_float())
@@ -490,7 +495,8 @@ class Fire:
 
 	## Numero de disparo del tirador (1-65535): con el se reconoce su propio disparo al volver.
 	var shot_seq: int = 0
-	var shot_seed: int = 0
+	## Que perdigon de su disparo es (0 = el primero, que gasta la municion y abre la cadencia).
+	var pellet: int = 0
 	## Boca del canon.
 	var origin: Vector2 = Vector2.ZERO
 	## Hasta donde llego la bala en la pantalla del tirador (px desde el origen).
@@ -509,6 +515,8 @@ class Shot:
 	var reflected: bool = false
 	## La bala dio en algo (mundo o jugador): hay chispa donde acaba.
 	var impact: bool = false
+	## Perdigon que no es el primero de su disparo (escopeta): sin fogonazo ni sonido.
+	var follow_up: bool = false
 	var shot_seq: int = 0
 	## Municion ABSOLUTA que le queda al arma tras este disparo.
 	var ammo: int = 0

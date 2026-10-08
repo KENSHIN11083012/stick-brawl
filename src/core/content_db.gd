@@ -36,13 +36,26 @@ const SHIELD: ShieldData = preload("res://data/shield.tres")
 const WEAPON_PISTOL: int = 1
 const WEAPON_SWORD: int = 2
 const WEAPON_SPEAR: int = 3
+const WEAPON_UZI: int = 4
+const WEAPON_SHOTGUN: int = 5
+const WEAPON_SNIPER: int = 6
 
 ## Todos los ids de arma declarados arriba: cada uno debe tener su recurso en WEAPONS, y al reves.
-const WEAPON_IDS: Array[int] = [WEAPON_PISTOL, WEAPON_SWORD, WEAPON_SPEAR]
+const WEAPON_IDS: Array[int] = [
+	WEAPON_PISTOL,
+	WEAPON_SWORD,
+	WEAPON_SPEAR,
+	WEAPON_UZI,
+	WEAPON_SHOTGUN,
+	WEAPON_SNIPER,
+]
 const WEAPONS: Array[WeaponData] = [
 	preload("res://data/weapons/pistol.tres"),
 	preload("res://data/weapons/sword.tres"),
 	preload("res://data/weapons/spear.tres"),
+	preload("res://data/weapons/uzi.tres"),
+	preload("res://data/weapons/shotgun.tres"),
+	preload("res://data/weapons/sniper.tres"),
 ]
 
 

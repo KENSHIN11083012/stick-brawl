@@ -28,6 +28,9 @@ enum Look {
 	PISTOL,
 	SWORD,
 	SPEAR,
+	UZI,
+	SHOTGUN,
+	SNIPER,
 }
 
 ## Los ids viajan en un byte; el 0 significa "ninguna arma".
@@ -43,6 +46,9 @@ const MAX_THROW_SPEED: float = 2600.0
 const MAX_THROW_SPIN: float = 40.0
 const MAX_BODY_SIZE: float = 200.0
 const MAX_WEIGHT: float = 1000.0
+const MAX_PELLETS: int = 16
+const MAX_SPREAD_DEGREES: float = 60.0
+const MAX_RECOIL_PUSH: float = 2000.0
 
 ## Id estable: viaja por la red y no se reutiliza ni se cambia nunca, aunque el arma desaparezca.
 @export var id: int = NO_ID
@@ -68,6 +74,16 @@ const MAX_WEIGHT: float = 1000.0
 @export var max_range: float = 0.0
 ## Lo que se levanta el brazo del tirador con cada disparo, en grados (solo se ve).
 @export var recoil_degrees: float = 0.0
+## Balas que salen con cada disparo (escopeta: perdigones). Cada una es un rayo con `damage` y
+## entre todas gastan UNA unidad de municion. 1 = una bala.
+@export var pellets: int = 1
+## Abanico total de los perdigones, en grados: salen repartidos a partes iguales entre -spread/2 y
+## +spread/2 alrededor de donde se apunta (patron fijo, igual en todos los procesos).
+@export var spread_degrees: float = 0.0
+## Empujon al tirador, hacia atras de donde apunta, en px/s (escopeta). 0 = ninguno.
+@export var recoil_push: float = 0.0
+## Dibuja una linea de mira desde la boca del canon hasta donde daria la bala (sniper).
+@export var laser_sight: bool = false
 
 @export_group("Cuerpo a cuerpo")
 ## (Kind.MELEE) Id en ContentDB del ataque que se da con ella: alcance, tiempos, dano y knockback
@@ -113,6 +129,16 @@ func get_fire_cooldown_ms() -> int:
 ## Verdadero si usarla gasta municion.
 func uses_ammo() -> bool:
 	return ammo > 0
+
+
+## Hacia donde sale el perdigon `index` (0 a pellets-1) de un disparo que apunta a `aim`
+## (unitaria): el abanico se reparte a partes iguales, sin azar, igual en todos los procesos.
+func get_pellet_direction(aim: Vector2, index: int) -> Vector2:
+	if pellets <= 1:
+		return aim
+	var step: float = deg_to_rad(spread_degrees) / float(pellets - 1)
+	var offset: float = (float(index) - float(pellets - 1) * 0.5) * step
+	return aim.rotated(offset).normalized()
 
 
 ## KB de un disparo contra una victima que queda en `percent_after` (ya con el dano sumado).
@@ -175,6 +201,14 @@ func validate() -> PackedStringArray:
 		problems.append("alcance %s fuera de (0, %s]" % [max_range, MAX_RANGE])
 	if not (recoil_degrees >= 0.0 and recoil_degrees <= 90.0):
 		problems.append("retroceso %s fuera de [0, 90]" % recoil_degrees)
+	if pellets < 1 or pellets > MAX_PELLETS:
+		problems.append("perdigones %d fuera de 1-%d" % [pellets, MAX_PELLETS])
+	if not (spread_degrees >= 0.0 and spread_degrees <= MAX_SPREAD_DEGREES):
+		problems.append("abanico %s fuera de [0, %s]" % [spread_degrees, MAX_SPREAD_DEGREES])
+	if pellets == 1 and spread_degrees != 0.0:
+		problems.append("una sola bala no abre abanico")
+	if not (recoil_push >= 0.0 and recoil_push <= MAX_RECOIL_PUSH):
+		problems.append("empujon %s fuera de [0, %s]" % [recoil_push, MAX_RECOIL_PUSH])
 	if not (throw_spin >= 0.0 and throw_spin <= MAX_THROW_SPIN):
 		problems.append("giro al lanzarla %s fuera de [0, %s]" % [throw_spin, MAX_THROW_SPIN])
 	if not (throw_speed > 0.0 and throw_speed <= MAX_THROW_SPEED):

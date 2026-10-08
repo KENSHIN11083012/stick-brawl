@@ -126,6 +126,107 @@ static func build_polygons(look: WeaponData.Look) -> Array[PackedVector2Array]:
 					],
 				),
 			)
+		WeaponData.Look.UZI:
+			# Cuerpo corto y alto con el canon asomando, cargador largo bajo la empunadura.
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(-7.0, -13.0),
+						Vector2(16.0, -13.0),
+						Vector2(16.0, -3.0),
+						Vector2(-7.0, -3.0),
+					],
+				),
+			)
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(16.0, -10.0),
+						Vector2(24.0, -10.0),
+						Vector2(24.0, -6.0),
+						Vector2(16.0, -6.0),
+					],
+				),
+			)
+			polygons.append(
+				PackedVector2Array(
+					[Vector2(-3.0, -3.0), Vector2(4.0, -3.0), Vector2(4.0, 12.0), Vector2(-3.0, 12.0)],
+				),
+			)
+		WeaponData.Look.SHOTGUN:
+			# Culata atras, caja y un canon largo y grueso.
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(-16.0, -9.0),
+						Vector2(-2.0, -11.0),
+						Vector2(-2.0, -3.0),
+						Vector2(-14.0, 2.0),
+					],
+				),
+			)
+			polygons.append(
+				PackedVector2Array(
+					[Vector2(-2.0, -12.0), Vector2(14.0, -12.0), Vector2(14.0, -3.0), Vector2(-2.0, -3.0)],
+				),
+			)
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(14.0, -11.0),
+						Vector2(46.0, -11.0),
+						Vector2(46.0, -5.0),
+						Vector2(14.0, -5.0),
+					],
+				),
+			)
+			polygons.append(
+				PackedVector2Array(
+					[Vector2(0.0, -3.0), Vector2(6.0, -3.0), Vector2(4.0, 6.0), Vector2(-2.0, 6.0)],
+				),
+			)
+		WeaponData.Look.SNIPER:
+			# Canon muy largo y fino, culata, y la mira encima.
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(-18.0, -8.0),
+						Vector2(-4.0, -10.0),
+						Vector2(-4.0, -3.0),
+						Vector2(-16.0, 2.0),
+					],
+				),
+			)
+			polygons.append(
+				PackedVector2Array(
+					[Vector2(-4.0, -11.0), Vector2(16.0, -11.0), Vector2(16.0, -4.0), Vector2(-4.0, -4.0)],
+				),
+			)
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(16.0, -10.0),
+						Vector2(58.0, -10.0),
+						Vector2(58.0, -6.0),
+						Vector2(16.0, -6.0),
+					],
+				),
+			)
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(0.0, -16.0),
+						Vector2(14.0, -16.0),
+						Vector2(14.0, -11.0),
+						Vector2(0.0, -11.0),
+					],
+				),
+			)
+			polygons.append(
+				PackedVector2Array(
+					[Vector2(0.0, -4.0), Vector2(6.0, -4.0), Vector2(4.0, 5.0), Vector2(-2.0, 5.0)],
+				),
+			)
 	return polygons
 
 
