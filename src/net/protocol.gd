@@ -54,6 +54,9 @@ const MAX_STOCKS: int = 99
 ## Lo mas que puede ocupar el nombre de una peticion SET_NAME antes de limpiarlo: lo que escribe
 ## alguien con prisa (espacios de mas incluidos), no un archivo.
 const MAX_NAME_REQUEST_BYTES: int = 256
+## Primer byte de un paquete del canal de estado que lleva armas sueltas y no snapshots de ragdoll
+## (ver WeaponMessages). Como cuenta de snapshots seria imposible: nunca hay mas de MAX_PLAYERS.
+const STATE_PACKET_WEAPONS: int = 0xF0
 
 ## Peticiones de un peer al host (canal de eventos, fiable).
 enum Request {
@@ -132,6 +135,13 @@ enum Event {
 	## (estallido y sonido en todos); el jugador desaparece con DESPAWN_PLAYER y la partida empieza
 	## con MATCH_PHASE, como siempre. Ver ArenaLobby.
 	LOBBY_KO = 100,
+	## (Armas; los bytes de cada uno estan en WeaponMessages.) El host anuncia un arma nueva: numero,
+	## tipo, municion, donde y a que hora de red aparece.
+	WEAPON_SPAWN = 80,
+	## Un arma suelta se quedo quieta: su posicion definitiva.
+	WEAPON_REST = 81,
+	## Un arma deja de existir.
+	WEAPON_GONE = 82,
 }
 
 ## Por que decidio el host un KO.

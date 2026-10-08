@@ -1,0 +1,400 @@
+class_name LooseWeapon
+extends Node2D
+## Un arma suelta en el mundo. Hay dos maneras de tenerla, y este nodo es las dos:
+##   - en el host (y en la partida local) la mueve la fisica: un RigidBody2D en la capa
+##     weapon_loose que solo choca con el mundo (ni con jugadores ni con otras armas);
+##   - en los demas procesos no hay cuerpo: se dibuja donde estaba el del host hace un momento,
+##     mezclando las posiciones que llegan por red (Track), igual que los titeres de los jugadores
+##     (con una diferencia: si falta un paquete en plena caida, se sigue la caida; ver Track).
+## Este nodo no se mueve nunca (como el de un stickman): lo que se mueve es el cuerpo, y el dibujo
+## (WeaponView, en coordenadas globales) lo sigue. Su posicion es el centro de la caja del arma.
+##
+## Quieta: cuando lleva REST_TICKS ticks seguidos casi sin moverse, el host la congela (ya no
+## tiembla ni gasta fisica) y avisa a todos de donde quedo; desde ahi no viaja mas estado de ella.
+
+## Por debajo de esta velocidad (px/s) y de este giro (rad/s) cuenta como quieta.
+const REST_SPEED: float = 5.0
+const REST_SPIN: float = 0.3
+## Ticks seguidos casi sin moverse para darla por quieta (0.2 s).
+const REST_TICKS: int = 24
+## Cambio brusco de velocidad en un tick (px/s), descontada la gravedad: un choque. El host envia
+## entonces su posicion sin esperar al siguiente turno, para que quien la mezcla no corte la esquina.
+const KINK_SPEED: float = 150.0
+const FRICTION: float = 0.9
+const BOUNCE: float = 0.05
+const ANGULAR_DAMP: float = 3.0
+
+var weapon_id: int = 0
+var data: WeaponData = null
+
+var _body: RigidBody2D = null
+var _view: WeaponView = null
+var _track: Track = null
+var _center: Vector2 = Vector2.ZERO
+var _angle: float = 0.0
+var _resting: bool = false
+var _still_ticks: int = 0
+var _last_velocity: Vector2 = Vector2.ZERO
+var _kink: bool = false
+## Ticks de fisica desde que existe y tick en el que choco con algo por primera vez (-1 = aun no).
+var _age_ticks: int = 0
+var _first_contact_tick: int = -1
+var _rest_tick: int = -1
+
+
+## (Host) Arma simulada: aparece con el centro en `center`, girada `angle` y con esas velocidades.
+static func create_simulated(
+	p_weapon_id: int,
+	weapon: WeaponData,
+	center: Vector2,
+	angle: float,
+	linear_velocity: Vector2,
+	angular_velocity: float,
+) -> LooseWeapon:
+	var loose: LooseWeapon = _create_base(p_weapon_id, weapon, center, angle)
+	var body: RigidBody2D = RigidBody2D.new()
+	body.name = "Body"
+	body.position = center
+	body.rotation = angle
+	body.mass = weapon.body_mass
+	body.collision_layer = Layers.WEAPON_LOOSE
+	body.collision_mask = Layers.WORLD
+	body.can_sleep = false
+	body.continuous_cd = RigidBody2D.CCD_MODE_CAST_RAY
+	body.freeze_mode = RigidBody2D.FREEZE_MODE_STATIC
+	body.angular_damp_mode = RigidBody2D.DAMP_MODE_REPLACE
+	body.angular_damp = ANGULAR_DAMP
+	body.linear_velocity = linear_velocity
+	body.angular_velocity = angular_velocity
+	var material: PhysicsMaterial = PhysicsMaterial.new()
+	material.friction = FRICTION
+	material.bounce = BOUNCE
+	body.physics_material_override = material
+	var box: RectangleShape2D = RectangleShape2D.new()
+	box.size = weapon.body_size
+	var shape_node: CollisionShape2D = CollisionShape2D.new()
+	shape_node.name = "Shape"
+	shape_node.shape = box
+	body.add_child(shape_node)
+	loose.add_child(body)
+	loose._body = body
+	loose._last_velocity = linear_velocity
+	return loose
+
+
+## (No host) Arma dibujada con lo que llega por red: a la hora de red `time_ms` estaba en `center`.
+static func create_mirrored(
+	p_weapon_id: int,
+	weapon: WeaponData,
+	time_ms: int,
+	center: Vector2,
+	angle: float,
+) -> LooseWeapon:
+	var loose: LooseWeapon = _create_base(p_weapon_id, weapon, center, angle)
+	loose._track = Track.new()
+	loose._track.push(time_ms, center, angle)
+	return loose
+
+
+static func _create_base(
+	p_weapon_id: int,
+	weapon: WeaponData,
+	center: Vector2,
+	angle: float,
+) -> LooseWeapon:
+	var loose: LooseWeapon = LooseWeapon.new()
+	loose.name = "Weapon%d" % p_weapon_id
+	loose.weapon_id = p_weapon_id
+	loose.data = weapon
+	loose._center = center
+	loose._angle = angle
+	loose._view = WeaponView.create(weapon)
+	loose.add_child(loose._view)
+	loose._place_view()
+	return loose
+
+
+func _process(_delta: float) -> void:
+	if _body != null:
+		_center = _body.global_position
+		_angle = _body.global_rotation
+		_place_view()
+
+
+## Verdadero si este proceso la simula (tiene cuerpo).
+func is_simulated() -> bool:
+	return _body != null
+
+
+## Centro de la caja del arma: en el host, el del cuerpo en este tick; si no, el que se dibuja.
+func get_center() -> Vector2:
+	return _body.global_position if _body != null else _center
+
+
+func get_angle() -> float:
+	return _body.global_rotation if _body != null else _angle
+
+
+## Donde se esta dibujando (el centro de su caja).
+func get_shown_center() -> Vector2:
+	return _center
+
+
+func get_shown_angle() -> float:
+	return _angle
+
+
+func get_linear_velocity() -> Vector2:
+	return _body.linear_velocity if _body != null else Vector2.ZERO
+
+
+func get_angular_velocity() -> float:
+	return _body.angular_velocity if _body != null else 0.0
+
+
+func get_view() -> WeaponView:
+	return _view
+
+
+## Verdadero cuando ya se quedo quieta (en el host: congelada; si no: ya llego el aviso).
+func is_resting() -> bool:
+	return _resting
+
+
+## Ticks de fisica que lleva existiendo aqui.
+func get_age_ticks() -> int:
+	return _age_ticks
+
+
+## (Host) Tick de su vida en el que choco con el mundo por primera vez, o -1 si aun no.
+func get_first_contact_tick() -> int:
+	return _first_contact_tick
+
+
+## (Host) Tick de su vida en el que se congelo, o -1 si aun se mueve.
+func get_rest_tick() -> int:
+	return _rest_tick
+
+# --- Host ---
+
+
+## (Host) Un tick: mira si acaba de chocar y cuanto lleva quieta. Llamar en cada tick de fisica.
+func host_step(delta: float) -> void:
+	_age_ticks += 1
+	if _body == null or _resting:
+		return
+	var velocity: Vector2 = _body.linear_velocity
+	var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
+	var expected: Vector2 = _last_velocity + Vector2(0.0, gravity * _body.gravity_scale * delta)
+	if (velocity - expected).length() > KINK_SPEED:
+		_kink = true
+		if _first_contact_tick < 0:
+			_first_contact_tick = _age_ticks
+	_last_velocity = velocity
+	# En caida libre la gravedad suma 8 px/s por tick: nadie pasa REST_TICKS ticks tan despacio
+	# sin estar apoyado en algo.
+	var still: bool = velocity.length() < REST_SPEED and absf(_body.angular_velocity) < REST_SPIN
+	_still_ticks = _still_ticks + 1 if still else 0
+
+
+## (Host) Verdadero si ya lleva quieta lo bastante para congelarla.
+func host_wants_rest() -> bool:
+	return _body != null and not _resting and _still_ticks >= REST_TICKS
+
+
+## (Host) La congela donde esta: desde ahora no se mueve.
+func host_freeze() -> void:
+	if _body == null or _resting:
+		return
+	_resting = true
+	_rest_tick = _age_ticks
+	_body.linear_velocity = Vector2.ZERO
+	_body.angular_velocity = 0.0
+	_body.freeze = true
+	_center = _body.global_position
+	_angle = _body.global_rotation
+	_place_view()
+
+
+## (Host) Verdadero una vez por choque: toca enviar su posicion ya.
+func host_pop_kink() -> bool:
+	var kink: bool = _kink
+	_kink = false
+	return kink
+
+# --- Demas procesos ---
+
+
+## (No host) Llego su posicion a la hora de red `time_ms`. `contact`: en ese instante acababa de
+## chocar con algo (su velocidad anterior ya no vale para adelantar su movimiento).
+func push_state(time_ms: int, center: Vector2, angle: float, contact: bool = false) -> void:
+	if _track != null:
+		_track.push(time_ms, center, angle, contact)
+
+
+## (No host) El host dice que a la hora `time_ms` se quedo quieta ahi: es su ultima posicion.
+func push_rest(time_ms: int, center: Vector2, angle: float) -> void:
+	if _track == null:
+		return
+	_track.finish(time_ms, center, angle)
+
+
+## (No host) Dibuja el arma donde estaba a la hora de red `render_ms`. Devuelve false si a esa
+## hora aun no hay datos posteriores (se mantiene la ultima posicion conocida).
+func show_at(render_ms: int) -> bool:
+	if _track == null:
+		return true
+	var sample: Sample = _track.sample(render_ms)
+	_center = sample.center
+	_angle = sample.angle
+	_resting = sample.final
+	_place_view()
+	return not sample.held
+
+
+## (No host) Hora de red de la ultima posicion recibida.
+func get_newest_time_ms() -> int:
+	return _track.get_newest_time_ms() if _track != null else -1
+
+
+func _place_view() -> void:
+	# La empunadura (origen del dibujo) queda a -body_center del centro de la caja.
+	_view.place(_center - data.body_center.rotated(_angle), _angle)
+
+
+## Posiciones recibidas de un arma, por hora de red. Se muestra la de hace un momento, mezclando
+## las dos que la rodean.
+## Si faltan datos (se perdio un paquete) y el arma iba volando, se sigue su caida un momento: su
+## velocidad sale de las dos ultimas posiciones y la gravedad es la del juego, asi que mientras no
+## choque con nada el resultado es el mismo que tendra el host. Como mucho EXTRAPOLATE_MAX_MS; mas
+## alla, o si iba despacio, o si su ultima posicion era un choque, se queda donde estaba.
+class Track:
+	extends RefCounted
+
+	const CAPACITY: int = 24
+	## Lo mas que se adelanta el movimiento de un arma sin datos nuevos (ms): algo mas que un
+	## intervalo de envio, lo que tarda en llegar el paquete siguiente al perdido.
+	const EXTRAPOLATE_MAX_MS: int = 100
+	## Solo se adelanta el movimiento de un arma que va al menos asi de rapido (px/s): esta volando.
+	const EXTRAPOLATE_MIN_SPEED: float = 150.0
+	## Las dos ultimas posiciones deben estar como mucho asi de separadas (ms) para fiarse de ellas.
+	const EXTRAPOLATE_MAX_GAP_MS: int = 150
+
+	var _times: PackedInt64Array = PackedInt64Array()
+	var _centers: PackedVector2Array = PackedVector2Array()
+	var _angles: PackedFloat32Array = PackedFloat32Array()
+	## 1 si esa posicion era un choque.
+	var _contacts: PackedByteArray = PackedByteArray()
+	## Hora de la posicion definitiva (el arma se quedo quieta), o -1.
+	var _final_ms: int = -1
+
+
+	func push(time_ms: int, center: Vector2, angle: float, contact: bool = false) -> void:
+		if _final_ms >= 0 and time_ms >= _final_ms:
+			return
+		_insert(time_ms, center, angle, contact)
+
+
+	## Posicion definitiva: lo que hubiera despues de esa hora ya no vale.
+	func finish(time_ms: int, center: Vector2, angle: float) -> void:
+		while not _times.is_empty() and _times[-1] >= time_ms:
+			_remove_at(_times.size() - 1)
+		_final_ms = time_ms
+		_insert(time_ms, center, angle, true)
+
+
+	func get_newest_time_ms() -> int:
+		return _times[-1] if not _times.is_empty() else -1
+
+
+	func size() -> int:
+		return _times.size()
+
+
+	func sample(render_ms: int) -> Sample:
+		var result: Sample = Sample.new()
+		var last: int = _times.size() - 1
+		if last < 0:
+			result.held = true
+			return result
+		if render_ms >= _times[last]:
+			result.center = _centers[last]
+			result.angle = _angles[last]
+			result.final = _final_ms >= 0
+			result.held = render_ms > _times[last] and _final_ms < 0
+			if result.held:
+				_extrapolate(result, render_ms - _times[last])
+			return result
+		if render_ms <= _times[0]:
+			result.center = _centers[0]
+			result.angle = _angles[0]
+			return result
+		var index: int = last - 1
+		while _times[index] > render_ms:
+			index -= 1
+		var span: float = float(_times[index + 1] - _times[index])
+		var weight: float = float(render_ms - _times[index]) / span if span > 0.0 else 1.0
+		result.center = _centers[index].lerp(_centers[index + 1], weight)
+		result.angle = lerp_angle(_angles[index], _angles[index + 1], weight)
+		return result
+
+
+	## Sigue la caida de un arma `ahead_ms` mas alla de su ultima posicion, si se puede (ver la
+	## cabecera). `result` ya trae la ultima posicion.
+	func _extrapolate(result: Sample, ahead_ms: int) -> void:
+		var last: int = _times.size() - 1
+		if last < 1 or ahead_ms > EXTRAPOLATE_MAX_MS or _contacts[last] != 0:
+			return
+		var gap_ms: int = _times[last] - _times[last - 1]
+		if gap_ms <= 0 or gap_ms > EXTRAPOLATE_MAX_GAP_MS:
+			return
+		var gap: float = gap_ms / 1000.0
+		var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
+		# La velocidad media del ultimo tramo es la del centro del tramo: medio tramo de gravedad
+		# despues esta la del final.
+		var velocity: Vector2 = (_centers[last] - _centers[last - 1]) / gap
+		velocity.y += 0.5 * gravity * gap
+		if velocity.length() < EXTRAPOLATE_MIN_SPEED:
+			return
+		var ahead: float = ahead_ms / 1000.0
+		result.center += velocity * ahead + Vector2(0.0, 0.5 * gravity * ahead * ahead)
+		var spin: float = angle_difference(_angles[last - 1], _angles[last]) / gap
+		result.angle += spin * ahead
+		result.extrapolated = true
+
+
+	func _insert(time_ms: int, center: Vector2, angle: float, contact: bool) -> void:
+		var at: int = _times.size()
+		while at > 0 and _times[at - 1] > time_ms:
+			at -= 1
+		if at > 0 and _times[at - 1] == time_ms:
+			_centers[at - 1] = center
+			_angles[at - 1] = angle
+			_contacts[at - 1] = 1 if contact else 0
+			return
+		_times.insert(at, time_ms)
+		_centers.insert(at, center)
+		_angles.insert(at, angle)
+		_contacts.insert(at, 1 if contact else 0)
+		if _times.size() > CAPACITY:
+			_remove_at(0)
+
+
+	func _remove_at(index: int) -> void:
+		_times.remove_at(index)
+		_centers.remove_at(index)
+		_angles.remove_at(index)
+		_contacts.remove_at(index)
+
+
+class Sample:
+	extends RefCounted
+
+	var center: Vector2 = Vector2.ZERO
+	var angle: float = 0.0
+	## Es la posicion definitiva: el arma esta quieta.
+	var final: bool = false
+	## Faltan datos posteriores a la hora pedida.
+	var held: bool = false
+	## Faltan datos y la posicion es la de seguir su caida desde la ultima conocida.
+	var extrapolated: bool = false

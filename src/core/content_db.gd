@@ -27,6 +27,13 @@ const ATTACKS: Array[AttackData] = [
 ## Numeros del escudo: tiempos, cobertura y castigo al atacante (ver ShieldData).
 const SHIELD: ShieldData = preload("res://data/shield.tres")
 
+## Armas. El id es el "tipo" que viaja en los mensajes de armas (WeaponMessages).
+const WEAPON_PISTOL: int = 1
+
+## Todos los ids de arma declarados arriba: cada uno debe tener su recurso en WEAPONS, y al reves.
+const WEAPON_IDS: Array[int] = [WEAPON_PISTOL]
+const WEAPONS: Array[WeaponData] = [preload("res://data/weapons/pistol.tres")]
+
 
 ## Ataque con ese id, o null si no existe (un id desconocido no es un error: puede venir de la red).
 static func get_attack(id: int) -> AttackData:
@@ -49,6 +56,22 @@ static func get_shield() -> ShieldData:
 	return SHIELD
 
 
+## Arma con ese id, o null si no existe (un id desconocido no es un error: puede venir de la red).
+static func get_weapon(id: int) -> WeaponData:
+	for weapon: WeaponData in WEAPONS:
+		if weapon.id == id:
+			return weapon
+	return null
+
+
+static func has_weapon(id: int) -> bool:
+	return get_weapon(id) != null
+
+
+static func get_weapons() -> Array[WeaponData]:
+	return WEAPONS
+
+
 ## Lista de problemas de todo el contenido; vacia si esta bien.
 static func validate() -> PackedStringArray:
 	var problems: PackedStringArray = validate_attacks(ATTACKS, ATTACK_IDS)
@@ -57,6 +80,7 @@ static func validate() -> PackedStringArray:
 	else:
 		for problem: String in SHIELD.validate():
 			problems.append("escudo: %s" % problem)
+	problems.append_array(validate_weapons(WEAPONS, WEAPON_IDS))
 	return problems
 
 
@@ -95,4 +119,34 @@ static func validate_attacks(
 			problems.append("el id de ataque %d esta declarado pero no tiene recurso" % id)
 		if declared_ids.count(id) > 1:
 			problems.append("el id de ataque %d esta declarado mas de una vez" % id)
+	return problems
+
+
+## Problemas de una lista de armas frente a los ids que se esperan: los mismos casos que con los
+## ataques (recurso que falta, numeros sin sentido, id repetido, sin declarar o sin recurso).
+static func validate_weapons(
+	weapons: Array[WeaponData],
+	declared_ids: Array[int],
+) -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	var seen: Dictionary[int, String] = { }
+	for index: int in weapons.size():
+		var weapon: WeaponData = weapons[index]
+		if weapon == null:
+			problems.append("el arma %d de la lista no se pudo cargar" % index)
+			continue
+		var label: String = "arma '%s' (id %d)" % [weapon.display_name, weapon.id]
+		for problem: String in weapon.validate():
+			problems.append("%s: %s" % [label, problem])
+		if seen.has(weapon.id):
+			problems.append("%s: id repetido, ya lo usa '%s'" % [label, seen[weapon.id]])
+		else:
+			seen[weapon.id] = weapon.display_name
+		if not declared_ids.has(weapon.id):
+			problems.append("%s: su id no esta declarado en ContentDB" % label)
+	for id: int in declared_ids:
+		if not seen.has(id):
+			problems.append("el id de arma %d esta declarado pero no tiene recurso" % id)
+		if declared_ids.count(id) > 1:
+			problems.append("el id de arma %d esta declarado mas de una vez" % id)
 	return problems

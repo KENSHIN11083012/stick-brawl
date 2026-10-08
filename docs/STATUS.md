@@ -2106,6 +2106,73 @@ siguen en el código, pero solo se usan con `--classic-menu` y en las pruebas au
   Al ponerlo sobre `main`: `protocol.gd` (la versión), `main.gd` (con la sala, crear una partida ya no deja
   el aviso "Hosteando en ...": lo dice el rótulo) y `device_join.gd` (`_read_join_stick` y `PadState`).
 
+## Armas (copia `weapons`, 2026-10-08; pendiente de integrar)
+
+Hecho en una copia de trabajo aparte, como lo de "Trabajo en paralelo integrado". **Al integrarlo hay que subir
+`Protocol.VERSION`** (sigue en 9 en esta copia): hay eventos nuevos (del 80 en adelante) y un paquete nuevo en el
+canal de estado. Lógica en archivos nuevos (`src/weapons/`, `data/weapons/`); lo tocado en archivos compartidos
+está listado en cada sub-fase.
+
+### 6a1 — armas que caen del cielo, del host y sincronizadas
+
+- **Qué hay:** durante la ronda el anfitrión suelta armas desde arriba: la primera a los 8 s de empezar y después
+  un intento cada 8-12 s (al azar), **nunca más de 3 sueltas a la vez**; si al tocar un intento ya hay 3, ese
+  intento no suelta nada. Caen planas sobre una x al azar con suelo debajo (nunca sobre un hueco ni rozando el
+  canto de una plataforma), se posan y se quedan quietas. Solo existe la pistola (aún no se puede coger: eso es
+  6a2). Al cargar otra ronda y al volver al lobby desaparecen todas.
+- **Con `--scenario` no caen solas** (los escenarios de antes no las esperan y una pistola cayendo sobre un
+  jugador les cambiaría el guion): el escenario que las quiere pone `WeaponAuthority.spawning_enabled = true`.
+  En una partida normal caen siempre; `--no-weapons` las quita (para probar solo puños).
+- **Piezas** (todas nuevas): `WeaponData` (`src/weapons/weapon_data.gd`, los números de un arma) y
+  `data/weapons/pistol.tres`; `WeaponAuthority` (nodo `Main/WeaponAuthority`: la tabla de armas, igual en todos
+  los procesos porque solo cambia al aplicar eventos del host); `WeaponSpawner` (cuándo, cuál y dónde: lógica
+  pura con semilla); `LooseWeapon` (el arma suelta: con cuerpo en el host, dibujada con lo que llega por red en
+  los demás); `WeaponView` (el dibujo, formas planas por código); `WeaponMessages` (los bytes).
+- **Tocado en archivos compartidos:** `protocol.gd` (3 eventos, `WEAPON_SPAWN = 80`, `WEAPON_REST = 81`,
+  `WEAPON_GONE = 82`, y la constante `STATE_PACKET_WEAPONS`), `ragdoll_relay.gd` (3 líneas al principio de
+  `receive`: un paquete de armas no es suyo), `content_db.gd` (`WEAPON_PISTOL`, `WEAPONS`, `get_weapon`,
+  `get_weapons`, `validate_weapons`, y una línea en `validate`), `main.tscn` (el nodo `WeaponAuthority`),
+  `tools/gate.ps1` y `tools/run_net_pair.ps1` (escenario y casos nuevos, al final de cada lista).
+- **Cómo se sincroniza:** el anfitrión anuncia cada arma 0.4 s antes con la hora de red a la que aparece, y cada
+  PC la hace aparecer a esa hora. Mientras cae, el anfitrión envía dónde está 15 veces por segundo (y una vez
+  más en el instante en que choca con algo); los demás la dibujan como a los títeres, con la posición de hace un
+  momento. Cuando se queda quieta el anfitrión la congela y manda la posición final por el canal fiable: desde
+  ahí no viaja nada más de esa arma.
+- **Lo medido** (`weapon_drops`: local con 3 semillas, en red 1+1 y con mala red `50,10,3`; partida de dos
+  rondas, 60 s y 11 s):
+
+  | Qué | Local | Red | Mala red | Límite |
+  |---|---|---|---|---|
+  | Primera arma de cada ronda | a los 8000 ms | 8000 ms en los dos | 8000 ms en los dos | 8000 exactos (hora anunciada) |
+  | Aparece en pantalla respecto a su hora | 0-7 ms | 0-8 ms | 0-7 ms | 100 ms |
+  | Registro de apariciones (hora, número, tipo, x) | 5 armas | idéntico en los dos | idéntico | igual en todos |
+  | Entre un intento y el siguiente | 8.0-11.5 s | lo mismo | lo mismo | 8-12 s |
+  | Armas sueltas a la vez, como mucho | 3 | 3 en los dos | 3 | 3, mirado en cada tick y frame |
+  | Del primer choque a quedarse quieta | 28-38 ticks | 28-33 | 28-33 | 360 ticks (3 s) |
+  | Arma dibujada frente al cuerpo del host, cayendo | | media 0.28-0.35 px, p95 0.55-0.73 | media 0.3-1.1, p95 0.6-6.7 | media 4, p95 12 |
+  | Ya quieta, frente a donde dijo el host | 0.0 px | 0.0 px | 0.0 px | 2 px |
+  | Paquetes de estado con todas quietas | 0 | 0 | 0 | 0 |
+  | Retraso con el que se ve caer | | 103 ms | 136-143 ms | 150 / 250 ms |
+
+  Cada caída son unos 20 paquetes de estado de 12 bytes (más uno al chocar). En los 6 niveles (72 armas, 12 por
+  nivel, donde diga `WeaponSpawner`): todas sobre suelo, ninguna atraviesa nada ni sale del nivel, quietas a
+  los 28-38 ticks de tocar.
+- **Decisiones tomadas sin ti, por si quieres otras:**
+  - *Caen planas y sin girar.* Girando se ven más vivas, pero al tocar el suelo de canto salían despedidas de
+    lado más de 100 px (medido: una cayó en x = -221 y acabó en x = -335) y alguna se iba al hueco.
+  - *No caen a menos de 40 px del canto de ninguna plataforma* (ni de la que la recibe ni de una más alta por la
+    que pasa rozando).
+  - *Si hay 3 sueltas, el intento se pierde* y el siguiente llega 8-12 s después (no se queda "esperando sitio").
+  - *Las armas chocan con las plataformas atravesables por los dos lados* (un arma lanzada desde abajo rebota en
+    ellas). Y no chocan entre sí ni con los jugadores.
+  - *Un arma que se sale de la zona de muerte desaparece.*
+  - *La pistola se dibuja* como tres formas planas gris claro (corredera, empuñadura, guardamonte), de 28 x 18 px.
+- **Para seguir (6a2 en adelante):** `WeaponAuthority.host_spawn_weapon(tipo, centro, hora)`,
+  `host_remove_weapon(número)`, `get_weapon_ids()`, `get_weapon_state()`, `get_loose_node()`, `get_ammo()`,
+  `describe()` (la tabla en texto, para comparar procesos) y las señales `weapon_announced`, `weapon_appeared`,
+  `weapon_rested`, `weapon_gone`. Un arma nueva es un `.tres` en `data/weapons/`, su id en `ContentDB` y, si
+  hace falta, su dibujo en `WeaponView.build_polygons`; `spawn_weight` decide cuánto sale.
+
 ## Tests en cuarentena
 
 Ninguno.

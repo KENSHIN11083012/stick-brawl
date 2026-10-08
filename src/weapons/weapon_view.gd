@@ -1,0 +1,91 @@
+class_name WeaponView
+extends Node2D
+## Dibuja un arma con formas planas hechas por codigo, en un solo color claro y sin contorno (como
+## el stickman: fino, plano, sobrio). El origen del dibujo es la empunadura y el arma apunta a +X
+## con la empunadura hacia abajo. La usan igual el arma suelta (LooseWeapon) y el arma en la mano.
+## Trabaja en coordenadas globales (top_level): quien la usa le dice donde esta con place().
+##
+## Para que un arma apunte a la izquierda sin quedar boca abajo se voltea en vertical (`flipped`):
+## es solo dibujo, aqui no hay cuerpos.
+
+## Por encima de la vista del stickman (0) y por debajo de su escudo (5).
+const Z_INDEX: int = 3
+
+var data: WeaponData = null
+
+var _flipped: bool = false
+
+
+static func create(weapon: WeaponData) -> WeaponView:
+	var view: WeaponView = WeaponView.new()
+	view.name = "View"
+	view.data = weapon
+	view.top_level = true
+	view.z_index = Z_INDEX
+	return view
+
+
+## Coloca el arma: `grip` es donde queda la empunadura (mundo), `angle` hacia donde apunta (rad) y
+## `flipped` si va volteada en vertical (apuntando hacia la izquierda con la empunadura abajo).
+func place(grip: Vector2, angle: float, flipped: bool = false) -> void:
+	position = grip
+	rotation = angle
+	if flipped != _flipped:
+		_flipped = flipped
+		scale = Vector2(1.0, -1.0 if flipped else 1.0)
+
+
+func is_flipped() -> bool:
+	return _flipped
+
+
+## Punto del mundo donde esta la boca del canon tal como esta colocada.
+func get_muzzle_position() -> Vector2:
+	return to_global(data.muzzle_offset) if data != null else global_position
+
+
+## Los poligonos del dibujo de un arma, en sus coordenadas (empunadura en el origen, apuntando a +X).
+static func build_polygons(look: WeaponData.Look) -> Array[PackedVector2Array]:
+	var polygons: Array[PackedVector2Array] = []
+	match look:
+		WeaponData.Look.PISTOL:
+			# Corredera y canon: un bloque largo y bajo.
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(-5.0, -11.0),
+						Vector2(22.0, -11.0),
+						Vector2(22.0, -4.5),
+						Vector2(-5.0, -4.5),
+					],
+				),
+			)
+			# Empunadura: inclinada hacia atras.
+			polygons.append(
+				PackedVector2Array(
+					[Vector2(-4.0, -5.0), Vector2(4.5, -5.0), Vector2(1.5, 7.0), Vector2(-6.0, 7.0)],
+				),
+			)
+			# Guardamonte: un liston fino por delante de la empunadura.
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(4.0, -5.0),
+						Vector2(10.5, -5.0),
+						Vector2(10.5, -0.5),
+						Vector2(3.0, -0.5),
+						Vector2(3.3, -2.0),
+						Vector2(9.0, -2.0),
+						Vector2(9.0, -4.0),
+						Vector2(4.0, -4.0),
+					],
+				),
+			)
+	return polygons
+
+
+func _draw() -> void:
+	if data == null:
+		return
+	for polygon: PackedVector2Array in build_polygons(data.look):
+		draw_colored_polygon(polygon, data.color)

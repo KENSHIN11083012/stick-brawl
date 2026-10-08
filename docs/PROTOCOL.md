@@ -805,3 +805,51 @@ Desconexiones:
 14. Criterio de la Fase 11: 'ningun archivo fuera de src/net/ y ui/lobby cambia al anadir el transporte'.
 
 
+
+## Armas (copia `weapons`, 2026-10-08; pendiente de integrar)
+
+Lo implementado en las sub-fases 6a1 a 6a3, tal cual esta en el codigo (sustituye, donde difiera, al apartado
+ARMAS de la especificacion de arriba). **La version de protocolo no se subio en la copia de trabajo: hay que
+subirla al integrar.** Numeros de mensaje nuevos, todos del 80 en adelante (`Protocol.Request` y
+`Protocol.Event`); sus bytes estan en `src/weapons/weapon_messages.gd` (`WeaponMessages`).
+
+### 6a1: armas sueltas
+
+Todo en `WeaponAuthority` (nodo `Main/WeaponAuthority`), igual en local, en el host y en los clientes. Cada arma
+tiene un numero (`weapon_id`, u16 desde 1, sin repetirse en la sesion) y un tipo (el id de su `WeaponData` en
+`ContentDB`; 1 = pistola). La tabla de armas de cada proceso solo cambia al aplicar eventos del host.
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| `Event.WEAPON_SPAWN` (80) | arma u16, tipo u8, municion u16, x f32, y f32, hora de red u32 = 17 B | host -> todos, numerado | anuncia un arma nueva y la hora de red a la que aparece (el centro de su caja). El host lo envia `SPAWN_LEAD_MS` = 400 ms antes; cada proceso la crea al llegar esa hora |
+| `Event.WEAPON_REST` (81) | arma u16, hora de red u32, x f32, y f32, giro f32 = 18 B | host -> todos, numerado | el arma se quedo quieta ahi (el host la congela). Posicion definitiva y exacta |
+| `Event.WEAPON_GONE` (82) | arma u16, motivo u8 = 3 B | host -> todos, numerado | el arma deja de existir. Motivos (`WeaponMessages.GoneReason`): 1 se salio de la zona de muerte, 2 la quito el host |
+
+Paquete de estado de armas (canal de estado, no fiable, host -> cada cliente; va aparte de los snapshots de
+ragdoll, no dentro de su paquete):
+
+| Offset | Campo |
+|---|---|
+| 0 | u8 marca `Protocol.STATE_PACKET_WEAPONS` = 0xF0 (como cuenta de snapshots seria imposible: asi `RagdollRelay` sabe que no es suyo y lo ignora) |
+| 1-2 | u16 hora de red del tick (16 bits bajos, como en el snapshot) |
+| 3 | u8: bits 0-6 = n (hasta 100); bit 7 = alguna de estas armas acaba de chocar con algo |
+| 4... | n x (arma u16, s16 x, s16 y, s16 giro): posicion en cuartos de pixel y giro en 1/32767 de media vuelta |
+
+- Sale cada 8 ticks de fisica (15 Hz) y solo lleva las armas sueltas que se mueven; con todas quietas no sale
+  ningun paquete. Ademas sale uno fuera de turno en el tick en que un arma choca (cambio brusco de velocidad),
+  con el bit 7 puesto: quien la dibuja tiene asi una posicion justo en el choque y no "corta la esquina".
+  1 arma = 12 B; 100 armas = 804 B (tope `MAX_UNRELIABLE_BYTES` = 1000).
+- Quien no es el host dibuja cada arma suelta en `now_ms() - retraso`, mezclando las dos posiciones que rodean
+  esa hora (`LooseWeapon.Track`). El retraso lo lleva un `InterpDelay` comun a todas las armas, alimentado con la
+  edad de cada paquete + 34 ms (el estado de armas llega cada 66 ms y no cada 33): 100 ms en una red buena,
+  ~137 ms con `--net-sim=50,10,3`.
+- Si se pierde un paquete en plena caida, el arma no se queda parada: se sigue su caida hasta 100 ms con la
+  velocidad de sus dos ultimas posiciones y la gravedad del juego (solo si iba a mas de 150 px/s y su ultima
+  posicion no era un choque). Es la unica diferencia con los titeres, que nunca extrapolan.
+- La posicion inicial (hora y sitio del `WEAPON_SPAWN`) y la final (`WEAPON_REST`) entran en la misma lista que
+  las del canal de estado. Un `WEAPON_REST` descarta lo que hubiera con hora posterior.
+- Una posicion de un arma que en ese proceso aun no esta suelta (su evento, que va por otro canal, no ha
+  llegado) no es un error: se guardan hasta 8 por arma y se aplican cuando llega el evento.
+- Al entrar en `LOADING` o en `LOBBY`, y al empezar o acabar una sesion, cada proceso borra sus armas por su
+  cuenta (sin eventos). El contador de numeros de arma solo vuelve a 1 al cambiar de sesion.
+- No hay union a mitad de partida, asi que no hace falta enviar la tabla de armas a quien entra.

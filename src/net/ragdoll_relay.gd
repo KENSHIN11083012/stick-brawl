@@ -108,6 +108,9 @@ func get_driver(player_id: int) -> PuppetDriver:
 ## Procesa un paquete de snapshots de `sender`. Un cliente solo los recibe del host; el host comprueba
 ## que cada jugador sea de quien lo envia y reenvia los validos a los demas clientes.
 func receive(sender: int, data: PackedByteArray) -> void:
+	# Por el mismo canal viaja el estado de las armas sueltas: eso lo atiende WeaponAuthority.
+	if not data.is_empty() and data[0] == Protocol.STATE_PACKET_WEAPONS:
+		return
 	packets_received += 1
 	if not NetManager.clock.is_synced():
 		rejected_unsynced += 1

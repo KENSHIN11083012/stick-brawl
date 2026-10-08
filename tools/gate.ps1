@@ -124,7 +124,10 @@ $scenarios = @(
     # Buscar partida en la red local: la caja que se cierra y busca, cancelar, rendirse a los 4 s, y
     # cuando se anuncia y cuando no la partida de este proceso (todo por 127.0.0.1).
     # Semilla 101: captura (la caja cerrada, buscando).
-    @{ Name = 'arena_search'; Seconds = 90; Seeds = @(1, 101) }
+    @{ Name = 'arena_search'; Seconds = 90; Seeds = @(1, 101) },
+    # Armas que caen del cielo: una partida de dos rondas (60 s + 11 s) con los jugadores quietos.
+    # Semillas 1 a 3: cambia el azar del host. Semilla 4: sin partida, 12 armas sobre cada uno de los 6 niveles.
+    @{ Name = 'weapon_drops'; Seconds = 110; Seeds = @(1, 2, 3, 4) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -194,7 +197,11 @@ $netPairs = @(
     @{ Scenario = 'arena_search'; Case = 'found' },
     @{ Scenario = 'arena_search'; Case = 'full' },
     @{ Scenario = 'arena_search'; Case = 'match' },
-    @{ Scenario = 'arena_search'; Case = 'version' }
+    @{ Scenario = 'arena_search'; Case = 'version' },
+    # Armas sueltas en red: las suelta y las simula el host; el cliente las dibuja con lo que le llega.
+    # Mismo registro de apariciones en los dos, y el arma dibujada sigue al cuerpo del host. Y con mala red.
+    @{ Scenario = 'weapon_drops'; Case = 'basic' },
+    @{ Scenario = 'weapon_drops'; Case = 'lag' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

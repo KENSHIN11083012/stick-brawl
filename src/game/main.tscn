@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://src/levels/level_loader.gd" id="7_loader"]
 [ext_resource type="Script" path="res://src/game/round_flow.gd" id="8_flow"]
 [ext_resource type="Script" path="res://src/combat/combat_authority.gd" id="9_combat"]
+[ext_resource type="Script" path="res://src/weapons/weapon_authority.gd" id="10_weapons"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -43,6 +44,9 @@ script = ExtResource("9_combat")
 
 [node name="RagdollRelay" type="Node" parent="."]
 script = ExtResource("4_relay")
+
+[node name="WeaponAuthority" type="Node" parent="."]
+script = ExtResource("10_weapons")
 
 [node name="CameraRig" type="Camera2D" parent="."]
 script = ExtResource("2_camera")

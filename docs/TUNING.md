@@ -622,3 +622,24 @@ la cadera se mueve 1-2 px (antes 8) y el pecho se inclina lo mismo (0.11 rad): y
 - Retroceso de quien golpea al soltar la pose (6 ticks despues): el pecho se echa atras mas (0.084-0.094 rad)
   pero el vaiven dura hasta el golpe siguiente y `punch` falla por la tolerancia de 1.5 px.
 - `LAUNCH_FACTOR` 3.85: umbral de KO en 120 % tambien, pero con solo 22 px de margen por fuera en una semilla.
+
+## Armas (copia `weapons`, 2026-10-08) - valores para revisar jugando
+
+### Caida y reposo de las armas sueltas (6a1)
+
+| Que | Valor | Donde |
+|---|---|---|
+| Primera arma de la ronda | 8 s | `WeaponSpawner.FIRST_DELAY_MS` |
+| Entre intentos | 8-12 s al azar | `WeaponSpawner.MIN_INTERVAL_MS`, `MAX_INTERVAL_MS` |
+| Armas sueltas a la vez | 3 | `WeaponAuthority.MAX_LOOSE` |
+| Altura desde la que caen | 450 px sobre la pieza mas alta del nivel | `WeaponSpawner.DROP_HEIGHT` |
+| Distancia minima a cualquier canto | 40 px | `WeaponSpawner.EDGE_MARGIN` |
+| Caja de la pistola suelta | 28 x 18 px, masa 1 | `data/weapons/pistol.tres` |
+| Rozamiento, rebote, freno de giro | 0.9, 0.05, 3.0 | `LooseWeapon.FRICTION`, `BOUNCE`, `ANGULAR_DAMP` |
+| "Quieta" | menos de 5 px/s y 0.3 rad/s durante 24 ticks (0.2 s) | `LooseWeapon.REST_SPEED`, `REST_SPIN`, `REST_TICKS` |
+| Estado por red | cada 8 ticks (15 Hz) + uno al chocar | `WeaponAuthority.STATE_INTERVAL_TICKS`, `LooseWeapon.KINK_SPEED` |
+
+Medido en el nivel de prueba: una pistola tarda 117 ticks (0.98 s) en llegar a una plataforma alta y 137
+(1.14 s) al suelo, llega a 925-1100 px/s, y queda congelada 28-38 ticks despues de tocar. Con giro inicial
+(probado: hasta 4 rad/s) rebotaba de canto, recorria hasta 114 px de lado y tardaba hasta 425 ticks en parar:
+por eso caen planas.

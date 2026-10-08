@@ -24,6 +24,12 @@ $lagSim = '--net-sim=50,10,3'
 # Los frames sin datos (<= 5 %, lo comprueba el escenario) se cuentan desde el primer frame de cada
 # titere, sin calentamiento.
 $lagRelayLimits = @{ MaxMean = 4.0; MaxP95 = 15.0; MaxDelay = 150.0; MaxDelayRelayed = 250.0; MinSamples = 300 }
+# Un arma suelta dibujada en un cliente frente al cuerpo del host, a la misma hora de red y solo mientras
+# cae (una caida dura alrededor de 1 s: pocas muestras por arma). Su estado viaja 15 veces por segundo,
+# la mitad que el de los jugadores, asi que se dibuja un intervalo mas atras: con mala red el retraso
+# es mayor que el de un titere.
+$weaponLimits = @{ MaxMean = 4.0; MaxP95 = 12.0; MaxDelay = 150.0; MinSamples = 40 }
+$weaponLagLimits = @{ MaxMean = 4.0; MaxP95 = 12.0; MaxDelay = 250.0; MinSamples = 40 }
 
 # Lo que tarda en estar todo en marcha antes de matar a un proceso (segundos desde el ultimo lanzado).
 $killAfterSec = 4
@@ -341,6 +347,23 @@ $cases = @{
     'arena_search/version'       = @{ Clients = 1; HostArgs = @('--plan=refused', '--why=version')
         ClientArgs = @('--plan=refused', '--why=version', '--fake-protocol=999'); HostExit = 0; ClientExit = 0
         TimeoutSec = 90; Show = @('beacons_seen', 'beacons_rejected', 'room_text', 'beacons_sent') }
+    # Armas que caen del cielo (6a1): dos rondas (60 s y 11 s). El host las suelta y las simula; el
+    # cliente las dibuja con el estado que le llega. Mismo registro de apariciones (hora, numero,
+    # tipo, x) y de reposos en los dos; el arma dibujada, a la misma hora de red, donde el cuerpo del host.
+    'weapon_drops/basic'         = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Traces = $weaponLimits
+        Compare = @('spawn_log', 'rest_log', 'gone_log', 'weapons_in_lobby', 'registry', 'last_event_seq', 'world_nodes')
+        Show = @('appear_error_ms', 'attempts_ms', 'settle_ticks', 'state_packets_sent', 'kink_packets_sent',
+            'packets_while_all_resting', 'worst_rest_error_px', 'mirror_underrun_percent', 'mirror_delay_ms',
+            'state_entries_early') }
+    # Lo mismo con mala red (50 ms, +-10, 3 % de perdida en cada sentido).
+    'weapon_drops/lag'           = @{ Clients = 1; HostArgs = @($lagSim); ClientArgs = @($lagSim)
+        HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Traces = $weaponLagLimits
+        Compare = @('spawn_log', 'rest_log', 'gone_log', 'weapons_in_lobby', 'registry', 'last_event_seq', 'world_nodes')
+        Show = @('appear_error_ms', 'attempts_ms', 'settle_ticks', 'state_packets_sent', 'kink_packets_sent',
+            'packets_while_all_resting', 'worst_rest_error_px', 'mirror_underrun_percent', 'mirror_delay_ms',
+            'state_entries_early') }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }
