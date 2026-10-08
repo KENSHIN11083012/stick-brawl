@@ -1,6 +1,6 @@
 @echo off
-rem Se une en una ventana a una partida creada con host.cmd y va directo a su lobby (sin pasar por
-rem el menu).
+rem Abre el juego en una ventana y se une a una partida creada con host.cmd: quedas en la sala de
+rem entrada del anfitrion (moverse o pulsar un boton es entrar).
 rem   join.cmd                               al host de este mismo PC (127.0.0.1)
 rem   join.cmd 192.168.1.20                  al host de otro PC
 rem   join.cmd --quick                       tu teclado entra solo y se marca listo

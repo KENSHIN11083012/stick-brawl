@@ -43,6 +43,9 @@ const REFUSED_NO_LEVEL: StringName = &"no_level"
 
 ## Jugadores que hacen falta para empezar. Bajarlo a 1 es solo para pruebas (--quick, escenarios).
 var min_players: int = DEFAULT_MIN_PLAYERS
+## Para empezar hace falta que todos esten "listos". El vestibulo jugable (ArenaLobby) lo apaga: ahi
+## quien esta dentro de la sala ya cuenta como listo.
+var require_ready: bool = true
 var rounds_per_match: int = 1
 ## Lo que dura ROUND_END y MATCH_END (ms de red). Solo cuenta el valor del host.
 var round_end_ms: int = 3000
@@ -104,7 +107,7 @@ func get_start_problem(level_id: int = LevelLoader.LEVEL_TEST) -> StringName:
 		return REFUSED_NO_LEVEL
 	if PlayerRegistry.get_player_count() < maxi(min_players, 1):
 		return REFUSED_FEW_PLAYERS
-	if not PlayerRegistry.are_all_ready():
+	if require_ready and not PlayerRegistry.are_all_ready():
 		return REFUSED_NOT_READY
 	return &""
 

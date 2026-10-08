@@ -425,6 +425,62 @@ Mensajes nuevos (version 6), los dos del canal de eventos y solo validos con la 
 - `--quick[=N]` (desde 3c) ademas marca listo al jugador de teclado de cada proceso; el anfitrion empieza cuando
   hay N jugadores y todos estan listos.
 
+### Sala de entrada jugable (copia `arena`, puesta sobre `main` 2492a21; `Protocol.VERSION = 11`)
+
+Con el vestibulo jugable (`ArenaLobby`), la fase `LOBBY` deja de ser "sin jugadores en el mundo": la sala es un
+sitio replicado igual que un nivel. Hay un evento nuevo y cambian reglas que deben coincidir en todos
+(apariciones y golpes en `LOBBY`), asi que la version sube de 10 (reglas de partida) a **11**: un proceso con
+la 10 no espera stickmen ni golpes en el lobby.
+
+| Mensaje | Bytes | Que significa |
+|---|---|---|
+| `Event.LOBBY_KO = 100` | player_id u8, vida u8, x f32, y f32 (el formato de `SPAWN_PLAYER`) | el host da por eliminado a ese jugador de la sala, que estaba en ese punto. Es solo el aviso (estallido y sonido en todos los procesos) |
+
+- **Apariciones en `LOBBY`.** En su tick, el host hace aparecer (`SPAWN_PLAYER`) a todo jugador del registro que
+  no este en el mundo: arriba de la sala, para que caiga dentro. Quien entra despues recibe las apariciones que
+  ya habia (como siempre) y, de `ArenaLobby`, un `PLAYER_PERCENT` por cada jugador con dano. Al pasar a `LOADING`
+  y al volver a `LOBBY` el mundo se vacia en cada proceso, como antes, y el host vuelve a poblar la sala.
+- **Golpes en `LOBBY`.** El host acepta peticiones `HIT` tambien en `LOBBY` si `CombatAuthority.lobby_hits_enabled`
+  (lo enciende la sala). Mismos 4 pasos, mismos descartes, mismo `HIT_COMMIT` con el % absoluto.
+- **Eliminar para empezar.** Con 2 jugadores o mas, cuando el % de uno llega a `ArenaLobby.elimination_percent`
+  (50), el host difunde `LOBBY_KO`, despues `DESPAWN_PLAYER` de ese jugador y, `START_DELAY_MS` (500 ms de red)
+  mas tarde, empieza la partida como siempre (`MATCH_PHASE` con `LOADING`). Lo decide el host con el % que el
+  lleva: **no hay peticion de cliente** que elimine a nadie ni que empiece la partida. Mientras hay una
+  eliminacion en marcha no se hace otra. Si a la hora de empezar ya no se puede (queda un jugador), el eliminado
+  vuelve a aparecer y no pasa nada mas.
+- **"Listo"** no se usa en la sala: `RoundFlow.require_ready` esta apagado y `SET_READY` no lo envia nadie.
+- **Cajas.** No tienen mensajes propios: la de nivel envia `LOBBY_OPTIONS` (solo vale la del host) y la de color
+  `SET_COLOR` con el siguiente libre. El host, al ver que un jugador de la sala cambia de color, lo hace
+  reaparecer donde estaba y le devuelve su % con `PLAYER_PERCENT`.
+- **Mezclas.** Lo que decide que haya sala es el host (el que hace aparecer a los jugadores). Un cliente con el
+  lobby de paneles (`--classic-menu`) en la sala de un host veria stickmen sin sala: es una combinacion solo de
+  desarrollo y no se ha probado.
+
+### Buscar partidas en la red local (copia `arena`; no es parte del protocolo del juego)
+
+`LanDiscovery` (`src/net/lan_discovery.gd`) no usa los 6 RPC ni pasa por `NetManager`: son paquetes UDP sueltos
+que solo sirven para saber a que direccion conectarse. Por eso no tienen numero de mensaje ni cuentan para
+`Protocol.VERSION`; llevan la version para que quien busca no ofrezca una partida incompatible.
+
+| Campo | Bytes | |
+|---|---|---|
+| identificador | 6 | `SBLAN1` (ASCII). Otro valor: no es una baliza |
+| version | u16 | `NetManager.protocol_version` de quien hostea |
+| puerto | u16 | el de la partida (no el de las balizas) |
+| jugadores, maximo | u8, u8 | huecos ocupados y totales |
+| banderas | u8 | bit 0: la partida esta en el lobby |
+| nombre | u8 + hasta 24 | longitud y nombre del PC en UTF-8 |
+
+- **Puerto de las balizas:** el de la partida + 1 (24566/UDP). Una baliza por segundo mientras la partida esta
+  en el lobby y con hueco (lo decide `ArenaLobby`); fuera de eso, ninguna.
+- **Destinos:** 255.255.255.255, la x.y.z.255 de cada direccion privada de este PC y 127.0.0.1. Si la partida
+  solo escucha en 127.0.0.1, o con `--lan-loopback` / `--scenario`, solo 127.0.0.1.
+- **Quien busca** escucha en ese puerto (en todas las interfaces; con `--lan-loopback` / `--scenario`, solo en
+  127.0.0.1), descarta lo que no sea una baliza bien formada y se une a la primera con su misma version, en el
+  lobby y con hueco, a la direccion de la que llego el paquete y al puerto que dice. Lo demas es un `join`
+  normal: saludo de version, registro, y si entretanto la partida empezo o se lleno, la despedida de siempre.
+- Nada de esto es de fiar (cualquiera en la red puede enviar balizas): solo decide a quien se le pide entrar.
+
 ### Desconexiones y partida manual (2f)
 
 Mensaje nuevo (version 4): `Protocol.Request.RESPAWN` = player_id u8 + vida actual u8 (mismo formato que

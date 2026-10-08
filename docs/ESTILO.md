@@ -82,6 +82,25 @@ escenario `pad_probe`; Y 0.08, stick derecho 0.00). Las corridas sin ventana no 
 las de ventana sí. El juego tiene que tolerar un mando así: no unirse solo, no correr solo, y poder moverse con la
 cruceta.
 
+## Tras jugar el original (2026-10-08, tarde): golpe con impulso y aviso de carga
+
+Erick volvió a jugar *Stick Fight* y comparó. Pendiente de hacer:
+
+- **El golpe lanza al personaje.** Hoy hay que estar justo de frente y el puñetazo sale "tieso". En el original el
+  personaje **se impulsa hacia donde golpea** (un mini-dash), con el cuerpo blando: se lanza contra el rival. Hay que
+  dar al atacante un impulso corto en la dirección de apuntado al empezar el golpe (más en el golpe cargado), que el
+  torso y la cadera acompañen, y que el alcance efectivo crezca con ese avance. Sin pasarse: no debe sacar al jugador
+  de una plataforma por un toque, ni romper los umbrales de separación de articulaciones. Vale en suelo y en aire.
+  Afecta a `AttackController`, a `AttackData` (impulso por ataque), a los escenarios de alcance (`aim_punch`,
+  `attack_smoke`) y al títere (el avance ya viaja en los snapshots).
+- **El ataque cargado tiene que verse.** Hoy no se sabe si se está cargando. Mientras se mantiene el botón, el brazo
+  que golpea **parpadea o brilla** (más intenso al llegar a la carga completa, a los 0.30 s), también en los títeres
+  de la red (hay un bit libre en los flags del snapshot; si se usa, sube `Protocol.VERSION`). Discreto: brillo en el
+  brazo, sin partículas continuas ni sonido repetido.
+- **Armas:** el original tiene muchas; es lo que más echa en falta. Prioridad alta.
+
+Su criterio de fondo: que el juego sea **cómodo y no aburrido**.
+
 ## Cuerpos de gelatina
 
 En el original los ragdolls son blandos: al recibir un golpe se doblan y bambolean, los brazos cuelgan y oscilan, y

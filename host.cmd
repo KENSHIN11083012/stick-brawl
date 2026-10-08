@@ -1,7 +1,7 @@
 @echo off
-rem Crea una partida en una ventana y va directo a su lobby (sin pasar por el menu). Por defecto solo
-rem escucha en esta maquina (127.0.0.1, sin aviso del Firewall): los demas entran con join.cmd desde
-rem este mismo PC.
+rem Abre el juego en una ventana ya con una partida creada: la sala de entrada es la de esa partida y
+rem quien se une cae dentro. Por defecto solo escucha en esta maquina (127.0.0.1, sin aviso del
+rem Firewall): los demas entran con join.cmd desde este mismo PC.
 rem Para que entre otro PC:   host.cmd --bind=*      (Windows preguntara por el Firewall)
 rem Sin esperar en el lobby:  host.cmd --quick       (tu teclado entra solo y la partida empieza en
 rem                                                   cuanto entra otro jugador; --quick=3 espera a 3)

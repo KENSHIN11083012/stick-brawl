@@ -35,6 +35,11 @@ extends Node
 ##
 ## Si la sesion termina sin que este proceso lo pidiera (el host se fue, no se pudo conectar, la
 ## partida ya habia empezado), se vuelve al menu y el menu dice por que.
+##
+## Vestibulo jugable (`arena_enabled`: lo normal al jugar; apagado con --classic-menu y, salvo que
+## el escenario lo encienda, con --scenario). Con el no hay menu principal ni lobby de paneles: el
+## juego abre en una sala (ArenaLobby) donde siempre hay sesion, local si no hay otra. "Abrir el
+## menu" pasa a ser "volver a la sala local", y el motivo se ve escrito en la sala.
 
 ## Indice local del jugador al que siguen las teclas de prueba y la ayuda en pantalla: el primero de
 ## este PC, que en la partida rapida es el del teclado KB1.
@@ -52,6 +57,13 @@ const LEAVE_MATCH_END_MS: int = 1000
 ## Hueco entre la ayuda de prueba y el reloj del HUD cuando se ven los dos.
 const HUD_HELP_GAP: float = 6.0
 
+## El juego abre en el vestibulo jugable en vez de en el menu (ver la cabecera). Se decide antes de
+## abrir nada: un escenario que lo quiera lo enciende antes de llamar a open_menu o start_*.
+var arena_enabled: bool = (
+	not CmdArgs.has_flag("scenario") and not CmdArgs.has_flag("classic-menu")
+)
+
+var _arena: ArenaLobby = null
 var _debug_input: DebugInput = DebugInput.new()
 var _menu: MainMenu = null
 var _lobby: Lobby = null
@@ -136,7 +148,7 @@ func _physics_process(_delta: float) -> void:
 	)
 	# Con el menu de la partida abierto las teclas de prueba se leen (para no dispararse al cerrarlo
 	# si siguen pulsadas) pero no hacen nada.
-	var menu_open: bool = _match_menu.is_open()
+	var menu_open: bool = _match_menu.is_open() or _has_arena_menu()
 	_poll_host_keys(menu_open)
 	var knock: bool = _debug_input.just_pressed(DebugInput.KEY_KNOCKBACK)
 	var respawn: bool = _debug_input.just_pressed(DebugInput.KEY_RESPAWN)
@@ -176,6 +188,11 @@ func enable_quick(players: int = 0) -> void:
 ## contar). No hace nada con una sesion abierta.
 func open_menu(reason: String = "") -> void:
 	_begin()
+	if _arena != null:
+		# No hay menu: la sala local, con el motivo escrito en ella.
+		_arena.show_reason(reason)
+		start_local_game()
+		return
 	if _in_session:
 		return
 	_menu.open(reason)
@@ -196,7 +213,7 @@ func start_local_game() -> void:
 ## Hostea y queda en el lobby. Si no se puede (puerto ocupado), vuelve al menu con el motivo.
 func start_host_game(port: int, bind_ip: String = DEFAULT_BIND_IP) -> Error:
 	_begin()
-	if _in_session:
+	if _in_session and not _is_arena_local():
 		return ERR_ALREADY_IN_USE
 	_session_target = "%s:%d" % [bind_ip, port]
 	var error: Error = NetManager.host(port, bind_ip)
@@ -204,8 +221,10 @@ func start_host_game(port: int, bind_ip: String = DEFAULT_BIND_IP) -> Error:
 		_notify("No se pudo hostear en %s." % _session_target)
 		open_menu(get_notice())
 		return error
-	# NetManager ya aviso de que la sesion empezo (_on_session_started).
-	_notify("Hosteando en %s. Los demas entran con join.cmd" % _session_target)
+	# NetManager ya aviso de que la sesion empezo (_on_session_started). En el vestibulo jugable
+	# como se entra lo dice el rotulo de la sala online: no hace falta el aviso.
+	if _arena == null:
+		_notify("Hosteando en %s. Los demas entran con join.cmd" % _session_target)
 	return error
 
 
@@ -213,7 +232,7 @@ func start_host_game(port: int, bind_ip: String = DEFAULT_BIND_IP) -> Error:
 ## (o el host no admite a nadie), se vuelve al menu con el motivo.
 func start_join_game(address: String, port: int) -> Error:
 	_begin()
-	if _in_session:
+	if _in_session and not _is_arena_local():
 		return ERR_ALREADY_IN_USE
 	_session_target = "%s:%d" % [address, port]
 	var error: Error = NetManager.join(address, port)
@@ -329,6 +348,22 @@ func get_lobby() -> Lobby:
 	return _lobby
 
 
+## Vestibulo jugable, o null si no se usa (o aun no se ha abierto nada).
+func get_arena() -> ArenaLobby:
+	return _arena
+
+
+## Reparte lo que depende de si hay un menu abierto en este PC (el de la partida o uno del
+## vestibulo): con alguno abierto, los jugadores de este PC se quedan sin entrada y nadie se une.
+## Lo llama quien abre o cierra un menu.
+func refresh_input_gates() -> void:
+	if not _started:
+		return
+	var arena_menu: bool = _has_arena_menu()
+	_router.suspended = _match_menu.is_open() or arena_menu
+	_device_join.join_enabled = _in_session and MatchState.is_in_lobby() and not arena_menu
+
+
 func is_in_session() -> bool:
 	return _in_session
 
@@ -382,6 +417,9 @@ func _begin() -> void:
 	_lobby.start_pressed.connect(_on_start_pressed)
 	_lobby.back_pressed.connect(leave_to_menu)
 	_lobby.level_step_pressed.connect(_on_level_step)
+	if arena_enabled:
+		_arena = ArenaLobby.create(self)
+		add_child(_arena)
 	_update_view()
 
 
@@ -395,7 +433,8 @@ func _update_view() -> void:
 	_router.frozen = phase == MatchState.Phase.LOADING or phase == MatchState.Phase.COUNTDOWN
 	if _in_session:
 		_menu.close()
-	_lobby.visible = in_lobby
+	# Con el vestibulo jugable, el lobby es la sala: la pantalla de paneles no se ve nunca.
+	_lobby.visible = in_lobby and _arena == null
 	# La ayuda de prueba se puede quitar en Opciones ("Ayuda en pantalla").
 	_overlay.visible = _in_session and not in_lobby and Settings.is_help_shown()
 	_match_menu.available = (
@@ -405,7 +444,20 @@ func _update_view() -> void:
 			or phase == MatchState.Phase.ROUND_END
 		)
 	)
-	_router.suspended = _match_menu.is_open()
+	refresh_input_gates()
+
+
+## Hay un menu del vestibulo jugable abierto en este PC.
+func _has_arena_menu() -> bool:
+	return _arena != null and _arena.has_open_menu()
+
+
+## En el vestibulo jugable, la sesion local de la sala se puede cambiar por una de red (crear una
+## partida o unirse a otra) sin cerrarla antes: no hay menu al que volver.
+func _is_arena_local() -> bool:
+	return (
+		_arena != null and NetManager.mode == NetManager.Mode.OFFLINE and MatchState.is_in_lobby()
+	)
 
 
 ## Aviso corto: se ve en el lobby y en la partida (ver get_notice).
@@ -518,7 +570,7 @@ func _on_level_step(direction: int) -> void:
 ## El menu de la partida se abrio o se cerro: con el abierto, los jugadores de este PC no reciben
 ## entrada; al cerrarlo, lo que siga pulsado no cuenta hasta soltarlo.
 func _on_match_menu_toggled() -> void:
-	_router.suspended = _match_menu.is_open()
+	refresh_input_gates()
 
 
 ## Se confirmo la salida en el menu de la partida. Si este proceso decide (anfitrion o partida en

@@ -224,7 +224,6 @@ func _run() -> void:
 	await _begin_match(1, THIRD_LIMIT_S)
 	await _play_third_match()
 	await _end_match(_winner_id, "")
-	_record_compare()
 	await _winner_leaves()
 	_close()
 
@@ -353,6 +352,10 @@ func _end_match(expected_winner: int, lobby_shot: String) -> void:
 	# El ultimo evento hasta aqui es el "nadie listo" del host: igual en todos los procesos.
 	_seq_in_lobby = NetManager.get_last_event_seq()
 	_check_lobby_crown(expected_winner)
+	# Lo que se compara se anota aqui, recien llegados al lobby: mas tarde es una carrera con la marcha
+	# del ganador, que cada proceso ve en un tick distinto de su propio guion.
+	if _match_index == 3:
+		_record_compare()
 	await _wait(LOBBY_TICKS)
 	if not lobby_shot.is_empty():
 		await _shoot(lobby_shot)
@@ -489,12 +492,15 @@ func _play_third_match() -> void:
 
 ## Con la corona puesta y ya en el lobby, el ganador se va: si es de un cliente, su proceso deja la
 ## sesion; si no, quita a su jugador. La corona se queda sin dueno en todos.
+## Que el hueco lleva corona justo antes de irse solo lo mira el proceso del ganador, que es el que
+## decide cuando se va: en los demas ese instante es una carrera con la marcha (ya vieron la corona
+## en el lobby en _check_lobby_crown).
 func _winner_leaves() -> void:
-	_expect(
-		_lobby.is_slot_crowned(_winner_id),
-		"antes de irse el ganador, su hueco no lleva corona",
-	)
 	if _owns(_winner_id):
+		_expect(
+			_lobby.is_slot_crowned(_winner_id),
+			"antes de irse el ganador, su hueco no lleva corona",
+		)
 		if _role == "client":
 			return
 		PlayerRegistry.request_remove_player(_winner_id)

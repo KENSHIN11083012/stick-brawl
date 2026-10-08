@@ -50,6 +50,19 @@ static func simulate_key_tap(key: Key) -> void:
 	simulate_key(key, false)
 
 
+## Escribe un texto como lo haria un teclado: por cada caracter, una tecla que baja (con su
+## caracter) y sube. Para los campos de texto: quien tenga el foco lo recibe.
+static func simulate_text(text: String) -> void:
+	for index: int in text.length():
+		var code: int = text.unicode_at(index)
+		for pressed: bool in [true, false]:
+			var event: InputEventKey = InputEventKey.new()
+			event.keycode = code as Key
+			event.unicode = code if pressed else 0
+			event.pressed = pressed
+			_send(event)
+
+
 ## Simula un boton del mando `device`.
 static func simulate_joy_button(device: int, button: JoyButton, pressed: bool) -> void:
 	var event: InputEventJoypadButton = InputEventJoypadButton.new()

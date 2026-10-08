@@ -112,7 +112,19 @@ $scenarios = @(
     # Zonas de muerte, vidas, reaparicion y fin de partida. Semilla 1: 2 jugadores. Semilla 2: 3.
     @{ Name = 'ko_stocks'; Seconds = 75; Seeds = @(1, 2) },
     # HUD, nombres, resultado y corona. Semilla 1: 2 jugadores. Semilla 2: 3. Semilla 3: 4.
-    @{ Name = 'hud_crown'; Seconds = 60; Seeds = @(1, 2, 3) }
+    @{ Name = 'hud_crown'; Seconds = 60; Seeds = @(1, 2, 3) },
+    # Vestibulo jugable: entrar moviendose, cajas a golpes, nadie se sale, eliminar a un amigo para
+    # empezar, dos partidas y vuelta, salir y menu. Las semillas cambian el jaleo de los 20 s.
+    # Semillas 101-105: capturas (sala vacia, con 3 jugadores, una caja recien golpeada, con 1 y con 2).
+    @{ Name = 'arena_lobby'; Seconds = 170; Seeds = @(1, 2, 3, 101, 102, 103, 104, 105) },
+    # La puerta entre las dos salas (empujar, pasar, no aplastar), la camara, la caja de meterse dentro
+    # (CREAR PARTIDA), el recuadro de unirse por IP y cerrar la partida. Las semillas cambian las
+    # pasadas con salto. Semillas 101-104: capturas (sala online, recuadro, partida creada, puerta).
+    @{ Name = 'arena_rooms'; Seconds = 150; Seeds = @(1, 2, 3, 101, 102, 103, 104) },
+    # Buscar partida en la red local: la caja que se cierra y busca, cancelar, rendirse a los 4 s, y
+    # cuando se anuncia y cuando no la partida de este proceso (todo por 127.0.0.1).
+    # Semilla 101: captura (la caja cerrada, buscando).
+    @{ Name = 'arena_search'; Seconds = 90; Seeds = @(1, 101) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -168,7 +180,21 @@ $netPairs = @(
     # HUD y corona en red: gana el del host, gana el del cliente (con nombre propio) y 2 + 1 (M3).
     @{ Scenario = 'hud_crown'; Case = 'host_wins' },
     @{ Scenario = 'hud_crown'; Case = 'client_wins' },
-    @{ Scenario = 'hud_crown'; Case = 'm3' }
+    @{ Scenario = 'hud_crown'; Case = 'm3' },
+    # Vestibulo jugable en red: la sala del anfitrion replicada (2 procesos, y 2 + 1 jugadores),
+    # eliminar para empezar, las cajas de crear y unirse, y los fallos escritos en la sala.
+    @{ Scenario = 'arena_online'; Case = 'basic' },
+    @{ Scenario = 'arena_online'; Case = 'm3' },
+    @{ Scenario = 'arena_online'; Case = 'crates' },
+    @{ Scenario = 'arena_online'; Case = 'no_host' },
+    @{ Scenario = 'arena_online'; Case = 'in_progress' },
+    @{ Scenario = 'arena_online'; Case = 'version' },
+    # Buscar partida en la red local: encontrarla y entrar, y las que no se ofrecen (llena, ya
+    # empezada, otra version).
+    @{ Scenario = 'arena_search'; Case = 'found' },
+    @{ Scenario = 'arena_search'; Case = 'full' },
+    @{ Scenario = 'arena_search'; Case = 'match' },
+    @{ Scenario = 'arena_search'; Case = 'version' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

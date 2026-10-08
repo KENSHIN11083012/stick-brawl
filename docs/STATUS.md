@@ -1,4 +1,10 @@
-**Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
+> **LEE PRIMERO `docs/HANDOFF.md`** (relevo del 2026-10-08): estado exacto, cambios sin commit en `main`, copias de
+> trabajo a medias, orden de trabajo, reglas y cómo usar subagentes. Luego `docs/ESTILO.md`.
+> Estado real: `main` limpio, con la sala de entrada jugable ya integrada (gate `gut 979/979 | M1 113/113 | M2 51/51`,
+> `Protocol.VERSION` 11). Siguiente: habilidades, armas y golpe con impulso. Las líneas de abajo sobre la "sub-fase
+> actual" son históricas.
+
+**Fases 0 a 4 cerradas (tags `fase-0` … `fase-4`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
 **Sub-fase actual:** 4e terminada: los golpes hacen daño y lanzan con los números ya afinados, igual en este
@@ -1849,6 +1855,256 @@ Hecho en una copia aparte (`stick-brawl-wt\feel`), en un solo commit. Lo que pid
 - Con la víctima de espaldas al atacante no he medido nada (las tablas son cara a cara, como en 4e).
 - El retroceso de quien golpea se dispara al apagarse el hitbox, dé o no dé: no distingue un golpe que conecta
   de uno al aire.
+
+## Sala de entrada jugable (copia `arena`, 2026-10-08; puesta sobre `main` 2492a21, pendiente de integrar)
+
+Lo que pidió Erick en `docs/ESTILO.md` ("Comentarios de Erick tras ver lo integrado" y "Precisiones de Erick
+sobre la sala de entrada"): el juego ya no abre en un menú. Abre dentro de una **sala cerrada** (suelo, paredes y
+techo: nadie se puede salir) con un rótulo enorme y apagado de fondo. El menú principal y el lobby de paneles
+siguen en el código, pero solo se usan con `--classic-menu` y en las pruebas automáticas de antes.
+
+### Cómo probar (sustituye a "Cómo probar" de más arriba para el juego normal)
+
+- **`play.cmd`: abre la sala.** Rótulo "MUEVETE PARA ENTRAR".
+  - *Entrar:* teclado 1, cualquier tecla de jugar (W A S D, Espacio, F, Q) o un clic; teclado 2, las flechas,
+    Enter, Ctrl, C, V, B o N; mando, **A, Start o la cruceta** (el stick también, pero solo si antes se le ha
+    visto en reposo: un mando con deriva como el tuyo, que marca −0.88 sin tocarlo, no entra solo). Tu
+    personaje **cae desde arriba** dentro de la sala. Hasta 4.
+  - *Empezar:* **eliminando a un amigo.** En cuanto hay 2 jugadores el rótulo pasa a "ELIMINA A UN AMIGO PARA
+    EMPEZAR / PEGALE HASTA EL 50 %". Cada golpe sube el % del golpeado (un número pequeño sobre su cabeza); al
+    llegar al **50 %** (4 golpes fuertes o 10 jabs) queda eliminado con un estallido y, medio segundo después,
+    empieza la partida con todos, él incluido, y todos al 0 %. Al acabar la partida se vuelve a la sala.
+  - *Cajas* (a la izquierda, lejos de donde se cae): se activan **a puñetazos**. "NIVEL" pasa al siguiente
+    (Aleatorio y los 5 niveles, con su dibujo encima; en red solo los jugadores del anfitrión) y "COLOR" da el
+    siguiente color libre a quien la golpea (reaparece en el sitio con el color nuevo, con el % que tenía).
+  - *Salir de la sala:* mantener 0.7 s **Tab** (teclado 1), **Retroceso** (teclado 2) o **Back** (mando); o
+    Esc > "Salir de la sala".
+  - *Menú:* **Esc**, o **Start** en un mando que ya tiene jugador: Seguir, Opciones (y de ahí Controles), Salir
+    de la sala, Cerrar la partida / Salir de la partida (solo en red) y Salir del juego. La sala no se para;
+    mientras está abierto, los jugadores de este PC no se mueven y nadie entra.
+  - *Online:* a la derecha de la sala hay una **puerta**. Andando contra ella un instante (0.15 s) se abre, y
+    se pasa a la **sala online** (la cámara se desliza; con jugadores de este PC en las dos salas, se ven las
+    dos). Se cierra sola. Allí:
+    - **"BUSCAR PARTIDA" (lo que el original llama partida rápida) es otra caja en la que te metes.** Se
+      cierra contigo dentro y **busca en tu red local** una partida creada, en la sala y con hueco: entra en
+      la primera que aparece (normalmente en menos de 1.5 s). Si en 4 s no hay ninguna, se abre, dice "NO SE
+      ENCONTRO NINGUNA PARTIDA" y el rótulo señala la alternativa: unirse por IP. Saltar, atacar o bloquear
+      la abre y deja de buscar. **La primera vez que busques, Windows preguntará por el Firewall** (buscar
+      es escuchar en la red): si se deniega, no encontrará partidas de otros PCs, solo las de este mismo.
+      No hay emparejamiento por internet: para jugar por internet o Tailscale, la IP.
+    - **"CREAR PARTIDA" es una caja en la que te metes.** Quédate quieto dentro 0.4 s: se cierra contigo
+      dentro y, 0.3 s después, este PC pasa a ser el anfitrión con los jugadores que ya había; la caja te
+      suelta y el rótulo dice "PARTIDA CREADA" y cómo entrar. Saltar, atacar o bloquear antes de esos 0.3 s la
+      abre y no se crea nada. **Desde aquí la partida escucha en todas las redes** (para que entre otro PC):
+      la primera vez **Windows preguntará por el Firewall** (permitir en redes privadas). Si se deniega, solo
+      se podrá entrar desde este mismo PC. Mientras estás en la sala y queda hueco, tu partida **se anuncia
+      en la red local** para que los demás la encuentren con "BUSCAR PARTIDA".
+    - **"UNIRSE POR IP"** es una caja pequeña que se golpea: abre un recuadro para escribir la dirección y el
+      puerto (por defecto 127.0.0.1 y 24565; Tab cambia de campo, Enter une, Esc cancela). Hace falta teclado.
+    - Al unirte, tus dispositivos dejan tu sala y **caen solos en la sala del anfitrión**. Allí manda él: solo
+      sus jugadores cambian el nivel; el color y eliminar a un amigo, cualquiera.
+    - Si no se puede conectar, la partida ya ha empezado, el anfitrión usa otra versión o cierra la partida,
+      vuelves a tu sala local (tus dispositivos entran otra vez solos) y el rótulo dice por qué.
+    - Para dejar una partida en red: Esc > "Cerrar la partida" (anfitrión) o "Salir de la partida" (cliente).
+- `host.cmd` abre el juego ya con una partida creada (la sala es la de esa partida; **solo escucha en este PC**
+  salvo `host.cmd --bind=*`) y `join.cmd [IP]` se une: se queda en la sala del anfitrión. `--quick[=N]` sigue
+  saltándose la sala hacia una partida de prueba.
+- `play.cmd --classic-menu` (o `host.cmd` / `join.cmd` con él): el menú y el lobby de paneles de antes.
+
+### Hecho, sub-fase A (`feat(lobby): add playable arena lobby`)
+
+- `src/lobby/arena_lobby.gd` (`Main/ArenaLobby`: las reglas de la sala), `arena_room.gd` (la sala: geometría,
+  rótulos y marcas de daño), `lobby_crate.gd` (caja que se activa a golpes) y `lobby_menu.gd` (el menú de la
+  sala, con el estilo del menú de la partida). Escenario `arena_lobby` (M1, semillas 1-3 y 101-103 para las
+  capturas) y `tests/unit/test_arena_lobby.gd`.
+- La sala es un sitio replicado como una partida: mientras la fase es LOBBY, el anfitrión hace aparecer a cada
+  jugador del registro (los mismos `SPAWN_PLAYER`, snapshots y títeres), y los golpes pasan por el mismo camino
+  de 4 pasos validado por el anfitrión, que ahora también vale en LOBBY cuando la sala está puesta
+  (`CombatAuthority.lobby_hits_enabled`).
+- **Eliminación:** solo la decide el anfitrión, con el % que él lleva (`MatchState`), en su tick. Avisa a todos
+  con el evento nuevo `LOBBY_KO = 100` (estallido `ko`, sonido `KO` y un poco de sacudida donde estaba), hace
+  desaparecer al jugador y a los 500 ms empieza la partida con el nivel de la caja. No hay ninguna petición de
+  cliente que la provoque. Mientras hay una en marcha no se acepta otra.
+- "Listo" ya no hace falta en la sala (`RoundFlow.require_ready = false` lo pone la sala); el lobby de paneles
+  sigue exigiéndolo.
+
+### Lo medido en A (`arena_lobby`, semilla 1; las semillas 2 y 3 cambian el jaleo)
+
+- Caer y quedar de pie: 187-189 ticks (1.57 s; límite 2 s) desde 744 px de altura, con teclado y con mando.
+- El rótulo de pelea aparece 1 tick después de que el segundo jugador pulse (límite 0.5 s).
+- Cada dispositivo mueve solo a su stickman: 237 px el suyo en 80 ticks (mínimo 150) y 1.1 px el que más de
+  los demás (máximo 25).
+- 20 s de jaleo con 4 jugadores (carreras, saltos, golpes al azar, 16 lanzamientos: los de un golpe fuerte al
+  150 % y los de 2600 px/s hacia 8 direcciones): nadie sale; el centro que más se acerca a una pared queda a
+  5.7 px (la cadera mide 6 de radio) y la separación de articulaciones llega a 4.29 px (límite 6). El anfitrión
+  no tuvo que devolver a nadie a la sala.
+- 9 jabs (45 %) no empiezan nada; el décimo elimina y la partida empieza 61 ticks después de confirmarse ese
+  golpe (límite 120). Un estallido, un sonido y un aviso por eliminación. Dos vueltas sala → partida → sala con
+  los mismos 240 nodos bajo `World`, los mismos colores y todos al 0 %.
+- Con el menú abierto, mantener "correr" mueve al jugador 0.0 px; siempre hay una entrada con el foco.
+
+### Decisiones tomadas sin ti en A, por si quieres otras
+
+- **El tope de eliminación es 50 %** (`ArenaLobby.ELIMINATION_PERCENT`). Con solo un jugador nadie queda
+  eliminado, tenga el % que tenga.
+- **La partida empieza con todos** los que están en la sala, también los que no participaron en la pelea. No
+  hay forma de "no estar listo" salvo salir de la sala.
+- **Cambiar de color es reaparecer** en el mismo sitio (con un anillo), porque el stickman no sabe cambiar de
+  color en vivo; conserva su %.
+- **Las cajas reaccionan solo en la pantalla de quien pega** (el bote, el aviso "SOLO EL ANFITRION"); lo que
+  cambian (nivel, color) sí se ve en todos.
+- **Tab para salir con el teclado 1** (mantenido 0.7 s): Esc es el menú y Retroceso es del teclado 2.
+- **El primer jugador de teclado que abre el menú con Esc** es el que sale con "Salir de la sala" (el del
+  teclado 1 si está dentro; si no, el del 2).
+- Los textos de la sala van en mayúsculas y sin tildes, como el resto de la interfaz.
+
+### Hecho, sub-fase B (`feat(lobby): add online room with door and enter-crates`)
+
+- `src/lobby/lobby_door.gd` (la puerta), `lobby_box.gd` (caja en la que uno se mete), `join_overlay.gd` (el
+  recuadro de la IP); `arena_room.gd` pasa a tener dos salas y `arena_lobby.gd` lleva la puerta, las cajas, la
+  cámara por salas y el cambio de sesión. `DebugInput.simulate_text` (escribir en un campo desde una prueba).
+  Escenarios `arena_rooms` (M1, semillas 1-3 y 101-103) y `arena_online` (6 casos de red), y
+  `tests/unit/test_arena_rooms.gd`.
+- **La puerta no es un cuerpo que se arrastre:** es una losa del grosor de la pared (96 px) que deja de chocar
+  en el acto al abrirse y cuyo dibujo sube. Se abre solo si un stickman de este PC, despierto, lleva 18 ticks
+  pegado a ella con el mando hacia ella; un cuerpo lanzado o tumbado contra ella no la abre. Se cierra tras
+  0.5 s sin nadie empujando ni en el hueco (con margen para brazos y piernas): nunca encima de alguien. Es de
+  cada proceso; el títere de un jugador de otro PC que ya está cruzando la tiene abierta.
+- **Cambio de sesión sin menú:** crear la partida convierte la sesión local en hosteada sin tocar a los
+  jugadores. Unirse vacía la sala local y, cuando el anfitrión acepta, vuelve a meter los dispositivos que
+  tenían jugador (con su color si sigue libre); igual al volver a la sala local por lo que sea.
+
+### Lo medido en B
+
+- `arena_rooms` (semilla 1): pasar la puerta, 64 ticks desde que se llega a ella (límite 120); la cadera se
+  queda a 6.0 px de la puerta cerrada; 8 pasadas (3 saltando en el hueco), parado 1.5 s en el hueco y lanzado
+  contra la puerta cerrada desde los dos lados a 445 (el golpe más fuerte posible en la sala), 900 y
+  1400 px/s: separación de articulaciones máxima 0.81 px (límite 6); la puerta nunca se cerró con alguien
+  dentro; la caja se cierra a los 49 ticks de estar quieto dentro y hostea 36 ticks después.
+- `arena_online/basic` y `/m3` (el camino de `host.cmd` y `join.cmd`): mismo registro, colores, nodos, fases,
+  nivel, % y número de evento en los dos procesos; cada títere a 0.46-0.47 px de media del stickman real
+  (p95 1.2 px; límites 2 y 6) con 106-111 ms de retraso; 12 golpes falsos del cliente, descartados
+  (`NOT_OWNER:12`) sin cambiar nada.
+- `arena_online/no_host`: 7.9 s hasta "NO SE PUDO CONECTAR" (el plazo de siempre, 8 s).
+
+### Decisiones tomadas sin ti en B, por si quieres otras
+
+- **La puerta se abre a los 0.15 s de empujar** y tarda 0.16 s en subir; no hace falta ninguna tecla.
+- **Las cajas grandes se cierran solo con el jugador quieto y en el suelo** (cruzarlas corriendo o saltando no
+  hace nada), y solo sin sesión de red: ya en una partida, se niegan ("YA ESTAS EN UNA PARTIDA").
+- **Crear desde la caja escucha en todas las redes** (`*`); `host.cmd` sigue escuchando solo en este PC.
+- **Al unirte pierdes tu sitio en tu sala local** (tus jugadores pasan a la del anfitrión, al 0 %).
+- El sonido de la puerta es el de aterrizar, más flojo: no hay uno propio.
+
+### Sin probar o pendiente en B
+
+- Nadie ha jugado esto: todo es con teclas simuladas. En particular, **empujar la puerta con un mando de
+  verdad** y cómo se siente meterse en la caja.
+- **El aviso del Firewall** no se ha visto: las pruebas escuchan solo en 127.0.0.1.
+- El recuadro de la IP no se puede usar con mando.
+- La puerta abierta por un títere deja pasar también a los jugadores de este PC (es solo un instante).
+- Un cliente con `--classic-menu` en la sala de un anfitrión normal: combinación sin probar.
+
+### Hecho, sub-fase C (`feat(net): find lobbies on the local network`)
+
+- `src/net/lan_discovery.gd` (`LanDiscovery`): balizas UDP fuera de la capa de RPC. Quien hostea, mientras
+  está en la sala y con hueco, envía una cada segundo (identificador, versión del protocolo, puerto de la
+  partida, jugadores, máximo, "en el lobby" y nombre del PC) al puerto de la partida + 1 (24566); quien busca
+  escucha ahí y se queda con la primera a la que se puede entrar (misma versión, en el lobby, con hueco).
+  Las balizas van a la difusión de la red (255.255.255.255 y la x.y.z.255 de cada red privada de este PC) y
+  a 127.0.0.1 (dos ventanas en el mismo PC se encuentran). Una partida que solo escucha en este PC
+  (`host.cmd` sin `--bind=*`) se anuncia solo en este PC.
+- Caja "BUSCAR PARTIDA" en `arena_lobby.gd`. Escenario `arena_search` (M1 y 4 casos de red) y
+  `tests/unit/test_lan_discovery.gd`.
+- **Las pruebas no sacan nada de este PC:** con `--scenario` (o `--lan-loopback`) las balizas van solo a
+  127.0.0.1 y se escucha solo ahí, así que no salta el Firewall. Con `--tick-clock` el intervalo se cuenta en
+  ticks (una baliza cada 120).
+
+### Lo medido en C
+
+- `arena_search` (M1): la búsqueda sin nadie se rinde a los 492 ticks (12 de espera + 480); la baliza de la
+  partida recién creada se ve en este mismo proceso con su puerto, 1/4, versión y "lobby"; con la sala llena y
+  en plena partida no se anuncia, y vuelve al quedar hueco y al regresar a la sala; al cerrar la partida no
+  sale ni una baliza más.
+- En red (`arena_search/found`): desde que la caja se cierra hasta estar dentro de la partida, 558 ms (límite
+  2000); mismo registro y mismos nodos en los dos procesos. Con la sala llena, en plena partida y con otra
+  versión del protocolo (`/full`, `/match`, `/version`, con el anfitrión anunciándose a propósito): el cliente
+  ve 4 balizas en sus 4 s, rechaza las 4 y acaba con "NO SE ENCONTRO NINGUNA PARTIDA".
+- Capturas (1280x720, sin audio) en `.out\shots\`: `scene_arena_lobby_s101` (sala vacía), `_s104` (un
+  jugador), `_s105` (dos, con el rótulo de pelea), `_s102` (tres, con % sobre la cabeza), `_s103` (caja
+  recién golpeada); `scene_arena_rooms_s104` (la puerta abriéndose), `_s101` (sala online), `_s102` (el
+  recuadro de la IP), `_s103` (partida creada y un jugador de otro PC); `scene_arena_search_s101` (la caja
+  cerrada, buscando).
+
+### Decisiones tomadas sin ti en C, por si quieres otras
+
+- **Entra en la primera partida que aparece**, sin lista ni elegir (como "partida rápida"). Con dos partidas
+  en la red, cuál toca depende de cuál se anuncie antes.
+- **4 s de búsqueda** antes de rendirse (`ArenaLobby.SEARCH_TICKS`).
+- **El puerto de las balizas es el de la partida + 1.** Quien busca mira el puerto por defecto (o `--port`):
+  una partida creada en otro puerto no se encuentra buscando, solo por IP.
+- **Solo se anuncian las partidas con la sala de entrada** (no las de `--classic-menu`).
+- El nombre que viaja en la baliza es el del PC (`COMPUTERNAME`); hoy no se enseña en ningún sitio.
+
+### Sin probar o pendiente en C
+
+- **En una red de verdad no se ha probado nada**: ni que la difusión llegue a otro PC (algunos routers y las
+  redes de invitados la cortan), ni el aviso del Firewall, ni dos partidas a la vez. Todo lo medido es por
+  127.0.0.1. Por Tailscale no hay difusión: ahí, la IP.
+- Dos procesos de este PC no pueden buscar a la vez (el segundo dice "NO SE PUDO BUSCAR").
+
+### Al ponerlo sobre `main` (2492a21): lo que pasó con el gate
+
+- Los tres commits se rehicieron sobre `main` (sin ramas) y encima va uno de ajuste: `_read_join_stick` lee el
+  stick ya compensado, `Protocol.VERSION` 11, una sola línea para decir cómo se entra en la partida creada (la
+  IP de la red local de este PC y el puerto; el aviso "Hosteando en ..." ya no sale con la sala), y el
+  escenario `arena_lobby` comprueba que el HUD de partida no se ve en la sala y que la corona sí.
+- **No conseguí una pasada completa del gate de un tirón** (4 intentos con `-Jobs 2`, con 6-8 Godot de otros
+  frentes a la vez). En los cuatro: import, lint, formato, GUT 979/979 y **M1 113/113**. M2 se paró cada vez
+  en un caso distinto que no es de la sala, y cada uno pasa solo:
+  - `ko_stocks/client_victim` (una vez; solo, OK a la primera);
+  - `net_play/host_killed` (una vez: el cliente no llegó a conectar en los 4 s antes de matar al host; solo,
+    OK a la primera);
+  - `hud_crown/host_wins` (dos veces; solo, 2 de 3). **Es una carrera del propio escenario**, no de carga: el
+    anfitrión quita a su jugador (y con él la corona) los mismos ticks después de volver al lobby que espera el
+    cliente para comprobar "antes de irse el ganador, su hueco lleva corona"; quién llega antes depende de un
+    tick. No lo he tocado (no es de esta copia): lo arregla que el anfitrión espere a que el cliente lo haya
+    comprobado (el archivo compartido que ya usan otros casos) o unos ticks más.
+  El resto de casos de M2 (los 2 de `hud_crown` que van detrás y los 10 de la sala) pasan uno a uno sobre este
+  mismo árbol, y todos los anteriores pasaron en secuencia en los intentos 2 y 4.
+
+### Para los otros frentes
+
+- **HUD / corona (reglas):** en la sala los jugadores son stickmen normales creados por `SpawnManager` (señal
+  `player_spawned`), así que lo que se aplique "al aparecer" (la corona) sale solo. La sala ya dibuja un número
+  de % pequeño sobre cada cabeza: el HUD grande no debería verse en la fase LOBBY. Quien lleve los KO de la
+  partida no tiene que hacer nada con `LOBBY_KO`.
+- **Una caja más** (p. ej. "HABILIDADES: SI/NO"): `main.get_arena().add_crate(&"abilities", "HABILIDADES",
+  funcion)`, donde `funcion(player_id: int, crate: LobbyCrate)` se llama en el proceso de quien la golpea: ahí
+  se envía la petición de siempre y se llama a `crate.bump()` o `crate.refuse("texto")`; el valor que se ve se
+  pone con `crate.value = "SI"` cuando cambie la opción replicada. `main.get_arena()` es null con el lobby de
+  paneles.
+- **Una caja en la que meterse** (sala online): hoy solo las crea `ArenaLobby` (`_add_box`); si otro frente
+  necesita una, se añade ahí su nombre y lo que hace al cerrarse (`_step_closed_box`).
+- **Protocolo:** un evento nuevo, `Protocol.Event.LOBBY_KO = 100` (mismo formato que `SPAWN_PLAYER`), y
+  **`Protocol.VERSION` pasa de 10 a 11** en el último commit de esta copia (el que la pone sobre `main`):
+  además del evento, ahora hay apariciones y golpes en la fase LOBBY, y una versión anterior no los espera.
+  Las sub-fases B y C no añaden mensajes del juego (las balizas de la red local van aparte).
+- **Convivencia con las reglas de partida de `main`** (KO, vidas, HUD, corona): el KO de la sala es otro
+  mensaje (`LOBBY_KO`) y solo existe en la fase LOBBY; el árbitro (`MatchReferee`) solo actúa en PLAYING. En
+  la sala no se ve el HUD de partida (solo el número pequeño de % sobre cada cabeza) y sí la corona del
+  ganador anterior, que se pone al aparecer. La unión con el stick del mando lee ya el stick sin su desvío
+  (`GamepadInputProvider.read_stick`), y los mandos de verdad no cuentan en las pruebas (`PadState.accepts`).
+- **Archivos compartidos tocados** (cambios pequeños): `main.gd` (`arena_enabled`, `_arena`, `get_arena()`,
+  `refresh_input_gates()`, y ramas en `open_menu`, `start_host_game`, `start_join_game`, `_begin`,
+  `_update_view`), `round_flow.gd` (`require_ready`), `combat_authority.gd` (`lobby_hits_enabled`),
+  `device_join.gd` (`arena_mode` y sus funciones `_input_arena`, `_note_stick`, `_queue_join`, `_process_arena`),
+  `protocol.gd` (el evento), `tools/gate.ps1`, y los comentarios de `play.cmd`, `host.cmd`, `join.cmd`.
+  En B, además: `debug_input.gd` (función nueva `simulate_text`), `device_join.gd` (`_read_join_stick`: el
+  punto donde enganchar la compensación de deriva de `main`) y `tools/run_net_pair.ps1` (6 casos al final).
+  En C: `tools/gate.ps1` y `tools/run_net_pair.ps1` (4 casos más). Ningún archivo compartido de `src/`.
+  Al ponerlo sobre `main`: `protocol.gd` (la versión), `main.gd` (con la sala, crear una partida ya no deja
+  el aviso "Hosteando en ...": lo dice el rótulo) y `device_join.gd` (`_read_join_stick` y `PadState`).
 
 ## Tests en cuarentena
 

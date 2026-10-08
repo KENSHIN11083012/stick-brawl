@@ -123,6 +123,10 @@ var commit_delays_ms: PackedInt32Array = PackedInt32Array()
 ## Solo para pruebas: este proceso no atiende el paso 3 de los golpes a sus jugadores (ni aplica ni
 ## responde), como un PC que se ha quedado colgado. El paso 4 si lo atiende.
 var debug_never_answer: bool = false
+## (Host) Los golpes valen tambien en la fase LOBBY. Lo enciende el vestibulo jugable (ArenaLobby),
+## donde los jugadores ya estan en el mundo y se pegan para empezar la partida; con el lobby de
+## paneles no hay nadie a quien pegar y sigue apagado. Es el mismo camino de 4 pasos, sin atajos.
+var lobby_hits_enabled: bool = false
 
 var _discards: PackedInt32Array = PackedInt32Array()
 var _ledger: AttackLedger = AttackLedger.new()
@@ -279,7 +283,7 @@ func _host_handle_hit(sender: int, data: PackedByteArray) -> void:
 func _find_discard_reason(sender: int, request: Protocol.HitRequest, now_ms: int) -> int:
 	if not request.valid:
 		return Discard.MALFORMED
-	if MatchState.phase != MatchState.Phase.PLAYING:
+	if MatchState.phase != MatchState.Phase.PLAYING and not _is_lobby_brawl():
 		return Discard.PHASE
 	if PlayerRegistry.get_owner_peer(request.attacker_id) != sender:
 		return Discard.NOT_OWNER
@@ -316,6 +320,11 @@ func _find_discard_reason(sender: int, request: Protocol.HitRequest, now_ms: int
 	if now_ms < _parry_lock_until_ms.get(request.attacker_id, 0):
 		return Discard.PARRY_LOCKOUT
 	return NO_DISCARD
+
+
+## Verdadero si ahora se aceptan golpes fuera de una ronda: en la sala del vestibulo jugable.
+func _is_lobby_brawl() -> bool:
+	return lobby_hits_enabled and MatchState.phase == MatchState.Phase.LOBBY
 
 
 ## El golpe con sus numeros ya calculados. El KB usa el % que tendra la victima con este golpe y con

@@ -26,6 +26,17 @@ extends Node
 ##
 ## Todo esto es de este PC: por la red solo viajan las peticiones de alta y baja de siempre.
 ## Los botones se apuntan al llegar (_input) y se atienden en el tick de fisica siguiente, en orden.
+##
+## Vestibulo jugable (`arena_mode`, lo enciende ArenaLobby). Ahi los jugadores ya estan en la sala y
+## su dispositivo los mueve, asi que cambia que hace cada cosa:
+##   unirse   teclado: cualquier tecla de juego de su mitad (KB1 tambien con un clic del raton)
+##            mando: A, Start o la cruceta; o el stick izquierdo, pero solo si antes se le ha visto
+##            en reposo desde que aparecio. El stick se lee ya sin su desvio (PadCalibration): uno
+##            con deriva del que aun no se sabe el reposo vale 0, y uno que marque "empujado" desde
+##            el principio no cuenta hasta soltarse. Ninguno de los dos mete a nadie solo
+##   salir    mantener ARENA_LEAVE_HOLD_TICKS (0.7 s) Tab (KB1), Retroceso (KB2) o Back (mando)
+## Un dispositivo que ya maneja a alguien no marca "listo" ni cambia color o nivel (eso son cajas
+## de la sala), y no hay "volver" ni "empezar".
 
 ## Ese dispositivo quiso unirse y no pudo: ya hay 4 jugadores en este PC, o el host no tiene hueco.
 signal join_refused(kind: InputRouter.DeviceKind, device_id: int)
@@ -61,8 +72,44 @@ const COLOR_PUSH: float = 0.5
 ## Aun no se sabe hacia donde empujaba un dispositivo recien enlazado.
 const PUSH_UNKNOWN: int = 2
 
+## (Vestibulo jugable) Teclas con las que se une cada mitad del teclado: todas las de jugar.
+const ARENA_KB1_KEYS: Array[Key] = [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SPACE, KEY_F, KEY_Q]
+const ARENA_KB2_KEYS: Array[Key] = [
+	KEY_UP,
+	KEY_DOWN,
+	KEY_LEFT,
+	KEY_RIGHT,
+	KEY_ENTER,
+	KEY_KP_ENTER,
+	KEY_CTRL,
+	KEY_C,
+	KEY_V,
+	KEY_B,
+	KEY_N,
+]
+const ARENA_PAD_JOIN_BUTTONS: Array[JoyButton] = [
+	JOY_BUTTON_A,
+	JOY_BUTTON_START,
+	JOY_BUTTON_DPAD_UP,
+	JOY_BUTTON_DPAD_DOWN,
+	JOY_BUTTON_DPAD_LEFT,
+	JOY_BUTTON_DPAD_RIGHT,
+]
+## (Vestibulo jugable) El stick izquierdo de un mando, ya sin desvio y pasada la zona muerta, esta
+## "en reposo" por debajo de esto, y "se ha movido" (une) por encima de ARENA_STICK_PUSH (medio
+## recorrido).
+const ARENA_STICK_REST: float = 0.05
+const ARENA_STICK_PUSH: float = 0.5
+## (Vestibulo jugable) Salir de la sala: mantener esto 0.7 s. No son botones de jugar.
+const ARENA_KB1_LEAVE_KEY: Key = KEY_TAB
+const ARENA_KB2_LEAVE_KEY: Key = KEY_BACKSPACE
+const ARENA_PAD_LEAVE_BUTTON: JoyButton = JOY_BUTTON_BACK
+const ARENA_LEAVE_HOLD_TICKS: int = 84
+
 ## Se atienden los botones de unirse y de salir. Apagado, no hacen nada.
 var join_enabled: bool = false
+## Vestibulo jugable: unirse es moverse o pulsar, y salir es mantener (ver la cabecera).
+var arena_mode: bool = false
 ## Donde se enlazan los dispositivos. Si nadie lo pone, el nodo hermano "InputRouter".
 var router: InputRouter = null
 
@@ -86,6 +133,10 @@ var _hold_ticks: Dictionary[int, int] = { }
 var _color_push: Dictionary[int, int] = { }
 ## Lo mismo en vertical (-1 arriba, 0, 1 abajo): el nivel cambia al empujar.
 var _level_push: Dictionary[int, int] = { }
+## (Vestibulo jugable) Mandos cuyo stick izquierdo se ha visto en reposo, por `device`.
+var _pad_rested: Dictionary[int, bool] = { }
+## (Vestibulo jugable) Ticks seguidos con el boton de salir mantenido, por indice local.
+var _arena_holds: Dictionary[int, int] = { }
 
 
 func _ready() -> void:
@@ -108,6 +159,9 @@ func _physics_process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if arena_mode:
+		_input_arena(event)
+		return
 	if not join_enabled or not event.is_pressed() or event.is_echo():
 		return
 	var key_event: InputEventKey = event as InputEventKey
@@ -150,6 +204,10 @@ func process_tick() -> void:
 		_hold_ticks.clear()
 		_color_push.clear()
 		_level_push.clear()
+		_arena_holds.clear()
+		return
+	if arena_mode:
+		_process_arena(presses)
 		return
 	for press: Press in presses:
 		if press.action == Action.START:
@@ -311,8 +369,99 @@ func _count_leave_holds() -> void:
 			_request_leave(local_index)
 
 
+## (Vestibulo jugable) Lo que llega de un dispositivo que no maneja a nadie y vale para unirse.
+func _input_arena(event: InputEvent) -> void:
+	# En las pruebas, los mandos de verdad no existen: solo cuentan los simulados.
+	if not PadState.accepts(event):
+		return
+	var motion: InputEventJoypadMotion = event as InputEventJoypadMotion
+	if motion != null:
+		# El reposo del stick se apunta siempre, tambien cuando ahora no se puede entrar.
+		_note_stick(motion.device)
+		return
+	if not join_enabled or not event.is_pressed() or event.is_echo():
+		return
+	var key_event: InputEventKey = event as InputEventKey
+	if key_event != null:
+		if ARENA_KB1_KEYS.has(key_event.physical_keycode):
+			_queue_join(InputRouter.DeviceKind.KB1, 0)
+		elif ARENA_KB2_KEYS.has(key_event.physical_keycode):
+			_queue_join(InputRouter.DeviceKind.KB2, 0)
+		return
+	var mouse_event: InputEventMouseButton = event as InputEventMouseButton
+	if mouse_event != null:
+		var button: MouseButton = mouse_event.button_index
+		if button == MOUSE_BUTTON_LEFT or button == MOUSE_BUTTON_RIGHT:
+			_queue_join(InputRouter.DeviceKind.KB1, 0)
+		return
+	var button_event: InputEventJoypadButton = event as InputEventJoypadButton
+	if button_event != null and ARENA_PAD_JOIN_BUTTONS.has(button_event.button_index):
+		_queue_join(InputRouter.DeviceKind.PAD, button_event.device)
+
+
+## (Vestibulo jugable) El stick izquierdo de un mando se movio. En reposo, queda apuntado; empujado
+## despues de haberse visto en reposo, une (una vez: para volver a intentarlo tiene que soltarse).
+## Un stick que desde el principio marca "empujado" (deriva) no hace nada.
+func _note_stick(device: int) -> void:
+	var stick: Vector2 = _read_join_stick(device)
+	if stick.length() < ARENA_STICK_REST:
+		_pad_rested[device] = true
+	elif stick.length() >= ARENA_STICK_PUSH and _pad_rested.get(device, false) and join_enabled:
+		_pad_rested[device] = false
+		_queue_join(InputRouter.DeviceKind.PAD, device)
+
+
+## (Vestibulo jugable) Lo que marca ahora el stick izquierdo de un mando, para la regla de unirse:
+## la misma lectura con la que despues se movera su jugador (sin su desvio en reposo y pasada la
+## zona muerta). Un eje del que aun no se sabe el reposo da 0.
+func _read_join_stick(device: int) -> Vector2:
+	return GamepadInputProvider.read_stick(device, PadCalibration.LEFT_STICK)
+
+
+## (Vestibulo jugable) Apunta que ese dispositivo quiere entrar, si no maneja ya a alguien y no
+## estaba apuntado.
+func _queue_join(kind: InputRouter.DeviceKind, device_id: int) -> void:
+	if router == null or router.find_device(kind, device_id) != InputRouter.NO_INDEX:
+		return
+	for press: Press in _presses:
+		if press.kind == kind and press.device_id == device_id:
+			return
+	_presses.append(Press.new(kind, device_id, Action.JOIN))
+
+
+## (Vestibulo jugable) Lo llegado desde el tick anterior: entran los dispositivos que lo pidieron y
+## salen los que llevan su boton de salir mantenido.
+func _process_arena(presses: Array[Press]) -> void:
+	for press: Press in presses:
+		if router.find_device(press.kind, press.device_id) == InputRouter.NO_INDEX:
+			join_device(press.kind, press.device_id)
+	for local_index: int in router.get_bound_indexes():
+		if not _is_arena_leave_held(local_index):
+			_arena_holds.erase(local_index)
+			continue
+		var held: int = _arena_holds.get(local_index, 0) + 1
+		_arena_holds[local_index] = held
+		if held == ARENA_LEAVE_HOLD_TICKS:
+			_request_leave(local_index)
+
+
+func _is_arena_leave_held(local_index: int) -> bool:
+	match router.get_device_kind(local_index):
+		InputRouter.DeviceKind.KB1:
+			return Input.is_physical_key_pressed(ARENA_KB1_LEAVE_KEY)
+		InputRouter.DeviceKind.KB2:
+			return Input.is_physical_key_pressed(ARENA_KB2_LEAVE_KEY)
+		InputRouter.DeviceKind.PAD:
+			return PadState.is_button_pressed(
+				router.get_device_id(local_index),
+				ARENA_PAD_LEAVE_BUTTON,
+			)
+	return false
+
+
 ## Deja libre un indice local: su dispositivo ya no maneja a nadie.
 func _release(local_index: int) -> void:
+	_arena_holds.erase(local_index)
 	_hold_ticks.erase(router.get_device_id(local_index))
 	_color_push.erase(local_index)
 	_level_push.erase(local_index)
@@ -371,6 +520,8 @@ func _on_session_ended(_reason: StringName) -> void:
 
 
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	# Un mando que aparece (o vuelve) tiene que ensenar otra vez su stick en reposo.
+	_pad_rested.erase(device)
 	if not connected and not _lost_pads.has(device):
 		_lost_pads.append(device)
 

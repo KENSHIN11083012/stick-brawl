@@ -283,6 +283,64 @@ $cases = @{
     'hud_crown/m3'               = @{ Clients = 1; HostArgs = @('--local-players=2', '--winner=1')
         ClientArgs = @('--winner=1', '--players=3'); HostExit = 0; ClientExit = 0
         TimeoutSec = 150; Compare = $hudCompare; Show = $hudShow }
+    # Vestibulo jugable en red, por el camino de host.cmd y join.cmd: los dos procesos en la sala del
+    # anfitrion (cada jugador simulado por su dueno, titere en el otro: trazas), las cajas (al cliente
+    # se le niega la de nivel; su color cambia en los dos), el anfitrion elimina al jugador del cliente
+    # a golpes y la partida empieza y acaba igual en los dos; al final el anfitrion cierra la partida
+    # desde el menu y el cliente vuelve a su sala local, que dice por que.
+    'arena_online/basic'         = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Traces = $syncLimits
+        Compare = @('registry', 'colors', 'player_nodes', 'phase_log', 'level_log', 'percents', 'ko_count',
+            'last_event_seq')
+        Show = @('jabs_landed', 'jab_attempts', 'client_level_text', 'end_reason', 'room_text',
+            'local_registry', 'discards') }
+    # M3: el anfitrion con 2 jugadores (teclado y mando) y un cliente con 1. Aqui pega el cliente (al
+    # jugador de teclado del anfitrion) despues de enviar golpes falsos que el host descarta, y es el
+    # cliente quien se va al final desde el menu.
+    'arena_online/m3'            = @{ Clients = 1
+        HostArgs = @('--local-players=2', '--attacker=2', '--victim=0', '--forge')
+        ClientArgs = @('--local-players=2', '--attacker=2', '--victim=0', '--forge')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 150; Traces = $syncLimits
+        Compare = @('registry', 'colors', 'player_nodes', 'phase_log', 'level_log', 'percents', 'ko_count',
+            'last_event_seq')
+        Show = @('jabs_landed', 'jab_attempts', 'forged_sent', 'discards', 'room_text', 'local_registry') }
+    # De dos salas locales a una partida, por las cajas: el anfitrion se mete en CREAR PARTIDA y el
+    # cliente golpea UNIRSE POR IP y escribe la direccion y el puerto. Su teclado entra solo en la
+    # sala del anfitrion; despues se va desde el menu y vuelve a su sala local.
+    'arena_online/crates'        = @{ Clients = 1; HostArgs = @('--plan=crates'); ClientArgs = @('--plan=crates')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 120
+        Compare = @('registry', 'player_nodes', 'colors'); Show = @('typed_target', 'room_text', 'local_registry') }
+    # Unirse por IP sin nadie escuchando (el "anfitrion" de este caso no hostea): el cliente vuelve a
+    # su sala local con "no se pudo conectar" en menos de 9 s y su teclado entra otra vez solo.
+    'arena_online/no_host'       = @{ Clients = 1; HostArgs = @('--plan=no_host'); ClientArgs = @('--plan=no_host')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Show = @('typed_target', 'connect_fail_ms', 'end_reason', 'room_text', 'local_registry') }
+    # El anfitrion ya esta jugando cuando llega el cliente: rechazado, y su sala local dice por que.
+    'arena_online/in_progress'   = @{ Clients = 1; HostArgs = @('--plan=in_progress')
+        ClientArgs = @('--plan=in_progress'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Show = @('end_reason', 'room_text', 'refused_joins') }
+    # El cliente usa otra version del protocolo: no entra, y su sala local dice por que.
+    'arena_online/version'       = @{ Clients = 1; HostArgs = @('--plan=version')
+        ClientArgs = @('--plan=version', '--fake-protocol=999'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Show = @('end_reason', 'room_text') }
+    # Buscar partida en la red local (balizas UDP, aqui solo por 127.0.0.1): el anfitrion hostea por
+    # el camino de host.cmd y el cliente, desde su sala local, se mete en la caja BUSCAR PARTIDA. La
+    # encuentra y entra en menos de 2 s; mismo registro y mismos nodos en los dos.
+    'arena_search/found'         = @{ Clients = 1; HostArgs = @('--plan=found'); ClientArgs = @('--plan=found')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = @('registry', 'player_nodes', 'colors'); Show = @('found_ms', 'beacons_sent') }
+    # Partidas que NO se ofrecen a quien busca. El anfitrion se anuncia igualmente (apano de prueba) y
+    # el cliente ve sus balizas, las rechaza todas y acaba con "no se encontro ninguna partida":
+    # la sala llena, una partida que ya ha empezado, y un cliente con otra version del protocolo.
+    'arena_search/full'          = @{ Clients = 1; HostArgs = @('--plan=refused', '--why=full')
+        ClientArgs = @('--plan=refused', '--why=full'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Show = @('beacons_seen', 'beacons_rejected', 'room_text', 'beacons_sent') }
+    'arena_search/match'         = @{ Clients = 1; HostArgs = @('--plan=refused', '--why=match')
+        ClientArgs = @('--plan=refused', '--why=match'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Show = @('beacons_seen', 'beacons_rejected', 'room_text', 'beacons_sent') }
+    'arena_search/version'       = @{ Clients = 1; HostArgs = @('--plan=refused', '--why=version')
+        ClientArgs = @('--plan=refused', '--why=version', '--fake-protocol=999'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Show = @('beacons_seen', 'beacons_rejected', 'room_text', 'beacons_sent') }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }
