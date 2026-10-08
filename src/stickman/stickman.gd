@@ -62,6 +62,12 @@ const ARM_SEGMENTS: Array[int] = [
 ]
 ## Cuerpos que un flinch lanza hacia el lado contrario: las manos se quedan atras respecto al pecho.
 const FLING_SEGMENTS: Array[int] = [Segment.Id.FOREARM_NEAR, Segment.Id.FOREARM_FAR]
+## Impulso del golpe (ver _apply_lunge): ademas del empujon a todo el cuerpo, el pecho se adelanta
+## esta fraccion mas (la cadera compensa) para que el torso se lance primero, y el cuerpo se pone
+## asi de blando. Mientras dura el arranque y el golpe, el freno de quien esta quieto se afloja
+## como con un flinch (`soft_brake_scale`) para que el avance no se corte en seco.
+const LUNGE_LEAN_RATIO: float = 0.35
+const LUNGE_SOFTNESS: float = 0.5
 
 var player_id: int = -1
 ## Vida del jugador a la que pertenece este nodo (la pone SpawnManager). Sus hurtbox la llevan.
@@ -128,6 +134,10 @@ var _firm_segments: Array[int] = []
 var _firm_ticks_left: int = 0
 var _soft_was_grounded: bool = false
 var _soft_was_hitting: bool = false
+## Ticks que quedan con el freno aflojado por el impulso de un golpe (ver _apply_lunge).
+var _lunge_brake_left: int = 0
+## Lo que se empujo al cuerpo en el ultimo impulso de golpe (px/s), para pruebas y escenarios.
+var _last_lunge: Vector2 = Vector2.ZERO
 var _soft_fall_speed: float = 0.0
 var _target_pose: PackedFloat32Array = PoseLibrary.stand()
 var _total_mass: float = 0.0
@@ -215,7 +225,11 @@ func _physics_process(delta: float) -> void:
 	_muscles.firm_segments = _update_firm_segments()
 	_muscles.apply(_target_pose, facing, strength, _attack.get_muscle_scales(_config))
 	# El freno solo se afloja por un flinch; recuperandose de un lanzamiento vuelve antes que el resto.
-	_balance.softness = minf(_sway, _softness) if _recover_ticks_left <= 0 else 0.0
+	var brake_softness: float = minf(_sway, _softness) if _recover_ticks_left <= 0 else 0.0
+	if _lunge_brake_left > 0:
+		_lunge_brake_left -= 1
+		brake_softness = 1.0
+	_balance.softness = brake_softness
 	_balance.brake_strength = get_brake_strength()
 	_balance.drive_limit = get_drive_limit()
 	_balance.apply(upright, move_target_speed)
@@ -361,6 +375,7 @@ func _update_attack(stunned: bool, standing_still: bool) -> void:
 	_update_attack_aim(started)
 	if started:
 		_hitbox.arm(_attack.get_attack(), _attack.attack_seq)
+		_apply_lunge(_attack.get_attack())
 	var active: bool = _attack.is_hitbox_active()
 	if active:
 		_hitbox.place(_get_hitbox_origin(), facing, _attack_aim if _attack_aimed else Vector2.ZERO)
@@ -466,6 +481,37 @@ func _update_attack_aim(started: bool) -> void:
 			_attack_aim = aim.normalized()
 	if _attack_aimed and absf(_attack_aim.x) > AIM_SIDE_DEADZONE:
 		set_facing(1 if _attack_aim.x > 0.0 else -1)
+
+
+## Impulso del golpe: al empezar un ataque el atacante se lanza hacia donde golpea (como en el
+## original: un mini-dash con el cuerpo blando, no un punetazo tieso de frente). Todo el cuerpo
+## recibe `lunge_speed` px/s en la direccion del ataque (las articulaciones no se estiran), el
+## pecho un poco mas que la cadera (se lanza el torso primero) y el cuerpo se ablanda. De pie solo
+## cuenta la componente horizontal del apuntado (hacia arriba no salta; hacia abajo no se hunde);
+## en el aire va en la direccion entera. El alcance efectivo crece con el avance porque el hitbox
+## sale del centro de masas, que se mueve con el.
+func _apply_lunge(attack: AttackData) -> void:
+	_last_lunge = Vector2.ZERO
+	if attack == null or attack.lunge_speed <= 0.0:
+		return
+	var direction: Vector2 = get_attack_direction()
+	if is_grounded():
+		direction = Vector2(direction.x, 0.0)
+	var push: Vector2 = direction * attack.lunge_speed
+	if push.length_squared() < 1.0:
+		return
+	for segment: Segment in segments:
+		segment.linear_velocity += push
+	if is_grounded():
+		_bend(1 if push.x > 0.0 else -1, absf(push.x) * LUNGE_LEAN_RATIO, 0.0)
+	add_softness(LUNGE_SOFTNESS)
+	_lunge_brake_left = attack.startup_ticks + attack.active_ticks
+	_last_lunge = push
+
+
+## Lo que empujo al cuerpo el ultimo impulso de golpe (px/s; cero si el ataque no tenia o no salio).
+func get_last_lunge() -> Vector2:
+	return _last_lunge
 
 
 ## Direccion (unitaria) del ataque que se carga o esta en curso: la del apuntado, o en horizontal

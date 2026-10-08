@@ -23,6 +23,7 @@ const MAX_BASE_KNOCKBACK: float = 200.0
 const MAX_KNOCKBACK_GROWTH: float = 300.0
 const MAX_REACH: float = 400.0
 const MAX_HITBOX_RADIUS: float = 64.0
+const MAX_LUNGE_SPEED: float = 600.0
 const MAX_PHASE_TICKS: int = 240
 const MAX_COOLDOWN_TICKS: int = 1200
 
@@ -46,6 +47,10 @@ const MAX_COOLDOWN_TICKS: int = 1200
 @export var reach: float = 0.0
 ## Medio grosor del hitbox (px): una capsula tumbada de ese radio.
 @export var hitbox_radius: float = 0.0
+## Impulso con el que el atacante se lanza hacia donde golpea al empezar el ataque, en px/s que se
+## suman a todo el cuerpo (0 = golpe sin avance). De pie solo cuenta la componente horizontal del
+## apuntado; en el aire, la direccion entera. Ver Stickman._apply_lunge.
+@export var lunge_speed: float = 0.0
 
 @export_group("Tiempos (ticks de fisica)")
 @export var charge_ticks: int = 0
@@ -98,6 +103,8 @@ func validate() -> PackedStringArray:
 	# El hitbox es una capsula de largo `reach`: no puede ser mas corta que su diametro.
 	if not (reach >= 2.0 * hitbox_radius and reach > 0.0 and reach <= MAX_REACH):
 		problems.append("alcance %s fuera de [2 x radio, %s]" % [reach, MAX_REACH])
+	if not (lunge_speed >= 0.0 and lunge_speed <= MAX_LUNGE_SPEED):
+		problems.append("impulso %s fuera de [0, %s]" % [lunge_speed, MAX_LUNGE_SPEED])
 	if charge_ticks < 0 or charge_ticks > MAX_PHASE_TICKS:
 		problems.append("carga de %d ticks fuera de 0-%d" % [charge_ticks, MAX_PHASE_TICKS])
 	if startup_ticks < 0 or startup_ticks > MAX_PHASE_TICKS:
