@@ -42,6 +42,9 @@ const MAX_DURATION_MS: float = 600.0
 const PEAK_GAME: float = 0.8
 const PEAK_HIT: float = 0.88
 const PEAK_UI: float = 0.5
+## Volumen de los saltos: muy por debajo de los golpes. Suenan decenas de veces por partida y a Erick el
+## primer intento (onda cuadrada subiendo, fuerte) le resulto fastidioso.
+const PEAK_JUMP: float = 0.3
 
 
 static func has_sound(sound: StringName) -> bool:
@@ -103,27 +106,21 @@ static func get_recipe(sound: StringName) -> SfxSynth.Recipe:
 	return null
 
 
-## Salto: un tono que sube rapido.
+## Salto: un "bup" corto, grave y suave. Nada de ondas cuadradas ni barridos largos.
 static func _jump() -> SfxSynth.Recipe:
-	var recipe: SfxSynth.Recipe = _recipe(PEAK_GAME * 0.85)
-	var body: SfxSynth.Layer = recipe.add(SfxSynth.Wave.SQUARE, 0.0, 130.0, 260.0, 620.0, 0.6)
-	body.duty = 0.35
-	body.cutoff_from = 2600.0
-	body.cutoff_to = 4200.0
-	recipe.add(SfxSynth.Wave.TRIANGLE, 0.0, 130.0, 260.0, 620.0, 0.7)
+	var recipe: SfxSynth.Recipe = _recipe(PEAK_JUMP)
+	var body: SfxSynth.Layer = recipe.add(SfxSynth.Wave.TRIANGLE, 0.0, 80.0, 200.0, 300.0, 1.0, 2.0)
+	body.cutoff_from = 900.0
+	body.cutoff_to = 500.0
 	return recipe
 
 
-## Salto aereo: mas agudo y con vibrato, para distinguirlo del de suelo.
+## Salto aereo: igual de discreto, un poco mas agudo para distinguirlo del de suelo.
 static func _air_jump() -> SfxSynth.Recipe:
-	var recipe: SfxSynth.Recipe = _recipe(PEAK_GAME * 0.85)
-	var body: SfxSynth.Layer = recipe.add(SfxSynth.Wave.SQUARE, 0.0, 150.0, 520.0, 1150.0, 0.6)
-	body.duty = 0.25
-	body.cutoff_from = 3500.0
-	body.cutoff_to = 6000.0
-	body.vibrato_hz = 28.0
-	body.vibrato_depth = 0.04
-	recipe.add(SfxSynth.Wave.SINE, 0.0, 150.0, 1040.0, 2300.0, 0.3)
+	var recipe: SfxSynth.Recipe = _recipe(PEAK_JUMP)
+	var body: SfxSynth.Layer = recipe.add(SfxSynth.Wave.SINE, 0.0, 90.0, 320.0, 470.0, 1.0, 2.0)
+	body.cutoff_from = 1400.0
+	body.cutoff_to = 800.0
 	return recipe
 
 

@@ -1,0 +1,74 @@
+# Estilo y sensación: lo que pidió Erick (2026-10-07)
+
+Erick jugó el original (*Stick Fight: The Game*) y pasó cinco capturas como referencia de **identidad visual y de
+cómo se usan los menús**. Están en `C:\Users\erick\Documents\stick-brawl-wt\_referencia\` (fuera del repo: son
+capturas de un juego comercial; sirven de guía, no se copian ni se distribuyen). Este archivo manda sobre lo que
+diga `docs/PLAN.md` en estos puntos.
+
+Regla de fondo: **parecerse en estilo, no copiar**. Textos propios y en español, formas propias, ningún asset ajeno.
+El nombre del juego sigue sin poder contener "Stick Fight" ni "Smash".
+
+## Lo que se ve en las capturas
+
+1. `01_lobby_vacio`, `02_lobby_con_jugador`: el juego abre directamente en una arena jugable. Fondo azul marino muy
+   oscuro con viñeta (más claro y grisáceo en el centro, casi negro en los bordes). Texto enorme, en mayúsculas,
+   tipografía condensada muy gruesa, **apagado** (gris sobre gris, forma parte del fondo): "pulsa un botón para
+   unirte" y debajo, más pequeño, "elimina a tus amigos para empezar". El stickman es fino, de color plano
+   saturado, con cabeza redonda pequeña. En una esquina, un rótulo "ONLINE >" con el contador de jugadores: se
+   cambia de modo caminando hasta ese borde.
+2. `03_pantalla_online`: misma arena, otro rótulo de fondo ("jugar online"), y las opciones son **cajas dentro del
+   mundo** (partida rápida, crear partida) que el jugador golpea o toca. "< LOCAL" en la esquina contraria.
+3. `04_menu_pausa`: lista vertical de botones rectangulares **blancos con brillo**, texto oscuro en la misma
+   tipografía, sobre el juego oscurecido y desenfocado.
+4. `05_menu_controles`: título grande blanco con brillo; tabla de acciones (arriba, abajo, izquierda, derecha,
+   atacar, bloquear, lanzar) con dos columnas de teclas (teclado+ratón y segundo teclado); botones "restablecer" y
+   "volver".
+
+## Decisiones que salen de ahí
+
+| Tema | Decisión |
+|---|---|
+| Fondo | Azul marino oscuro con viñeta; nada de paisajes recargados. Cada nivel puede variar el tono, sin perder la sobriedad |
+| Tipografía | Condensada y muy gruesa. Sin descargas: `SystemFont` con Impact (viene con Windows) y respaldo Arial Black. Si Erick aprueba descargar una libre (p. ej. Anton, OFL), se cambia |
+| Botones de menú | Rectángulos blancos con brillo suave y texto oscuro; el enfocado se distingue claramente (tamaño o color) |
+| Stickman | Fino, color plano, brillo suave. **Cuerpos "de gelatina"**: los actuales son demasiado rígidos (ver abajo) |
+| Partículas | Pocas. **Humo blanco pequeño al atacar** (como el original). Polvo mínimo al aterrizar. Nada continuo |
+| Sonido | Discreto en lo que se repite (salto, aterrizaje) |
+| HUD | Abajo, como en Smash: por jugador su color, su **nombre**, sus **vidas** y su **porcentaje** |
+| Atacar | Hacia donde apunta el **ratón** (teclado 1) o el stick derecho (mando). Clic izquierdo = atacar |
+| Bloquear | Clic derecho = **escudo protector** visible que dura un tiempo limitado (no estaba en el plan como tal: el plan tenía un parry de toque) |
+| Lanzar | F (teclado 1) |
+| Lobby | Arena jugable al abrir el juego (unirse pulsando, cambiar de modo caminando al borde, cajas para elegir). Se hace cuando exista el KO (después de 4f) |
+
+## Cuerpos de gelatina
+
+En el original los ragdolls son blandos: al recibir un golpe se doblan y bambolean, los brazos cuelgan y oscilan, y
+tardan un instante en recuperar la forma. Los nuestros usan músculos críticamente amortiguados (ζ = 1) a 5–8 Hz y
+se ven rígidos. Sí se puede: es ajuste, no rediseño. Palancas, por orden:
+
+- menos amortiguación en brazos, cabeza y columna (ζ 0.4–0.6: oscilan un par de veces antes de parar);
+- menos frecuencia en brazos y cuello (cuelgan y siguen el movimiento con retraso);
+- al recibir un golpe, bajar la fuerza de TODO el cuerpo un momento (también en golpes flojos) y devolverla en rampa;
+- al golpear, que el propio atacante se deforme un poco (retroceso);
+- piernas y cadera siguen firmes: que se tenga de pie y corra bien manda sobre lo blando.
+
+Los umbrales de la Fase 1 (de pie, correr, saltar, separación de articulaciones ≤ 6 px) siguen valiendo. Si alguno
+impide lograr el aspecto, se informa con números y decide Erick.
+
+## Controles por defecto (cambian respecto a 3a)
+
+| Acción | Teclado 1 | Teclado 2 | Mando |
+|---|---|---|---|
+| Mover | W A S D | flechas | stick izquierdo / cruceta |
+| Apuntar | ratón | última dirección | stick derecho |
+| Saltar | W o Espacio | flecha arriba | A |
+| Atacar | clic izquierdo | C | X |
+| Bloquear (escudo) | clic derecho | V | B |
+| Lanzar | F | B | RB |
+| Habilidad | Q (por confirmar) | N (por confirmar) | Y |
+
+Pantalla "Controles" en el menú, con esta tabla. El remapeo libre sigue fuera de alcance salvo que Erick lo pida.
+
+## Fuera de alcance (aunque salga en las capturas)
+
+"Partida rápida" con emparejamiento público, editor de niveles. "Crear partida" y "unirse por IP" sí existen.

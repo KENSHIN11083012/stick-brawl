@@ -11,7 +11,10 @@ param(
     [int]$ShotTick = 0,
     # Argumentos de usuario extra para el juego, sin los guiones y separados por ';':
     # -Extra 'settings-file=C:/ruta/a.cfg;real-window' pasa --settings-file=C:/ruta/a.cfg --real-window
-    [string]$Extra = ''
+    [string]$Extra = '',
+    # Con -Visual la ventana corre muda (controlador de audio "Dummy"): las pruebas no tienen por que sonar
+    # en el PC de quien esta trabajando. -Audio la deja sonar (para escuchar algo a proposito).
+    [switch]$Audio
 )
 
 . "$PSScriptRoot\_godot.ps1"
@@ -27,6 +30,7 @@ $safetyFrames = $Seconds * 120 + 1200
 $engineArgs = @('--quit-after', "$safetyFrames")
 if ($Visual) {
     $engineArgs += @('--resolution', '1280x720', '--position', '40,40')
+    if (-not $Audio) { $engineArgs += @('--audio-driver', 'Dummy') }
 } else {
     $engineArgs += @('--headless', '--fixed-fps', '120')
 }
