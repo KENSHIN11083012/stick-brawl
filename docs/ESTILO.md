@@ -62,6 +62,26 @@ Le gusta el resultado en general. En concreto:
   Esto sustituye al menú principal y al lobby de paneles como forma normal de entrar. Opciones, controles y salir
   siguen existiendo como menú superpuesto (Esc), con el estilo de botones blancos que ya le gustó.
 
+### Precisiones de Erick sobre la sala de entrada (2026-10-08, más tarde)
+
+- **Empezar en local = eliminar a un amigo**, como en el original ("lo más interactivo"). Nada de caja "EMPEZAR".
+  En cuanto haya dos jugadores en la sala, **el texto de fondo cambia** para decirles que tienen que pelearse para
+  empezar ("para que sepan que tienen que madrearse").
+- **Sala online: las cajas son para meterse dentro.** En el original te metes en la caja, **la caja se cierra** y
+  empieza a buscar. Hay que adaptarlo a lo que el juego puede hacer:
+  - "partida rápida" no puede ser emparejamiento por internet (no hay servidores), pero sí su equivalente local:
+    **buscar una partida creada en la red local** y entrar en la primera que aparezca;
+  - "crear partida": te metes, se cierra y quedas de anfitrión esperando;
+  - unirse por IP queda como alternativa cuando la búsqueda no encuentra nada (o para Tailscale/internet).
+- Las cajas pequeñas de opciones (nivel, color) pueden seguir activándose a golpes.
+
+### Mando real de Erick (2026-10-08)
+
+Dejó conectado un mando de Xbox One **con drift**: el stick izquierdo marca −0.88 en X en reposo (medido con el
+escenario `pad_probe`; Y 0.08, stick derecho 0.00). Las corridas sin ventana no ven mandos reales (0 dispositivos);
+las de ventana sí. El juego tiene que tolerar un mando así: no unirse solo, no correr solo, y poder moverse con la
+cruceta.
+
 ## Cuerpos de gelatina
 
 En el original los ragdolls son blandos: al recibir un golpe se doblan y bambolean, los brazos cuelgan y oscilan, y
