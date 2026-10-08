@@ -178,9 +178,13 @@ func _create(player_id: int, life_id: int, hip_position: Vector2) -> void:
 	if PlayerRegistry.is_local(player_id):
 		var stickman: Stickman = Stickman.create(CONFIG, player_id, hip_position, color)
 		stickman.input = _inputs.get(player_id)
+		# Sus hurtbox dicen de que vida son: un golpe propuesto contra una vida anterior no vale.
+		stickman.life_id = life_id
 		node = stickman
 	else:
-		node = StickmanPuppet.create(CONFIG, player_id, hip_position, color)
+		var other: StickmanPuppet = StickmanPuppet.create(CONFIG, player_id, hip_position, color)
+		other.life_id = life_id
+		node = other
 	node.name = "P%d_L%d" % [player_id, life_id]
 	# Solo indica quien simula este jugador; ningun mensaje depende de ello.
 	node.set_multiplayer_authority(PlayerRegistry.get_owner_peer(player_id))

@@ -20,6 +20,7 @@ enum Joint {
 }
 
 const JOINT_COUNT: int = 10
+const MAX_ATTACK_MUSCLE_SPEED: float = 4.0
 const JOINT_NAMES: Array[StringName] = [
 	&"Waist",
 	&"Neck",
@@ -198,6 +199,13 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 ## Ticks que tarda la fuerza en volver a la normal al terminar el aturdimiento (0.25 s).
 @export var hitstun_recover_ticks: int = 30
 
+@export_group("Ataques")
+## Durante la pose de golpe, la frecuencia de los musculos del brazo que golpea se multiplica por
+## esto. Con 1 (5 Hz, su valor en reposo) el hombro gira 2.5 grados por tick y el golpe se detecta
+## con el brazo a medio camino; con 3 gira 5 grados por tick y llega estirado a los ticks activos
+## (medido en 4c). Solo afecta a ese brazo y solo mientras golpea.
+@export var attack_muscle_speed: float = 3.0
+
 @export_group("Dibujo")
 @export var line_width: float = 8.0
 
@@ -329,6 +337,11 @@ func validate() -> PackedStringArray:
 			problems.append("%s: la capsula es mas corta que su diametro" % Segment.NAMES[segment])
 		lightest = minf(lightest, masses[segment])
 		heaviest = maxf(heaviest, masses[segment])
+	if not (attack_muscle_speed >= 1.0 and attack_muscle_speed <= MAX_ATTACK_MUSCLE_SPEED):
+		problems.append(
+			"attack_muscle_speed %s fuera de [1, %s]"
+			% [attack_muscle_speed, MAX_ATTACK_MUSCLE_SPEED]
+		)
 	# Por encima de ~10:1 las articulaciones de Godot Physics se vuelven inestables; se disena para 5:1.
 	if heaviest / lightest > 5.0 + 0.001:
 		problems.append("ratio de masas %.1f:1; el maximo es 5:1" % (heaviest / lightest))

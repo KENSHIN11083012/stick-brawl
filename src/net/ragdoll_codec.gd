@@ -23,7 +23,8 @@ const MAX_POSITION: float = 32767.0 / POSITION_SCALE
 const TIME_MASK: int = 0xFFFF
 const TIME_HALF_RANGE: int = 0x8000
 
-## Bits del byte de flags. Los cuatro ultimos se rellenan cuando existan ataques, defensa y armas.
+## Bits del byte de flags. ATTACKING: durante todo un ataque (preparacion, golpe y recuperacion).
+## Los tres ultimos se rellenan cuando existan defensa, armas e invencibilidad.
 enum Flag {
 	GROUNDED = 1,
 	FACING_LEFT = 2,
@@ -48,6 +49,8 @@ static func capture(stickman: Stickman, life_id: int, time_ms: int) -> Snapshot:
 		snapshot.flags |= Flag.FACING_LEFT
 	if stickman.is_stunned():
 		snapshot.flags |= Flag.HITSTUN
+	if stickman.is_attacking():
+		snapshot.flags |= Flag.ATTACKING
 	snapshot.pose = stickman.get_pose()
 	return snapshot
 

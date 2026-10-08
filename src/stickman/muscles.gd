@@ -37,7 +37,15 @@ func setup(config: StickmanConfig, segments: Array[Segment]) -> void:
 
 
 ## Aplica un tick de torques. `target_degrees`: pose de PoseLibrary. `strength`: 0 = flojo, 1 = normal.
-func apply(target_degrees: PackedFloat32Array, facing: int, strength: float) -> void:
+## `speed_scales`: opcional, un factor por segmento que multiplica la frecuencia de su musculo en este
+## tick (el brazo que golpea se mueve mas deprisa que en reposo); vacio = todos a 1.
+func apply(
+	target_degrees: PackedFloat32Array,
+	facing: int,
+	strength: float,
+	speed_scales: PackedFloat32Array = PackedFloat32Array(),
+) -> void:
+	var scaled: bool = speed_scales.size() == Segment.COUNT
 	var damp_scale: float = _config.muscle_base_damp + (1.0 - _config.muscle_base_damp) * strength
 	for id: int in Segment.COUNT:
 		var child: Segment = _segments[id]
@@ -52,6 +60,8 @@ func apply(target_degrees: PackedFloat32Array, facing: int, strength: float) -> 
 		if parent != null:
 			speed -= parent.angular_velocity
 		var wn: float = TAU * _config.muscle_freqs_hz[id]
+		if scaled:
+			wn *= speed_scales[id]
 		var kp: float = strength * _inertias[id] * wn * wn
 		var kd: float = damp_scale * 2.0 * _config.muscle_zetas[id] * _inertias[id] * wn
 		var torque: float = implicit_torque(

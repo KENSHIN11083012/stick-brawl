@@ -1,14 +1,17 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 4b terminada (fórmula de knockback de 4a, y ahora los datos de los dos ataques sin arma y
-el registro de contenido; en el juego todavía no cambia nada: nadie puede atacar hasta 4c).
+**Sub-fase actual:** 4c terminada: el botón de atacar ya hace algo. Un toque es un jab y mantener 0.30 s y
+soltar es el golpe fuerte; cada stickman tiene hitbox y hurtbox, y el PC del atacante detecta a quién toca.
+**Todavía no hay daño ni vidas.** En una partida en este PC los golpes ya lanzan y aturden al rival, pero con
+un apaño temporal (como si el rival estuviera siempre al 50 %); en red, los golpes aún no hacen nada.
 La Fase 3 quedó terminada sin tag `fase-3` (lo pones tú, o me lo pides).
 El juego arranca en un menú (Jugar en este PC, Crear partida, Unirse por IP, Salir) y de ahí a un lobby con 4
 huecos donde cada dispositivo entra, elige color y se marca listo; el anfitrión empieza, se juega, y al acabar
 se vuelve al lobby con los mismos jugadores. Probado con 3 stickmen (2 en el host + 1 en un cliente) y con
 teclas y mandos simulados; las pantallas son de depuración (el acabado es de la Fase 9).
-**Siguiente:** 4c = hitbox, hurtbox, jab y golpe fuerte (el botón de atacar empieza a hacer algo).
+**Siguiente:** 4d = golpe validado por el host (`REQ_HIT` → `EV_HIT` → resultado → `EV_HIT_COMMIT`): sustituye
+al apaño local y hace que los golpes funcionen igual en red.
 **Siguen pendientes de la Fase 2 y son tuyos:** el hito H2 (2g: jugar con dos ventanas y latencia simulada, ver
 "Hito H2" más abajo) y el export de Windows de 2f, que necesita descargar las export templates (ver "Pendiente de
 Erick"). Ninguno de los dos bloquea la Fase 3.
@@ -16,6 +19,22 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 
 ## Pendiente de Erick (no bloquea; se sigue con lo demás)
 
+- **Los puñetazos de 4c no los has visto.** Para probarlos con dos jugadores en tu teclado:
+  `play.cmd --quick=2`, y en el teclado 2 pulsa Enter dos veces (entrar y "listo"); empieza sola. Atacar: **F**
+  (teclado 1) y **1 del numérico** (teclado 2). Toque = jab; mantener un tercio de segundo y soltar = golpe
+  fuerte (al mantener se ve recoger el brazo). Hay que estar a menos de un cuerpo del rival y mirarle.
+  Qué mirar: ¿se nota la diferencia entre jab y golpe fuerte?, ¿el golpe llega cuando "debe" o va tarde?,
+  ¿molesta que el jab salga al SOLTAR la tecla y no al pulsarla? Hay una captura hecha sin nadie delante:
+  `.out\shots\punch_strike_s1_tick645.png` (el instante del golpe).
+- **Decisiones de 4c tomadas sin ti**, por si quieres otras: el ataque sale al soltar el botón (así se puede
+  cargar y elegir el momento; la alternativa es que el jab salga al pulsar y el fuerte al soltar); el alcance se
+  mide desde el centro del atacante (su centro de masas) y no depende de lo estirado que esté el brazo; el hitbox va a
+  la altura del pecho, así que a un rival tumbado en el suelo no se le da; se puede girar a mitad de un golpe
+  (el golpe gira con el personaje); se puede atacar corriendo y en el aire (las piernas siguen a lo suyo);
+  mientras dura el golpe, el brazo que pega se mueve 3 veces más "rápido" que en reposo
+  (`attack_muscle_speed`), porque con los músculos del plan el puño llegaba tarde; la pose de preparación
+  (brazo recogido) se ve al mantener el botón más de 0.1 s, no en cada jab; el apaño local trata al rival como
+  si estuviera al 50 %.
 - El 2026-10-07 Erick fijó el objetivo de la sesión: completar el plan entero, con subagentes, sin OK por sub-fase.
   `CLAUDE.md` sigue diciendo "esperar el OK": si quiere que valga en otras sesiones, lo cambia él.
 - Hito H1 (jugar 10 min `play.cmd`): sin comentarios de sensación todavía.
@@ -81,6 +100,109 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   `data/attacks/jab.tres` y `strong_punch.tres`, `ContentDB` (`src/core/content_db.gd`: ids estables →
   recursos, `get_attack(id)`, `validate()`), las dos poses del puñetazo en `PoseLibrary` (preparación y golpe,
   columna PUÑO del plan). `Main` comprueba el contenido al arrancar. 25 tests nuevos. 326 tests.
+
+- 4c: `Hurtbox` y `Hitbox` (`src/combat/`), `HitProposal` (lo que el PC del atacante propone al detectar un
+  golpe), `AttackController` (`src/stickman/`: toque o carga, fases del ataque, cooldown, pose), `CombatAuthority`
+  (nodo `Main/CombatAuthority`: recoge las propuestas; hoy, el apaño local temporal). `Stickman` gana 3 hurtbox
+  sobre cabeza, pecho y cadera, un hitbox, `hit_proposed`, `is_attacking()`, `get_attack_id()`,
+  `get_attack_seq()`, `set_facing()` y `life_id`; `StickmanPuppet`, 3 hurtbox movidos por la pose y `life_id`.
+  El snapshot marca `ATTACKING`. Escenario `punch` (M1, 3 semillas) y 42 tests nuevos. 368 tests.
+
+## Observaciones de 4c
+
+- **Resultado de `punch`** (3 semillas; las pares con el atacante a la derecha mirando a la izquierda; las tres
+  dan casi lo mismo, porque la simulación es determinista y simétrica):
+  - rival simulado a 60 px (59.9-60.5 medido en cada pulsación): 10 pulsaciones → 10 propuestas, una por
+    ataque, todas contra el rival, con su vida, el id del jab y números de ataque consecutivos;
+  - a 80 px (alcance del jab + 20): 0 de 3; a 300 px: 0 de 10; a 60 px pero de espaldas: 0 de 3;
+  - golpe fuerte (mantener 40-60 ticks y soltar) a 70 px: 1 propuesta con el id del golpe fuerte;
+  - el hitbox detecta exactamente 6 ticks en cada jab y 8 en cada golpe fuerte (68 ataques contados);
+  - machacando el botón, los jabs salen cada 36 ticks exactos (5 intervalos) y, tras un golpe fuerte, el
+    siguiente ataque sale a los 73 (cooldown 72; el botón se suelta en ticks alternos); los 3 toques dados
+    dentro del cooldown no hacen nada; 8 ataques → 8 propuestas;
+  - contra un títere (solo pose y hurtbox, con un vaivén de ±1 px por tick): 10 de 10 a 60 px y 0 de 10 a 300 px;
+  - nadie se propone a sí mismo: 0 en todo el escenario (también corriendo, saltando y saliendo despedido). El
+    hitbox del atacante tocó sus propios hurtbox 105-109 veces y las descartó todas;
+  - aturdido no ataca: 0 ataques empezados durante los 60 ticks de aturdimiento, con el botón machacado;
+  - el atacante sigue de pie: ni un tick sin suelo mientras golpea, cadera a 0.7-0.9 px de su altura (límite
+    5) y pecho a 0.004-0.007 rad (límite 0.15) al acabar; pico de separación de articulaciones 0.33 px
+    (límite 6); sin estados no finitos;
+  - la marca `ATTACKING` del snapshot coincide con el stickman en los 2183 ticks de ataque;
+  - con el apaño local (jugadores de verdad, por el registro y `SpawnManager`): un jab a 57 px mueve a la
+    víctima 95 px en 60 ticks (mínimo 40) y la deja aturdida; `CombatAuthority` ve 1 propuesta y aplica 1.
+- **La prueba detecta los fallos que busca.** Sin el filtro de "mis propios hurtbox": 20 propuestas en vez de
+  10, la mitad contra uno mismo. Sin la regla de "una por víctima": 20 en vez de 10 (entran cabeza y pecho).
+  Con el brazo sin acelerar: el puño se queda a 13-24 px y falla.
+- **Hasta dónde llega de verdad cada golpe** (barrido con una sonda: rival de pie, colocado como en el
+  escenario, distancia entre caderas antes de atacar): el jab conecta hasta 68 px y falla a 69; el golpe
+  fuerte conecta hasta 79 px y falla a 82 (entre medias no medí); por la espalda conecta hasta 5 px y falla a
+  6. Es decir, el alcance del dato (60 y 70) + el radio del cuerpo del rival (6 px) + lo que se adelanta el
+  centro de masas del atacante al estirar el brazo (2-3 px). **Margen:** a los 60 px del gate le sobran 8 px
+  (13 %) y a los 70 del golpe fuerte, 9 px (13 %): menos del 20 % que pide la estrategia de pruebas para
+  medidas físicas. La medida es casi geométrica (el rival se recoloca a ±0.6 px antes de cada pulsación) y
+  las tres semillas dan lo mismo, pero lo dejo dicho. Si se quiere más holgura sin tocar los números del
+  plan, la opción es que el alcance cuente hasta el centro del puño en vez de hasta su borde (el jab
+  llegaría a ~82 px).
+- **Forma del hitbox:** una cápsula tumbada, a la altura del pecho, desde el centro del atacante hasta `reach`
+  px por delante, con medio grosor `hitbox_radius` (14 y 16 px). No va en el puño: con el puño, el alcance
+  dependería de cuánto se ha estirado el brazo en ese tick. Empieza en el propio atacante para que también
+  alcance a un rival que tenga encima (los cuerpos de jugadores distintos no chocan). Se coloca en cada tick
+  activo: sigue al atacante si corre.
+- **El origen del hitbox es el centro de masas, no la cadera** (en horizontal). Empecé con la cadera y, al
+  acelerar el brazo, el alcance se acortó: el cuerpo retrocede 2-4 px cuando el brazo sale disparado, y el
+  jab dejaba de conectar a 64.9 px y el golpe fuerte a 74 (a 70.1 pasaba por los pelos). El centro de masas
+  no se mueve por estirar un brazo; de pie queda a 0.5 px de la cadera. `Stickman.get_center_of_mass()`.
+- **Rapier y `monitoring`:** al encender `monitoring` con un hurtbox ya dentro, Rapier avisa igual
+  (`area_entered` en el tick siguiente). Por eso 10 jabs seguidos sin moverse dan 10 propuestas. El aviso de
+  cada tick llega antes del `_physics_process` del tick siguiente, así que los 6 ticks activos se aprovechan
+  enteros. No hizo falta ninguna consulta directa al espacio.
+- **Hurtbox:** en el stickman simulado cuelgan de los cuerpos de cabeza, pecho y cadera (misma forma que el
+  cuerpo). En el títere cuelgan de un contenedor en coordenadas globales y se colocan **en el tick de
+  física**, no al llegar la pose: la detección ocurre en el paso de física, la pose solo cambia una vez por
+  frame dibujado, y a más de 120 fps moverlos en cada frame serían colocaciones de más.
+- **El brazo iba muy lento y hubo que cambiar dos cosas respecto al plan** (lo vi en la primera captura: el
+  golpe se detectaba con el brazo aún recogido):
+  1. La pose de golpe empieza al dispararse el ataque, no cuando se enciende el hitbox. El plan ponía la pose
+     de preparación (brazo hacia atrás) durante los 8 ticks de arranque; ahora esa pose es la de mantener el
+     botón (cargar), y los 8 ticks de arranque son lo que tarda el puño en llegar.
+  2. El brazo que golpea va con sus músculos a 3 veces su frecuencia mientras dura la pose de golpe
+     (`attack_muscle_speed = 3` en `data/stickman_config.tres`). Medido: con 1, el hombro gira 2.5° por tick
+     y el puño está a 24 px de la cadera al acabar los ticks activos (13-15 px en los jabs siguientes); con 3,
+     gira 5° por tick y llega a 42-44 px en el primer jab y a 33-35 en los siguientes (estirado del todo son
+     48). No es proporcional: el PD implícito limita la aceleración (ADR-004). Solo afecta a ese brazo y solo
+     mientras golpea; correr, saltar y estar de pie no cambian.
+  El escenario lo comprueba: en cada ataque dado de pie, el puño debe adelantarse al menos 27 px con el
+  hitbox activo. Ese 27 lo puse después de medir (32.7-44.3 con el brazo acelerado, 13-24 sin acelerar); mi
+  primer número, antes de medir, fue 30, y los jabs seguidos (32.7) lo pasaban con solo un 9 % de margen.
+- **Un jab seguido de otro llega menos estirado** (33-35 px frente a 42-44): el brazo aún está volviendo del
+  anterior. Y un toque largo (más de 0.1 s) recoge antes el brazo y el jab sale algo más lento.
+- **Un stickman recién aparecido se desplaza solo unos 12 px hacia donde mira** durante los primeros 5 s y
+  luego se queda quieto (ya estaba anotado en 3a como "se asienta"; aquí lo medí: 12.0 px a los 720 ticks,
+  0 después). Y cada jab adelanta al atacante 0.7 px. Por eso `punch` espera 600 ticks al principio y
+  recoloca al rival antes de cada pulsación. No lo he tocado: es del equilibrio (Fase 1).
+- **Con el golpe de prueba (K) o un golpe recibido, el ataque en curso se corta** y lo cargado se pierde; el
+  cooldown sigue contando.
+- **Un escenario de antes cambió, y solo en lo que cambió el juego:** `input_router` pulsaba atacar (F) en KB1
+  mientras medía que los demás jugadores no se mueven. Desde 4c ese toque es un jab, y el primer gate falló
+  ahí: el jugador del mando 0, que estaba delante, salió despedido 89 px (máximo 25). Ahora KB1 pulsa
+  bloquear (G) y KB2 habilidad (numérico 3), que todavía no hacen nada; se comprueba lo mismo que antes (las
+  teclas de los dos teclados pulsadas a la vez no se mezclan) y ningún umbral cambió. Cuando bloquear y
+  habilidad hagan algo (Fases 5 y 7) habrá que volver a mirarlo.
+- **`play.cmd --quick=2` no lo he lanzado** (abre ventana): que espera a un segundo jugador sale de leer
+  `Main._step_quick`, no de verlo.
+- **Para 4d** (lo que hay y cómo engancharlo):
+  - `Stickman.hit_proposed(proposal: HitProposal)`: se emite en el PC del atacante, como mucho una vez por
+    (atacante, `attack_seq`, víctima). `HitProposal` lleva `attacker_id`, `attacker_life`, `victim_id`,
+    `victim_life`, `attack_id`, `attack_seq` (1-65535, da la vuelta a 1), `hit_position` y `facing`.
+  - `CombatAuthority._on_hit_proposed` ya recibe todas las de los stickmen de este proceso (se conecta en
+    `SpawnManager.player_spawned`) y las reemite (`CombatAuthority.hit_proposed`). Ahí va el `REQ_HIT`. Lo
+    marcado TEMPORAL (`_pending`, `_apply_local_hit`, `TEMP_VICTIM_PERCENT`, `local_hits_applied`) se borra.
+  - Para calcular: `ContentDB.get_attack(id)` → `attack.compute_knockback(percent_after, peso)` →
+    `Knockback.resolve(kb, attack.angle_degrees, facing, tope, gravedad)` → `velocity`, `hitstun_seconds`,
+    `flinch`. Para validar: `attack.reach`, `attack.cooldown_ticks` / `get_cooldown_seconds()`.
+  - Para aplicar en el dueño de la víctima: `Stickman.apply_knockback(velocity, hitstun_seconds, hit_position)`.
+  - Con red, las propuestas contra títeres ya se emiten (el títere tiene hurtbox con su `player_id` y su
+    `life_id`); hoy solo se cuentan (`CombatAuthority.proposals_seen`).
 
 ## Observaciones de 4b
 
@@ -207,6 +329,9 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   lobby es el lobby normal.
 - Los demás argumentos siguen pasando tal cual (`--net-sim=50,10,3`, `--port=...`, `--bind=*`).
 - En la partida siguen la ayuda de prueba en pantalla, F3 (datos de red), K (golpe de prueba) y R (reaparecer).
+- **Para probar los puñetazos entre dos en este PC:** `play.cmd --quick=2` y, en el teclado 2, Enter dos veces.
+  F ataca con el teclado 1 y el 1 del numérico con el teclado 2. En red (`host.cmd` + `join.cmd`) los golpes se
+  ven (la pose), pero al rival no le pasa nada hasta 4d.
 
 ## Controles
 
@@ -220,14 +345,15 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 | Mover | A / D (W / S arriba y abajo) | flechas | stick izquierdo o cruceta |
 | Saltar | W o Espacio | flecha arriba o Ctrl (cualquiera de los dos) | A |
 | Bajar de una plataforma | S + saltar | flecha abajo + saltar | abajo + A |
-| Atacar | F | numérico 1 | X |
+| Atacar: toque = jab; mantener 0.30 s y soltar = golpe fuerte | F | numérico 1 | X |
 | Bloquear | G | numérico 2 | B |
 | Habilidad | H | numérico 3 | Y |
 | Lanzar | T | numérico 0 | RB |
 | Apuntar | última dirección de movimiento | última dirección de movimiento | stick derecho; suelto, la última de movimiento |
 
-Zona muerta de los sticks: 0.25 (circular; de ahí al tope la salida va de 0 a 1). Atacar, bloquear, habilidad y
-lanzar ya llegan al `PlayerInput`, pero el stickman todavía no hace nada con ellos (Fases 4, 6 y 7).
+Zona muerta de los sticks: 0.25 (circular; de ahí al tope la salida va de 0 a 1). Atacar ya funciona (4c): el
+ataque sale al soltar el botón. Bloquear, habilidad y lanzar llegan al `PlayerInput`, pero el stickman
+todavía no hace nada con ellos (Fases 5, 6 y 7).
 Teclas de prueba (no son del juego, valen con cualquier dispositivo): K golpe de prueba y R reaparecer (las dos
 sobre el jugador de índice local 0), F3 datos de red y, solo en el anfitrión, F6 cerrar la ronda y F7 cerrar la
 partida. Las teclas están en `src/input/keyboard_input_provider.gd`, los botones en
@@ -881,6 +1007,10 @@ al correr (fricción de los pies), fuerza del aturdimiento, velocidad de carrera
 
 ## Problemas conocidos
 
+- **Los golpes solo "pegan" en partidas en este PC, y con un apaño** (4c): el rival sale despedido como si
+  estuviera siempre al 50 %, sin daño ni vidas. En red, atacar mueve el brazo y nada más. Lo arregla 4d.
+- **A un rival tumbado no se le puede pegar:** el hitbox va a la altura del pecho de quien ataca.
+- **El jab sale al soltar el botón**, así que un toque lento es un jab lento. Pendiente de que Erick lo pruebe.
 - **Si un proceso se queda parado más de 4 s en plena partida, pierde la sesión** (si es el host, se van todos
   los clientes). La carga de nivel de 3c no bloquea: los niveles van precargados y cargar uno es instanciarlo
   (0.6-0.8 ms el de prueba; `match_flow` falla si pasa de 500 ms). Un nivel futuro que tarde segundos en

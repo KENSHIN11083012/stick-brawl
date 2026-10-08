@@ -48,6 +48,18 @@ const PUNCH_PREP: Array[float] = [
 ]
 const PUNCH_STRIKE: Array[float] = [0.0, 15.0, 8.0, 85.0, 5.0, 20.0, 5.0, 10.0, -15.0, -15.0, -15.0]
 
+## Segmentos de las piernas: un ataque hecho corriendo o en el aire no los toca.
+const LEG_SEGMENTS: Array[int] = [
+	Segment.Id.THIGH_NEAR,
+	Segment.Id.SHIN_NEAR,
+	Segment.Id.THIGH_FAR,
+	Segment.Id.SHIN_FAR,
+]
+
+## Segmentos que dan el punetazo: sus musculos van mas deprisa mientras dura la pose de golpe.
+const PUNCH_STRIKING_SEGMENTS: Array[int] = [Segment.Id.UPPER_ARM_NEAR, Segment.Id.FOREARM_NEAR]
+const NO_SEGMENTS: Array[int] = []
+
 const RUN_HIP_LEAN: float = 6.0
 const RUN_CHEST_LEAN: float = 10.0
 const RUN_THIGH_SWING: float = 38.0
@@ -87,6 +99,29 @@ static func jump_rise() -> PackedFloat32Array:
 
 static func fall() -> PackedFloat32Array:
 	return PackedFloat32Array(FALL)
+
+
+## Pone una pose de ataque encima de la pose de base (la de estar de pie, correr o saltar). Torso y
+## brazos son siempre los del ataque; las piernas solo con `with_legs` (de pie y quieto): si no, se
+## quedan las de la base y el stickman sigue corriendo o cayendo mientras golpea.
+static func overlay_attack(
+	base: PackedFloat32Array,
+	attack: PackedFloat32Array,
+	with_legs: bool,
+) -> PackedFloat32Array:
+	var pose: PackedFloat32Array = attack.duplicate()
+	if not with_legs:
+		for id: int in LEG_SEGMENTS:
+			pose[id] = base[id]
+	return pose
+
+
+## Segmentos que dan el golpe en una columna de ataque.
+static func get_striking_segments(pose: AttackPose) -> Array[int]:
+	match pose:
+		AttackPose.PUNCH:
+			return PUNCH_STRIKING_SEGMENTS
+	return NO_SEGMENTS
 
 
 static func has_attack_pose(pose: int) -> bool:

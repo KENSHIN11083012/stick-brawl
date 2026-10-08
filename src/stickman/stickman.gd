@@ -12,11 +12,17 @@ signal jumped(air: bool)
 signal dropped
 ## Emitida al recibir un knockback, con la velocidad de lanzamiento ya recortada al tope.
 signal knocked_back(launch: Vector2)
+## Emitida cuando un ataque de este stickman toca a otro jugador: como mucho una vez por ataque y
+## victima. Es una propuesta: no hace dano ni lanza a nadie (eso lo decide el host, sub-fase 4d).
+signal hit_proposed(proposal: HitProposal)
 
 ## Por debajo de esta velocidad vertical (px/s, negativa = hacia arriba) el stickman "esta subiendo".
 const ONEWAY_RISING_SPEED: float = -20.0
 
 var player_id: int = -1
+## Vida del jugador a la que pertenece este nodo (la pone SpawnManager). Sus hurtbox la llevan.
+var life_id: int = 0:
+	set = set_life_id
 var segments: Array[Segment] = []
 var joints: Array[PinJoint2D] = []
 ## Hacia donde mira: +1 derecha, -1 izquierda. Voltear espeja la pose objetivo; los cuerpos no se tocan.
@@ -35,6 +41,11 @@ var _limits: JointLimits = null
 var _balance: Balance = null
 var _locomotion: Locomotion = Locomotion.new()
 var _jump: Jump = Jump.new()
+var _attack: AttackController = AttackController.new()
+var _hitbox: Hitbox = null
+var _hurtboxes: Array[Hurtbox] = []
+## De donde sale el hitbox respecto al centro de la cadera: a la altura del pecho.
+var _hitbox_offset: Vector2 = Vector2.ZERO
 var _drop_ticks_left: int = 0
 var _hitstun_ticks_left: int = 0
 var _recover_ticks_left: int = 0
@@ -71,6 +82,7 @@ static func create(
 	stickman._view.name = "View"
 	stickman._view.setup(config, color)
 	stickman.add_child(stickman._view)
+	stickman._build_combat(config)
 	return stickman
 
 
@@ -86,6 +98,7 @@ func _physics_process(delta: float) -> void:
 	# Con entrada de jugador, la locomocion decide velocidad, orientacion y pose. Sin ella (titeres de
 	# prueba, escenarios que fijan la pose a mano) se respetan los valores puestos desde fuera.
 	var stunned: bool = _hitstun_ticks_left > 0
+	var standing_still: bool = false
 	if stunned:
 		# Aturdido: la entrada del jugador se ignora por completo (tampoco se guarda en el buffer de salto).
 		move_target_speed = 0.0
@@ -96,11 +109,13 @@ func _physics_process(delta: float) -> void:
 		move_target_speed = _locomotion.target_speed
 		facing = _locomotion.facing
 		_target_pose = _locomotion.pose
+		standing_still = is_grounded() and move_target_speed == 0.0
+	_update_attack(stunned, standing_still)
 	_update_oneway()
 	# Orden fijo: limites, musculos y equilibrio.
 	var strength: float = get_effective_strength()
 	_limits.apply(facing)
-	_muscles.apply(_target_pose, facing, strength)
+	_muscles.apply(_target_pose, facing, strength, _attack.get_muscle_scales(_config))
 	_balance.apply(strength, move_target_speed)
 	if stunned:
 		_hitstun_ticks_left -= 1
@@ -141,6 +156,104 @@ func apply_knockback(
 
 func is_stunned() -> bool:
 	return _hitstun_ticks_left > 0
+
+
+## Verdadero durante todo un ataque: preparacion, golpe y recuperacion (no mientras solo se carga).
+func is_attacking() -> bool:
+	return _attack.is_attacking()
+
+
+## Verdadero mientras mantiene el boton de atacar sin ningun ataque en curso.
+func is_charging() -> bool:
+	return _attack.is_charging()
+
+
+## Id (ContentDB) del ataque en curso, o AttackData.NO_ID si no hay ninguno.
+func get_attack_id() -> int:
+	return _attack.get_attack_id()
+
+
+## Numero del ultimo ataque que disparo (sube 1 con cada uno; 0 = aun ninguno).
+func get_attack_seq() -> int:
+	return _attack.attack_seq
+
+
+func get_attack_controller() -> AttackController:
+	return _attack
+
+
+func get_hitbox() -> Hitbox:
+	return _hitbox
+
+
+## Los tres hurtbox (cabeza, pecho, cadera), en el orden de Hurtbox.SEGMENTS.
+func get_hurtboxes() -> Array[Hurtbox]:
+	return _hurtboxes
+
+
+func set_life_id(value: int) -> void:
+	life_id = value
+	for hurtbox: Hurtbox in _hurtboxes:
+		hurtbox.life_id = value
+
+
+## Hace que mire a un lado (+1 derecha, -1 izquierda) sin moverse. Con un jugador al mando vale
+## hasta que mueva el mando hacia el otro lado.
+func set_facing(direction: int) -> void:
+	facing = -1 if direction < 0 else 1
+	_locomotion.facing = facing
+
+
+## Un tick del ataque: lee el boton, enciende o apaga el hitbox y pone la pose de ataque sobre la de
+## la locomocion. `standing_still`: de pie y sin moverse (entonces el ataque tambien coloca las piernas).
+func _update_attack(stunned: bool, standing_still: bool) -> void:
+	var previous_seq: int = _attack.attack_seq
+	_attack.update(input, stunned)
+	if _attack.attack_seq != previous_seq:
+		_hitbox.arm(_attack.get_attack(), _attack.attack_seq)
+	var active: bool = _attack.is_hitbox_active()
+	if active:
+		_hitbox.place(_get_hitbox_origin(), facing)
+	_hitbox.set_active(active)
+	if not stunned:
+		_target_pose = _attack.apply_pose(_target_pose, standing_still)
+
+
+## De donde sale el hitbox: en horizontal, del centro de masas; en vertical, de la altura del pecho.
+## No se usa la cadera en horizontal porque retrocede varios px cuando el brazo sale disparado hacia
+## delante (el cuerpo compensa), y el alcance del ataque se acortaria justo al golpear. El centro de
+## masas no se mueve por eso; de pie y quieto queda a menos de 2 px de la cadera.
+func _get_hitbox_origin() -> Vector2:
+	return Vector2(get_center_of_mass().x, get_center().y + _hitbox_offset.y)
+
+
+func _on_victim_hit(hurtbox: Hurtbox) -> void:
+	var proposal: HitProposal = HitProposal.new()
+	proposal.attacker_id = player_id
+	proposal.attacker_life = life_id
+	proposal.victim_id = hurtbox.player_id
+	proposal.victim_life = hurtbox.life_id
+	proposal.attack_id = _hitbox.attack_id
+	proposal.attack_seq = _hitbox.attack_seq
+	proposal.hit_position = _hitbox.get_contact_point(hurtbox.global_position)
+	proposal.facing = _hitbox.facing
+	hit_proposed.emit(proposal)
+
+
+## Hurtbox sobre la cabeza, el pecho y la cadera (siguen a sus cuerpos), el hitbox y los ataques sin arma.
+func _build_combat(config: StickmanConfig) -> void:
+	_hurtboxes = Hurtbox.create_set(config, player_id, self)
+	for hurtbox: Hurtbox in _hurtboxes:
+		hurtbox.life_id = life_id
+		segments[hurtbox.segment_id].add_child(hurtbox)
+	_hitbox = Hitbox.create(player_id)
+	add_child(_hitbox)
+	_hitbox.victim_hit.connect(_on_victim_hit)
+	_hitbox_offset = Vector2(0.0, config.get_center_offsets()[Segment.Id.CHEST].y)
+	_attack.setup(
+		ContentDB.get_attack(ContentDB.ATTACK_JAB),
+		ContentDB.get_attack(ContentDB.ATTACK_STRONG_PUNCH),
+	)
 
 
 ## Fuerza muscular que se aplica de verdad en este tick: la base, reducida por el aturdimiento.
@@ -306,6 +419,14 @@ func get_mean_angular_speed() -> float:
 ## Posicion del personaje: el centro de la cadera.
 func get_center() -> Vector2:
 	return segments[Segment.Id.HIP].global_position
+
+
+## Centro de masas de los 11 cuerpos. No cambia porque el stickman mueva un brazo o una pierna.
+func get_center_of_mass() -> Vector2:
+	var weighted: Vector2 = Vector2.ZERO
+	for segment: Segment in segments:
+		weighted += segment.global_position * segment.mass
+	return weighted / _total_mass
 
 
 ## Velocidad del centro de masas.

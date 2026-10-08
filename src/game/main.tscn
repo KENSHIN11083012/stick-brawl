@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://src/input/device_join.gd" id="6_join"]
 [ext_resource type="Script" path="res://src/levels/level_loader.gd" id="7_loader"]
 [ext_resource type="Script" path="res://src/game/round_flow.gd" id="8_flow"]
+[ext_resource type="Script" path="res://src/combat/combat_authority.gd" id="9_combat"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -36,6 +37,9 @@ script = ExtResource("7_loader")
 
 [node name="RoundFlow" type="Node" parent="."]
 script = ExtResource("8_flow")
+
+[node name="CombatAuthority" type="Node" parent="."]
+script = ExtResource("9_combat")
 
 [node name="RagdollRelay" type="Node" parent="."]
 script = ExtResource("4_relay")

@@ -196,6 +196,9 @@ func _step_jump(first: bool, held: int, device: int, tap: bool) -> void:
 
 ## KB1 y KB2 a la vez: corren en sentidos contrarios, saltan en el mismo tick y cada uno pulsa
 ## ademas un boton que el otro no. Los mandos no tocan nada.
+## Los botones son bloquear (KB1) y habilidad (KB2), que todavia no hacen nada. Hasta 4c eran atacar
+## y bloquear; desde que atacar golpea, ese toque era un jab que lanzaba al jugador que hubiera
+## delante, y aqui se mide que los demas no se mueven.
 func _step_together(first: bool, held: int) -> void:
 	if first:
 		_directions[KB1] = _toward_center(KB1)
@@ -206,14 +209,14 @@ func _step_together(first: bool, held: int) -> void:
 			_directions[KB2] = _directions[KB1]
 		_hold_move(KB1, _directions[KB1])
 		_hold_move(KB2, _directions[KB2])
-		DebugInput.simulate_key(KEY_F, true)
-		DebugInput.simulate_key(KEY_KP_2, true)
+		DebugInput.simulate_key(KEY_G, true)
+		DebugInput.simulate_key(KEY_KP_3, true)
 	elif held == KEY_HOLD_TICKS:
 		var first_input: PlayerInput = _router.get_input(KB1)
 		var second_input: PlayerInput = _router.get_input(KB2)
 		var separate: bool = (
-			first_input.is_held(&"attack") and not first_input.is_held(&"block")
-			and second_input.is_held(&"block") and not second_input.is_held(&"attack")
+			first_input.is_held(&"block") and not first_input.is_held(&"ability")
+			and second_input.is_held(&"ability") and not second_input.is_held(&"block")
 			and signf(first_input.move.x) == _directions[KB1]
 			and signf(second_input.move.x) == _directions[KB2]
 		)
@@ -224,8 +227,8 @@ func _step_together(first: bool, held: int) -> void:
 			var pad_input: PlayerInput = _router.get_input(pad)
 			if pad_input.to_bits() != 0 or pad_input.move != Vector2.ZERO:
 				_problems.append("el teclado llega a la entrada de %s" % DEVICE_NAMES[pad])
-		DebugInput.simulate_key(KEY_F, false)
-		DebugInput.simulate_key(KEY_KP_2, false)
+		DebugInput.simulate_key(KEY_G, false)
+		DebugInput.simulate_key(KEY_KP_3, false)
 	elif held == RUN_TICKS:
 		_hold_move(KB1, 0)
 		_hold_move(KB2, 0)
@@ -419,7 +422,7 @@ func _next(wait_calm: bool = true) -> void:
 
 
 func _close() -> void:
-	for key: Key in [KEY_A, KEY_D, KEY_W, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_F, KEY_KP_2]:
+	for key: Key in [KEY_A, KEY_D, KEY_W, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_G, KEY_KP_3]:
 		DebugInput.simulate_key(key, false)
 	DebugInput.release_joy(PAD_A_DEVICE)
 	DebugInput.release_joy(PAD_B_DEVICE)

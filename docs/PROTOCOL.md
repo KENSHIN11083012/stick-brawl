@@ -30,6 +30,10 @@ Version de protocolo: `Protocol.VERSION = 6` (3d: peticiones `SET_COLOR` y `SET_
 | Color y "listo" de cada jugador (peticiones del lobby) | `src/autoload/player_registry.gd` | 3d |
 | Botones del lobby: unirse, listo, color, salir, empezar, volver | `src/input/device_join.gd` | 3d |
 | Menu, lobby y paso de una pantalla a otra | `src/ui/main_menu.gd`, `src/ui/lobby.gd`, `src/game/main.gd` | 3d |
+| Formula de knockback (la usara el host al validar un golpe) | `src/combat/knockback.gd` | 4a |
+| Ids estables de contenido (ataques) | `src/core/content_db.gd`, `src/combat/attack_data.gd`, `data/attacks/` | 4b |
+| Deteccion del golpe en el PC del atacante y propuesta local | `src/combat/hitbox.gd`, `src/combat/hurtbox.gd`, `src/combat/hit_proposal.gd`, `src/stickman/attack_controller.gd` | 4c |
+| Recogida de propuestas (hoy sin red: apano local temporal) | `src/combat/combat_authority.gd` | 4c |
 
 Diferencias de lo implementado respecto a la especificacion de abajo:
 - Los metodos publicos son `send_request`, `broadcast_event`, `send_event_to`, `send_state_to_host` y
@@ -48,8 +52,9 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
 - Una desaparicion solo se aplica si su vida coincide con la vida actual de ese jugador.
 - El titere se construye por codigo (`StickmanPuppet.create`), no desde un `.tscn`.
 - Snapshot (2d): implementado tal cual la tabla de abajo. `RagdollCodec.capture(stickman, vida, hora)` rellena hoy
-  las marcas en suelo, mirando a la izquierda y aturdido; las demas quedan a 0 hasta que existan ataques, defensa y
-  armas. Valores no finitos se envian como 0. Las horas de 16 bits se comparan con `RagdollCodec.time_diff_ms`.
+  las marcas en suelo, mirando a la izquierda, aturdido y, desde 4c, ataque (b3: encendida durante todo el
+  ataque, arranque y recuperacion incluidos, no solo con el hitbox activo); las demas quedan a 0 hasta que
+  existan defensa y armas. La version de protocolo no cambia por esto: el bit ya estaba en el formato. Valores no finitos se envian como 0. Las horas de 16 bits se comparan con `RagdollCodec.time_diff_ms`.
   El error de 0.125 px es por eje. Todavia no se envia nada por red: eso es 2e.
 - Snapshots en red (2e1): paquete = u8 n + n x 74 B. Cliente -> host: sus jugadores, cada 4 ticks. Host -> cliente:
   los propios cada 4 ticks, y los de otro cliente reenviados en cuanto llegan (un paquete aparte, no agrupado).
@@ -85,6 +90,11 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
   rechazo es local, sin enviar nada. En modo `CONNECTING` no se pide nada. Salir y mando desconectado =
   `REMOVE_PLAYER` del jugador de ese dispositivo; el dispositivo queda libre cuando el registro confirma la baja.
   No hay mensajes nuevos: la version de protocolo sigue en 4.
+- Golpes (4c): todavia no hay ningun mensaje de golpe. El PC del atacante ya detecta (hitbox contra los
+  hurtbox de los demas, tambien los de los titeres) y emite una propuesta local por (atacante, `attack_seq`,
+  victima) con lo que llevara `REQ_HIT`: jugador y vida del atacante, jugador y vida de la victima, id del
+  ataque, `attack_seq` (1-65535, da la vuelta a 1), punto de impacto y hacia donde mira el atacante. Los ids de
+  ataque (1 = jab, 2 = golpe fuerte) estan en `ContentDB`. `REQ_HIT` / `EV_HIT` llegan en 4d.
 - Desde 3c las altas (`ADD_PLAYER`) solo se atienden con la partida en LOBBY; fuera, `DENIED`. Las bajas
   (`REMOVE_PLAYER`), siempre. `DeviceJoin` solo atiende los botones de unirse y salir en el lobby (lo activa
   `Main` segun la fase); un mando que se desconecta pierde a su jugador en cualquier fase.

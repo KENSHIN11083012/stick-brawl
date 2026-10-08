@@ -54,4 +54,5 @@ knockback_hit_bonus = 0.15
 knockback_ground_bounce = 0.8
 hitstun_strength = 0.02
 hitstun_recover_ticks = 30
+attack_muscle_speed = 3.0
 line_width = 8.0

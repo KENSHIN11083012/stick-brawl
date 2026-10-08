@@ -116,27 +116,53 @@ Son los del plan 5.4 y no se tocan sin OK de Erick (el ajuste de KO es de la sub
 | `base_knockback` (bkb) | 20 | 30 | |
 | `knockback_growth` (kbg) | 40 | 100 | |
 | `angle_degrees` | 30 | 40 | sobre la horizontal, hacia donde mira el atacante |
-| `reach` | 60 px | 70 px | hasta donde llega el hitbox desde el centro de la cadera del atacante |
+| `reach` | 60 px | 70 px | hasta donde llega el hitbox desde el centro del atacante (su centro de masas) |
 | `hitbox_radius` | 14 px | 16 px | medio grosor del hitbox (no estaba en el plan) |
 | `charge_ticks` | 0 | 36 (0.30 s) | lo que hay que mantener el boton antes de soltar |
-| `startup_ticks` | 8 (0.067 s) | 8 | preparacion: aun no golpea |
+| `startup_ticks` | 8 (0.067 s) | 8 | arranque: el brazo sale, aun no golpea |
 | `active_ticks` | 6 (0.05 s) | 8 (0.067 s) | ticks con el hitbox detectando |
-| `strike_pose_ticks` | 12 (0.10 s) | 12 | lo que dura la pose de golpe, desde el primer tick activo |
+| `strike_pose_ticks` | 12 (0.10 s) | 12 | la pose de golpe se mantiene hasta estos ticks despues del primer tick activo |
 | `recovery_ticks` | 18 (0.15 s) | 18 | desde que se apaga el hitbox; no se puede atacar |
 | `cooldown_ticks` | 36 (0.30 s) | 72 (0.60 s) | desde que se dispara hasta poder disparar otro |
 | duracion total | 32 ticks (0.27 s) | 34 ticks (0.28 s) | preparacion + activo + recuperacion |
 
 Tiempos: el plan 5.3 da para el punetazo 0.07 s de preparacion, 0.10 s "activo" y 0.15 s de recuperacion, y el
 5.4 da 6 y 8 ticks activos. Se leen asi: los ticks activos de 5.4 son los del HITBOX; los 0.10 s de 5.3 son la
-POSE de golpe (el brazo sigue estirandose cuando el hitbox ya se apago); la recuperacion empieza al apagarse el
-hitbox. Todo son ticks de fisica (120 por segundo).
+POSE de golpe contados desde el primer tick activo (el brazo sigue estirado cuando el hitbox ya se apago); la
+recuperacion empieza al apagarse el hitbox. Todo son ticks de fisica (120 por segundo).
+
+**Cambio de 4c respecto al plan:** la pose de golpe empieza cuando se dispara el ataque (primer tick de la
+preparacion), no cuando se enciende el hitbox. La pose de preparacion (brazo recogido) es la de MANTENER el
+boton mas de 12 ticks (`AttackController.CHARGE_POSE_DELAY_TICKS`, 0.1 s). Motivo, medido: con los musculos
+del brazo a 5 Hz el hombro gira 2.5 grados por tick; con la preparacion durante el arranque, el golpe se
+detectaba con el brazo aun recogido.
 
 Poses (`PoseLibrary.PUNCH_PREP` y `PUNCH_STRIKE`, columna PUNCH de la tabla de arriba): los valores estan en el
 codigo, no en datos. Cada ataque dice que columna usa (`pose`).
 
 Que se puede afinar y donde: numeros del golpe y tiempos, en el `.tres` de cada ataque; angulos de las poses, en
-`src/stickman/pose_library.gd`; lo rapido que se mueve el brazo, en `muscle_freqs_hz` de
-`data/stickman_config.tres` (brazos a 5 Hz: afecta tambien al braceo al correr).
+`src/stickman/pose_library.gd`; lo rapido que se mueve el brazo AL GOLPEAR, en `attack_muscle_speed` de
+`data/stickman_config.tres`; lo rapido que se mueve siempre, en `muscle_freqs_hz` (brazos a 5 Hz: afecta
+tambien al braceo al correr).
+
+### Hitbox, hurtbox y el brazo que golpea (4c)
+
+- Hitbox (`src/combat/hitbox.gd`): capsula tumbada a la altura del pecho del atacante (21 px por encima del
+  centro de la cadera), desde el centro de masas del atacante hasta `reach` px por delante, con medio grosor
+  `hitbox_radius`. Capa `hitbox`, mascara `hurtbox`, `monitoring` solo en los ticks activos. El origen es el
+  centro de masas y no la cadera porque la cadera retrocede 2-4 px al lanzar el brazo.
+- Hurtbox (`src/combat/hurtbox.gd`): tres por jugador (cabeza: circulo r 10; pecho: capsula r 6, h 40; cadera:
+  capsula r 6, h 26), las mismas formas que los cuerpos. Capa `hurtbox`, mascara 0.
+- Alcance real medido contra un rival de pie (distancia entre caderas antes de atacar): jab, conecta hasta
+  68 px (falla a 69); golpe fuerte, hasta 79 px (falla a 82); por la espalda, hasta 5 px. Es `reach` + 6 px
+  (el radio del pecho del rival) + 2-3 px (lo que se adelanta el centro de masas al estirar el brazo).
+- `attack_muscle_speed` (`data/stickman_config.tres`, hoy 3.0): factor sobre la frecuencia de los musculos del
+  brazo y el antebrazo cercanos mientras dura la pose de golpe. Puno respecto a la cadera al acabar los ticks
+  activos de un jab dado de pie: con 1.0, 24 px (13-15 en jabs seguidos); con 1.7, 32 px; con 3.0, 42-44 px
+  (33-35 en jabs seguidos). Estirado del todo son 48 px. Rango admitido: 1 a 4.
+- Lo que el punetazo mueve al que lo da: 0.7 px hacia delante por jab. Separacion de articulaciones: 0.33 px.
+- Apano local temporal (hasta 4d): `CombatAuthority.TEMP_VICTIM_PERCENT = 50`. Un jab asi lanza a 273 px/s
+  (KB 38.0, aturdimiento 0.25 s) y mueve a la victima 95 px en 60 ticks; un golpe fuerte, a 822 px/s.
 
 ## Matriz del spike A/B (Fase 1d)
 

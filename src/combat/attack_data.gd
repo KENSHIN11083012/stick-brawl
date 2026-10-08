@@ -4,11 +4,12 @@ extends Resource
 ## ContentDB, que es quien lo encuentra por su `id`.
 ##
 ## Como se lee un ataque en el tiempo, en ticks de fisica (120 por segundo), desde que se dispara:
-##   preparacion  `startup_ticks`    pose de preparacion; aun no golpea
-##   activo       `active_ticks`     el hitbox detecta; pose de golpe
+##   preparacion  `startup_ticks`    el brazo sale hacia delante; aun no golpea
+##   activo       `active_ticks`     el hitbox detecta
 ##   recuperacion `recovery_ticks`   ya no golpea; no se puede empezar otro ataque
-## La pose de golpe se mantiene `strike_pose_ticks` desde el primer tick activo (dura mas que el
-## hitbox: el brazo termina de estirarse durante la recuperacion).
+## La pose de golpe empieza al dispararse y se mantiene hasta `strike_pose_ticks` ticks despues del
+## primer tick activo (dura mas que el hitbox). La pose de preparacion (brazo recogido) es la de
+## mantener el boton pulsado.
 ## `cooldown_ticks` cuenta desde el tick en que se dispara este ataque hasta que se puede disparar el
 ## siguiente (asi lo comprueba tambien el host), por eso nunca es menor que la duracion total.
 ## `charge_ticks`: ticks que hay que mantener el boton antes de soltarlo para que salga este ataque
@@ -39,7 +40,9 @@ const MAX_COOLDOWN_TICKS: int = 1200
 @export var angle_degrees: float = 0.0
 
 @export_group("Alcance")
-## Hasta donde llega el hitbox por delante del atacante, en px desde el centro de su cadera.
+## Hasta donde llega el hitbox por delante del atacante, en px desde su centro (el centro de masas,
+## que de pie queda sobre la cadera). Contra un rival de pie conecta unos 8 px mas lejos: el radio de
+## su cuerpo y lo que se adelanta el centro de masas del atacante al estirar el brazo.
 @export var reach: float = 0.0
 ## Medio grosor del hitbox (px): una capsula tumbada de ese radio.
 @export var hitbox_radius: float = 0.0

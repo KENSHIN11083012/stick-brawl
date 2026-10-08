@@ -34,7 +34,9 @@ $scenarios = @(
     @{ Name = 'match_flow'; Seconds = 30; Seeds = @(1) },
     @{ Name = 'lobby_flow'; Seconds = 75; Seeds = @(1) },
     # Semilla 1: el menu. Semilla 2: el lobby con 3 huecos ocupados.
-    @{ Name = 'lobby_shot'; Seconds = 4; Seeds = @(1, 2) }
+    @{ Name = 'lobby_shot'; Seconds = 4; Seeds = @(1, 2) },
+    # Semillas pares: el atacante a la derecha, mirando a la izquierda.
+    @{ Name = 'punch'; Seconds = 50; Seeds = @(1, 2, 3) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
