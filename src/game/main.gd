@@ -60,7 +60,7 @@ var _quick_ready_asked: bool = false
 @onready var _level_loader: LevelLoader = $LevelLoader as LevelLoader
 @onready var _round_flow: RoundFlow = $RoundFlow as RoundFlow
 @onready var _relay: RagdollRelay = $RagdollRelay as RagdollRelay
-@onready var _camera: FixedCamera = $CameraRig as FixedCamera
+@onready var _camera: CameraRig = $CameraRig as CameraRig
 @onready var _ui: CanvasLayer = $UI as CanvasLayer
 
 
@@ -412,7 +412,7 @@ func _on_phase_changed(_phase: int, _previous: int) -> void:
 
 
 func _on_level_loaded(_level_id: int) -> void:
-	_camera.frame(_level_loader.get_level().get_camera_rect())
+	_camera.frame_level(_level_loader.get_level())
 
 
 ## Alguien entro en la partida. Si es un jugador de este proceso, su stickman leera la entrada del

@@ -1030,6 +1030,23 @@ al correr (fricción de los pies), fuerza del aturdimiento, velocidad de carrera
 
 (El de 2e2, "títere de otro cliente con latencia: siempre sin datos", se arregló en 2e3 con el retraso adaptativo.)
 
+## Trabajo en paralelo integrado (fases 5, 8, 9 y 10 adelantadas)
+
+Desde 4c varios subagentes trabajan a la vez en copias aparte (`C:\Users\erick\Documents\stick-brawl-wt\<nombre>`,
+worktrees de git en HEAD suelto, sin ramas; `.tools` es un enlace al Godot de la copia principal). Sus commits se
+traen a `main` con `git cherry-pick -n`, se pasa el gate completo aquí y se confirma. Lo integrado:
+
+- **5a — cámara de grupo** (`src/game/camera_rig.gd`, `camera_framing.gd`, `camera_shake.gd`; escenario
+  `camera_group`). `CameraRig` hereda de `FixedCamera`: en partida encuadra a todos los jugadores (simulados y
+  títeres) con zoom 0.45–1.1; fuera de partida y en los escenarios, el encuadre fijo de siempre. Medido: 4 stickmen
+  en las esquinas dentro del margen de 80 px desde el tick 7–15; un salto de 600 px de un jugador mueve la cámara
+  14.7 px por tick como mucho y se asienta en 82 ticks sin pasarse. La sacudida (`add_trauma`) solo toca
+  `Camera2D.offset`; todavía nadie la llama (5b).
+  - El viewport en headless es 1920×1920, no 16:9: las cuentas usan el tamaño real.
+  - **La vista nunca sale de la zona de muerte + 120 px**, y eso en `level_test` deja el zoom mínimo en 0.70, no
+    0.45 (el 0.45 solo se alcanza en niveles más grandes). Si Erick prefiere ver más allá del borde, es una línea.
+  - Sin probar: la sensación de la cámara con varios jugadores moviéndose (nadie la ha visto jugar).
+
 ## Tests en cuarentena
 
 Ninguno.

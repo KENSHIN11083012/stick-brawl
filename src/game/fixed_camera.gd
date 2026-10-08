@@ -1,6 +1,7 @@
 class_name FixedCamera
 extends Camera2D
-## Camara fija que encuadra un rectangulo del nivel. La sustituye la camara de grupo en la sub-fase 5a.
+## Camara fija que encuadra un rectangulo del mundo. CameraRig (la camara del juego) la extiende
+## con el modo grupo y la sacudida.
 
 
 ## Centra la camara en `rect` y ajusta el zoom para que quepa entero en pantalla.
