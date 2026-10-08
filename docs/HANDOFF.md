@@ -53,6 +53,11 @@ Nadie ha jugado todavía la sala de entrada a mano: todo lo comprobado es con en
 | `abilities` | 7a embestida, 7b blink, 7c pisotón, 7d onda de choque (`75d316d`) | 14 rutas (retoques tras el cambio de base) | revisar lo que hay en disco, gate completo, integrar |
 | `weapons` | 6a1 caída, 6a2 recoger/lanzar, 6a3 pistola, 6b espada y lanza (`63008d9`) | 18 rutas (6c recién empezada: clase de proyectil) | 6c uzi/escopeta/sniper, 6d lanzacohetes/lanzagranadas, integrar |
 
+**Mudanza de PC (2026-10-08):** el repo está en GitHub, privado (`git remote -v`). Para no perder lo que estaba sin
+commit en las copias, se guardó como un commit `wip(...)` **sin gate** encima de cada una, con etiqueta:
+`wip-abilities` (encima de `75d316d`) y `wip-weapons` (encima de `63008d9`). Al retomar una copia:
+`git reset --soft HEAD~1` y seguir desde ahí; ese commit `wip` nunca se integra tal cual. Ver sección 10.
+
 Los subagentes del chat anterior ya no existen: hay que **lanzar agentes nuevos** con un encargo completo (ver 5).
 Su primer paso siempre: `git status` y `git log --oneline -5` en su copia, porque una corrida pudo quedar cortada.
 
@@ -138,3 +143,23 @@ Solo se borra una copia ya integrada y sin cambios pendientes.
 - Tipografía: Impact del sistema (cambiar a Anton exigiría una descarga).
 - Pantalla de controles solo de lectura (sin remapeo).
 - Descarga de las plantillas de exportación para publicar.
+
+## 10. Montar el proyecto en otro PC
+
+Lo que viaja en el repo: todo el código, los datos, GUT y el addon de Rapier. Lo que **no** viaja (está ignorado):
+`.tools\` (Godot y el formateador), `.out\` (logs y capturas), `.godot\` (caché de importación), los ajustes y la
+calibración de mandos de cada PC, y la carpeta `stick-brawl-wt\_referencia\` (capturas del juego original; no se
+suben: son de un juego comercial. Lo que se ve en ellas está descrito en `docs/ESTILO.md`).
+
+1. Clonar en `C:\Users\<usuario>\Documents\stick-brawl` (las rutas de este documento asumen esa carpeta; si el
+   usuario de Windows es otro, cambia solo el prefijo).
+2. Crear `.tools\godot\` con los dos ejecutables de Godot 4.7.2 y `.tools\gdscript-formatter\gdscript-formatter.exe`.
+   Versiones, direcciones y SHA-256 en `VERSIONS.md`. Son descargas (unos 180 MB y 1 MB): **pedir el OK a Erick**
+   diciendo archivo, origen y tamaño, y comprobar el SHA-256 después.
+3. `tools\import.ps1` y luego `tools\gate.ps1`: tiene que dar la misma línea verde que el último commit.
+4. Recrear las copias de trabajo a medias, sin ramas:
+   `git worktree add --detach ..\stick-brawl-wt\abilities wip-abilities` (igual con `weapons` y `wip-weapons`), y en
+   cada una el enlace a las herramientas:
+   `cmd /c mklink /J <copia>\.tools C:\Users\<usuario>\Documents\stick-brawl\.tools`. Después `tools\import.ps1`
+   dentro de la copia.
+5. Los `.cmd` de la raíz (`play.cmd`, `host.cmd`, `join.cmd`, `edit.cmd`) funcionan en cuanto exista `.tools\godot\`.
