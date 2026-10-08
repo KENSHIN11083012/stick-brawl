@@ -14,10 +14,18 @@ extends RefCounted
 ##                       municion u16, x f32, y f32, giro f32, vx f32, vy f32, velocidad de giro f32,
 ##                       hora u32: vuelve a estar suelta, con esa posicion y esa velocidad
 ##   WEAPON_SAFE    3 B  arma u16, motivo u8 (SafeReason): el arma lanzada ya no hace dano
+##   WEAPON_SHOT   29 B  arma u16, jugador u8 (quien dispara, o quien devuelve la bala), marcas u8
+##                       (b0 bala devuelta por un escudo, b1 dio en algo), numero de disparo u16,
+##                       municion que queda u16 (ABSOLUTA), origen f32 x, f32 y, direccion f32 x,
+##                       f32 y, distancia f32 (hasta donde llega el trazo), victima u8 (255 = nadie)
 ##
 ## Peticiones al host, fiables (si no valen se descartan en silencio):
 ##   WEAPON_PICKUP  4 B  jugador u8, vida u8, arma u16
 ##   WEAPON_THROW  12 B  jugador u8, vida u8, arma u16, direccion f32 x, f32 y
+##   WEAPON_FIRE   30 B  jugador u8, vida u8, arma u16, numero de disparo u16, semilla u16 (para
+##                       las armas con dispersion; la pistola no la usa), origen f32 x, f32 y,
+##                       direccion f32 x, f32 y, distancia f32 (donde acaba la bala segun el
+##                       tirador), victima u8 (255 = nadie) y su vida u8
 ##
 ## Estado, no fiable (canal de estado, host -> cliente), solo de las armas sueltas que se mueven:
 ##   u8 marca (Protocol.STATE_PACKET_WEAPONS) | u16 hora de red (16 bits bajos) |
@@ -48,6 +56,11 @@ const DROPPED_BYTES: int = 34
 const SAFE_BYTES: int = 3
 const PICKUP_REQUEST_BYTES: int = 4
 const THROW_REQUEST_BYTES: int = 12
+const FIRE_REQUEST_BYTES: int = 30
+const SHOT_BYTES: int = 29
+const SHOT_FLAG_REFLECTED: int = 1
+const SHOT_FLAG_IMPACT: int = 2
+const NO_PLAYER: int = -1
 const DROPPED_FLAG_THROWN: int = 1
 const REST_BYTES: int = 18
 const GONE_BYTES: int = 3
@@ -255,6 +268,97 @@ static func decode_throw_request(data: PackedByteArray) -> HolderRequest:
 	return result
 
 
+static func encode_fire_request(fire: Fire) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u8(fire.player_id & 0xFF)
+	buffer.put_u8(fire.life_id & 0xFF)
+	buffer.put_u16(fire.weapon_id & MAX_WEAPON_ID)
+	buffer.put_u16(fire.shot_seq & 0xFFFF)
+	buffer.put_u16(fire.shot_seed & 0xFFFF)
+	buffer.put_float(fire.origin.x)
+	buffer.put_float(fire.origin.y)
+	buffer.put_float(fire.direction.x)
+	buffer.put_float(fire.direction.y)
+	buffer.put_float(fire.distance)
+	buffer.put_u8(Protocol.NONE_BYTE if fire.victim_id < 0 else fire.victim_id)
+	buffer.put_u8(fire.victim_life & 0xFF)
+	return buffer.data_array
+
+
+## Datos malformados (tamano, jugador o victima imposibles, numero de disparo 0, origen o distancia
+## no finitos) -> valid = false. La direccion la mira quien valida el disparo.
+static func decode_fire_request(data: PackedByteArray) -> Fire:
+	var result: Fire = Fire.new()
+	if data.size() != FIRE_REQUEST_BYTES or data[0] >= Protocol.MAX_PLAYERS:
+		return result
+	if data[28] >= Protocol.MAX_PLAYERS and data[28] != Protocol.NONE_BYTE:
+		return result
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.data_array = data
+	result.player_id = buffer.get_u8()
+	result.life_id = buffer.get_u8()
+	result.weapon_id = buffer.get_u16()
+	result.shot_seq = buffer.get_u16()
+	result.shot_seed = buffer.get_u16()
+	result.origin = Vector2(buffer.get_float(), buffer.get_float())
+	result.direction = Vector2(buffer.get_float(), buffer.get_float())
+	result.distance = buffer.get_float()
+	var victim_byte: int = buffer.get_u8()
+	result.victim_id = NO_PLAYER if victim_byte == Protocol.NONE_BYTE else victim_byte
+	result.victim_life = buffer.get_u8()
+	result.valid = (
+		result.weapon_id != NO_WEAPON and result.shot_seq > 0 and result.origin.is_finite()
+		and is_finite(result.distance) and result.distance >= 0.0
+	)
+	return result
+
+
+static func encode_shot(shot: Shot) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u16(shot.weapon_id & MAX_WEAPON_ID)
+	buffer.put_u8(shot.player_id & 0xFF)
+	var flags: int = SHOT_FLAG_REFLECTED if shot.reflected else 0
+	if shot.impact:
+		flags |= SHOT_FLAG_IMPACT
+	buffer.put_u8(flags)
+	buffer.put_u16(shot.shot_seq & 0xFFFF)
+	buffer.put_u16(clampi(shot.ammo, 0, 0xFFFF))
+	buffer.put_float(shot.origin.x)
+	buffer.put_float(shot.origin.y)
+	buffer.put_float(shot.direction.x)
+	buffer.put_float(shot.direction.y)
+	buffer.put_float(shot.distance)
+	buffer.put_u8(Protocol.NONE_BYTE if shot.victim_id < 0 else shot.victim_id)
+	return buffer.data_array
+
+
+static func decode_shot(data: PackedByteArray) -> Shot:
+	var result: Shot = Shot.new()
+	if data.size() != SHOT_BYTES or data[2] >= Protocol.MAX_PLAYERS:
+		return result
+	if data[28] >= Protocol.MAX_PLAYERS and data[28] != Protocol.NONE_BYTE:
+		return result
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.data_array = data
+	result.weapon_id = buffer.get_u16()
+	result.player_id = buffer.get_u8()
+	var flags: int = buffer.get_u8()
+	result.reflected = flags & SHOT_FLAG_REFLECTED != 0
+	result.impact = flags & SHOT_FLAG_IMPACT != 0
+	result.shot_seq = buffer.get_u16()
+	result.ammo = buffer.get_u16()
+	result.origin = Vector2(buffer.get_float(), buffer.get_float())
+	result.direction = Vector2(buffer.get_float(), buffer.get_float())
+	result.distance = buffer.get_float()
+	var victim_byte: int = buffer.get_u8()
+	result.victim_id = NO_PLAYER if victim_byte == Protocol.NONE_BYTE else victim_byte
+	result.valid = (
+		result.weapon_id != NO_WEAPON and result.origin.is_finite()
+		and result.direction.is_finite() and is_finite(result.distance)
+	)
+	return result
+
+
 ## Paquete de estado con la posicion de las armas sueltas que se mueven a la hora `time_ms`.
 ## `contact`: alguna acaba de chocar (su movimiento anterior ya no sirve para adelantar el siguiente).
 static func encode_state(
@@ -378,6 +482,45 @@ class HolderRequest:
 	var life_id: int = 0
 	var weapon_id: int = 0
 	var direction: Vector2 = Vector2.ZERO
+
+
+## Peticion de disparo: lo que el tirador vio al apretar el gatillo.
+class Fire:
+	extends HolderRequest
+
+	## Numero de disparo del tirador (1-65535): con el se reconoce su propio disparo al volver.
+	var shot_seq: int = 0
+	var shot_seed: int = 0
+	## Boca del canon.
+	var origin: Vector2 = Vector2.ZERO
+	## Hasta donde llego la bala en la pantalla del tirador (px desde el origen).
+	var distance: float = 0.0
+	## A quien dice que dio y en que vida, o NO_PLAYER.
+	var victim_id: int = NO_PLAYER
+	var victim_life: int = 0
+
+
+## Un disparo aceptado por el host, o una bala devuelta por un escudo.
+class Shot:
+	var valid: bool = false
+	var weapon_id: int = 0
+	## Quien dispara o, si es una bala devuelta, quien la devuelve.
+	var player_id: int = 0
+	var reflected: bool = false
+	## La bala dio en algo (mundo o jugador): hay chispa donde acaba.
+	var impact: bool = false
+	var shot_seq: int = 0
+	## Municion ABSOLUTA que le queda al arma tras este disparo.
+	var ammo: int = 0
+	var origin: Vector2 = Vector2.ZERO
+	var direction: Vector2 = Vector2.RIGHT
+	var distance: float = 0.0
+	var victim_id: int = NO_PLAYER
+
+
+	## Donde acaba el trazo.
+	func get_end() -> Vector2:
+		return origin + direction * distance
 
 
 class StateEntry:

@@ -664,3 +664,21 @@ pasar a menos de unos 37 px en horizontal; saltando por encima, no. El arma lanz
 mano de un jugador de pie toca el suelo a unos 300 px; a 230 px da en el pecho o la cadera de un rival de pie.
 Al 0 % la lanza con KB 40 (144 px/s): la victima se mueve unos 52 px. Sin el freno, una pistola lanzada a ras
 de suelo resbalaba mas de 400 px (medido: se salio de la plataforma de 1200 px lanzada desde su centro).
+
+### Pistola (6a3)
+
+| Que | Valor | Donde |
+|---|---|---|
+| Balas | 15 | `ammo` en `data/weapons/pistol.tres` |
+| Dano y knockback | 6 %, bkb 15, kbg 30, 20 grados | `damage`, `base_knockback`, `knockback_growth`, `angle_degrees` |
+| Cadencia | 30 ticks (0.25 s), semiautomatica | `fire_cooldown_ticks`, `auto_fire` |
+| Alcance | 2600 px | `max_range` |
+| Retroceso del brazo | 14 grados; baja 1.5 grados por tick | `recoil_degrees`, `Stickman.ARM_KICK_RECOVER_DEGREES_PER_TICK` |
+| Boca del canon respecto a la empunadura | (22, -7.5) px | `muzzle_offset` |
+| Tolerancias del host | origen 150 px, victima 160 px, pared 24 px, cadencia 100 ms | `WeaponAuthority.FIRE_ORIGIN_TOLERANCE`, `SHOT_VICTIM_TOLERANCE`, `SHOT_WALL_TOLERANCE`, `FIRE_RATE_TOLERANCE_MS` |
+| Trazo y fogonazo | 80 ms y 2 px; 50 ms y 13 px | `ShotFx.TRACER_SECONDS`, `TRACER_WIDTH`, `FLASH_SECONDS`, `FLASH_LENGTH` |
+| Sonidos | disparo 70 ms a pico 0.5; clic 30 ms a pico 0.3 | `SfxLibrary._pistol_shot`, `_pistol_click` |
+
+KB de un disparo = 20.4 + 0.168 x % (ya con el dano sumado): por debajo del 57 % es un flinch (KB < 30); al
+100 % lanza a 134 px/s y al 200 % a 194 px/s. Quince balas son 90 %: la pistola desgasta, no remata.
+Un arma lanzada (9 %, bkb 25, kbg 60) lanza siempre: KB 40 al 9 %, 144 px/s.

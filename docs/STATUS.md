@@ -2149,7 +2149,7 @@ está listado en cada sub-fase.
   | Entre un intento y el siguiente | 8.0-11.5 s | lo mismo | lo mismo | 8-12 s |
   | Armas sueltas a la vez, como mucho | 3 | 3 en los dos | 3 | 3, mirado en cada tick y frame |
   | Del primer choque a quedarse quieta | 28-38 ticks | 28-33 | 28-33 | 360 ticks (3 s) |
-  | Arma dibujada frente al cuerpo del host, cayendo | | media 0.28-0.35 px, p95 0.55-0.73 | media 0.3-1.1, p95 0.6-6.7 | media 4, p95 12 |
+  | Arma dibujada frente al cuerpo del host, cayendo | | media 0.28-0.35 px, p95 0.55-0.73 | media 0.3-0.6, p95 0.6-2.0, máximo 8.6 (5 corridas) | media 4, p95 12 |
   | Ya quieta, frente a donde dijo el host | 0.0 px | 0.0 px | 0.0 px | 2 px |
   | Paquetes de estado con todas quietas | 0 | 0 | 0 | 0 |
   | Retraso con el que se ve caer | | 103 ms | 136-143 ms | 150 / 250 ms |
@@ -2172,6 +2172,12 @@ está listado en cada sub-fase.
   `describe()` (la tabla en texto, para comparar procesos) y las señales `weapon_announced`, `weapon_appeared`,
   `weapon_rested`, `weapon_gone`. Un arma nueva es un `.tres` en `data/weapons/`, su id en `ContentDB` y, si
   hace falta, su dibujo en `WeaponView.build_polygons`; `spawn_weight` decide cuánto sale.
+
+- **Corregido después (va en el commit de 6a3):** con mala red, la semilla 1 del simulador pierde justo los
+  primeros paquetes de la cuarta arma y esa caída llegó a dar p95 13.2-13.6 px (límite 12) en 2 de 4 corridas;
+  la primera versión solo "seguía la caída" de un arma que ya fuera rápida y, al principio de la caída, se
+  quedaba parada. Ahora la sigue desde el primer paquete mientras no haya tocado nada, y no la dibuja nunca a
+  través del suelo. Con eso, 5 corridas seguidas: p95 0.6-2.0 px.
 
 ### 6a2 — recoger, soltar y lanzar
 
@@ -2246,6 +2252,92 @@ está listado en cada sub-fase.
     golpes apuntados, que no empuja al cuerpo).
 - **Sin probar o pendiente:** nadie lo ha visto moverse (capturas, con 6a3); el KO de verdad (vidas) es de la copia
   de reglas: aquí se probó con reaparición y con un cliente que se va; el caso con mala red no se pedía y no está.
+
+### 6a3 — pistola
+
+- **Qué hay:** con una pistola en la mano, **atacar dispara** (clic izquierdo / C / X) hacia donde se apunta: 15
+  balas, **6 % cada una**, una por pulsación y como mucho una cada 0.25 s. La bala es instantánea (un rayo desde la
+  boca del cañón): da en lo primero que toca, sea un rival o el mundo. Al que recibe lo sacude (a % bajo es un
+  "flinch"; desde el 57 % lo desplaza un poco); al que dispara solo se le levanta el brazo un momento. Sin balas, el
+  gatillo hace un clic y solo queda lanzarla. Sobre la cabeza de quien la lleva se ve un número pequeño con las
+  balas que le quedan (rojo cuando es 0): es lo mínimo hasta que exista el HUD.
+- **Escudo:** un disparo contra un escudo que mira al tirador **vuelve por donde vino** y, si el tirador sigue ahí
+  y no hay nada en medio, **le da a él** (6 %). Por la espalda del escudo entra normal. Una bala devuelta ya no se
+  devuelve otra vez: contra otro escudo se queda ahí (así dos escudos no se la pasan sin fin).
+- **Qué para una bala:** el suelo y las paredes (mundo sólido). **Las plataformas atravesables no** (los listones
+  por los que se sube y se baja): se dispara a través de ellas, en los dos sentidos.
+- **Quién decide:** el PC del tirador lanza el rayo en su pantalla y enseña el trazo al instante; el anfitrión
+  comprueba que lleva esa arma, que le quedan balas, la cadencia, que el disparo sale de cerca de su mano, que la
+  víctima que dice está cerca de la línea de tiro tal como él la ve y que no hay pared en medio; entonces resta
+  la bala, lo anuncia a todos (con las balas que quedan, en absoluto) y el golpe pasa por los 4 pasos de siempre.
+  La bala devuelta la lanza el anfitrión.
+- **Piezas nuevas:** `Hitscan` (`src/weapons/hitscan.gd`: el rayo y sus cuentas), `ShotFx`
+  (`src/weapons/shot_fx.gd`: trazo y fogonazo, un solo nodo hijo de `WeaponAuthority`); sonidos `pistol_shot` y
+  `pistol_click` en `SfxLibrary`.
+- **Tocado en archivos compartidos:**
+  - `protocol.gd`: petición `WEAPON_FIRE = 82` y evento `WEAPON_SHOT = 86`.
+  - `combat_authority.gd`: `_decide` responde `REFLECTED` a un disparo parado por el escudo; `_is_result_enabled`
+    recibe el origen del golpe (solo acepta `REFLECTED` para un disparo); `_resolve_own_hits` trata `REFLECTED`
+    como `PARRIED` en el PC del que se defiende. Tres retoques pequeños.
+  - `sfx_library.gd`: dos sonidos al final de `NAMES` (los índices de los 14 anteriores no cambian) y sus recetas.
+    **Por eso cambian tres pruebas que llevaban el 14 escrito** (`test_sfx_synth`, `test_sfx_player`, `sc_sfx`:
+    ahora 16; las cuentas derivadas, 18 y 17).
+  - `tools/gate.ps1`, `tools/run_net_pair.ps1`: escenarios y casos nuevos, al final.
+  - `sc_weapon_pickup` (de 6a2): comprobaba que con un arma en la mano el botón de atacar "no hace nada"; desde
+    6a3 dispara, así que ese toque apunta ahora al aire y se sigue comprobando lo mismo (que no da un puñetazo).
+    El primer gate de 6a3 falló justo ahí: el disparo le daba 6 % a la víctima.
+- **Lo medido** (`pistol`: local con 3 jugadores y 3 semillas; en red con el tirador en el host, en el cliente,
+  2 + 1 y con mala red `50,10,3`):
+
+  | Qué | Local | Red (3 casos) | Mala red | Límite |
+  |---|---|---|---|---|
+  | 15 disparos: balas que quedan tras cada uno | 14, 13 ... 0 | idéntico en todos | idéntico | exacto |
+  | El disparo 16 | 0 disparos, 1 clic en el PC del tirador | 0 en todos; 1 clic solo en el del tirador | igual | 0 y 1 |
+  | 5 disparos que dan | 30.0 % | 30.0 % en todos | 30.0 % | exacto |
+  | Disparos al aire | no cambian nada | igual | igual | 0 |
+  | Machacando el botón (cada 8 ticks) | uno cada 32 ticks: 3.75 por segundo | igual | igual | ≤ 4 por segundo (cadencia de 30 ticks) |
+  | A 300 px en 8 direcciones | da en las 8 | da en las 8 | da en las 8 | 8 de 8 |
+  | Desviado 15° | falla en las 8 | falla en las 8 | falla en las 8 | 8 de 8 |
+  | Pared entre los dos | la bala se queda en la pared, 0 % | igual | igual | 0 % |
+  | A través de una plataforma atravesable | +6.0 % | +6.0 % | +6.0 % | da |
+  | Escudo hacia el tirador | `REFLECTED`, 0 % al del escudo y 6.0 % al tirador | igual en todos | igual | exacto |
+  | Escudo de espaldas | `HIT`, +6.0 % | igual | igual | exacto |
+  | Aturdido / con el menú abierto | no dispara (y después sí) | igual | igual | 0 disparos |
+  | Peticiones falsas | 8 descartadas | 9 (también `NOT_OWNER`) | 9 | 1 exacta por motivo (2 por cadencia) |
+  | Trazos dibujados en cada proceso | 39 (38 disparos + 1 bala devuelta) | 39 en todos | 39 | uno por disparo |
+  | Del gatillo al trazo en el otro PC | | 5-13 ms | **43-77 ms** | (se pedía medirlo) |
+
+  Peticiones falsas probadas: sin balas (`NO_AMMO`), quien no la lleva (`NOT_HOLDER`), origen a 300 px del tirador
+  (`ORIGIN`), víctima lejos de la línea de tiro (`VICTIM_FAR`), a través de una pared (`BLOCKED`), tres disparos
+  pegados (1 vale, `FIRE_RATE:2`), sin dirección (`BAD_DIRECTION`), bytes sueltos (`MALFORMED`) y jugador de otro
+  PC (`NOT_OWNER`). Para apuntar a 300 px en cada dirección el guion sube al tirador o a la víctima y dispara
+  antes de que caigan: la dirección real del disparo se desvía de la nominal 1.0-4.8° (hasta 15° con mala red,
+  donde hay que esperar 0.45 s a ver al rival en su sitio).
+- **Capturas** (con ventana, solo teclados; `.out\shots\`):
+  - `scene_weapon_shot_s1_visual.png` (de cerca): la pistola se lee como pistola (corredera, empuñadura inclinada,
+    guardamonte), gris claro plano, en la mano con el brazo recto hacia arriba a la derecha; otra posada sobre la
+    plataforma con la empuñadura hacia abajo; el "15" gris sobre la cabeza. A este tamaño se ve algo grande
+    respecto al brazo (28 px de pistola, 40 de brazo).
+  - `scene_weapon_shot_s2_visual.png` (de cerca, trazo congelado en su primer frame): línea fina blanca cálida del
+    cañón al pecho del rival con un halo corto, fogonazo pequeño en el origen y chispas blancas en el impacto. El
+    brazo ya ha subido por el retroceso, así que el trazo nace un poco por debajo del cañón.
+  - `scene_weapon_shot_s3_visual.png` (todo el nivel): la pistola mide unos 20 px en pantalla; se reconoce la
+    silueta en "L", no los detalles. El número de balas se lee.
+- **Decisiones tomadas sin ti, por si quieres otras:**
+  - *Semiautomática y sin "guardar" la pulsación:* pulsar durante la cadencia no hace nada.
+  - *Con el escudo levantado no se dispara.* Aturdido tampoco.
+  - *La bala sale de la boca del cañón, no del centro del jugador:* la línea de tiro queda unos 10-30 px desplazada
+    respecto a la del ratón. Si entre el pecho y la boca del cañón hay pared, la bala se queda en la pared.
+  - *Alcance 2600 px* (más que cualquier nivel). *Retroceso:* el brazo sube 14° y baja en unos 10 ticks.
+  - *El trazo* dura 80 ms y el fogonazo 50; son blanco cálido con poco halo. El sonido es un "pop" de 70 ms a
+    pico 0.5 y el clic, 30 ms a 0.3. **Nadie los ha oído**: `play.cmd --sfx-demo`.
+  - *El tirador ve su trazo al instante aunque el anfitrión luego no acepte el disparo* (solo pasa haciendo
+    trampas o con más de 0.1 s de desajuste).
+  - *Golpe del disparo:* bkb 15, kbg 30, 20°: por debajo del 57 % solo sacude ("flinch"); al 100 % lanza a
+    134 px/s (KB 37), muy poco. La pistola hace daño, no mata sola.
+- **Sin probar o pendiente:** ráfagas de varias armas a la vez; el HUD de verdad (munición) es de la copia de
+  reglas; `--sfx-demo` enseña ya los 16 sonidos; la mezcla con los efectos de golpe de la copia `hitfeel` (hoy el
+  impacto pide `hit_light` a `FxRig` directamente).
 
 ## Tests en cuarentena
 

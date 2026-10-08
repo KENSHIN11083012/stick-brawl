@@ -331,11 +331,32 @@ func show_at(render_ms: int) -> bool:
 	if _track == null:
 		return true
 	var sample: Sample = _track.sample(render_ms)
+	if sample.extrapolated:
+		_stop_at_world(sample)
 	_center = sample.center
 	_angle = sample.angle
 	_resting = sample.final
 	_place_view()
 	return not sample.held
+
+
+## Una posicion adelantada (faltaba un paquete) no atraviesa el mundo: si entre la ultima posicion
+## conocida y la adelantada hay suelo o pared, el arma se queda apoyada ahi. Es lo que le pasara al
+## cuerpo del host, y evita que un paquete perdido justo al aterrizar la dibuje hundida en el suelo.
+func _stop_at_world(sample: Sample) -> void:
+	if not is_inside_tree() or sample.anchor.is_equal_approx(sample.center):
+		return
+	var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
+		sample.anchor,
+		sample.center,
+		Layers.WORLD,
+	)
+	var found: Dictionary = get_world_2d().direct_space_state.intersect_ray(query)
+	if found.is_empty():
+		return
+	var point: Vector2 = found["position"]
+	var back: Vector2 = (sample.anchor - sample.center).normalized()
+	sample.center = point + back * minf(data.body_size.x, data.body_size.y) * 0.5
 
 
 ## (No host) Hora de red de la ultima posicion recibida.
@@ -350,10 +371,12 @@ func _place_view() -> void:
 
 ## Posiciones recibidas de un arma, por hora de red. Se muestra la de hace un momento, mezclando
 ## las dos que la rodean.
-## Si faltan datos (se perdio un paquete) y el arma iba volando, se sigue su caida un momento: su
-## velocidad sale de las dos ultimas posiciones y la gravedad es la del juego, asi que mientras no
-## choque con nada el resultado es el mismo que tendra el host. Como mucho EXTRAPOLATE_MAX_MS; mas
-## alla, o si iba despacio, o si su ultima posicion era un choque, se queda donde estaba.
+## Si faltan datos (se perdio un paquete) y el arma aun no ha tocado nada, se sigue su caida un
+## momento: su velocidad sale de las dos ultimas posiciones y la gravedad es la del juego, asi que
+## mientras no choque con nada el resultado es el mismo que tendra el host. Como mucho
+## EXTRAPOLATE_MAX_MS; mas alla, o si ya choco alguna vez (desde entonces rueda, resbala o esta
+## apoyada: la gravedad sola ya no dice donde estara), se queda donde estaba. Y nunca a traves del
+## mundo: LooseWeapon corta la posicion adelantada en el primer suelo o pared.
 class Track:
 	extends RefCounted
 
@@ -361,8 +384,6 @@ class Track:
 	## Lo mas que se adelanta el movimiento de un arma sin datos nuevos (ms): algo mas que un
 	## intervalo de envio, lo que tarda en llegar el paquete siguiente al perdido.
 	const EXTRAPOLATE_MAX_MS: int = 100
-	## Solo se adelanta el movimiento de un arma que va al menos asi de rapido (px/s): esta volando.
-	const EXTRAPOLATE_MIN_SPEED: float = 150.0
 	## Las dos ultimas posiciones deben estar como mucho asi de separadas (ms) para fiarse de ellas.
 	const EXTRAPOLATE_MAX_GAP_MS: int = 150
 
@@ -371,6 +392,8 @@ class Track:
 	var _angles: PackedFloat32Array = PackedFloat32Array()
 	## 1 si esa posicion era un choque.
 	var _contacts: PackedByteArray = PackedByteArray()
+	## Ya llego alguna posicion de choque: el arma dejo de volar libre.
+	var _touched: bool = false
 	## Hora de la posicion definitiva (el arma se quedo quieta), o -1.
 	var _final_ms: int = -1
 
@@ -429,7 +452,7 @@ class Track:
 	## cabecera). `result` ya trae la ultima posicion.
 	func _extrapolate(result: Sample, ahead_ms: int) -> void:
 		var last: int = _times.size() - 1
-		if last < 1 or ahead_ms > EXTRAPOLATE_MAX_MS or _contacts[last] != 0:
+		if last < 1 or ahead_ms > EXTRAPOLATE_MAX_MS or _touched:
 			return
 		var gap_ms: int = _times[last] - _times[last - 1]
 		if gap_ms <= 0 or gap_ms > EXTRAPOLATE_MAX_GAP_MS:
@@ -440,9 +463,8 @@ class Track:
 		# despues esta la del final.
 		var velocity: Vector2 = (_centers[last] - _centers[last - 1]) / gap
 		velocity.y += 0.5 * gravity * gap
-		if velocity.length() < EXTRAPOLATE_MIN_SPEED:
-			return
 		var ahead: float = ahead_ms / 1000.0
+		result.anchor = result.center
 		result.center += velocity * ahead + Vector2(0.0, 0.5 * gravity * ahead * ahead)
 		var spin: float = angle_difference(_angles[last - 1], _angles[last]) / gap
 		result.angle += spin * ahead
@@ -450,6 +472,7 @@ class Track:
 
 
 	func _insert(time_ms: int, center: Vector2, angle: float, contact: bool) -> void:
+		_touched = _touched or contact
 		var at: int = _times.size()
 		while at > 0 and _times[at - 1] > time_ms:
 			at -= 1
@@ -482,5 +505,6 @@ class Sample:
 	var final: bool = false
 	## Faltan datos posteriores a la hora pedida.
 	var held: bool = false
-	## Faltan datos y la posicion es la de seguir su caida desde la ultima conocida.
+	## Faltan datos y la posicion es la de seguir su caida desde la ultima conocida (`anchor`).
 	var extrapolated: bool = false
+	var anchor: Vector2 = Vector2.ZERO

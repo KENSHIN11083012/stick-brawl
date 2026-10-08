@@ -18,6 +18,8 @@ const UI_BACK: StringName = &"ui_back"
 const COUNTDOWN_BEEP: StringName = &"countdown_beep"
 const GO: StringName = &"go"
 const ROUND_END: StringName = &"round_end"
+const PISTOL_SHOT: StringName = &"pistol_shot"
+const PISTOL_CLICK: StringName = &"pistol_click"
 
 ## Todos los sonidos, en orden fijo (el indice entra en la semilla de cada uno).
 const NAMES: Array[StringName] = [
@@ -35,6 +37,8 @@ const NAMES: Array[StringName] = [
 	COUNTDOWN_BEEP,
 	GO,
 	ROUND_END,
+	PISTOL_SHOT,
+	PISTOL_CLICK,
 ]
 const DEFAULT_SEED: int = 1
 const MIN_DURATION_MS: float = 30.0
@@ -45,6 +49,9 @@ const PEAK_UI: float = 0.5
 ## Volumen de los saltos: muy por debajo de los golpes. Suenan decenas de veces por partida y a Erick el
 ## primer intento (onda cuadrada subiendo, fuerte) le resulto fastidioso.
 const PEAK_JUMP: float = 0.3
+## Volumen de un disparo: se repite muchas veces seguidas, asi que va por debajo de los golpes.
+const PEAK_SHOT: float = 0.5
+const PEAK_CLICK: float = 0.3
 
 
 static func has_sound(sound: StringName) -> bool:
@@ -103,6 +110,10 @@ static func get_recipe(sound: StringName) -> SfxSynth.Recipe:
 			return _go()
 		ROUND_END:
 			return _round_end()
+		PISTOL_SHOT:
+			return _pistol_shot()
+		PISTOL_CLICK:
+			return _pistol_click()
 	return null
 
 
@@ -298,6 +309,30 @@ static func _round_end() -> SfxSynth.Recipe:
 			0.4,
 			0.7,
 		)
+	return recipe
+
+
+## Disparo de pistola: un "pop" seco y corto. Ruido que se cierra deprisa (sin agudos que raspen)
+## sobre un golpe grave muy breve.
+static func _pistol_shot() -> SfxSynth.Recipe:
+	var recipe: SfxSynth.Recipe = _recipe(PEAK_SHOT)
+	var crack: SfxSynth.Layer = recipe.add(SfxSynth.Wave.NOISE, 0.0, 45.0, 6000.0, 6000.0, 1.0, 2.5)
+	crack.attack_ms = 1.0
+	crack.cutoff_from = 3800.0
+	crack.cutoff_to = 700.0
+	var thump: SfxSynth.Layer = recipe.add(SfxSynth.Wave.SINE, 0.0, 70.0, 190.0, 70.0, 0.8, 2.0)
+	thump.attack_ms = 1.0
+	return recipe
+
+
+## Gatillo sin municion: un "clic" pequeno y seco.
+static func _pistol_click() -> SfxSynth.Recipe:
+	var recipe: SfxSynth.Recipe = _recipe(PEAK_CLICK)
+	var tick: SfxSynth.Layer = recipe.add(SfxSynth.Wave.NOISE, 0.0, 30.0, 5000.0, 5000.0, 1.0, 4.0)
+	tick.attack_ms = 1.0
+	tick.cutoff_from = 5000.0
+	tick.cutoff_to = 2200.0
+	recipe.add(SfxSynth.Wave.SINE, 0.0, 30.0, 1500.0, 1100.0, 0.5, 3.0)
 	return recipe
 
 

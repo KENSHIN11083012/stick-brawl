@@ -10,9 +10,17 @@ extends Node2D
 ## Stickman._drive_striking_arm), asi que se le resta medio codo (`hold_bend_degrees` del arma).
 ## Mirando a la izquierda el dibujo se voltea en vertical para que la empunadura quede abajo.
 
+## Lo que sube el numero de municion sobre el centro de la cabeza (px).
+const AMMO_TAG_RISE: float = 30.0
+
 var weapon_id: int = 0
 var data: WeaponData = null
+## Municion que le queda (la pone WeaponAuthority): se ve como un numero pequeno sobre la cabeza
+## de quien la lleva. Es lo minimo para jugar mientras no exista el HUD de verdad.
+var ammo: int = 0:
+	set = set_ammo
 
+var _tag: AmmoTag = null
 var _view: WeaponView = null
 var _config: StickmanConfig = null
 var _grip: Vector2 = Vector2.ZERO
@@ -28,6 +36,12 @@ static func create(p_weapon_id: int, weapon: WeaponData, config: StickmanConfig)
 	held._config = config
 	held._view = WeaponView.create(weapon)
 	held.add_child(held._view)
+	if weapon.uses_ammo():
+		held._tag = AmmoTag.new()
+		held._tag.name = "AmmoTag"
+		held._tag.top_level = true
+		held._tag.z_index = WeaponView.Z_INDEX
+		held.add_child(held._tag)
 	return held
 
 
@@ -49,6 +63,15 @@ func refresh() -> void:
 	_grip = get_hand(pose, _config)
 	_direction = get_aim_line(pose, facing_left, data.hold_bend_degrees)
 	_view.place(_grip, _direction.angle(), facing_left)
+	if _tag != null:
+		var head: int = Segment.Id.HEAD * 3
+		_tag.position = Vector2(pose[head], pose[head + 1] - AMMO_TAG_RISE)
+
+
+func set_ammo(value: int) -> void:
+	ammo = value
+	if _tag != null:
+		_tag.set_number(value)
 
 
 ## Donde esta la empunadura (la mano que la lleva).
@@ -68,6 +91,11 @@ func get_muzzle_position() -> Vector2:
 
 func get_view() -> WeaponView:
 	return _view
+
+
+## El numero de municion dibujado sobre quien lleva el arma.
+func get_ammo_tag() -> AmmoTag:
+	return _tag
 
 
 ## Pose (33 numeros) que muestra un nodo de jugador; vacia si no es ni Stickman ni StickmanPuppet.
@@ -107,3 +135,35 @@ static func get_aim_line(
 	var line: float = forearm_rotation - side * deg_to_rad(bend_degrees) * 0.5
 	# Un hueso con rotacion 0 cuelga hacia abajo.
 	return Vector2(0.0, 1.0).rotated(line)
+
+
+## Un numero pequeno y apagado, centrado en su posicion (la municion del arma).
+class AmmoTag:
+	extends Node2D
+
+	const FONT_SIZE: int = 18
+	const COLOR: Color = Color(0.86, 0.88, 0.92, 0.75)
+	const COLOR_EMPTY: Color = Color(0.95, 0.45, 0.4, 0.85)
+
+	var number: int = 0
+
+
+	func set_number(value: int) -> void:
+		if value != number:
+			number = value
+			queue_redraw()
+
+
+	func _draw() -> void:
+		var font: Font = ThemeDB.fallback_font
+		var text: String = str(number)
+		var size: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE)
+		draw_string(
+			font,
+			Vector2(-size.x * 0.5, 0.0),
+			text,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1.0,
+			FONT_SIZE,
+			COLOR if number > 0 else COLOR_EMPTY,
+		)

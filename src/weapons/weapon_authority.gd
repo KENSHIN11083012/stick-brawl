@@ -34,6 +34,19 @@ extends Node
 ## al dar a alguien, al tocar el mundo o a los THROWN_MAX_MS; hasta entonces nadie puede recogerla.
 ## Si quien la lleva desaparece (KO, se va), el host la suelta donde estaba (WEAPON_DROPPED sin marca).
 ##
+## Disparar (armas de fuego, WeaponData.Kind.HITSCAN): con el boton de atacar. El proceso del
+## tirador lanza el rayo en su pantalla (Hitscan: mundo solido y hurtbox, lo primero que toca; no
+## puede darse a si mismo), ensena el trazo al instante y envia el disparo (WEAPON_FIRE: origen,
+## direccion y a quien dice que da). El host comprueba dueno, municion, cadencia, que el origen
+## este cerca de la mano del tirador, que la victima este cerca de la linea de tiro tal como EL la
+## ve y que no haya pared de por medio; si vale, resta una bala, lo anuncia (WEAPON_SHOT, con la
+## municion absoluta: los demas dibujan el trazo) y abre el golpe con CombatAuthority.host_open_hit.
+## Sin balas no dispara (un clic en seco, solo en el PC del tirador) y solo queda lanzarla.
+## Escudo: quien recibe un disparo con el escudo hacia el tirador responde REFLECTED (ni dano ni
+## empujon). El host lanza entonces la bala de vuelta por la misma linea, desde donde dio, y a quien
+## toque primero (el tirador, si no se ha movido ni hay pared) le abre un golpe de origen
+## REFLECTED_SHOT con el mismo dano. Ese golpe ya no se devuelve: contra otro escudo es PARRIED.
+##
 ## El host descarta en silencio y cuenta (Discard) las peticiones que no valen.
 ##
 ## Nada se decide dentro del reparto de un evento: lo que hace el host sale de su
@@ -72,8 +85,20 @@ enum Discard {
 	DISTANCE,
 	## (Lanzar) Ese jugador no lleva esa arma.
 	NOT_HOLDER,
-	## (Lanzar) Direccion no finita o nula.
+	## (Lanzar, disparar) Direccion no finita o nula.
 	BAD_DIRECTION,
+	## (Disparar) El arma que lleva no dispara.
+	NOT_A_GUN,
+	## (Disparar) No le quedan balas.
+	NO_AMMO,
+	## (Disparar) Antes de que pase la cadencia del arma desde el disparo anterior.
+	FIRE_RATE,
+	## (Disparar) El origen esta a mas de FIRE_ORIGIN_TOLERANCE de la mano del tirador que ve el host.
+	ORIGIN,
+	## (Disparar) La victima que dice el tirador esta lejos de la linea de tiro que ve el host.
+	VICTIM_FAR,
+	## (Disparar) Entre el origen y donde dice que dio hay mundo solido.
+	BLOCKED,
 }
 
 ## Llego el anuncio de un arma nueva (aun no ha aparecido).
@@ -92,6 +117,12 @@ signal weapon_dropped(weapon_id: int, player_id: int, thrown: bool)
 signal weapon_safe(weapon_id: int, reason: int)
 ## (Host) Se descarto una peticion de armas.
 signal request_discarded(reason: Discard)
+## Un jugador de este proceso acaba de apretar el gatillo y su disparo sale hacia el host.
+signal shot_triggered(player_id: int, shot_seq: int)
+## Un jugador de este proceso apreto el gatillo sin balas.
+signal dry_fired(player_id: int)
+## Llego un disparo aceptado por el host (o una bala devuelta). En todos los procesos.
+signal shot_fired(shot: WeaponMessages.Shot)
 
 ## Armas sueltas a la vez como mucho (las que estan en la mano de alguien no cuentan).
 const MAX_LOOSE: int = 3
@@ -120,9 +151,27 @@ const DISCARD_NAMES: PackedStringArray = [
 	"DISTANCE",
 	"NOT_HOLDER",
 	"BAD_DIRECTION",
+	"NOT_A_GUN",
+	"NO_AMMO",
+	"FIRE_RATE",
+	"ORIGIN",
+	"VICTIM_FAR",
+	"BLOCKED",
 ]
 const NO_DISCARD: int = -1
 const BUTTON_THROW: StringName = &"throw"
+const BUTTON_FIRE: StringName = &"attack"
+## Lo mas lejos de la mano del tirador, tal como la ve el host, que puede salir un disparo (px).
+const FIRE_ORIGIN_TOLERANCE: float = 150.0
+## Lo que el host perdona a la cadencia (ms): mide con la hora a la que le llega cada disparo.
+const FIRE_RATE_TOLERANCE_MS: int = 100
+## Lo mas lejos de la linea de tiro que puede estar, para el host, la victima que dice el tirador
+## (px, hasta su cadera): medio cuerpo mas lo que se mueve un jugador en el retraso con que se ve.
+const SHOT_VICTIM_TOLERANCE: float = 160.0
+## Lo que el host perdona al comprobar que no hay pared antes de donde dio la bala (px).
+const SHOT_WALL_TOLERANCE: float = 24.0
+const MAX_SHOT_SEQ: int = 0xFFFF
+const IMPACT_KIND: StringName = &"hit_light"
 ## Lo mas lejos que puede estar un jugador del arma que pide, tal como los ve el host (px). El
 ## sensor llega a 60: el resto es por el retraso con que el host ve a los jugadores de otros PCs.
 const PICKUP_MAX_DISTANCE: float = 150.0
@@ -146,6 +195,15 @@ var pickups_requested: int = 0
 var throws_requested: int = 0
 ## (Host) Golpes abiertos por armas lanzadas.
 var thrown_hits_opened: int = 0
+## Disparos hechos por jugadores de este proceso, y veces que apretaron el gatillo sin balas.
+var shots_triggered: int = 0
+var dry_clicks: int = 0
+## Disparos (y balas devueltas) anunciados por el host que llegaron a este proceso.
+var shots_seen: int = 0
+var reflected_seen: int = 0
+## (Host) Golpes abiertos por disparos y por balas devueltas.
+var shot_hits_opened: int = 0
+var reflected_hits_opened: int = 0
 ## (Host) Intentos de soltar un arma y cuantos no soltaron nada por estar ya el maximo.
 var spawn_attempts: int = 0
 var spawns_skipped: int = 0
@@ -182,6 +240,17 @@ var _sensors: Dictionary[int, Area2D] = { }
 var _pickup_asked: Dictionary[int, Array] = { }
 ## (Host) Armas cuyo dueno acaba de desaparecer: hay que soltarlas en el siguiente tick.
 var _orphans: PackedInt32Array = PackedInt32Array()
+## Tick de fisica desde el que cada jugador de este proceso puede volver a disparar, y numero de su
+## ultimo disparo.
+var _fire_ready_tick: Dictionary[int, int] = { }
+var _shot_seq: Dictionary[int, int] = { }
+## Disparos de este proceso que ya se dibujaron al apretar el gatillo (clave: _shot_key).
+var _own_shots: Dictionary[int, bool] = { }
+## (Host) Disparos cuyo golpe aun no esta cerrado: numero de golpe -> datos del disparo.
+var _shot_hits: Dictionary[int, ShotInfo] = { }
+## (Host) Disparos devueltos por un escudo, a la espera del siguiente tick.
+var _reflections: Array[ShotInfo] = []
+var _shot_fx: ShotFx = null
 
 @onready var _players: SpawnManager = get_node("../SpawnManager") as SpawnManager
 @onready var _combat: CombatAuthority = get_node("../CombatAuthority") as CombatAuthority
@@ -193,6 +262,9 @@ var _orphans: PackedInt32Array = PackedInt32Array()
 func _ready() -> void:
 	spawning_enabled = not (CmdArgs.has_flag("scenario") or CmdArgs.has_flag(ARG_NO_WEAPONS))
 	_discards.resize(Discard.size())
+	_shot_fx = ShotFx.create()
+	add_child(_shot_fx)
+	_combat.host_hit_closed.connect(_on_host_hit_closed)
 	_players.player_spawned.connect(_on_player_spawned)
 	_players.player_despawned.connect(_on_player_despawned)
 	NetManager.request_received.connect(_on_request)
@@ -212,6 +284,7 @@ func _physics_process(delta: float) -> void:
 		_host_drop_orphans()
 		_host_track_holders()
 		_host_step_weapons(delta)
+		_host_reflect_shots()
 	_step_local_players()
 
 
@@ -470,6 +543,8 @@ func _step_local_players() -> void:
 		if held_id != WeaponMessages.NO_WEAPON:
 			if stickman.input != null and stickman.input.just_pressed(BUTTON_THROW):
 				request_throw(player_id, stickman.get_aim_direction())
+			else:
+				_step_trigger(player_id, stickman, held_id)
 		elif auto_pickup_enabled:
 			var wanted_id: int = _find_pickup(player_id, stickman)
 			if wanted_id != WeaponMessages.NO_WEAPON:
@@ -542,7 +617,119 @@ func can_be_picked(weapon_id: int) -> bool:
 	var record: Record = _records.get(weapon_id)
 	return (record != null and record.state == WeaponState.LOOSE and record.thrown_by == NO_PLAYER)
 
-# --- Host: peticiones de recoger y lanzar ---
+# --- Los jugadores de este proceso: disparar ---
+
+
+## El gatillo de un jugador de este proceso que lleva un arma. Un arma de fuego dispara al pulsar
+## atacar (o mientras se mantiene, si es automatica), no mas deprisa que su cadencia; con el escudo
+## levantado no dispara. Sin balas, cada pulsacion es un clic en seco.
+func _step_trigger(player_id: int, stickman: Stickman, weapon_id: int) -> void:
+	var record: Record = _records.get(weapon_id)
+	var input: PlayerInput = stickman.input
+	if record == null or input == null or record.data.kind != WeaponData.Kind.HITSCAN:
+		return
+	var pressed: bool = input.just_pressed(BUTTON_FIRE)
+	var wants: bool = input.is_held(BUTTON_FIRE) if record.data.auto_fire else pressed
+	if not wants or stickman.is_shielding():
+		return
+	if Engine.get_physics_frames() < _fire_ready_tick.get(player_id, 0):
+		return
+	if record.ammo <= 0:
+		if pressed:
+			dry_clicks += 1
+			_play_sound(SfxLibrary.PISTOL_CLICK, stickman.get_center().x)
+			dry_fired.emit(player_id)
+		return
+	_fire(player_id, stickman, record)
+
+
+## Dispara: lanza el rayo aqui, lo ensena ya y se lo cuenta al host.
+func _fire(player_id: int, stickman: Stickman, record: Record) -> void:
+	var direction: Vector2 = stickman.get_aim_direction()
+	var origin: Vector2 = get_shot_origin(player_id, direction)
+	var space: PhysicsDirectSpaceState2D = stickman.get_world_2d().direct_space_state
+	var result: Hitscan.Result = null
+	# Del pecho a la boca del canon: si ahi hay pared (el brazo asoma al otro lado, o el canon esta
+	# metido en ella), la bala se queda en la pared.
+	if is_finite(Hitscan.get_wall_distance(space, stickman.get_aim_origin(), origin)):
+		result = Hitscan.Result.new()
+		result.point = origin
+		result.blocked = true
+	else:
+		result = Hitscan.cast(
+			space,
+			origin,
+			direction,
+			record.data.max_range,
+			Hitscan.get_hurtbox_rids(stickman),
+		)
+	var fire: WeaponMessages.Fire = WeaponMessages.Fire.new()
+	fire.player_id = player_id
+	fire.life_id = _players.get_life_id(player_id)
+	fire.weapon_id = record.weapon_id
+	fire.shot_seq = _shot_seq.get(player_id, 0) % MAX_SHOT_SEQ + 1
+	fire.origin = origin
+	fire.direction = direction
+	fire.distance = result.distance
+	fire.victim_id = result.victim_id
+	fire.victim_life = result.victim_life
+	_shot_seq[player_id] = fire.shot_seq
+	_fire_ready_tick[player_id] = Engine.get_physics_frames() + record.data.fire_cooldown_ticks
+	shots_triggered += 1
+	stickman.kick_arm(record.data.recoil_degrees)
+	_own_shots[_shot_key(player_id, fire.shot_seq)] = true
+	_show_shot(origin, result.point, true, result.blocked)
+	shot_triggered.emit(player_id, fire.shot_seq)
+	NetManager.send_request(Protocol.Request.WEAPON_FIRE, WeaponMessages.encode_fire_request(fire))
+
+
+## De donde sale la bala de un jugador que apunta hacia `direction`: la boca del canon del arma que
+## lleva, con la empunadura en su mano. Vector2.INF si no lleva arma o no esta en juego.
+func get_shot_origin(player_id: int, direction: Vector2) -> Vector2:
+	var record: Record = _records.get(get_held_weapon_id(player_id))
+	var hand: Vector2 = get_hand_position(player_id)
+	if record == null or not hand.is_finite():
+		return Vector2.INF
+	var node: Node2D = _players.get_player_node(player_id)
+	var left: bool = HeldWeapon.is_facing_left(node)
+	if absf(direction.x) > Stickman.AIM_SIDE_DEADZONE:
+		left = direction.x < 0.0
+	# "Arriba" del arma: la empunadura siempre queda hacia abajo, mire a donde mire.
+	var up: Vector2 = Vector2(direction.y, -direction.x) * (-1.0 if left else 1.0)
+	var muzzle: Vector2 = record.data.muzzle_offset
+	return hand + direction * muzzle.x - up * muzzle.y
+
+
+func _shot_key(player_id: int, shot_seq: int) -> int:
+	return (player_id << 16) | shot_seq
+
+
+## Lo que se ve y se oye de una bala de `from` a `to`: el trazo, el fogonazo y el disparo si sale
+## de un canon (`from_muzzle`), y una chispa donde da (`impact`).
+func _show_shot(from: Vector2, to: Vector2, from_muzzle: bool, impact: bool) -> void:
+	_shot_fx.show_shot(from, to, from_muzzle)
+	if from_muzzle:
+		_play_sound(SfxLibrary.PISTOL_SHOT, from.x)
+	if impact:
+		FxRig.spawn_burst(IMPACT_KIND, to, Color.WHITE, (from - to).normalized())
+
+
+func _play_sound(sound: StringName, world_x: float) -> void:
+	var sfx: SfxPlayer = get_node_or_null("../SfxPlayer") as SfxPlayer
+	if sfx != null:
+		sfx.play(sound, world_x)
+
+
+## El nodo que dibuja los trazos de las balas.
+func get_shot_fx() -> ShotFx:
+	return _shot_fx
+
+
+## (Pruebas) Todo lo que este proceso sabe de un arma, o null si no existe.
+func get_record_for_tests(weapon_id: int) -> Record:
+	return _records.get(weapon_id)
+
+# --- Host: peticiones de recoger, lanzar y disparar ---
 
 
 func _on_request(sender: int, kind: int, data: PackedByteArray) -> void:
@@ -550,6 +737,8 @@ func _on_request(sender: int, kind: int, data: PackedByteArray) -> void:
 		_host_handle_pickup(sender, WeaponMessages.decode_pickup_request(data))
 	elif kind == Protocol.Request.WEAPON_THROW:
 		_host_handle_throw(sender, WeaponMessages.decode_throw_request(data))
+	elif kind == Protocol.Request.WEAPON_FIRE:
+		_host_handle_fire(sender, WeaponMessages.decode_fire_request(data))
 
 
 func _discard(reason: int) -> void:
@@ -627,6 +816,194 @@ func _host_handle_throw(sender: int, request: WeaponMessages.HolderRequest) -> v
 		spin,
 		true,
 	)
+
+
+func _host_handle_fire(sender: int, fire: WeaponMessages.Fire) -> void:
+	var now_ms: int = NetManager.now_ms()
+	var reason: int = _find_fire_problem(sender, fire, now_ms)
+	if reason != NO_DISCARD:
+		_discard(reason)
+		return
+	var record: Record = _records[fire.weapon_id]
+	var direction: Vector2 = fire.direction.normalized()
+	var distance: float = minf(fire.distance, record.data.max_range)
+	# Una victima que ya no esta en esa vida (acaba de reaparecer) no invalida el disparo: la bala
+	# sale igual y no da a nadie.
+	var victim_id: int = fire.victim_id
+	if victim_id != NO_PLAYER and _players.get_life_id(victim_id) != fire.victim_life:
+		victim_id = NO_PLAYER
+	var cooldown_ms: int = record.data.get_fire_cooldown_ms()
+	record.fire_allowed_ms = (
+		maxi(record.fire_allowed_ms, now_ms - FIRE_RATE_TOLERANCE_MS) + cooldown_ms
+	)
+	var shot: WeaponMessages.Shot = WeaponMessages.Shot.new()
+	shot.weapon_id = fire.weapon_id
+	shot.player_id = fire.player_id
+	shot.impact = victim_id != NO_PLAYER or distance < record.data.max_range - 1.0
+	shot.shot_seq = fire.shot_seq
+	shot.ammo = record.ammo - 1
+	shot.origin = fire.origin
+	shot.direction = direction
+	shot.distance = distance
+	shot.victim_id = victim_id
+	NetManager.broadcast_event(Protocol.Event.WEAPON_SHOT, WeaponMessages.encode_shot(shot))
+	if victim_id == NO_PLAYER:
+		return
+	var info: ShotInfo = ShotInfo.new()
+	info.shooter_id = fire.player_id
+	info.victim_id = victim_id
+	info.weapon_id = fire.weapon_id
+	info.data = record.data
+	info.shot_seq = fire.shot_seq
+	info.direction = direction
+	info.hit_position = fire.origin + direction * distance
+	var hit_id: int = _combat.host_open_hit(
+		_make_shot_spec(info, fire.player_id, victim_id, Protocol.HitSource.SHOT, direction),
+	)
+	if hit_id > 0:
+		shot_hits_opened += 1
+		_shot_hits[hit_id] = info
+
+
+## Por que no vale un disparo (Discard), o NO_DISCARD si vale. No cambia nada.
+func _find_fire_problem(sender: int, fire: WeaponMessages.Fire, now_ms: int) -> int:
+	var reason: int = _find_holder_problem(sender, fire)
+	if reason != NO_DISCARD:
+		return reason
+	var record: Record = _records.get(fire.weapon_id)
+	var holds: bool = (
+		record != null and record.state == WeaponState.HELD and record.holder_id == fire.player_id
+	)
+	if not holds:
+		return Discard.NOT_HOLDER
+	if not fire.direction.is_finite() or fire.direction.length_squared() < 0.0001:
+		return Discard.BAD_DIRECTION
+	if record.data.kind != WeaponData.Kind.HITSCAN:
+		return Discard.NOT_A_GUN
+	if record.ammo <= 0:
+		return Discard.NO_AMMO
+	if now_ms < record.fire_allowed_ms - FIRE_RATE_TOLERANCE_MS:
+		return Discard.FIRE_RATE
+	if fire.origin.distance_to(get_hand_position(fire.player_id)) > FIRE_ORIGIN_TOLERANCE:
+		return Discard.ORIGIN
+	var direction: Vector2 = fire.direction.normalized()
+	var distance: float = minf(fire.distance, record.data.max_range)
+	if fire.victim_id != NO_PLAYER:
+		if fire.victim_id == fire.player_id or not PlayerRegistry.is_joined(fire.victim_id):
+			return Discard.VICTIM_FAR
+		# Solo si esa victima sigue en juego en esa vida: si no, la bala sale sin dar a nadie.
+		if _players.get_life_id(fire.victim_id) == fire.victim_life:
+			var off_line: float = Hitscan.get_distance_to_ray(
+				fire.origin,
+				direction,
+				record.data.max_range,
+				_players.get_player_center(fire.victim_id),
+			)
+			var along_error: float = absf(
+				(_players.get_player_center(fire.victim_id) - fire.origin).dot(direction) - distance
+			)
+			if off_line > SHOT_VICTIM_TOLERANCE or along_error > SHOT_VICTIM_TOLERANCE:
+				return Discard.VICTIM_FAR
+	var space: PhysicsDirectSpaceState2D = (_entities as Node2D).get_world_2d().direct_space_state
+	var wall: float = Hitscan.get_wall_distance(
+		space,
+		fire.origin,
+		fire.origin + direction * distance,
+	)
+	if wall < distance - SHOT_WALL_TOLERANCE:
+		return Discard.BLOCKED
+	return NO_DISCARD
+
+
+## El golpe de una bala (la del disparo o la devuelta), con los numeros del arma.
+func _make_shot_spec(
+	info: ShotInfo,
+	attacker_id: int,
+	victim_id: int,
+	source: int,
+	direction: Vector2,
+) -> CombatAuthority.HitSpec:
+	var spec: CombatAuthority.HitSpec = CombatAuthority.HitSpec.new()
+	spec.attacker_id = attacker_id
+	spec.victim_id = victim_id
+	spec.victim_life = _players.get_life_id(victim_id)
+	spec.source = source
+	spec.source_id = info.data.id
+	spec.seq = info.shot_seq
+	spec.hit_position = info.hit_position
+	spec.damage = info.data.damage
+	spec.base_knockback = info.data.base_knockback
+	spec.knockback_growth = info.data.knockback_growth
+	spec.angle_degrees = info.data.angle_degrees
+	# La victima sale hacia donde iba la bala; si iba en vertical, alejandose de quien se la mando.
+	if absf(direction.x) > Stickman.AIM_SIDE_DEADZONE:
+		spec.facing = 1 if direction.x > 0.0 else -1
+	else:
+		var from_x: float = _players.get_player_center(attacker_id).x
+		spec.facing = 1 if _players.get_player_center(victim_id).x >= from_x else -1
+	return spec
+
+
+## (Host) Se cerro un golpe. Si era un disparo y el escudo de la victima lo devolvio, la bala
+## vuelve en el siguiente tick (aqui no se difunde nada: se esta cerrando el golpe).
+func _on_host_hit_closed(hit: Protocol.HitEvent, result: int) -> void:
+	var info: ShotInfo = _shot_hits.get(hit.hit_id)
+	if info == null:
+		return
+	_shot_hits.erase(hit.hit_id)
+	if result == Protocol.HitResult.REFLECTED:
+		_reflections.append(info)
+
+
+## (Host) Lanza de vuelta las balas que un escudo devolvio: desde donde dieron, por la misma linea
+## y hacia atras. Lo primero que toque (sin contar a quien la devolvio): si es un jugador -el
+## tirador, casi siempre-, se le abre un golpe con el mismo dano. Una bala devuelta no se vuelve a
+## devolver (CombatAuthority._decide): contra otro escudo se queda en PARRIED.
+func _host_reflect_shots() -> void:
+	if _reflections.is_empty():
+		return
+	var batch: Array[ShotInfo] = _reflections.duplicate()
+	_reflections.clear()
+	var space: PhysicsDirectSpaceState2D = (_entities as Node2D).get_world_2d().direct_space_state
+	for info: ShotInfo in batch:
+		var reflector: Node2D = _players.get_player_node(info.victim_id)
+		if reflector == null:
+			continue
+		var back: Vector2 = -info.direction
+		var result: Hitscan.Result = Hitscan.cast(
+			space,
+			info.hit_position,
+			back,
+			info.data.max_range,
+			Hitscan.get_hurtbox_rids(reflector),
+		)
+		var shot: WeaponMessages.Shot = WeaponMessages.Shot.new()
+		shot.weapon_id = info.weapon_id
+		shot.player_id = info.victim_id
+		shot.reflected = true
+		shot.impact = result.blocked
+		shot.shot_seq = info.shot_seq
+		shot.ammo = maxi(get_ammo(info.weapon_id), 0)
+		shot.origin = info.hit_position
+		shot.direction = back
+		shot.distance = result.distance
+		shot.victim_id = result.victim_id
+		NetManager.broadcast_event(Protocol.Event.WEAPON_SHOT, WeaponMessages.encode_shot(shot))
+		if result.victim_id == NO_PLAYER:
+			continue
+		var returned: ShotInfo = ShotInfo.new()
+		returned.data = info.data
+		returned.shot_seq = info.shot_seq
+		returned.hit_position = result.point
+		var spec: CombatAuthority.HitSpec = _make_shot_spec(
+			returned,
+			info.victim_id,
+			result.victim_id,
+			Protocol.HitSource.REFLECTED_SHOT,
+			back,
+		)
+		if _combat.host_open_hit(spec) > 0:
+			reflected_hits_opened += 1
 
 
 ## `to` si entre `from` y `to` no hay mundo solido; si lo hay, `from` (un arma que saliera del otro
@@ -896,6 +1273,8 @@ func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:
 			_apply_dropped(WeaponMessages.decode_dropped(data))
 		Protocol.Event.WEAPON_SAFE:
 			_apply_safe(WeaponMessages.decode_safe(data))
+		Protocol.Event.WEAPON_SHOT:
+			_apply_shot(WeaponMessages.decode_shot(data))
 
 
 func _apply_spawn(spawn: WeaponMessages.Spawn) -> void:
@@ -956,6 +1335,7 @@ func _apply_picked(picked: WeaponMessages.Picked) -> void:
 	var node: Node2D = _players.get_player_node(picked.player_id)
 	if node != null and _players.get_life_id(picked.player_id) == picked.life_id:
 		record.held = HeldWeapon.create(picked.weapon_id, record.data, SpawnManager.CONFIG)
+		record.held.ammo = picked.ammo
 		node.add_child(record.held)
 		var stickman: Stickman = node as Stickman
 		if stickman != null:
@@ -1018,6 +1398,29 @@ func _apply_safe(safe: WeaponMessages.Gone) -> void:
 		else:
 			record.node.thrown_by = NO_PLAYER
 	weapon_safe.emit(safe.weapon_id, safe.reason)
+
+
+## Un disparo aceptado por el host (o una bala devuelta por un escudo): la municion pasa a ser la
+## que dice el evento y, salvo en el proceso que ya lo dibujo al apretar el gatillo, se ve y se oye.
+func _apply_shot(shot: WeaponMessages.Shot) -> void:
+	if not shot.valid:
+		ignored_events += 1
+		return
+	var record: Record = _records.get(shot.weapon_id)
+	if record != null and not shot.reflected:
+		record.ammo = shot.ammo
+		if is_instance_valid(record.held):
+			record.held.ammo = shot.ammo
+	if shot.reflected:
+		reflected_seen += 1
+	else:
+		shots_seen += 1
+	var own: bool = (
+		not shot.reflected and _own_shots.erase(_shot_key(shot.player_id, shot.shot_seq))
+	)
+	if not own:
+		_show_shot(shot.origin, shot.get_end(), not shot.reflected, shot.impact)
+	shot_fired.emit(shot)
 
 
 ## El arma deja de estar en la mano de nadie: se quita su dibujo y su dueno vuelve a los punos.
@@ -1115,6 +1518,12 @@ func _clear() -> void:
 	_held_by.clear()
 	_pickup_asked.clear()
 	_orphans.clear()
+	_fire_ready_tick.clear()
+	_own_shots.clear()
+	_shot_hits.clear()
+	_reflections.clear()
+	if _shot_fx != null:
+		_shot_fx.clear()
 	_spawner_logic.stop()
 
 
@@ -1150,6 +1559,13 @@ func _on_session_changed(_what: Variant) -> void:
 	pickups_requested = 0
 	throws_requested = 0
 	thrown_hits_opened = 0
+	shots_triggered = 0
+	dry_clicks = 0
+	shots_seen = 0
+	reflected_seen = 0
+	shot_hits_opened = 0
+	reflected_hits_opened = 0
+	_shot_seq.clear()
 	_discards.fill(0)
 
 
@@ -1188,3 +1604,20 @@ class Record:
 	var last_position: Vector2 = Vector2.ZERO
 	## Velocidad con la que quedo suelta la ultima vez que dejo una mano.
 	var drop_velocity: Vector2 = Vector2.ZERO
+	## (Host) Hora de red desde la que acepta su siguiente disparo.
+	var fire_allowed_ms: int = 0
+
+
+## (Host) Un disparo que dio a alguien, mientras su golpe no se cierra (por si el escudo lo devuelve).
+class ShotInfo:
+	extends RefCounted
+
+	var shooter_id: int = NO_PLAYER
+	## A quien dio (y quien devolvera la bala, si su escudo la devuelve).
+	var victim_id: int = NO_PLAYER
+	var weapon_id: int = 0
+	var data: WeaponData = null
+	var shot_seq: int = 0
+	## Hacia donde iba la bala (unitaria) y donde dio.
+	var direction: Vector2 = Vector2.RIGHT
+	var hit_position: Vector2 = Vector2.ZERO

@@ -247,20 +247,30 @@ func test_track_follows_a_free_fall_when_a_packet_is_missing() -> void:
 	assert_almost_eq(far.center.y, 490.0 * (last_ms / 1000.0) * (last_ms / 1000.0), 0.01)
 
 
-func test_track_does_not_extrapolate_slow_weapons_nor_past_a_contact() -> void:
-	var slow: LooseWeapon.Track = LooseWeapon.Track.new()
-	slow.push(1000, Vector2(0.0, 0.0), 0.0)
-	slow.push(1066, Vector2(2.0, 0.0), 0.0)
-	var held: LooseWeapon.Sample = slow.sample(1100)
-	assert_true(held.held)
-	assert_false(held.extrapolated, "va a 30 px/s: no esta volando")
-	assert_eq(held.center, Vector2(2.0, 0.0))
+func test_track_follows_the_start_of_a_fall_too() -> void:
+	# Recien soltada va despacio, pero es caida libre igual: y = 490 t^2 desde el reposo.
+	var track: LooseWeapon.Track = LooseWeapon.Track.new()
+	track.push(1000, Vector2(0.0, 0.0), 0.0)
+	track.push(1066, Vector2(0.0, 490.0 * 0.066 * 0.066), 0.0)
+	var ahead: LooseWeapon.Sample = track.sample(1132)
+	assert_true(ahead.extrapolated)
+	assert_almost_eq(ahead.center.y, 490.0 * 0.132 * 0.132, 0.3)
+	assert_eq(ahead.anchor, Vector2(0.0, 490.0 * 0.066 * 0.066), "desde donde se adelanta")
+
+
+func test_track_does_not_extrapolate_once_the_weapon_has_touched_something() -> void:
 	var hit: LooseWeapon.Track = LooseWeapon.Track.new()
 	hit.push(1000, Vector2(0.0, 0.0), 0.0)
 	hit.push(1066, Vector2(0.0, 60.0), 0.0, true)
 	var after: LooseWeapon.Sample = hit.sample(1100)
+	assert_true(after.held)
 	assert_false(after.extrapolated, "su ultima posicion era un choque")
 	assert_eq(after.center, Vector2(0.0, 60.0))
+	# Y tampoco despues, aunque vuelva a moverse: ya rueda o resbala, no cae libre.
+	hit.push(1132, Vector2(40.0, 50.0), 0.0)
+	hit.push(1198, Vector2(80.0, 48.0), 0.0)
+	assert_false(hit.sample(1240).extrapolated)
+	assert_eq(hit.sample(1240).center, Vector2(80.0, 48.0))
 	var single: LooseWeapon.Track = LooseWeapon.Track.new()
 	single.push(1000, Vector2(5.0, 5.0), 0.0)
 	assert_false(single.sample(1050).extrapolated, "con una sola posicion no hay velocidad")

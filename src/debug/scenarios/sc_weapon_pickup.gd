@@ -16,7 +16,8 @@ extends Scenario
 ## automatico, asi que el guion solo lo deja encendido (auto_pickup_enabled) en los ratos en que
 ## quiere que alguien recoja algo. Pasos:
 ##   A  dos jugadores piden la misma arma a la vez: un solo dueno
-##   B  el que lanza la recoge y se la lanza a la victima: +9.0 % y sale lanzada; con arma no pega
+##   B  el que lanza la recoge y se la lanza a la victima: +9.0 % y sale lanzada; con arma no da
+##      punetazos (el boton de atacar es el gatillo: dispara al aire)
 ##   C  la recoge otra vez y la lanza a donde no hay nadie: no pasa nada y se puede recoger otra vez
 ##   D  la victima levanta el escudo hacia el arma lanzada: PARRIED, 0 %
 ##   E  ocho lanzamientos, uno por direccion: la velocidad inicial va hacia donde se apunta
@@ -277,8 +278,10 @@ func _step_hit(from_ms: int) -> int:
 	await _until_ms(from_ms + 1500)
 	_expect(_weapons.get_holder(weapon_id) == _thrower_id, "B: el que lanza no recogio el arma")
 	_expect_armed(_thrower_id, "B")
-	# Con un arma en la mano el boton de atacar no da punetazos.
+	# Con un arma en la mano el boton de atacar no da punetazos: es el gatillo (6a3). Apunta al
+	# aire para que ese disparo no de a nadie.
 	var seq_before: int = _get_attack_seq(_thrower_id)
+	_aim(_thrower_id, Vector2(-_side * 0.3, -1.0).normalized())
 	_press(_thrower_id, AttackController.BUTTON, 3)
 	await _until_ms(from_ms + 1800)
 	if _owns(_thrower_id):

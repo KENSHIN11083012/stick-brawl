@@ -844,8 +844,11 @@ ragdoll, no dentro de su paquete):
   edad de cada paquete + 34 ms (el estado de armas llega cada 66 ms y no cada 33): 100 ms en una red buena,
   ~137 ms con `--net-sim=50,10,3`.
 - Si se pierde un paquete en plena caida, el arma no se queda parada: se sigue su caida hasta 100 ms con la
-  velocidad de sus dos ultimas posiciones y la gravedad del juego (solo si iba a mas de 150 px/s y su ultima
-  posicion no era un choque). Es la unica diferencia con los titeres, que nunca extrapolan.
+  velocidad de sus dos ultimas posiciones y la gravedad del juego. Solo mientras no haya llegado ninguna
+  posicion "de choque" (bit 7) de esa arma: despues rueda o resbala y la gravedad sola no dice donde estara.
+  Y nunca a traves del mundo: quien la dibuja lanza un rayo de la ultima posicion conocida a la adelantada y
+  la deja apoyada en el primer suelo o pared (el paquete perdido puede ser justo el del aterrizaje). Es la
+  unica diferencia con los titeres, que nunca extrapolan.
 - La posicion inicial (hora y sitio del `WEAPON_SPAWN`) y la final (`WEAPON_REST`) entran en la misma lista que
   las del canal de estado. Un `WEAPON_REST` descarta lo que hubiera con hora posterior.
 - Una posicion de un arma que en ese proceso aun no esta suelta (su evento, que va por otro canal, no ha
@@ -888,3 +891,34 @@ ragdoll, no dentro de su paquete):
   `WEAPON_DROPPED` sin marca, en el ultimo sitio donde vio su mano y sin velocidad.
 - Snapshot: la marca `ARMED` (b5) va encendida mientras el jugador lleva un arma. El arma en la mano no viaja:
   cada proceso la dibuja con la pose del jugador (la punta del antebrazo cercano y su direccion).
+
+### 6a3: pistola (disparos)
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| `Request.WEAPON_FIRE` (82) | jugador u8, vida u8, arma u16, numero de disparo u16, semilla u16 (para armas con dispersion; la pistola no la usa), origen f32 x, f32 y, direccion f32 x, f32 y, distancia f32 (donde acaba la bala segun el tirador), victima u8 (255 = nadie), vida de la victima u8 = 30 B | PC del tirador -> host | "he disparado desde aqui, hacia alla, y en mi pantalla da a este" |
+| `Event.WEAPON_SHOT` (86) | arma u16, jugador u8 (quien dispara, o quien devuelve la bala), marcas u8 (b0 bala devuelta, b1 dio en algo), numero de disparo u16, municion que queda u16 (ABSOLUTA), origen f32 x, f32 y, direccion f32 x, f32 y, distancia f32, victima u8 (255 = nadie) = 29 B | host -> todos, numerado | el disparo vale: todos fijan la municion y dibujan el trazo (el proceso del tirador ya lo dibujo al apretar el gatillo y lo reconoce por su numero de disparo) |
+
+- El tirador lanza el rayo en su proceso (`Hitscan.cast`): mascara mundo solido + hurtbox, con areas; se salta
+  sus propios hurtbox; lo primero que toca gana. Las plataformas atravesables (capa `world_oneway`) no paran
+  la bala. Antes, del pecho a la boca del canon: si ahi hay mundo solido, la bala se queda en el origen.
+- El host descarta y cuenta (`WeaponAuthority.Discard`): lo comun (`MALFORMED`, `PHASE`, `NOT_OWNER`,
+  `PLAYER_LIFE`), `NOT_HOLDER`, `BAD_DIRECTION`, `NOT_A_GUN`, `NO_AMMO`, `FIRE_RATE` (llega antes de la cadencia
+  del arma menos 100 ms de tolerancia; la hora permitida avanza una cadencia por disparo aceptado, asi que a
+  la larga nadie dispara mas deprisa que el arma), `ORIGIN` (origen a mas de 150 px de la mano del tirador que
+  ve el host), `VICTIM_FAR` (la cadera de la victima que dice, tal como la ve el host, a mas de 160 px de la
+  linea de tiro o de la distancia que dice; o la victima es el propio tirador o no existe) y `BLOCKED` (mundo
+  solido entre el origen y donde dice que dio, con 24 px de tolerancia). Una victima que ya no esta en la vida
+  que dice el tirador no invalida el disparo: la bala sale y no da a nadie.
+- Si vale: municion - 1, `WEAPON_SHOT` y, si hay victima, `CombatAuthority.host_open_hit` con origen 2
+  (`SHOT`; `attack_id` = tipo de arma, `attack_seq` = numero de disparo). El % sube en el `HIT_COMMIT`, como en
+  cualquier golpe.
+- **Escudo y `REFLECTED`:** el PC que simula a la victima responde `REFLECTED` (ya estaba en el formato) si su
+  escudo cubre al tirador; el host solo acepta ese resultado para golpes de origen `SHOT`. Al confirmarlo
+  (`HIT_COMMIT` con `REFLECTED`, % sin cambios), el host lanza en su siguiente tick un rayo desde el punto de
+  impacto por la misma linea hacia atras, saltandose los hurtbox de quien la devuelve. Difunde `WEAPON_SHOT`
+  con b0 (jugador = quien la devuelve; la municion no cambia) y, si el rayo toca a un jugador, abre un golpe
+  de origen 3 (`REFLECTED_SHOT`, atacante = quien la devolvio) con el mismo dano. **Un golpe de origen 3
+  nunca se responde con `REFLECTED`** (contra un escudo es `PARRIED`): una bala rebota como mucho una vez y no
+  hay bucle posible entre dos escudos.
+- Sin balas el tirador no envia nada (clic en seco local). Lanzar un arma vacia vale.

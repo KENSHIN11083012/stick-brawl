@@ -101,6 +101,9 @@ enum Request {
 	WEAPON_PICKUP = 80,
 	## Un jugador propio lanza (o suelta) el arma que lleva, hacia donde apunta.
 	WEAPON_THROW = 81,
+	## Un jugador propio dispara el arma que lleva: de donde sale la bala, hacia donde y a quien
+	## dice que da. El host comprueba dueno, municion, cadencia, origen y linea de tiro.
+	WEAPON_FIRE = 82,
 }
 
 ## Eventos del host (canal de eventos, fiable). Los numerados forman un unico flujo ordenado.
@@ -160,6 +163,9 @@ enum Event {
 	## Un arma lanzada deja de hacer dano (toco el suelo, dio a alguien o paso su tiempo): ya es un
 	## arma suelta cualquiera y se puede recoger.
 	WEAPON_SAFE = 85,
+	## Un disparo aceptado por el host (o una bala devuelta por un escudo): quien, de donde a donde
+	## y la municion ABSOLUTA que le queda al arma.
+	WEAPON_SHOT = 86,
 }
 
 ## De donde viene un golpe (HitEvent.source). Decide que significan `attack_id` y `attack_seq` del

@@ -131,7 +131,12 @@ $scenarios = @(
     # Recoger, soltar y lanzar armas con tres jugadores de este PC: una sola arma para dos que la piden,
     # arma lanzada (9 %), escudo, 8 direcciones, reaparicion del que la lleva y peticiones falsas.
     # Semilla par: el que lanza a la derecha (todo espejado).
-    @{ Name = 'weapon_pickup'; Seconds = 60; Seeds = @(1, 2, 3) }
+    @{ Name = 'weapon_pickup'; Seconds = 60; Seeds = @(1, 2, 3) },
+    # La pistola con tres jugadores de este PC: cargador de 15, 6 % por disparo, cadencia, punteria en 8
+    # direcciones, pared, escudo que devuelve la bala y peticiones falsas. Semilla par: todo espejado.
+    @{ Name = 'pistol'; Seconds = 75; Seeds = @(1, 2, 3) },
+    # Las capturas de las armas, sin ventana: solo que la escena se monta (se miran con -Visual).
+    @{ Name = 'weapon_shot'; Seconds = 15; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -210,7 +215,13 @@ $netPairs = @(
     # de cada arma, mismo % y mismos registros en todos los procesos.
     @{ Scenario = 'weapon_pickup'; Case = 'host_throws' },
     @{ Scenario = 'weapon_pickup'; Case = 'client_throws' },
-    @{ Scenario = 'weapon_pickup'; Case = 'm3' }
+    @{ Scenario = 'weapon_pickup'; Case = 'm3' },
+    # La pistola en red: el tirador en el host, en el cliente, 2 + 1 (M3) y con mala red. Misma municion,
+    # mismo % y mismos registros de disparos y golpes en todos los procesos.
+    @{ Scenario = 'pistol'; Case = 'host_shoots' },
+    @{ Scenario = 'pistol'; Case = 'client_shoots' },
+    @{ Scenario = 'pistol'; Case = 'm3' },
+    @{ Scenario = 'pistol'; Case = 'lag' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

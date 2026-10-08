@@ -12,7 +12,8 @@ extends Node
 ##      aplica el lanzamiento EN ESE MOMENTO y responde HIT; si no, responde VOID y no aplica nada.
 ##      Si la victima tiene el escudo levantado y el atacante esta del lado que cubre, no le aplica
 ##      nada y responde PARRIED: la defensa se decide en la pantalla del que se defiende (ver
-##      _decide). REFLECTED llegara con los proyectiles (Fase 6).
+##      _decide). Si lo que llega es un disparo, responde REFLECTED: el host devuelve la bala
+##      (WeaponAuthority) como un golpe nuevo, que ya no se puede devolver otra vez.
 ##   4. El host, con la respuesta -o a los RESULT_TIMEOUT_MS sin ella, dando por bueno HIT- difunde
 ##      HIT_COMMIT con el resultado y el % ABSOLUTO de la victima. Solo entonces cambia el % en todos
 ##      (MatchState). Si para entonces la victima ya no esta en esa vida, el resultado es VOID.
@@ -429,7 +430,7 @@ func _host_handle_answer(sender: int, data: PackedByteArray) -> void:
 	var pending: PendingHit = _pending.get(answer.hit_id) if answer.valid else null
 	var accepted: bool = (
 		pending != null and PlayerRegistry.get_owner_peer(pending.hit.victim_id) == sender
-		and _is_result_enabled(answer.result)
+		and _is_result_enabled(answer.result, pending.hit.source)
 	)
 	if not accepted:
 		# El plazo decidira (o ya decidio) por ese golpe.
@@ -438,8 +439,11 @@ func _host_handle_answer(sender: int, data: PackedByteArray) -> void:
 	_host_commit(answer.hit_id, answer.result, NetManager.now_ms())
 
 
-## Resultados que el dueno de una victima puede dar hoy. REFLECTED entrara con los proyectiles.
-func _is_result_enabled(result: int) -> bool:
+## Resultados que el dueno de una victima puede dar a un golpe de ese origen. REFLECTED solo vale
+## para un disparo: es el unico golpe que un escudo devuelve.
+func _is_result_enabled(result: int, source: int) -> bool:
+	if result == Protocol.HitResult.REFLECTED:
+		return source == Protocol.HitSource.SHOT
 	return (
 		result == Protocol.HitResult.HIT or result == Protocol.HitResult.VOID
 		or result == Protocol.HitResult.PARRIED
@@ -540,7 +544,7 @@ func _resolve_own_hits() -> void:
 			var result: int = _decide(own.hit)
 			if result == Protocol.HitResult.HIT:
 				_apply(own)
-			elif result == Protocol.HitResult.PARRIED:
+			elif result == Protocol.HitResult.PARRIED or result == Protocol.HitResult.REFLECTED:
 				_parry(own)
 			# En el host o en local la respuesta se atiende en el acto y el HIT_COMMIT llega antes de
 			# volver de esta llamada.
@@ -569,6 +573,11 @@ func _decide(hit: Protocol.HitEvent) -> int:
 	if victim == null:
 		return Protocol.HitResult.VOID
 	if victim.is_shield_blocking(_get_attacker_point(hit)):
+		# Un disparo no se para: el escudo lo devuelve (REFLECTED) y el host lanza la bala de vuelta
+		# como un golpe nuevo de origen REFLECTED_SHOT. Ese ya no se devuelve (aqui daria PARRIED):
+		# una bala rebota como mucho una vez y dos escudos no se la pasan sin fin.
+		if hit.source == Protocol.HitSource.SHOT:
+			return Protocol.HitResult.REFLECTED
 		return Protocol.HitResult.PARRIED
 	return Protocol.HitResult.HIT
 
