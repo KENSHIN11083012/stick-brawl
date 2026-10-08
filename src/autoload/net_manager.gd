@@ -10,6 +10,11 @@ extends Node
 ## En modo local Godot usa OfflineMultiplayerPeer (id 1, es "servidor"): el juego local ejecuta
 ## exactamente el mismo codigo que el host.
 ##
+## Admision: mientras quien lleva las reglas lo pida (set_join_refusal: la partida ya salio del lobby),
+## el host responde al saludo de un peer nuevo con una despedida (GOODBYE) en vez de aceptarlo, y ese
+## peer cierra su sesion con el motivo. Igual con un peer ya aceptado al que el host echa
+## (host_kick_peer). Se despide en vez de cortar la conexion para que el otro pueda mostrar el motivo.
+##
 ## Caidas bruscas (un proceso muere sin despedirse): ademas del aviso del transporte, que con ENet
 ## tarda entre 3 y mas de 6 s, SilenceWatch da por caido a quien lleva 4 s sin enviar nada. El host
 ## expulsa a ese cliente (peer_left); el cliente cierra la sesion con el motivo host_closed.
@@ -33,7 +38,8 @@ enum Route {
 
 ## La sesion empezo: HOSTING al hostear, CLIENT cuando el host acepto el saludo.
 signal session_started(mode: Mode)
-## La sesion termino y se volvio al modo local. Motivos: left, connect_failed, host_closed, version_mismatch.
+## La sesion termino y se volvio al modo local. Motivos: left, connect_failed, host_closed,
+## version_mismatch, match_in_progress, load_timeout, kicked.
 ## host_closed vale tanto si el host cerro la partida como si dejo de responder (no se distinguen).
 signal session_ended(reason: StringName)
 ## (Host) Un peer conecto y su saludo de version es valido.
@@ -58,6 +64,16 @@ const REASON_LEFT: StringName = &"left"
 const REASON_CONNECT_FAILED: StringName = &"connect_failed"
 const REASON_HOST_CLOSED: StringName = &"host_closed"
 const REASON_VERSION_MISMATCH: StringName = &"version_mismatch"
+## El host no admite a nadie nuevo: la partida ya salio del lobby.
+const REASON_MATCH_IN_PROGRESS: StringName = &"match_in_progress"
+## El host echo a este peer porque no aviso a tiempo de que tenia el nivel cargado.
+const REASON_LOAD_TIMEOUT: StringName = &"load_timeout"
+## El host echo a este peer por un motivo que esta version no conoce.
+const REASON_KICKED: StringName = &"kicked"
+## Lo que tiene un peer despedido para irse por su cuenta antes de que el host corte su conexion.
+const KICK_GRACE_MS: int = 1000
+const NO_REFUSAL: int = 0
+const TICKS_PER_SECOND: int = 120
 
 var mode: Mode = Mode.OFFLINE
 var clock: NetClock = NetClock.new()
@@ -80,11 +96,19 @@ var _sent_bytes_mark: int = 0
 var _silence: SilenceWatch = SilenceWatch.new()
 var _last_process_ms: int = 0
 var _connect_started_ms: int = 0
+## (Host) Motivo (Protocol.Goodbye) con el que se despide a quien salude ahora, o NO_REFUSAL.
+var _join_refusal: int = NO_REFUSAL
+var _refused_joins: int = 0
+## Con --tick-clock el reloj de referencia cuenta ticks de fisica en vez de tiempo real: en las
+## corridas de un proceso con --fixed-fps el juego va mas deprisa que el reloj de la maquina, y asi
+## 3 s de partida son siempre 360 ticks.
+var _tick_clock: bool = false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	clock.start_as_reference(Time.get_ticks_msec())
+	_tick_clock = CmdArgs.has_flag("tick-clock")
+	clock.start_as_reference(_reference_local_ms())
 	_configure_net_sim_from_args()
 	# Estrella pura: los clientes solo conocen al host y todo reenvio lo hace el juego. Con el reenvio
 	# automatico de Godot, el host avisa a cada cliente de las entradas y salidas de los demas, y si
@@ -130,7 +154,7 @@ func host(port: int = Protocol.DEFAULT_PORT, bind_ip: String = "*") -> Error:
 	mode = Mode.HOSTING
 	_begin_session()
 	_last_event_seq = 0
-	clock.start_as_reference(Time.get_ticks_msec())
+	clock.start_as_reference(_reference_local_ms())
 	session_started.emit(mode)
 	return OK
 
@@ -161,7 +185,7 @@ func leave(reason: StringName = REASON_LEFT) -> void:
 	_accepted_peers.clear()
 	_pending_peers.clear()
 	_last_event_seq = 0
-	clock.start_as_reference(Time.get_ticks_msec())
+	clock.start_as_reference(_reference_local_ms())
 	session_ended.emit(reason)
 
 
@@ -185,7 +209,40 @@ func get_peers() -> PackedInt32Array:
 
 ## Hora comun de la partida (ms). Ver NetClock.
 func now_ms() -> int:
+	if clock.is_reference():
+		return clock.get_time_ms(_reference_local_ms())
 	return clock.get_time_ms(Time.get_ticks_msec())
+
+
+## (Host) Mientras `reason` (Protocol.Goodbye) no sea NO_REFUSAL, quien se conecte y salude recibe
+## una despedida con ese motivo en vez de ser aceptado. Lo pone quien lleva las fases de partida.
+## Al empezar o cerrar una sesion vuelve a NO_REFUSAL.
+func set_join_refusal(reason: int) -> void:
+	_join_refusal = reason
+
+
+func get_join_refusal() -> int:
+	return _join_refusal
+
+
+## (Host) Saludos respondidos con una despedida en esta sesion.
+func get_refused_join_count() -> int:
+	return _refused_joins
+
+
+## (Host) Echa de la sesion a un peer aceptado: le envia una despedida con el motivo
+## (Protocol.Goodbye), deja de contarlo desde ya (peer_left) y, si pasado KICK_GRACE_MS no se ha ido
+## por su cuenta, corta su conexion.
+func host_kick_peer(peer_id: int, reason: int) -> void:
+	var index: int = _accepted_peers.find(peer_id)
+	if mode != Mode.HOSTING or index < 0:
+		return
+	send_event_to(peer_id, Protocol.Event.GOODBYE, Protocol.encode_goodbye(reason))
+	_accepted_peers.remove_at(index)
+	_silence.forget(peer_id)
+	_net_sim.discard_sender(peer_id)
+	_pending_peers[peer_id] = Time.get_ticks_msec() + KICK_GRACE_MS
+	peer_left.emit(peer_id)
 
 
 func get_transport_name() -> String:
@@ -364,6 +421,8 @@ func _handle_event(seq: int, kind: int, data: PackedByteArray) -> void:
 	if seq == Protocol.SEQ_DIRECT:
 		if kind == Protocol.Event.WELCOME:
 			_handle_welcome(data)
+		elif kind == Protocol.Event.GOODBYE:
+			_handle_goodbye(data)
 		else:
 			event_received.emit(seq, kind, data)
 		return
@@ -422,6 +481,16 @@ func _begin_session() -> void:
 	_sent_bytes_total = 0
 	_sent_bytes_mark = 0
 	_silence.clear()
+	_join_refusal = NO_REFUSAL
+	_refused_joins = 0
+
+
+## Reloj local con el que se marca la hora cuando este proceso es la referencia (host o local).
+func _reference_local_ms() -> int:
+	if _tick_clock:
+		@warning_ignore("integer_division")
+		return Engine.get_physics_frames() * 1000 / TICKS_PER_SECOND
+	return Time.get_ticks_msec()
 
 
 ## Deja en el simulador un mensaje recien llegado de otro peer. Devuelve false si el simulador esta
@@ -470,14 +539,21 @@ func _handle_hello(sender: int, data: PackedByteArray) -> void:
 	if sender == HOST_PEER_ID:
 		return
 	var hello: Protocol.Hello = Protocol.decode_hello(data)
-	# Se responde siempre, tambien si no coincide: asi el cliente puede decir que version tiene el host.
+	var compatible: bool = hello.valid and hello.protocol == protocol_version
+	if compatible and _join_refusal != NO_REFUSAL and not _accepted_peers.has(sender):
+		# No se admite a nadie ahora: se le dice por que. Se queda en pendientes y sera expulsado
+		# si no se va por su cuenta.
+		_refused_joins += 1
+		send_event_to(sender, Protocol.Event.GOODBYE, Protocol.encode_goodbye(_join_refusal))
+		return
+	# Con otra version se responde igual: asi el cliente puede decir que version tiene el host.
 	var game_version: String = ProjectSettings.get_setting("application/config/version", "")
 	send_event_to(
 		sender,
 		Protocol.Event.WELCOME,
 		Protocol.encode_welcome(protocol_version, game_version, _last_event_seq),
 	)
-	if not hello.valid or hello.protocol != protocol_version or _accepted_peers.has(sender):
+	if not compatible or _accepted_peers.has(sender):
 		# No aceptado: se queda en pendientes y sera expulsado si no se va por su cuenta.
 		return
 	_pending_peers.erase(sender)
@@ -500,6 +576,19 @@ func _handle_welcome(data: PackedByteArray) -> void:
 	_silence.track(HOST_PEER_ID)
 	_transport.tune_peer(multiplayer.multiplayer_peer, HOST_PEER_ID)
 	session_started.emit(mode)
+
+
+## (Cliente) El host no admite a este proceso, o lo echa: se va el por su cuenta, con el motivo.
+func _handle_goodbye(data: PackedByteArray) -> void:
+	if mode != Mode.CONNECTING and mode != Mode.CLIENT:
+		return
+	match Protocol.decode_goodbye(data):
+		Protocol.Goodbye.MATCH_IN_PROGRESS:
+			leave(REASON_MATCH_IN_PROGRESS)
+		Protocol.Goodbye.LOAD_TIMEOUT:
+			leave(REASON_LOAD_TIMEOUT)
+		_:
+			leave(REASON_KICKED)
 
 
 func _expel_silent_peers(local_ms: int) -> void:

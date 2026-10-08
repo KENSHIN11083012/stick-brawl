@@ -118,3 +118,72 @@ func test_message_kinds_are_unique() -> void:
 			seen[kind] = true
 	assert_true(Protocol.Request.values().has(Protocol.Request.RESPAWN))
 	assert_gte(Protocol.VERSION, 4)
+
+
+func test_match_phase_round_trip() -> void:
+	var data: PackedByteArray = Protocol.encode_match_phase(2, 3, 0, 1, 4000123456)
+	assert_eq(data.size(), Protocol.MATCH_PHASE_BYTES)
+	var message: Protocol.MatchPhase = Protocol.decode_match_phase(data)
+	assert_true(message.valid)
+	assert_eq(message.phase, 2)
+	assert_eq(message.round_number, 3)
+	assert_eq(message.level_id, 0)
+	assert_eq(message.winner_id, 1)
+	assert_eq(message.start_time_ms, 4000123456, "la hora ocupa 32 bits sin signo")
+
+
+func test_match_phase_carries_no_level_and_no_winner() -> void:
+	var message: Protocol.MatchPhase = Protocol.decode_match_phase(
+		Protocol.encode_match_phase(0, 0, -1, -1, 0),
+	)
+	assert_true(message.valid)
+	assert_eq(message.level_id, -1)
+	assert_eq(message.winner_id, -1)
+	assert_eq(message.start_time_ms, 0)
+
+
+func test_match_phase_rejects_bad_data() -> void:
+	var good: PackedByteArray = Protocol.encode_match_phase(1, 1, 0, -1, 500)
+	assert_false(Protocol.decode_match_phase(good.slice(0, 7)).valid, "cortado")
+	assert_false(Protocol.decode_match_phase(PackedByteArray()).valid, "vacio")
+	var bad_phase: PackedByteArray = Protocol.encode_match_phase(
+		Protocol.MATCH_PHASE_COUNT,
+		1,
+		0,
+		-1,
+		0,
+	)
+	assert_false(Protocol.decode_match_phase(bad_phase).valid, "fase que no existe")
+	var bad_winner: PackedByteArray = Protocol.encode_match_phase(4, 1, 0, Protocol.MAX_PLAYERS, 0)
+	assert_false(Protocol.decode_match_phase(bad_winner).valid, "ganador fuera de rango")
+
+
+func test_level_loaded_round_trip_and_rejects_bad_data() -> void:
+	var report: Protocol.LevelLoaded = Protocol.decode_level_loaded(
+		Protocol.encode_level_loaded(7, 3),
+	)
+	assert_true(report.valid)
+	assert_eq(report.round_number, 7)
+	assert_eq(report.level_id, 3)
+	assert_false(Protocol.decode_level_loaded(PackedByteArray([1])).valid, "cortado")
+	assert_false(Protocol.decode_level_loaded(PackedByteArray([1, 0, 0])).valid, "de mas")
+	assert_false(
+		Protocol.decode_level_loaded(PackedByteArray([1, Protocol.NONE_BYTE])).valid,
+		"'ningun nivel' no es un nivel cargado",
+	)
+
+
+func test_goodbye_round_trip_and_rejects_bad_data() -> void:
+	for reason: int in Protocol.Goodbye.values():
+		assert_gt(reason, 0, "0 se reserva para 'datos que no valen'")
+		assert_eq(Protocol.decode_goodbye(Protocol.encode_goodbye(reason)), reason)
+	assert_eq(Protocol.decode_goodbye(PackedByteArray()), 0, "vacio")
+	assert_eq(Protocol.decode_goodbye(PackedByteArray([1, 2])), 0, "de mas")
+
+
+func test_version_was_bumped_for_match_phases() -> void:
+	# MATCH_PHASE, GOODBYE y LEVEL_LOADED entraron en la version 5.
+	assert_gte(Protocol.VERSION, 5)
+	assert_true(Protocol.Event.values().has(Protocol.Event.MATCH_PHASE))
+	assert_true(Protocol.Event.values().has(Protocol.Event.GOODBYE))
+	assert_true(Protocol.Request.values().has(Protocol.Request.LEVEL_LOADED))

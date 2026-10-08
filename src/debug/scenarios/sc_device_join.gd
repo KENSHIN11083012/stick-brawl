@@ -1,12 +1,15 @@
 extends Scenario
-## Unirse y salir pulsando un boton, en la partida de prueba de Main (la de play.cmd, host.cmd y
-## join.cmd) y con dispositivos simulados: KB1, KB2 y tres mandos. Corre de tres formas:
-##   sin argumentos de red   todo el guion en una partida local (ver _run_local)
-##   --host                  hostea con su jugador de teclado y espera a ver lo que hace el cliente
+## Unirse y salir pulsando un boton, por el camino de Main (el de play.cmd, host.cmd y join.cmd) y
+## con dispositivos simulados: KB1, KB2 y tres mandos. Se entra y se sale en el lobby; con la partida
+## en marcha los botones de unirse y salir no hacen nada, pero un mando que se desconecta pierde a
+## su jugador igual. Las partidas las empieza y las cierra el escenario (RoundFlow), para comprobar
+## que cada dispositivo maneja solo a su stickman. Corre de tres formas:
+##   sin argumentos de red   todo el guion en una sesion local (ver _run_local)
+##   --host                  hostea, entra con su teclado y lleva las partidas
 ##   --join=...              entra con su teclado y despues unen jugadores tres mandos: dos caben, al
 ##                           tercero lo rechaza el host (tabla llena) y uno de los que entraron se va
 ## En red, el registro y los nodos de jugador finales deben ser iguales en host y cliente (los compara
-## tools\run_net_pair.ps1): 3 jugadores, 2 de ellos del cliente.
+## tools\run_net_pair.ps1): 3 jugadores, 2 de ellos del cliente, en la segunda partida.
 ##
 ## El guion es una corrutina que avanza un paso cada vez que el harness llama a step().
 
@@ -44,6 +47,14 @@ const CALM_TICKS: int = 60
 const CALM_SPEED: float = 10.0
 const CALM_TIMEOUT_TICKS: int = 900
 const NET_WAIT_TICKS: int = 1200
+## Lo que puede tardar una partida en empezar (la cuenta atras son 360 ticks) o en volver al lobby.
+const START_TICKS: int = 600
+## (Host) Con los 4 en el lobby, lo que espera antes de empezar: el cliente comprueba el rechazo.
+const LOBBY_HOLD_TICKS: int = 240
+## (Host) Lo que dura la primera partida: el cliente mueve a un jugador y hace saltar a otro.
+const HOST_MATCH_TICKS: int = 720
+## MATCH_END dura esto en la prueba (en el juego, 3 s): solo es espera.
+const SHORT_PAUSE_MS: int = 500
 const HOST_HOLD_TICKS: int = 90
 ## El cliente mide mas tarde que el host y se va despues: asi el host mide con el dentro.
 const CLIENT_HOLD_TICKS: int = 300
@@ -55,12 +66,13 @@ var _spawner: SpawnManager = null
 var _relay: RagdollRelay = null
 var _router: InputRouter = null
 var _join: DeviceJoin = null
+var _flow: RoundFlow = null
+var _matches_started_seen: int = 0
 var _role: String = "local"
 var _tick: int = 0
 var _jumps: PackedInt32Array = [0, 0, 0, 0]
 var _refused: PackedStringArray = PackedStringArray()
 var _peers_left: int = 0
-var _seen_players: int = 0
 var _leaving: bool = false
 var _own_moves: Dictionary[String, float] = { }
 var _worst_other_move: float = 0.0
@@ -68,7 +80,7 @@ var _problems: PackedStringArray = PackedStringArray()
 
 
 func max_ticks() -> int:
-	return 6000
+	return 9000
 
 
 func setup() -> void:
@@ -77,6 +89,9 @@ func setup() -> void:
 	_relay = _main.get_node("RagdollRelay") as RagdollRelay
 	_router = _main.get_router()
 	_join = _main.get_device_join()
+	_flow = _main.get_round_flow()
+	_flow.match_end_ms = SHORT_PAUSE_MS
+	MatchState.phase_changed.connect(_on_phase_changed)
 	_spawner.player_spawned.connect(_on_player_spawned)
 	_join.join_refused.connect(_on_join_refused)
 	NetManager.peer_left.connect(_on_peer_left)
@@ -108,22 +123,22 @@ func step(tick: int) -> void:
 	_tick = tick
 	if is_done():
 		return
-	_seen_players = maxi(_seen_players, PlayerRegistry.get_player_count())
 	stepped.emit()
 
 # --- Guion local ---
 
 
 func _run_local() -> void:
-	# 1. Como en play.cmd: el teclado KB1 entra solo y el modo de unirse esta activo.
+	# 1. Sesion local en el lobby: no hay nadie y el modo de unirse esta activo. KB1 pulsa unirse.
 	await _wait(REACT_TICKS)
-	_expect_state("al arrancar", "0:p1/0/c0 1:- 2:- 3:-", "0:KB1 1:- 2:- 3:-")
-	_expect(_join.join_enabled, "el modo de unirse no esta activo en la partida de prueba")
+	_expect_state("al arrancar", "0:- 1:- 2:- 3:-", "0:- 1:- 2:- 3:-")
+	_expect(_join.join_enabled, "el modo de unirse no esta activo en el lobby")
+	await _press_join_and_release(KB1)
+	_expect_state("con KB1", "0:p1/0/c0 1:- 2:- 3:-", "0:KB1 1:- 2:- 3:-")
 
-	# 2. Un segundo dispositivo pulsa unirse y tiene su propio stickman.
+	# 2. Un segundo dispositivo pulsa unirse y tiene su propio jugador.
 	await _press_join_and_release(PAD1)
 	_expect_state("con un mando mas", "0:p1/0/c0 1:p1/1/c1 2:- 3:-", "0:KB1 1:PAD1 2:- 3:-")
-	_expect(_stickman_reads_device(PAD1), "el jugador del mando no lee su entrada")
 
 	# 3. Salen los dos: Esc en KB1 y Back en el mando.
 	_tap_leave(KB1)
@@ -166,17 +181,46 @@ func _run_local() -> void:
 	)
 	metrics["colors"] = _colors()
 	_expect(_colors().size() == 4, "hay colores repetidos: %s" % str(_colors()))
+
+	# 5. Primera partida: cada dispositivo mueve y hace saltar solo a su stickman. Unirse con A no
+	# fue un salto.
+	await _start_match()
+	_expect_state(
+		"en la primera partida",
+		"0:p1/0/c0 1:p1/1/c1 2:p1/2/c2 3:p1/3/c3",
+		"0:PAD1 1:KB2 2:KB1 3:PAD0",
+	)
 	for device: int in JOIN_ORDER:
 		_expect(_stickman_reads_device(device), "%s no maneja a su jugador" % DEVICE_NAMES[device])
-
-	# 5. Cada dispositivo mueve y hace saltar solo a su stickman. Unirse con A no fue un salto.
 	for device: int in JOIN_ORDER:
 		await _check_move(device)
 		await _check_jump(device)
 	metrics["jumps_after_first_round"] = Array(_jumps)
 	_expect(Array(_jumps) == [1, 1, 1, 1], "saltos tras la primera ronda: %s" % str(_jumps))
 
-	# 6. Un quinto dispositivo no cabe y se queda sin jugador.
+	# 6. Con la partida en marcha nadie entra ni sale pulsando un boton: ni un quinto dispositivo,
+	# ni la tecla de salir, ni B mantenido mas de medio segundo (es el boton de bloquear).
+	_expect(not _join.join_enabled, "el modo de unirse sigue activo con la partida en marcha")
+	DebugInput.simulate_joy_button_tap(DEVICE_IDS[PAD2], JOY_BUTTON_A)
+	_tap_leave(KB2)
+	DebugInput.simulate_joy_button(DEVICE_IDS[PAD1], JOY_BUTTON_B, true)
+	await _wait(DeviceJoin.LEAVE_HOLD_TICKS + JOIN_HOLD_TICKS)
+	DebugInput.simulate_joy_button(DEVICE_IDS[PAD1], JOY_BUTTON_B, false)
+	await _wait(REACT_TICKS)
+	_expect_state(
+		"tras pulsar unirse y salir en plena partida",
+		"0:p1/0/c0 1:p1/1/c1 2:p1/2/c2 3:p1/3/c3",
+		"0:PAD1 1:KB2 2:KB1 3:PAD0",
+	)
+	_expect(_refused.is_empty(), "en plena partida se atendio un boton de unirse")
+	await _end_match()
+	_expect_state(
+		"de vuelta en el lobby",
+		"0:p1/0/c0 1:p1/1/c1 2:p1/2/c2 3:p1/3/c3",
+		"0:PAD1 1:KB2 2:KB1 3:PAD0",
+	)
+
+	# 7. En el lobby, un quinto dispositivo no cabe y se queda sin jugador.
 	DebugInput.simulate_joy_button_tap(DEVICE_IDS[PAD2], JOY_BUTTON_A)
 	await _wait(REACT_TICKS)
 	_expect(
@@ -191,7 +235,7 @@ func _run_local() -> void:
 		"0:PAD1 1:KB2 2:KB1 3:PAD0",
 	)
 
-	# 7. Sale KB2 (jugador 1) y el quinto entra en su hueco.
+	# 8. Sale KB2 (jugador 1) y el quinto entra en su hueco.
 	_tap_leave(KB2)
 	await _wait(REACT_TICKS)
 	_expect_state("al salir KB2", "0:p1/0/c0 1:- 2:p1/2/c2 3:p1/3/c3", "0:PAD1 1:- 2:KB1 3:PAD0")
@@ -202,9 +246,8 @@ func _run_local() -> void:
 		"0:PAD1 1:PAD2 2:KB1 3:PAD0",
 	)
 	_expect(_refused.size() == 1, "al quinto se le rechazo %d veces" % _refused.size())
-	await _check_move(PAD2)
 
-	# 8. B mantenido menos de medio segundo no saca a nadie; al llegar a medio segundo, si.
+	# 9. En el lobby, B mantenido menos de medio segundo no saca a nadie; al llegar a medio segundo, si.
 	DebugInput.simulate_joy_button(DEVICE_IDS[PAD1], JOY_BUTTON_B, true)
 	await _wait(SHORT_HOLD_TICKS)
 	DebugInput.simulate_joy_button(DEVICE_IDS[PAD1], JOY_BUTTON_B, false)
@@ -217,7 +260,17 @@ func _run_local() -> void:
 	DebugInput.simulate_joy_button(DEVICE_IDS[PAD1], JOY_BUTTON_B, false)
 	_expect_state("tras mantener B", "0:- 1:p1/1/c1 2:p1/2/c2 3:p1/3/c3", "0:- 1:PAD2 2:KB1 3:PAD0")
 
-	# 9. Se desconecta un mando: su jugador sale en 2 ticks y los demas siguen como estaban.
+	# 10. Segunda partida, con tres: el que entro en el hueco maneja a su stickman.
+	await _start_match()
+	_expect_state(
+		"en la segunda partida",
+		"0:- 1:p1/1/c1 2:p1/2/c2 3:p1/3/c3",
+		"0:- 1:PAD2 2:KB1 3:PAD0",
+	)
+	await _check_move(PAD2)
+
+	# 11. Se desconecta un mando en plena partida: su jugador sale en 2 ticks y los demas siguen
+	# como estaban.
 	DebugInput.simulate_joy_connection(DEVICE_IDS[PAD0], false)
 	await _wait(REACT_TICKS)
 	_expect_state("al desconectar PAD0", "0:- 1:p1/1/c1 2:p1/2/c2 3:-", "0:- 1:PAD2 2:KB1 3:-")
@@ -226,12 +279,24 @@ func _run_local() -> void:
 	await _check_move(PAD2)
 	await _check_jump(PAD2)
 
-	# 10. El mando vuelve, pulsa unirse y ocupa el primer hueco libre.
+	# 12. El mando vuelve: conectarlo no une a nadie, y con la partida en marcha su boton tampoco.
 	DebugInput.simulate_joy_connection(DEVICE_IDS[PAD0], true)
 	await _wait(REACT_TICKS)
 	_expect(PlayerRegistry.get_player_count() == 2, "conectar un mando no debe unir a nadie")
+	DebugInput.simulate_joy_button_tap(DEVICE_IDS[PAD0], JOY_BUTTON_START)
+	await _wait(REACT_TICKS)
+	_expect_state(
+		"al pulsar unirse en plena partida",
+		"0:- 1:p1/1/c1 2:p1/2/c2 3:-",
+		"0:- 1:PAD2 2:KB1 3:-",
+	)
+	await _end_match()
+
+	# 13. En el lobby pulsa unirse, ocupa el primer hueco libre y juega la tercera partida.
 	await _press_join_and_release(PAD0)
 	_expect_state("al volver PAD0", "0:p1/0/c0 1:p1/1/c1 2:p1/2/c2 3:-", "0:PAD0 1:PAD2 2:KB1 3:-")
+	await _start_match()
+	_expect(_stickman_reads_device(PAD0), "PAD0 no maneja a su jugador al volver")
 	await _check_move(PAD0)
 
 	if NetManager.get_sent_bytes_total() != 0 or _relay.packets_sent > 0:
@@ -241,10 +306,22 @@ func _run_local() -> void:
 # --- Guion en red ---
 
 
-## (Host) Su teclado entra solo. El resto lo hace el cliente: llega a haber 4 jugadores y al final
-## quedan 3. Mide con el cliente dentro y espera a que se vaya.
+## (Host) Su teclado pulsa unirse en el lobby. El resto lo hace el cliente: llega a haber 4
+## jugadores. El host empieza una partida (el cliente mueve a los suyos), la cierra, espera a que uno
+## de los mandos del cliente salga en el lobby y empieza otra con los 3 que quedan. Mide con el
+## cliente dentro y espera a que se vaya.
 func _run_host() -> void:
-	await _wait_until(_host_sees_final_table, NET_WAIT_TICKS, "la tabla final de 3 jugadores")
+	await _press_join_and_release(KB1)
+	_expect(_player_of(KB1) == 0, "el teclado del host es el jugador %d" % _player_of(KB1))
+	await _wait_until(_table_has.bind(4), NET_WAIT_TICKS, "los 4 jugadores en el lobby")
+	# El cliente comprueba mientras tanto que al quinto lo rechaza el host.
+	await _wait(LOBBY_HOLD_TICKS)
+	await _start_match(NET_WAIT_TICKS)
+	await _wait(HOST_MATCH_TICKS)
+	await _end_match()
+	await _wait_until(_table_has.bind(3), NET_WAIT_TICKS, "que salga un mando del cliente")
+	await _start_match(NET_WAIT_TICKS)
+	await _wait_until(_table_is_final, NET_WAIT_TICKS, "la tabla final de 3 jugadores")
 	await _wait(HOST_HOLD_TICKS)
 	_record_final()
 	_expect(_router.describe() == "0:KB1 1:- 2:- 3:-", "enlaces del host: %s" % _router.describe())
@@ -263,9 +340,12 @@ func _run_host() -> void:
 	_close()
 
 
-## (Cliente) Entra con su teclado (jugador 1) y unen jugadores tres mandos.
+## (Cliente) En el lobby entra con su teclado (jugador 1) y unen jugadores tres mandos: dos caben y
+## al tercero lo rechaza el host. En la primera partida cada dispositivo maneja solo a su jugador; de
+## vuelta en el lobby sale uno de los mandos, y la segunda partida se juega con 3.
 func _run_client() -> void:
-	await _wait_until(_client_is_in, NET_WAIT_TICKS, "entrar en la partida del host")
+	await _wait_until(_client_is_connected, NET_WAIT_TICKS, "entrar en la sesion del host")
+	await _press_join_and_release(KB1, NET_WAIT_TICKS)
 	_expect(_player_of(KB1) == 1, "el teclado del cliente es el jugador %d" % _player_of(KB1))
 	# Dos mandos caben: jugadores 2 y 3.
 	await _press_join_and_release(PAD0, NET_WAIT_TICKS)
@@ -284,11 +364,13 @@ func _run_client() -> void:
 		"tras el rechazo: %s" % _router.describe(),
 	)
 	_expect(_main.get_notice().contains("llena"), "no se avisa de que la partida esta llena")
-	# Cada dispositivo del cliente maneja solo a su jugador.
+	# Primera partida: cada dispositivo del cliente maneja solo a su jugador.
+	await _wait_until(_is_playing, NET_WAIT_TICKS, "que el host empiece la partida")
 	await _wait_until(_all_local_spawned, NET_WAIT_TICKS, "los stickmen de los mandos")
 	await _check_move(PAD0)
 	await _check_jump(PAD1)
-	# Uno de los mandos se va: quedan 3 jugadores.
+	# De vuelta en el lobby, uno de los mandos se va: quedan 3 jugadores.
+	await _wait_until(_is_lobby, NET_WAIT_TICKS, "volver al lobby")
 	_tap_leave(PAD1)
 	await _wait_until(_client_sees_final_table, NET_WAIT_TICKS, "la tabla final de 3 jugadores")
 	await _wait(CLIENT_HOLD_TICKS)
@@ -300,11 +382,20 @@ func _run_client() -> void:
 	_close()
 
 
-func _client_is_in() -> bool:
-	return (
-		NetManager.mode == NetManager.Mode.CLIENT and _player_of(KB1) != PlayerRegistry.NO_PLAYER
-		and _spawner.get_stickman(_player_of(KB1)) != null
-	)
+func _client_is_connected() -> bool:
+	return NetManager.mode == NetManager.Mode.CLIENT
+
+
+func _is_playing() -> bool:
+	return MatchState.phase == MatchState.Phase.PLAYING
+
+
+func _is_lobby() -> bool:
+	return MatchState.phase == MatchState.Phase.LOBBY
+
+
+func _table_has(count: int) -> bool:
+	return PlayerRegistry.get_player_count() == count
 
 
 func _all_local_spawned() -> bool:
@@ -322,16 +413,15 @@ func _a_peer_left() -> bool:
 	return _peers_left >= 1
 
 
-func _host_sees_final_table() -> bool:
-	return _seen_players == 4 and _table_is_final()
-
-
 func _client_sees_final_table() -> bool:
 	return _player_of(PAD1) == PlayerRegistry.NO_PLAYER and _table_is_final()
 
 
-## Tres jugadores, los tres en juego, y cada titere recibiendo ya datos de su dueno.
+## Tres jugadores, los tres en juego en la segunda partida, y cada titere recibiendo ya datos de su
+## dueno.
 func _table_is_final() -> bool:
+	if not _is_playing() or _matches_started_seen < 2:
+		return false
 	if PlayerRegistry.get_player_count() != 3 or _spawner.get_spawned_ids().size() != 3:
 		return false
 	for player_id: int in PlayerRegistry.get_player_ids():
@@ -366,11 +456,24 @@ func _record_final() -> void:
 # --- Pasos comunes ---
 
 
-## Un dispositivo sin jugador pulsa unirse, espera a tener jugador y stickman, y suelta.
+## (Host o local) Empieza una partida y espera a que termine la cuenta atras.
+func _start_match(timeout_ticks: int = START_TICKS) -> void:
+	_expect(_flow.host_start_match(), "no se pudo empezar la partida")
+	await _wait_until(_is_playing, timeout_ticks, "que empiece la ronda")
+
+
+## (Host o local) Cierra la partida y espera la vuelta al lobby.
+func _end_match() -> void:
+	_expect(_flow.host_end_match(), "no se pudo cerrar la partida")
+	await _wait_until(_is_lobby, START_TICKS, "volver al lobby")
+	await _wait(REACT_TICKS)
+
+
+## Un dispositivo sin jugador pulsa unirse, espera a tener jugador y suelta.
 func _press_join_and_release(device: int, timeout_ticks: int = REACT_TICKS) -> void:
 	_set_join(device, true)
 	await _wait_until(
-		_device_is_playing.bind(device),
+		_device_has_player.bind(device),
 		timeout_ticks,
 		"que entre %s" % DEVICE_NAMES[device],
 	)
@@ -379,9 +482,8 @@ func _press_join_and_release(device: int, timeout_ticks: int = REACT_TICKS) -> v
 	await _wait(REACT_TICKS)
 
 
-func _device_is_playing(device: int) -> bool:
-	var player_id: int = _player_of(device)
-	return player_id != PlayerRegistry.NO_PLAYER and _spawner.get_stickman(player_id) != null
+func _device_has_player(device: int) -> bool:
+	return _player_of(device) != PlayerRegistry.NO_PLAYER
 
 
 ## Un dispositivo corre hacia el centro del nivel: su stickman avanza y los demas de este PC no se
@@ -559,13 +661,17 @@ func _colors() -> Array[int]:
 	return colors
 
 
-## Registro, enlaces y stickmen: uno por jugador del registro, ni mas ni menos.
+## Registro, enlaces y stickmen: en el lobby no hay ninguno; en una partida, uno por jugador del
+## registro, ni mas ni menos.
 func _expect_state(moment: String, registry: String, bindings: String) -> void:
 	if PlayerRegistry.describe() != registry:
 		_problems.append("%s el registro es '%s'" % [moment, PlayerRegistry.describe()])
 	if _router.describe() != bindings:
 		_problems.append("%s los enlaces son '%s'" % [moment, _router.describe()])
-	if _spawner.get_spawned_ids() != PlayerRegistry.get_player_ids():
+	if _is_lobby():
+		if not _spawner.get_spawned_ids().is_empty():
+			_problems.append("%s hay stickmen en el lobby: '%s'" % [moment, _spawner.describe()])
+	elif _spawner.get_spawned_ids() != PlayerRegistry.get_player_ids():
 		_problems.append(
 			"%s los stickmen son '%s' con el registro '%s'"
 			% [moment, _spawner.describe(), PlayerRegistry.describe()],
@@ -577,6 +683,11 @@ func _expect(condition: bool, problem: String) -> void:
 		_problems.append(problem)
 
 # --- Senales ---
+
+
+func _on_phase_changed(phase: int, _previous: int) -> void:
+	if phase == MatchState.Phase.LOADING and MatchState.round_number == 1:
+		_matches_started_seen += 1
 
 
 func _on_player_spawned(player_id: int, node: Node2D) -> void:

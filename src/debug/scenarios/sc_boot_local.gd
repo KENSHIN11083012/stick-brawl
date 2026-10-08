@@ -1,8 +1,10 @@
 extends Scenario
-## Arranca la partida local de prueba igual que play.cmd y la maneja con teclas simuladas, sin
-## saltarse ningun paso: tecla fisica -> InputRouter (KB1) -> PlayerInput -> Stickman.
+## Arranca la partida rapida local (la de play.cmd --quick: el teclado KB1 entra solo y la partida
+## empieza sin esperar en el lobby) y la maneja con teclas simuladas, sin saltarse ningun paso:
+## tecla fisica -> InputRouter (KB1) -> PlayerInput -> Stickman.
 ## Comprueba que hay nivel, jugador y ayuda en pantalla, que D corre, que W salta, que el golpe de
 ## prueba aturde, que reaparecer crea un jugador nuevo y que F3 muestra los datos de red.
+## Los ticks del guion cuentan desde que empieza la ronda (tras la carga y la cuenta atras).
 
 const SETTLE_TICK: int = 120
 const RUN_START_TICK: int = 130
@@ -13,6 +15,8 @@ const RESPAWN_TICK: int = 640
 const NET_OVERLAY_TICK: int = 700
 const END_TICK: int = 780
 const KEY_HOLD_TICKS: int = 4
+## Lo que puede tardar en empezar la ronda: la cuenta atras son 3 s (360 ticks).
+const START_WAIT_TICKS: int = 600
 const MIN_RUN_DISTANCE: float = 250.0
 
 var _main: Main = null
@@ -23,23 +27,25 @@ var _run_distance: float = 0.0
 var _jumps: int = 0
 var _stunned_after_knock: bool = false
 var _net_overlay_hidden_at_start: bool = false
+## Tick del harness en el que empezo la ronda, o -1 si aun no.
+var _start_tick: int = -1
 
 
 func max_ticks() -> int:
-	return END_TICK
+	return START_WAIT_TICKS + END_TICK
 
 
 func setup() -> void:
 	_main = get_tree().current_scene as Main
+	_main.enable_quick()
 	_main.start_local_game()
-	_first_player = _main.get_player()
-	_first_player.jumped.connect(
-		func(_air: bool) -> void:
-			_jumps += 1,
-	)
 
 
-func step(tick: int) -> void:
+func step(harness_tick: int) -> void:
+	if _start_tick < 0:
+		_wait_for_round(harness_tick)
+		return
+	var tick: int = harness_tick - _start_tick
 	var player: Stickman = _main.get_player()
 	if tick == SETTLE_TICK:
 		_stood_at_start = player.is_grounded() and player.get_velocity().length() < 30.0
@@ -70,6 +76,20 @@ func step(tick: int) -> void:
 		DebugInput.simulate_key(DebugInput.KEY_NET_OVERLAY, false)
 	elif tick == END_TICK:
 		_report(player)
+
+
+## La ronda empieza sola: KB1 entra, la partida rapida arranca, se carga el nivel y pasa la cuenta
+## atras.
+func _wait_for_round(harness_tick: int) -> void:
+	if MatchState.phase == MatchState.Phase.PLAYING and _main.get_player() != null:
+		_start_tick = harness_tick
+		_first_player = _main.get_player()
+		_first_player.jumped.connect(
+			func(_air: bool) -> void:
+				_jumps += 1,
+		)
+	elif harness_tick > START_WAIT_TICKS:
+		finish(false, "la ronda no empezo: fase %s" % MatchState.get_phase_name())
 
 
 func _report(player: Stickman) -> void:

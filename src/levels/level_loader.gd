@@ -1,0 +1,134 @@
+class_name LevelLoader
+extends Node
+## Unico sitio que pone y quita el nivel activo. Un nivel se pide por su numero (`level_id`), que es
+## su posicion en LEVELS y viaja en los mensajes: no cambiar el orden, solo anadir al final. El nivel
+## cargado cuelga de World/LevelSlot y se llama siempre "Level"; cargar otro libera el anterior.
+##
+## Sigue a MatchState en cada proceso: al entrar en LOADING carga el nivel de la ronda y avisa al
+## host con la peticion LEVEL_LOADED (ronda y nivel); al volver a LOBBY lo quita. El host espera el
+## aviso de todos antes de fijar la hora de inicio (RoundFlow).
+##
+## Los niveles van precargados con el script (preload): cargar uno es solo instanciarlo, sin leer
+## del disco, asi que no bloquea el proceso (un proceso parado mas de 4 s pierde la sesion, ADR-006).
+## `get_last_load_ms()` dice lo que tardo la ultima carga.
+
+signal level_loaded(level_id: int)
+signal level_unloaded
+
+const NO_LEVEL: int = -1
+const LEVEL_TEST: int = 0
+const LEVELS: Array[PackedScene] = [preload("res://src/levels/level_test.tscn")]
+## Valor de `debug_report_delay_ms` para no avisar nunca.
+const NEVER_REPORT: int = -1
+
+## Solo para pruebas: retrasa el aviso de "nivel cargado" esos milisegundos (NEVER_REPORT = no avisa
+## nunca, como un proceso que se queda cargando).
+var debug_report_delay_ms: int = 0
+
+var _level: Level = null
+var _level_id: int = NO_LEVEL
+var _last_load_ms: float = 0.0
+var _reports_sent: int = 0
+## Aviso pendiente de enviar: ronda, nivel y hora local (ms) a la que toca.
+var _pending_round: int = 0
+var _pending_level: int = NO_LEVEL
+var _pending_due_ms: int = 0
+
+@onready var _slot: Node = get_node("../World/LevelSlot")
+
+
+func _ready() -> void:
+	set_process(false)
+	MatchState.phase_changed.connect(_on_phase_changed)
+
+
+func _process(_delta: float) -> void:
+	if Time.get_ticks_msec() < _pending_due_ms:
+		return
+	set_process(false)
+	# Si mientras tanto cambio la ronda (o se volvio al lobby), el aviso ya no vale.
+	if (
+		MatchState.phase == MatchState.Phase.LOADING
+		and MatchState.round_number == _pending_round and _level_id == _pending_level
+	):
+		_send_report(_pending_round, _pending_level)
+
+
+static func has_level(level_id: int) -> bool:
+	return level_id >= 0 and level_id < LEVELS.size()
+
+
+static func get_level_count() -> int:
+	return LEVELS.size()
+
+
+## Carga el nivel `level_id` (liberando el que hubiera). Devuelve false si ese nivel no existe.
+func load_level(level_id: int) -> bool:
+	if not has_level(level_id):
+		push_error("LevelLoader: no existe el nivel %d" % level_id)
+		return false
+	unload_level()
+	var started_usec: int = Time.get_ticks_usec()
+	var level: Level = LEVELS[level_id].instantiate() as Level
+	level.name = "Level"
+	_slot.add_child(level)
+	_level = level
+	_level_id = level_id
+	_last_load_ms = (Time.get_ticks_usec() - started_usec) / 1000.0
+	level_loaded.emit(level_id)
+	return true
+
+
+## Quita el nivel activo. Sin nivel no hace nada.
+func unload_level() -> void:
+	if _level == null:
+		return
+	var old: Level = _level
+	_level = null
+	_level_id = NO_LEVEL
+	# Se saca del arbol ya (para que el nombre "Level" quede libre) y se libera al final del frame.
+	_slot.remove_child(old)
+	old.queue_free()
+	level_unloaded.emit()
+
+
+## Nivel activo, o null si no hay.
+func get_level() -> Level:
+	return _level
+
+
+func get_level_id() -> int:
+	return _level_id
+
+
+## Milisegundos que tardo la ultima carga (instanciar el nivel y meterlo en el arbol).
+func get_last_load_ms() -> float:
+	return _last_load_ms
+
+
+## Avisos de "nivel cargado" enviados por este proceso.
+func get_reports_sent() -> int:
+	return _reports_sent
+
+
+func _on_phase_changed(phase: int, _previous: int) -> void:
+	if phase == MatchState.Phase.LOBBY:
+		unload_level()
+	elif phase == MatchState.Phase.LOADING:
+		if not load_level(MatchState.level_id):
+			return
+		if debug_report_delay_ms == 0:
+			_send_report(MatchState.round_number, MatchState.level_id)
+		elif debug_report_delay_ms > 0:
+			_pending_round = MatchState.round_number
+			_pending_level = MatchState.level_id
+			_pending_due_ms = Time.get_ticks_msec() + debug_report_delay_ms
+			set_process(true)
+
+
+func _send_report(round_number: int, level_id: int) -> void:
+	_reports_sent += 1
+	NetManager.send_request(
+		Protocol.Request.LEVEL_LOADED,
+		Protocol.encode_level_loaded(round_number, level_id),
+	)

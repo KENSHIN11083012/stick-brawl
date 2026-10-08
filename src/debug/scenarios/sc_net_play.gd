@@ -1,7 +1,9 @@
 extends Scenario
-## Partida manual de prueba, arrancada por Main igual que con play.cmd, host.cmd y join.cmd
-## (Main.start_from_args lee --host / --join) y manejada con teclas simuladas. Nada de lo que aparece
-## lo crea el escenario: lo hace el camino normal del juego. Corre de varias formas:
+## Partida rapida, arrancada por Main igual que con play.cmd, host.cmd y join.cmd con --quick
+## (Main.start_from_args lee --host / --join; el teclado KB1 de cada proceso entra solo y la partida
+## empieza sin esperar en el lobby) y manejada con teclas simuladas. Nada de lo que aparece lo crea
+## el escenario: lo hace el camino normal del juego. El guion empieza cuando termina la cuenta atras.
+## Corre de varias formas:
 ##   sin argumentos de red   partida local: correr, salirse del nivel, golpe de prueba, tecla R
 ##   --host                  lo mismo en el host, con el jugador de un cliente como titere
 ##   --join=...              lo mismo en el cliente: su jugador se sale del nivel y reaparece
@@ -77,6 +79,8 @@ var _leaving: bool = false
 var _packets_sent_at_loss: int = 0
 var _last_host_state_ms: int = NEVER_MS
 var _started_ms: int = 0
+## Ultimo tick en el que la partida local de despues de perder la sesion aun no habia empezado.
+var _local_wait_tick: int = 0
 var _problems: PackedStringArray = PackedStringArray()
 
 
@@ -110,7 +114,8 @@ func setup() -> void:
 			finish(true)
 		return
 	_started_ms = Time.get_ticks_msec()
-	# El mismo arranque que sin escenario: Main decide con --host / --join / nada.
+	# El mismo arranque que sin escenario con --quick: Main decide con --host / --join / nada.
+	_main.enable_quick()
 	_main.start_from_args()
 	if CmdArgs.has_flag("host"):
 		_role = "host"
@@ -175,7 +180,13 @@ func step(tick: int) -> void:
 			if held > LOSS_WAIT_TICKS:
 				_time_out("la sesion no termino (se esperaba '%s')" % _expect_end)
 		Stage.AFTER_LOSS:
-			if held >= FALLBACK_TICKS:
+			# Main abre una sesion local y, como es partida rapida, la empieza sola: hay que
+			# esperar a que pase su cuenta atras.
+			if MatchState.phase != MatchState.Phase.PLAYING:
+				_local_wait_tick = tick
+				if held > WAIT_TICKS:
+					_time_out("la partida local no empezo tras perder la sesion")
+			elif tick - _local_wait_tick >= FALLBACK_TICKS:
 				_check_local_after_loss()
 				_next()
 
@@ -218,12 +229,17 @@ func _make_plan() -> Array[Stage]:
 
 
 ## Todos los jugadores en juego, puestos por Main: el propio simulado aqui y los demas como titeres
-## que ya reciben snapshots. Cada uno en un punto de aparicion distinto.
+## que ya reciben snapshots. Cada uno en un punto de aparicion distinto. Quien despues va a jugar
+## espera ademas a que empiece la ronda; el cliente que solo espera a perder al host, no (al host lo
+## matan a los pocos segundos).
 func _step_gather(held: int) -> void:
 	var ready: bool = (
 		_main.get_player() != null and _spawner.get_spawned_ids().size() == _expected_players
 		and _all_puppets_have_data()
 	)
+	var only_waits_loss: bool = _role == "client" and not _expect_end.is_empty()
+	if not only_waits_loss and MatchState.phase != MatchState.Phase.PLAYING:
+		ready = false
 	if not ready:
 		if held > WAIT_TICKS:
 			_time_out(

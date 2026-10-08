@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://src/net/ragdoll_relay.gd" id="4_relay"]
 [ext_resource type="Script" path="res://src/input/input_router.gd" id="5_router"]
 [ext_resource type="Script" path="res://src/input/device_join.gd" id="6_join"]
+[ext_resource type="Script" path="res://src/levels/level_loader.gd" id="7_loader"]
+[ext_resource type="Script" path="res://src/game/round_flow.gd" id="8_flow"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -28,6 +30,12 @@ script = ExtResource("6_join")
 
 [node name="SpawnManager" type="Node" parent="."]
 script = ExtResource("3_spawn")
+
+[node name="LevelLoader" type="Node" parent="."]
+script = ExtResource("7_loader")
+
+[node name="RoundFlow" type="Node" parent="."]
+script = ExtResource("8_flow")
 
 [node name="RagdollRelay" type="Node" parent="."]
 script = ExtResource("4_relay")

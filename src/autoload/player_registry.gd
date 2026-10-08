@@ -1,6 +1,7 @@
 extends Node
 ## Quien juega la partida: 4 slots, uno por player_id (0-3). Solo el host cambia la tabla y la difunde
-## entera en cada cambio; todos (el host incluido) la aplican al recibirla.
+## entera en cada cambio; todos (el host incluido) la aplican al recibirla. Las altas solo se
+## atienden en el lobby (MatchState): con la partida en marcha se rechazan. Las bajas, siempre.
 ##
 ## Un mismo peer puede aportar varios jugadores locales. Son tres identificadores distintos:
 ##   player_id   0-3, lo asigna el host; es el que viaja en todos los mensajes del juego
@@ -173,7 +174,8 @@ func describe() -> String:
 func _on_request(sender: int, kind: int, data: PackedByteArray) -> void:
 	if kind == Protocol.Request.ADD_PLAYER:
 		var request: Protocol.AddPlayer = Protocol.decode_add_player(data)
-		var added: bool = request.valid
+		# Solo se entra en el lobby: con la partida en marcha el alta se rechaza.
+		var added: bool = request.valid and MatchState.is_in_lobby()
 		if added:
 			added = host_add_player(sender, request.local_index, request.color_preference) != NO_PLAYER
 		if not added:

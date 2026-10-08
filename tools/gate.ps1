@@ -23,14 +23,15 @@ $scenarios = @(
     @{ Name = 'run'; Seconds = 8; Seeds = @(1, 2, 3) },
     @{ Name = 'jump'; Seconds = 20; Seeds = @(1) },
     @{ Name = 'knockback'; Seconds = 21; Seeds = @(1, 2, 3) },
-    @{ Name = 'boot_local'; Seconds = 7; Seeds = @(1) },
+    @{ Name = 'boot_local'; Seconds = 12; Seeds = @(1) },
     @{ Name = 'net_spawn'; Seconds = 4; Seeds = @(1) },
     @{ Name = 'codec_mirror'; Seconds = 6; Seeds = @(1) },
     @{ Name = 'net_sync'; Seconds = 6; Seeds = @(1) },
     @{ Name = 'net_drop'; Seconds = 6; Seeds = @(1) },
-    @{ Name = 'net_play'; Seconds = 8; Seeds = @(1) },
+    @{ Name = 'net_play'; Seconds = 14; Seeds = @(1) },
     @{ Name = 'input_router'; Seconds = 50; Seeds = @(1) },
-    @{ Name = 'device_join'; Seconds = 60; Seeds = @(1) }
+    @{ Name = 'device_join'; Seconds = 90; Seeds = @(1) },
+    @{ Name = 'match_flow'; Seconds = 30; Seeds = @(1) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -49,7 +50,11 @@ $netPairs = @(
     @{ Scenario = 'net_play'; Case = 'basic' },
     @{ Scenario = 'net_play'; Case = 'host_killed' },
     @{ Scenario = 'net_play'; Case = 'no_host' },
-    @{ Scenario = 'device_join'; Case = 'basic' }
+    @{ Scenario = 'device_join'; Case = 'basic' },
+    @{ Scenario = 'match_flow'; Case = 'basic' },
+    @{ Scenario = 'match_flow'; Case = 'lag' },
+    @{ Scenario = 'match_flow'; Case = 'late_join' },
+    @{ Scenario = 'match_flow'; Case = 'load_timeout' }
 )
 
 function Invoke-Step {

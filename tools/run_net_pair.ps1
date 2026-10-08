@@ -36,7 +36,38 @@ $killAfterSec = 4
 #   no debe dejar centinela. Los demas deben terminar con su veredicto normal, y las medidas de Compare
 #   se comparan solo entre ellos.
 # Show (opcional): medidas que se imprimen de cada proceso que termina, para leerlas sin abrir el volcado.
+# TimeoutSec (opcional): tiempo maximo del caso, si necesita mas que el del parametro.
+# ClientArgs<n> (opcional): argumentos extra solo para el cliente n (ademas de ClientArgs).
+# CompareSkip (opcional): procesos ('client2'...) que no entran en Compare (no miden lo mismo).
+# StartSync (opcional): ms. Cada proceso anota la hora de la maquina a la que empezo cada ronda
+#   (playing_unix_ms) y el host la hora a la que debia empezar (start_unix_ms): no pueden diferir mas.
+#   Todos los procesos corren en esta maquina, asi que su reloj es el mismo.
 $cases = @{
+    # Fases de partida: una partida de 2 rondas, lobby, otra de 1 ronda, lobby. Los dos procesos pasan
+    # por las mismas fases en el mismo orden y cada ronda empieza a la vez en los dos.
+    'match_flow/basic'           = @{ Clients = 1; HostArgs = @('--plan=basic'); ClientArgs = @('--plan=basic')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 90; StartSync = 25
+        Compare = @('phase_log', 'registry', 'round_nodes', 'last_event_seq')
+        Show = @('start_error_ms', 'frozen_move_px', 'run_move_px', 'load_ms_max', 'world_nodes_in_lobby') }
+    # Lo mismo con mala red simulada: los eventos llegan igual y en orden, y el inicio sigue a la vez.
+    'match_flow/lag'             = @{ Clients = 1; HostArgs = @('--plan=basic', $lagSim); ClientArgs = @('--plan=basic', $lagSim)
+        HostExit = 0; ClientExit = 0; TimeoutSec = 90; StartSync = 40
+        Compare = @('phase_log', 'registry', 'round_nodes', 'last_event_seq')
+        Show = @('start_error_ms', 'frozen_move_px', 'run_move_px') }
+    # Un tercer proceso intenta entrar durante LOADING, COUNTDOWN y PLAYING: rechazado las tres veces
+    # con el motivo match_in_progress en <= 3 s, sin que cambie nada en los otros dos. Cuando el host
+    # vuelve al lobby, entra. El cliente 1 avisa tarde de que cargo el nivel para que LOADING dure.
+    'match_flow/late_join'       = @{ Clients = 2; HostArgs = @('--plan=late', '--start-players=2')
+        ClientArgs = @('--plan=late'); ClientArgs1 = @('--report-delay=1500'); ClientArgs2 = @('--late')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = @('registry', 'last_event_seq'); Show = @('refusal_ms', 'refused_joins', 'notice') }
+    # Un cliente nunca avisa de que cargo el nivel: el host lo echa a los 10 s (+-1 s) con el motivo
+    # load_timeout y la ronda se juega con los otros dos.
+    'match_flow/load_timeout'    = @{ Clients = 2; HostArgs = @('--plan=timeout')
+        ClientArgs = @('--plan=timeout'); ClientArgs2 = @('--never-report')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 90; StartSync = 25; CompareSkip = @('client2')
+        Compare = @('phase_log', 'registry', 'round_nodes', 'last_event_seq')
+        Show = @('loading_ms', 'load_timeouts', 'kicked_after_ms', 'end_reason', 'notice') }
     # Un cliente muere de golpe a mitad de partida: el host quita a su jugador en <= 6 s (lo comprueba
     # el escenario) y sigue hosteando; el cliente que queda acaba con el mismo registro y los mismos nodos.
     'net_drop/client_killed'     = @{ Clients = 2; HostArgs = @('--expect-drops=1')
@@ -94,13 +125,17 @@ $cases = @{
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }
 $spec = $cases[$key]
+if ($spec.TimeoutSec -and $spec.TimeoutSec -gt $TimeoutSec) { $TimeoutSec = $spec.TimeoutSec }
 
 $netDir = Join-Path (Get-OutDir) 'net'
 New-Item -ItemType Directory -Force -Path $netDir | Out-Null
 $label = "net_{0}_{1}" -f $Scenario, $Case
 $ready = (Join-Path $netDir "$label.ready") -replace '\\', '/'
+# Archivo que comparten los procesos del caso, para lo que no puede ir por la red (un proceso que aun
+# no esta en la sesion necesita saber en que fase esta el host). Lo usa quien quiere; los demas lo ignoran.
+$shared = (Join-Path $netDir "$label.shared") -replace '\\', '/'
 # Fuera lo de la corrida anterior: un volcado viejo no debe poder pasar por uno nuevo.
-Get-ChildItem -LiteralPath $netDir -Filter "$label.*" | Where-Object { $_.Extension -in '.ready', '.json' } |
+Get-ChildItem -LiteralPath $netDir -Filter "$label.*" | Where-Object { $_.Extension -in '.ready', '.json', '.shared' } |
     Remove-Item -Force -ErrorAction SilentlyContinue
 # Puerto alto al azar: dos corridas seguidas no chocan aunque el sistema tarde en liberar el anterior.
 $port = Get-Random -Minimum 20000 -Maximum 29999
@@ -120,7 +155,8 @@ try {
     $hostOut = (Join-Path $netDir "$label.host.json") -replace '\\', '/'
     $dumps += $hostOut
     $hostArgs = $engineArgs + @('--', "--scenario=$Scenario", '--host', "--port=$port", '--bind=127.0.0.1',
-        "--expect-peers=$($spec.Clients)", "--ready-file=$ready", "--out=$hostOut", "--net-sim-seed=$SimSeed") + $spec.HostArgs
+        "--expect-peers=$($spec.Clients)", "--ready-file=$ready", "--shared-file=$shared", "--out=$hostOut",
+        "--net-sim-seed=$SimSeed") + $spec.HostArgs
     if ($victim -eq 'host') { $hostArgs += '--wait-kill' }
     $handles += Start-Godot -Name "$label.host" -GodotArgs $hostArgs
     $expected += $spec.HostExit
@@ -134,7 +170,8 @@ try {
             $clientOut = (Join-Path $netDir "$label.client$i.json") -replace '\\', '/'
             $dumps += $clientOut
             $clientArgs = $engineArgs + @('--', "--scenario=$Scenario", '--join=127.0.0.1', "--port=$port",
-                "--out=$clientOut", "--net-sim-seed=$SimSeed") + $spec.ClientArgs
+                "--shared-file=$shared", "--out=$clientOut", "--net-sim-seed=$SimSeed") + $spec.ClientArgs
+            if ($spec.ContainsKey("ClientArgs$i")) { $clientArgs += $spec["ClientArgs$i"] }
             if ($victim -eq "client$i") { $clientArgs += '--wait-kill' }
             $handles += Start-Godot -Name "$label.client$i" -GodotArgs $clientArgs
             $expected += $spec.ClientExit
@@ -197,8 +234,10 @@ if ($spec.Show) {
 # Lo que decide el host debe verse igual en todos los procesos (en los que quedan, si se mato a uno).
 if ($spec.Compare -and $failed -eq 0) {
     $metricSets = @()
-    foreach ($dump in $liveDumps) {
-        $metricSets += (Get-Content -LiteralPath $dump -Raw | ConvertFrom-Json).metrics
+    for ($i = 0; $i -lt $dumps.Count; $i++) {
+        if ($i -eq $killedIndex) { continue }
+        if ($spec.CompareSkip -and ($spec.CompareSkip -contains $roles[$i])) { continue }
+        $metricSets += (Get-Content -LiteralPath $dumps[$i] -Raw | ConvertFrom-Json).metrics
     }
     foreach ($metric in $spec.Compare) {
         $values = @($metricSets | ForEach-Object { [string]$_.$metric })
@@ -210,6 +249,37 @@ if ($spec.Compare -and $failed -eq 0) {
             $failed++
         }
     }
+}
+# Cada ronda debe haber empezado a la vez en todos los procesos: la hora de la maquina a la que cada
+# uno paso a jugar, frente a la hora a la que el host dijo que empezaba.
+if ($spec.StartSync -and $failed -eq 0) {
+    $hostMetrics = (Get-Content -LiteralPath $dumps[0] -Raw | ConvertFrom-Json).metrics
+    $wanted = @($hostMetrics.start_unix_ms)
+    if ($wanted.Count -eq 0) { Write-Output 'FAIL: el host no anoto la hora de inicio de ninguna ronda'; $failed++ }
+    $checked = 0
+    for ($i = 0; $i -lt $dumps.Count; $i++) {
+        if ($i -eq $killedIndex) { continue }
+        $own = (Get-Content -LiteralPath $dumps[$i] -Raw | ConvertFrom-Json).metrics
+        if (-not $own.PSObject.Properties['playing_unix_ms']) { continue }
+        $times = @($own.playing_unix_ms)
+        if ($times.Count -eq 0) { continue }
+        if ($times.Count -ne $wanted.Count) {
+            Write-Output ("FAIL: {0} jugo {1} rondas y el host anuncio {2}" -f $roles[$i], $times.Count, $wanted.Count)
+            $failed++
+            continue
+        }
+        $diffs = @()
+        for ($n = 0; $n -lt $times.Count; $n++) { $diffs += [int]([long]$times[$n] - [long]$wanted[$n]) }
+        $worst = ($diffs | ForEach-Object { [Math]::Abs($_) } | Measure-Object -Maximum).Maximum
+        $checked++
+        if ($worst -le $spec.StartSync) {
+            Write-Output ("  inicio de ronda en {0}: {1} ms respecto a la hora fijada (max {2})" -f $roles[$i], ($diffs -join ', '), $spec.StartSync)
+        } else {
+            Write-Output ("FAIL: {0} empezo a {1} ms de la hora fijada (max {2})" -f $roles[$i], ($diffs -join ', '), $spec.StartSync)
+            $failed++
+        }
+    }
+    if ($checked -lt 2) { Write-Output 'FAIL: menos de 2 procesos anotaron el inicio de ronda'; $failed++ }
 }
 # Cada titere debe haber estado donde estaba el stickman real de otro proceso.
 if ($spec.Traces -and $failed -eq 0) {

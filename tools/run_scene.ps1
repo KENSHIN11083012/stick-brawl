@@ -28,6 +28,9 @@ if ($Visual) {
     $engineArgs += @('--headless', '--fixed-fps', '120')
 }
 $userArgs = @('--', "--scenario=$Scenario", "--seed=$Seed", "--out=$dump")
+# Con --fixed-fps el juego corre mas deprisa que el reloj de la maquina: la hora de partida se cuenta
+# en ticks de fisica (3 s de cuenta atras = 360 ticks, siempre). Con ventana va en tiempo real.
+if (-not $Visual) { $userArgs += '--tick-clock' }
 if ($Visual) { $userArgs += "--shot=$shot" }
 if ($Visual -and $ShotTick -gt 0) { $userArgs += "--shot-tick=$ShotTick" }
 

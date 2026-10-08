@@ -1,6 +1,6 @@
 # Protocolo de red
 
-Version de protocolo: `Protocol.VERSION = 4` (2f: peticion `RESPAWN`; la 3 fue de 2e1, snapshots de ragdoll por el canal de estado). Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
+Version de protocolo: `Protocol.VERSION = 5` (3c: evento `MATCH_PHASE`, evento `GOODBYE`, peticion `LEVEL_LOADED`; la 4 fue de 2f, peticion `RESPAWN`; la 3 de 2e1, snapshots de ragdoll por el canal de estado). Unico archivo con `@rpc`: `src/autoload/net_manager.gd`.
 
 ## Estado de la implementacion
 
@@ -23,6 +23,10 @@ Version de protocolo: `Protocol.VERSION = 4` (2f: peticion `RESPAWN`; la 3 fue d
 | Datos de red en pantalla (F3) | `src/ui/net_debug_overlay.gd` | 2e2 |
 | Dispositivo de cada jugador local (nunca viaja por red) | `src/input/input_router.gd` | 3a |
 | Unirse y salir pulsando un boton, mando desconectado | `src/input/device_join.gd` | 3b |
+| Estado de la partida replicado (fase, ronda, nivel, hora de inicio, ganador) | `src/autoload/match_state.gd` | 3c |
+| Maquina de fases, solo en el host | `src/game/round_flow.gd` | 3c |
+| Carga del nivel por numero y aviso de "nivel cargado" | `src/levels/level_loader.gd` | 3c |
+| Admision: despedida con motivo a quien llega con la partida en marcha, o a quien el host echa | `src/autoload/net_manager.gd` | 3c |
 
 Diferencias de lo implementado respecto a la especificacion de abajo:
 - Los metodos publicos son `send_request`, `broadcast_event`, `send_event_to`, `send_state_to_host` y
@@ -78,6 +82,83 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
   rechazo es local, sin enviar nada. En modo `CONNECTING` no se pide nada. Salir y mando desconectado =
   `REMOVE_PLAYER` del jugador de ese dispositivo; el dispositivo queda libre cuando el registro confirma la baja.
   No hay mensajes nuevos: la version de protocolo sigue en 4.
+- Desde 3c las altas (`ADD_PLAYER`) solo se atienden con la partida en LOBBY; fuera, `DENIED`. Las bajas
+  (`REMOVE_PLAYER`), siempre. `DeviceJoin` solo atiende los botones de unirse y salir en el lobby (lo activa
+  `Main` segun la fase); un mando que se desconecta pierde a su jugador en cualquier fase.
+
+### Fases de partida y carga de nivel (3c)
+
+Tres piezas: `MatchState` (autoload, datos replicados sin reglas), `RoundFlow` (nodo de `Main`, la unica maquina
+de fases, solo trabaja en el host y en la partida local) y `LevelLoader` (nodo de `Main`, pone y quita el nivel).
+
+Mensajes nuevos (version 5):
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| `Event.MATCH_PHASE` | fase u8, ronda u8, nivel u8 (255 = ninguno), ganador u8 (255 = nadie), hora de inicio u32 (ms de red) = 8 B | host -> todos, numerado | el estado entero de la partida en cada cambio (valores absolutos) |
+| `Request.LEVEL_LOADED` | ronda u8, nivel u8 | cada peer -> host | "ya tengo cargado el nivel de esta ronda". No lleva jugador: lo envia cada proceso, tenga jugadores o no |
+| `Event.GOODBYE` | motivo u8 (`Protocol.Goodbye`: 1 `MATCH_IN_PROGRESS`, 2 `LOAD_TIMEOUT`) | host -> un peer, sin numerar | el host no admite a ese peer o lo echa; quien lo recibe cierra su sesion con ese motivo |
+
+Un solo evento (`MATCH_PHASE`) sustituye a `EV_LOAD_LEVEL`, `EV_ROUND_START`, `EV_ROUND_END`, `EV_MATCH_END` y
+`EV_RETURN_LOBBY` de la especificacion de abajo: cada uno era "la fase X con sus datos".
+
+Fases (`MatchState.Phase`, en este orden en el byte): `LOBBY` 0, `LOADING` 1, `COUNTDOWN` 2, `PLAYING` 3,
+`ROUND_END` 4, `MATCH_END` 5.
+
+| Transicion | Quien | Que ocurre |
+|---|---|---|
+| `LOBBY -> LOADING` | host: `RoundFlow.host_start_match(nivel)` | exige estar en LOBBY, que el nivel exista y `min_players` jugadores (2; bajarlo a 1 es solo para pruebas). Anuncia `LOADING`, ronda 1 |
+| al aplicar `LOADING` | cada proceso | `SpawnManager` vacia el mundo, `LevelLoader` instancia el nivel bajo `World/LevelSlot` (siempre con nombre `Level`) y envia `LEVEL_LOADED{ronda, nivel}`; la entrada queda bloqueada (`InputRouter.frozen`) |
+| `LOADING -> COUNTDOWN` | host | cuando avisaron todos los peers aceptados (el propio host incluido), o a los 10 s (`LOAD_TIMEOUT_MS`): a quien falte se le echa con `NetManager.host_kick_peer(peer, LOAD_TIMEOUT)` y la ronda sigue con el resto. Anuncia `COUNTDOWN` con `hora de inicio = now_ms() + 3000` y despues hace aparecer a cada jugador (`SPAWN_PLAYER`) en el punto de aparicion mas alejado de los demas |
+| `COUNTDOWN -> PLAYING` | cada proceso, sin evento | `MatchState` lo comprueba en cada tick de fisica: cuando `NetManager.now_ms() >= hora de inicio` (y el reloj esta sincronizado) pasa a `PLAYING` y `Main` desbloquea la entrada |
+| `PLAYING -> ROUND_END` | host: `RoundFlow.host_end_round(ganador o -1)` | anuncia `ROUND_END` con el ganador. Los jugadores siguen en el nivel |
+| `ROUND_END -> LOADING` o `MATCH_END` | host, a los `round_end_ms` (3000) | si la ronda era la ultima (`rounds_per_match`, 1 por defecto), `MATCH_END` con el ganador de esa ronda; si no, `LOADING` de la ronda siguiente (los niveles rotan por orden) |
+| cualquiera `-> MATCH_END` | host: `RoundFlow.host_end_match(ganador o -1)` | cierra la partida ya, queden las rondas que queden |
+| `MATCH_END -> LOBBY` | host, a los `match_end_ms` (3000) | anuncia `LOBBY` (ronda 0, sin nivel). Cada proceso vacia el mundo y quita el nivel |
+
+Reglas:
+
+- **Todos, el host incluido, cambian `MatchState` solo al aplicar el evento.** Las dos excepciones no las decide
+  nadie: el paso a `PLAYING` (cada proceso con su reloj) y la vuelta a `LOBBY` de cada proceso al empezar o
+  terminar una sesion de red.
+- **`RoundFlow` nunca cambia de fase dentro del reparto de un evento**: lo hace desde su `_physics_process` o
+  desde una llamada de fuera. Si no, un evento emitido a mitad del reparto de otro llegaria a algunos nodos
+  antes que el primero (la peticion `LEVEL_LOADED` del propio host se atiende dentro del evento `LOADING`: se
+  apunta, y la fase cambia en el tick siguiente).
+- El aviso `LEVEL_LOADED` solo cuenta si habla de la ronda y el nivel que se estan cargando; otro se ignora
+  (`RoundFlow.get_ignored_report_count()`), sin `DENIED`.
+- **Nadie entra a mitad.** Mientras la fase no es `LOBBY`, `RoundFlow` (host) pone
+  `NetManager.set_join_refusal(MATCH_IN_PROGRESS)`: al saludo (`HELLO`) de un peer nuevo con la version correcta
+  se responde con `GOODBYE` en vez de `WELCOME`, no se le acepta, y ese cliente termina su sesion con el motivo
+  `match_in_progress` (medido: 33-41 ms en localhost). Si no se va, se le corta a los 3 s como a cualquiera que
+  no salude bien. Con otra version sigue recibiendo `WELCOME` para poder decir "otra version". El registro
+  rechaza ademas las altas fuera del lobby. **No se usa `refuse_new_connections` del transporte** (como decia la
+  especificacion): con el, el cliente solo veria "no se pudo conectar", sin motivo.
+- **Echar a un peer** (`host_kick_peer`): se le envia `GOODBYE`, deja de contar en el acto (`peer_left`: el
+  registro quita a sus jugadores) y, si en 1 s no se ha ido por su cuenta, se corta su conexion. Se despide en
+  vez de cortar porque `disconnect_peer` puede tirar lo que aun no ha salido, y el motivo no llegaria.
+- Motivos de fin de sesion nuevos en `NetManager.session_ended`: `match_in_progress`, `load_timeout` y `kicked`
+  (despedida con un motivo que esta version no conoce).
+- **Vidas entre rondas:** al cargar una ronda y al volver al lobby cada proceso vacia el mundo por su cuenta
+  (sin un `DESPAWN_PLAYER` por jugador), pero la cuenta de vidas de cada jugador sigue (`P0_L0` en la primera
+  ronda, `P0_L1` en la segunda...): un snapshot atrasado de la ronda anterior no puede pasar por uno de la nueva.
+  Solo vuelve a 0 al terminar la sesion.
+- **Reaparecer** (`RESPAWN`) solo se concede en `PLAYING`. Quien detecta la caida es el dueno, solo en `PLAYING`.
+- Si un cliente se va a mitad, sus jugadores desaparecen (registro y `DESPAWN_PLAYER`, como en 2f), el host deja
+  de esperarle en `LOADING` y la partida sigue. Si no queda ningun jugador, el host vuelve a `LOBBY`. Si se va
+  el host, cada cliente termina la sesion, vuelve a `LOBBY` en local y se queda sin mundo (2f).
+- Un peer nuevo recibe, ademas del registro, el `MATCH_PHASE` actual solo para el (siempre sera `LOBBY`).
+- **La carga no bloquea:** los niveles estan precargados con el script (`preload`), asi que cargar es instanciar
+  (medido: 0.6-0.8 ms el nivel de prueba). `LevelLoader.get_last_load_ms()` lo mide y el escenario `match_flow`
+  falla si pasa de 500 ms. Un proceso parado mas de 4 s perderia la sesion (ADR-006).
+- Lo que no hay todavia: condiciones de victoria, vidas y tiempo de ronda (`t_end_ms`): los pondra la Fase 4
+  llamando a `host_end_round` / `host_end_match`. Los jugadores de un cliente que se desconecta a mitad no
+  "quedan eliminados con vidas a 0" (no hay vidas): simplemente salen.
+
+Reloj en las corridas de un proceso: con `--tick-clock` (lo pasa `tools\run_scene.ps1` cuando corre con
+`--fixed-fps`) el reloj de referencia de `NetManager` cuenta ticks de fisica en vez de tiempo real, porque en esas
+corridas el juego va mas deprisa que el reloj de la maquina: 3 s de cuenta atras son siempre 360 ticks. En red y
+con ventana no se usa.
 
 ### Desconexiones y partida manual (2f)
 
@@ -114,11 +195,13 @@ Caida brusca de un proceso (sin despedida):
 
 Partida manual (`Main`, sin `--scenario`): `--host [--port=N] [--bind=IP]` hostea (por defecto en `127.0.0.1`;
 `--bind=*` para todas las interfaces), `--join=IP [--port=N]` se une, sin argumentos es local. Puerto por defecto
-`Protocol.DEFAULT_PORT` (24565). En los tres modos cada proceso pide UN jugador (`ADD_PLAYER`, indice local 0) y
-quien decide hace aparecer a cada jugador registrado, tambien a los que entran mas tarde. Si la sesion termina sin
-que este proceso lo pidiera (`host_closed`, `connect_failed`, `version_mismatch`), `Main` avisa en pantalla y
-vuelve a pedir su jugador, ya en local. `host.cmd` y `join.cmd [IP]` lanzan esos modos y pasan el resto de
-argumentos (`--net-sim=50,10,3`, `--port=...`).
+`Protocol.DEFAULT_PORT` (24565). Desde 3c los tres modos dejan el juego en el LOBBY: los jugadores entran
+pulsando su boton de unirse y el anfitrion empieza la partida (ver "Fases de partida"). Con `--quick[=N]` el
+teclado KB1 de cada proceso entra solo y el anfitrion (o la sesion local) empieza la primera partida en cuanto
+hay N jugadores (por defecto 1 en local y 2 hosteando). Si la sesion termina sin que este proceso lo pidiera
+(`host_closed`, `connect_failed`, `version_mismatch`, `match_in_progress`, `load_timeout`), `Main` avisa en
+pantalla y sigue en una sesion local. `host.cmd` y `join.cmd [IP]` lanzan esos modos y pasan el resto de
+argumentos (`--net-sim=50,10,3`, `--port=...`, `--quick`).
 
 ### Retraso de interpolacion adaptativo (2e3)
 
@@ -351,6 +434,11 @@ Reglas:
 - Arranque de partida: >= 2 slots JOINED y todos ready; lo pulsa el host.
 
 ## 5.6 - Ciclo de vida (NetManager.mode y RoundFlow.state)
+
+> Implementado en 3c. Lo que vale es "Fases de partida y carga de nivel (3c)", mas arriba; las diferencias con
+> este bloque: un solo evento `MATCH_PHASE` en vez de cinco, la fase vive en `MatchState.phase` (no hay
+> `RoundFlow.state`), no se usa `refuse_new_connections` (se despide con motivo), el tope de `LOADING` echa con
+> motivo en vez de cortar, y aun no hay `t_end_ms`, vidas ni ranking.
 
 NetManager.mode: OFFLINE -> HOSTING (host() OK) | CONNECTING (join() OK) -> CLIENT (EV_WELCOME con version igual) -> OFFLINE (leave(), connection_failed, server_disconnected, version distinta).
 

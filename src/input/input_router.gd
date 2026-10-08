@@ -24,6 +24,12 @@ const MAX_LOCAL_PLAYERS: int = Protocol.MAX_PLAYERS
 const NO_INDEX: int = -1
 const NO_DEVICE: int = -1
 
+## Entrada bloqueada (cuenta atras de la ronda): mientras dura, ningun dispositivo se lee y todas
+## las entradas quedan vacias. Al desbloquear, lo que siga pulsado no cuenta hasta soltarlo (los
+## botones; la direccion de movimiento se lee tal cual esta).
+var frozen: bool = false:
+	set = set_frozen
+
 ## Un enlace por indice local; null = libre.
 var _bindings: Array[Binding] = []
 ## `device` del ultimo evento de teclado recibido (16 en Godot 4.7), o NO_DEVICE. Solo informa.
@@ -149,9 +155,23 @@ func reset_player(player_id: int) -> void:
 ## pueden llamarlo a mano.
 func poll_tick(tick: int) -> void:
 	for binding: Binding in _bindings:
-		if binding != null:
+		if binding == null:
+			continue
+		if frozen:
+			binding.input.clear()
+		else:
 			binding.input.end_tick()
 			binding.provider.poll(binding.input, tick)
+
+
+func set_frozen(value: bool) -> void:
+	if frozen == value:
+		return
+	frozen = value
+	for binding: Binding in _bindings:
+		if binding != null:
+			binding.input.clear()
+			binding.provider.reset()
 
 
 ## `device` del ultimo evento de teclado visto, o NO_DEVICE si aun no hubo ninguno.

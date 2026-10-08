@@ -6,7 +6,7 @@ extends Label
 ## crea (Main, con DebugInput) y llama a toggle().
 
 const FONT_SIZE: int = 22
-const MARGIN: Vector2 = Vector2(32.0, 330.0)
+const MARGIN: Vector2 = Vector2(32.0, 370.0)
 ## La subida se promedia en ventanas de este tamano.
 const RATE_WINDOW_MS: int = 500
 ## Nombres en el orden de NetManager.Mode y de SnapshotBuffer.State.

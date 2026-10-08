@@ -1,6 +1,6 @@
 extends Scenario
-## Cuatro jugadores locales en la partida de prueba de Main, cada uno con su dispositivo: KB1, KB2,
-## mando 0 y mando 1. Todo se maneja con eventos sinteticos de teclado y de mando, por el camino
+## Cuatro jugadores locales en una partida de Main (entran en el lobby y el escenario la empieza),
+## cada uno con su dispositivo: KB1, KB2, mando 0 y mando 1. Todo se maneja con eventos sinteticos de teclado y de mando, por el camino
 ## completo: Input -> InputRouter -> proveedor -> PlayerInput -> Stickman. Comprueba que:
 ##   - cada dispositivo mueve y hace saltar SOLO a su stickman (los demas no se mueven del sitio);
 ##   - cada pulsacion de salto es "recien pulsado" durante 1 tick exacto y da 1 salto, tambien si es
@@ -73,7 +73,7 @@ var _problems: PackedStringArray = PackedStringArray()
 
 
 func max_ticks() -> int:
-	return 5400
+	return 5800
 
 
 func setup() -> void:
@@ -81,13 +81,18 @@ func setup() -> void:
 	_spawner = _main.get_node("SpawnManager") as SpawnManager
 	_router = _main.get_router()
 	_spawner.player_spawned.connect(_on_player_spawned)
-	# El jugador 0 (KB1) lo pone Main; los otros tres entran despues, como un jugador que llega tarde.
+	# Sesion local en el lobby: el jugador 0 (KB1) entra como si pulsara unirse y los otros tres se
+	# enlazan a mano. Con los cuatro dentro empieza la partida; el guion espera a que acabe la
+	# cuenta atras (hasta entonces la entrada esta bloqueada).
 	_main.start_local_game()
+	_main.get_device_join().join_device(InputRouter.DeviceKind.KB1)
 	_router.bind_device(KB2, InputRouter.DeviceKind.KB2)
 	_router.bind_device(PAD_A, InputRouter.DeviceKind.PAD, PAD_A_DEVICE)
 	_router.bind_device(PAD_B, InputRouter.DeviceKind.PAD, PAD_B_DEVICE)
 	for local_index: int in range(1, DEVICES):
 		PlayerRegistry.request_add_player(local_index)
+	if not _main.get_round_flow().host_start_match():
+		_problems.append("no se pudo empezar la partida con los cuatro jugadores")
 	_plan.append(Vector2i(Kind.GATHER, 0))
 	for device: int in DEVICES:
 		_plan.append(Vector2i(Kind.MOVE, device))
@@ -375,6 +380,8 @@ func _check_jumps(moment: String) -> void:
 
 
 func _all_calm() -> bool:
+	if MatchState.phase != MatchState.Phase.PLAYING:
+		return false
 	if _tick < SETTLE_TICKS or _spawner.get_spawned_ids().size() != DEVICES:
 		return false
 	for device: int in DEVICES:

@@ -9,7 +9,7 @@ extends Node
 ##
 ## Quien simula a un jugador puede pedir otra vida para el (request_respawn: se salio del nivel). El
 ## host comprueba que el jugador es de quien lo pide y que habla de su vida actual, y avisa con
-## respawn_requested; donde reaparece lo decide quien lleve las reglas (hoy Main).
+## respawn_requested; donde reaparece lo decide quien lleve las reglas (RoundFlow).
 
 signal player_spawned(player_id: int, node: Node2D)
 signal player_despawned(player_id: int)
@@ -37,6 +37,7 @@ func _ready() -> void:
 	NetManager.peer_joined.connect(_on_peer_joined)
 	NetManager.session_ended.connect(_on_session_ended)
 	PlayerRegistry.player_removed.connect(_on_player_removed)
+	MatchState.phase_changed.connect(_on_phase_changed)
 
 
 ## Entrada que usara el stickman de un jugador local cuando aparezca (y si ya existe, desde ahora).
@@ -130,11 +131,14 @@ func describe() -> String:
 	return " ".join(names)
 
 
-## Libera a todos los jugadores (fin de sesion, cambio de nivel).
-func clear_world() -> void:
+## Libera a todos los jugadores (fin de sesion, cambio de ronda, vuelta al lobby). Con `keep_lives`
+## la cuenta de vidas de cada jugador sigue donde estaba: entre rondas de una misma sesion, para que
+## un snapshot atrasado de la ronda anterior no pueda pasar por uno de la nueva.
+func clear_world(keep_lives: bool = false) -> void:
 	for player_id: int in get_spawned_ids():
 		_remove(player_id)
-	_next_life.clear()
+	if not keep_lives:
+		_next_life.clear()
 	_respawn_asked.clear()
 
 
@@ -226,3 +230,11 @@ func _on_peer_joined(peer_id: int) -> void:
 
 func _on_session_ended(_reason: StringName) -> void:
 	clear_world()
+
+
+## Al cargar el nivel de una ronda y al volver al lobby el mundo se queda sin jugadores, en cada
+## proceso por su cuenta (no hay un evento de desaparicion por jugador). Los de la ronda aparecen
+## despues, con los eventos del host.
+func _on_phase_changed(phase: int, _previous: int) -> void:
+	if phase == MatchState.Phase.LOADING or phase == MatchState.Phase.LOBBY:
+		clear_world(true)

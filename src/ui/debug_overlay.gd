@@ -3,7 +3,7 @@ extends Label
 ## Texto de ayuda y estado del jugador para la escena de prueba, mas un aviso temporal (conectando,
 ## el anfitrion cerro la partida...). Solo escucha: no cambia nada del juego.
 
-const HELP: String = "A / D  mover     W o Espacio  saltar (2 veces = salto aereo)     S + salto  bajar de plataforma\nK  golpe de prueba     R  reaparecer     F3  datos de red\nUnirse: Espacio o F (KB1), Enter (KB2: flechas), A o Start (mando)     Salir: Esc, Retroceso, Back"
+const HELP: String = "A / D  mover     W o Espacio  saltar (2 veces = salto aereo)     S + salto  bajar de plataforma\nK  golpe de prueba     R  reaparecer     F3  datos de red     Anfitrion: F5 empezar, F6 fin de ronda, F7 fin de partida\nEn el lobby, unirse: Espacio o F (KB1), Enter (KB2: flechas), A o Start (mando)     Salir: Esc, Retroceso, Back"
 const FONT_SIZE: int = 26
 const MARGIN: Vector2 = Vector2(32.0, 24.0)
 ## Lo que dura en pantalla un aviso (salvo los fijos, que duran hasta el siguiente).
@@ -71,7 +71,31 @@ func build_text() -> String:
 		lines += "\ndispositivos  %s" % _router.describe()
 		if _router.get_keyboard_device() != InputRouter.NO_DEVICE:
 			lines += "     teclado = dispositivo %d" % _router.get_keyboard_device()
+	lines += "\n%s" % build_match_line()
 	var notice: String = get_notice()
 	if not notice.is_empty():
 		lines += "\n\n>> %s" % notice
 	return lines
+
+
+## En que fase esta la partida, y lo que falta para empezar durante la cuenta atras.
+func build_match_line() -> String:
+	var players: int = PlayerRegistry.get_player_count()
+	match MatchState.phase:
+		MatchState.Phase.LOBBY:
+			return "partida  LOBBY     jugadores %d" % players
+		MatchState.Phase.COUNTDOWN:
+			return "partida  COUNTDOWN     ronda %d     empieza en %.1f s" % [
+				MatchState.round_number,
+				MatchState.get_countdown_left_ms() / 1000.0,
+			]
+		MatchState.Phase.ROUND_END, MatchState.Phase.MATCH_END:
+			var winner: String = "nadie"
+			if MatchState.winner_id != MatchState.NO_WINNER:
+				winner = "jugador %d" % (MatchState.winner_id + 1)
+			return "partida  %s     ronda %d     gana: %s" % [
+				MatchState.get_phase_name(),
+				MatchState.round_number,
+				winner,
+			]
+	return "partida  %s     ronda %d" % [MatchState.get_phase_name(), MatchState.round_number]

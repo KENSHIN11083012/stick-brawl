@@ -7,7 +7,7 @@ extends RefCounted
 ## va dentro de los bytes y sube VERSION.
 
 ## Subir en cada cambio de formato de mensajes, de snapshot o de reglas que deban coincidir.
-const VERSION: int = 4
+const VERSION: int = 5
 const DEFAULT_PORT: int = 24565
 ## Un host y hasta 3 peers remotos (4 jugadores en total).
 const MAX_REMOTE_PEERS: int = 3
@@ -23,6 +23,11 @@ const MAX_VERSION_TEXT_BYTES: int = 64
 const MAX_PLAYERS: int = 4
 ## Bytes por jugador en la tabla del registro: ocupado (u8), peer (u32), indice local (u8), color (u8).
 const REGISTRY_SLOT_BYTES: int = 7
+## Fases de partida que existen (MatchState.Phase): un mensaje con una fase mayor no vale.
+const MATCH_PHASE_COUNT: int = 6
+## "Ninguno" en los campos de un byte: sin nivel cargado, sin ganador.
+const NONE_BYTE: int = 255
+const MATCH_PHASE_BYTES: int = 8
 
 ## Peticiones de un peer al host (canal de eventos, fiable).
 enum Request {
@@ -34,6 +39,9 @@ enum Request {
 	## Pedir otra vida para un jugador propio (se salio del nivel): player_id (u8) y la vida que
 	## tiene ahora (u8). Con otra vida la peticion llega tarde y se rechaza.
 	RESPAWN = 4,
+	## Este peer ya tiene cargado el nivel de la ronda: ronda (u8) y nivel (u8). No lleva jugador:
+	## lo envia cada proceso, tenga o no jugadores.
+	LEVEL_LOADED = 5,
 }
 
 ## Eventos del host (canal de eventos, fiable). Los numerados forman un unico flujo ordenado.
@@ -47,6 +55,20 @@ enum Event {
 	SPAWN_PLAYER = 4,
 	## Desaparece un jugador: player_id (u8), vida (u8).
 	DESPAWN_PLAYER = 5,
+	## Estado de la partida, entero en cada cambio: fase (u8), ronda (u8), nivel (u8), ganador (u8)
+	## y hora de red a la que empieza la ronda (u32, ms). Ver MatchState.
+	MATCH_PHASE = 6,
+	## El host no admite (o deja de admitir) a este peer, solo para el: motivo (u8, ver Goodbye).
+	## Quien lo recibe cierra su sesion y puede mostrar el motivo.
+	GOODBYE = 7,
+}
+
+## Motivos por los que el host despide a un peer (evento GOODBYE).
+enum Goodbye {
+	## La partida ya salio del lobby: no se entra a mitad.
+	MATCH_IN_PROGRESS = 1,
+	## No aviso a tiempo de que tenia el nivel cargado.
+	LOAD_TIMEOUT = 2,
 }
 
 
@@ -205,6 +227,80 @@ static func decode_registry(data: PackedByteArray) -> Array[PlayerSlot]:
 		slot.color_id = buffer.get_u8() % MAX_PLAYERS
 		slots.append(slot)
 	return slots
+
+
+## Estado de la partida. `level_id` y `winner_id` admiten -1 (ninguno).
+static func encode_match_phase(
+	phase: int,
+	round_number: int,
+	level_id: int,
+	winner_id: int,
+	start_time_ms: int,
+) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u8(phase)
+	buffer.put_u8(round_number)
+	buffer.put_u8(NONE_BYTE if level_id < 0 else level_id)
+	buffer.put_u8(NONE_BYTE if winner_id < 0 else winner_id)
+	buffer.put_u32(maxi(start_time_ms, 0) & 0xFFFFFFFF)
+	return buffer.data_array
+
+
+static func decode_match_phase(data: PackedByteArray) -> MatchPhase:
+	var result: MatchPhase = MatchPhase.new()
+	if data.size() != MATCH_PHASE_BYTES or data[0] >= MATCH_PHASE_COUNT:
+		return result
+	if data[3] != NONE_BYTE and data[3] >= MAX_PLAYERS:
+		return result
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.data_array = data
+	result.valid = true
+	result.phase = buffer.get_u8()
+	result.round_number = buffer.get_u8()
+	var level_byte: int = buffer.get_u8()
+	result.level_id = -1 if level_byte == NONE_BYTE else level_byte
+	var winner_byte: int = buffer.get_u8()
+	result.winner_id = -1 if winner_byte == NONE_BYTE else winner_byte
+	result.start_time_ms = buffer.get_u32()
+	return result
+
+
+static func encode_level_loaded(round_number: int, level_id: int) -> PackedByteArray:
+	return PackedByteArray([round_number & 0xFF, level_id & 0xFF])
+
+
+static func decode_level_loaded(data: PackedByteArray) -> LevelLoaded:
+	var result: LevelLoaded = LevelLoaded.new()
+	if data.size() != 2 or data[1] == NONE_BYTE:
+		return result
+	result.valid = true
+	result.round_number = data[0]
+	result.level_id = data[1]
+	return result
+
+
+static func encode_goodbye(reason: int) -> PackedByteArray:
+	return PackedByteArray([reason & 0xFF])
+
+
+## Motivo de la despedida, o 0 si los datos no valen (0 nunca es un motivo).
+static func decode_goodbye(data: PackedByteArray) -> int:
+	return data[0] if data.size() == 1 else 0
+
+
+class MatchPhase:
+	var valid: bool = false
+	var phase: int = 0
+	var round_number: int = 0
+	var level_id: int = -1
+	var winner_id: int = -1
+	var start_time_ms: int = 0
+
+
+class LevelLoaded:
+	var valid: bool = false
+	var round_number: int = 0
+	var level_id: int = 0
 
 
 class AddPlayer:

@@ -1,10 +1,11 @@
 **Fases 0 y 1 cerradas (tags `fase-0`, `fase-1`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
 Si más adelante quiere retocar carrera, salto o aturdimiento, los valores están en `data/stickman_config.tres`.
-**Sub-fase actual:** 3b terminada (`DeviceJoin`: en la partida de prueba, un segundo teclado o un mando entra
-pulsando su botón de unirse y sale con el de salir o al desconectarse; cada dispositivo mueve solo a su stickman.
-Probado con teclas y mandos simulados, sin ningún mando real).
-**Siguiente:** 3c = fases de partida y carga de nivel sincronizada.
+**Sub-fase actual:** 3c terminada (fases de partida: lobby → carga del nivel → cuenta atrás de 3 s → juego → fin
+de ronda → fin de partida → lobby, iguales y a la vez en todos los PCs; quien intenta entrar con la partida
+empezada es rechazado con su motivo). El juego ya no arranca directo en la partida de prueba: arranca en un lobby
+todavía sin pantalla propia (ver "Cómo probar"; `--quick` salta el lobby).
+**Siguiente:** 3d = lobby funcional (menú, 4 huecos, color, listo).
 **Siguen pendientes de la Fase 2 y son tuyos:** el hito H2 (2g: jugar con dos ventanas y latencia simulada, ver
 "Hito H2" más abajo) y el export de Windows de 2f, que necesita descargar las export templates (ver "Pendiente de
 Erick"). Ninguno de los dos bloquea la Fase 3.
@@ -31,6 +32,13 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   que vuelva: se decide con las fases de partida); si se pierde la sesión, solo el teclado KB1 vuelve a entrar solo
   en la partida local, los demás tienen que pulsar unirse otra vez; todos piden el color 0 y reciben el primero
   libre (elegir color llega con el lobby).
+- **Decisiones de 3c tomadas sin ti**, por si quieres otras: una partida es 1 ronda (el "modo rondas" está fuera
+  de v1; el código admite más con `RoundFlow.rounds_per_match`); el fin de ronda y el fin de partida duran 3 s
+  cada uno antes de seguir; para empezar hacen falta 2 jugadores (1 solo con `--quick`); si un cliente tarda más
+  de 10 s en cargar el nivel, el host lo echa y sigue sin él; si en plena partida no queda ningún jugador, se
+  vuelve al lobby; al perder al host se vuelve a un lobby local (con `--quick`, a una partida local) y con 3d
+  será al menú; en fin de ronda y fin de partida los jugadores se pueden seguir moviendo, pero quien se cae ya no
+  reaparece; `--quick` solo salta el lobby de la primera partida de cada sesión.
 - ¿Apareció el aviso del Firewall de Windows durante las pruebas de red? (no debería: se escucha en 127.0.0.1).
 - Caso de knockback a 2600 px/s: el pico de separación de articulaciones llega a 5.8 px con límite 6 (margen < 20 %).
   ¿Subir ese caso a 8 px o dejarlo?
@@ -64,12 +72,39 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   conectar y desconectar un mando en `DebugInput`. Escenario `device_join` (M1 y M2 `device_join/basic`) y 21
   tests nuevos. El protocolo no cambia. 239 tests.
 
+- 3c: `MatchState` (autoload: fase, ronda, nivel, hora de inicio y ganador, iguales en todos; solo cambian al
+  aplicar el evento del host), `RoundFlow` (nodo `Main/RoundFlow`: la máquina de fases, solo en el host),
+  `LevelLoader` (nodo `Main/LevelLoader`: nivel por número, siempre `World/LevelSlot/Level`, aviso de "nivel
+  cargado"). Los jugadores aparecen al empezar la cuenta atrás con la entrada bloqueada (`InputRouter.frozen`) y
+  desaparecen al volver al lobby. Solo se entra en el lobby: el registro rechaza las altas con la partida en
+  marcha y `NetManager` despide a quien se conecte (`match_in_progress`) o a quien el host eche (`load_timeout`).
+  `Main` ya no monta la partida: abre la sesión y reparte lo que depende de la fase; `--quick[=N]` salta el
+  lobby. Teclas de prueba del anfitrión F5 / F6 / F7. Reloj por ticks en las corridas de un proceso
+  (`--tick-clock`). Escenario `match_flow` (M1 y 4 casos de M2); `boot_local`, `net_play`, `input_router` y
+  `device_join` adaptados al lobby. Protocolo en versión 5. 271 tests.
+
+## Cómo probar (qué hace cada .cmd ahora)
+
+- `play.cmd`: sesión local **en el lobby**. De momento el lobby no tiene pantalla propia (llega con 3d): se ve la
+  ayuda de siempre y una línea `partida  LOBBY  jugadores N`. Cada dispositivo entra con su botón de unirse
+  (Espacio o F, Enter, A o Start) y, con 2 o más dentro, **F5 empieza la partida**: se carga el nivel, cuenta
+  atrás de 3 s (nadie se puede mover) y a jugar. **F6** cierra la ronda y **F7** la partida (3 s después se
+  vuelve al lobby).
+- `play.cmd --quick`: como antes de 3c, sin pasar por el lobby: tu stickman de teclado aparece solo y a los 3 s
+  lo manejas. Es lo que hay que usar para el hito H1.
+- `host.cmd` y `join.cmd [IP]`: lo mismo en red; los dos quedan en el lobby y F5 solo vale en el anfitrión. Quien
+  haga `join.cmd` con la partida ya empezada ve "La partida de ... ya ha empezado" y se queda en local.
+- `host.cmd --quick` y `join.cmd --quick`: el teclado de cada ventana entra solo y la partida empieza en cuanto
+  hay 2 jugadores (el anfitrión espera al primero que entre). Es lo que hay que usar para el hito H2. Para probar
+  con 3: `host.cmd --quick=3` y dos `join.cmd --quick`.
+- Los demás argumentos siguen pasando tal cual (`--net-sim=50,10,3`, `--port=...`, `--bind=*`).
+
 ## Controles
 
 | Acción | KB1 | KB2 | Mando (nombres de Xbox) |
 |---|---|---|---|
-| Unirse (3b) | Espacio o F | Enter (también el del numérico) o numérico 1 | A o Start |
-| Salir (3b) | Esc | Retroceso | Back, o B mantenido 0.5 s |
+| Unirse (solo en el lobby) | Espacio o F | Enter (también el del numérico) o numérico 1 | A o Start |
+| Salir (solo en el lobby) | Esc | Retroceso | Back, o B mantenido 0.5 s |
 | Mover | A / D (W / S arriba y abajo) | flechas | stick izquierdo o cruceta |
 | Saltar | W o Espacio | flecha arriba o Ctrl (cualquiera de los dos) | A |
 | Bajar de una plataforma | S + saltar | flecha abajo + saltar | abajo + A |
@@ -82,18 +117,21 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
 Zona muerta de los sticks: 0.25 (circular; de ahí al tope la salida va de 0 a 1). Atacar, bloquear, habilidad y
 lanzar ya llegan al `PlayerInput`, pero el stickman todavía no hace nada con ellos (Fases 4, 6 y 7).
 Teclas de prueba (no son del juego, valen con cualquier dispositivo): K golpe de prueba y R reaparecer (las dos
-sobre el jugador de índice local 0, que al arrancar es el de KB1), F3 datos de red. Las teclas están en
-`src/input/keyboard_input_provider.gd`, los botones en `src/input/gamepad_input_provider.gd` y los de unirse y
-salir en `src/input/device_join.gd`.
+sobre el jugador de índice local 0), F3 datos de red y, solo en el anfitrión, F5 empezar la partida, F6 cerrar
+la ronda y F7 cerrar la partida. Las teclas están en `src/input/keyboard_input_provider.gd`, los botones en
+`src/input/gamepad_input_provider.gd`, los de unirse y salir en `src/input/device_join.gd` y las de prueba en
+`src/input/debug_input.gd`.
 El botón con el que alguien se une no cuenta como acción hasta soltarlo (unirse con A o con Espacio no salta).
-KB1 entra solo al arrancar; si sale con Esc, vuelve con Espacio o F.
+KB1 solo entra sin pulsar nada con `--quick`. Durante la cuenta atrás nadie se mueve; lo que se tenga pulsado al
+acabar no cuenta hasta soltarlo (los botones; la dirección sí).
 
 ## Qué probar con un mando de verdad (nadie lo ha hecho)
 
-En `play.cmd` (también en `host.cmd` y `join.cmd`), con el mando conectado:
-0. Pulsa A o Start: debe aparecer un segundo stickman de otro color y la línea "dispositivos" de la ayuda debe
-   decir `1:PAD0` (o el `device` que le dé Godot). Mantén B medio segundo, o pulsa Back: desaparece. Desenchufa el
-   mando con el jugador dentro: desaparece también, y el del teclado sigue igual. Al enchufarlo, A lo trae de vuelta.
+En `play.cmd` (también en `host.cmd` y `join.cmd`), con el mando conectado, en el lobby:
+0. Pulsa A o Start: la línea "dispositivos" de la ayuda debe decir `0:PAD0` (o el `device` que le dé Godot) y
+   "jugadores" sube en 1. Mantén B medio segundo, o pulsa Back: sale. Entra otra vez, entra también con el
+   teclado (Espacio) y pulsa F5: aparecen los dos stickmen. Desenchufa el mando en plena partida: su stickman
+   desaparece y el del teclado sigue igual. En plena partida, B mantenido ya no saca a nadie.
 1. ¿Los botones son los de la tabla? (A saltar, X atacar... en un mando de PlayStation: X saltar, cuadrado atacar).
 2. Con el stick suelto, ¿el stickman se queda quieto? Si se mueve solo, la zona muerta (0.25) se queda corta.
 3. ¿Un toque muy rápido de A salta siempre una vez, nunca cero ni dos?
@@ -103,6 +141,59 @@ En `play.cmd` (también en `host.cmd` y `join.cmd`), con el mando conectado:
    puede comprobar sin mando qué hace con los eventos sintéticos de las pruebas).
 5. La línea "dispositivos" de la ayuda en pantalla dice qué `device` tiene cada mando.
 6. ¿Godot avisa de verdad al desenchufar? (`Input.joy_connection_changed`: en las pruebas la señal se emite a mano).
+
+## Observaciones de 3c
+
+- **Mismas fases en todos** (`match_flow`: partida de 2 rondas, lobby, partida de 1 ronda, lobby). En local, en
+  red y con `--net-sim=50,10,3`, cada proceso anota exactamente la misma lista de 16 cambios (fase, ronda, nivel
+  y ganador), el mismo registro, los mismos nodos por ronda (`P0_L0 P1_L0`, `P0_L1 P1_L1`, `P0_L2 P1_L2`) y el
+  mismo número de evento (21). 5 de 5 corridas en limpio y 5 de 5 con mala red (después de corregir la prueba:
+  ver "Trampa de la prueba con mala red").
+- **La ronda empieza a la vez.** Medido con el reloj de la máquina (el mismo para los dos procesos): cada proceso
+  pasa a jugar a entre −1 y +8 ms de la hora fijada por el host en limpio (límite 25; 4 corridas de 3 rondas) y
+  entre −8 y +8 ms con `50,10,3` (límite 40; 4 corridas de 3 rondas). Medido por cada proceso con su reloj de red: 0-8 ms (un tick de
+  física son 8.3 ms). En local, con el reloj por ticks, 0 ms: la cuenta atrás son 360 ticks justos.
+- **Cuenta atrás sin moverse.** Con "correr" pulsado desde 1.25 s después de aparecer hasta el inicio de la
+  ronda, la cadera se mueve 7.1-7.4 px (límite 15; es lo que tarda en asentarse de pie, igual sin tocar nada); en
+  los 120 ticks siguientes al inicio avanza 373-378 px (mínimo 150). **La prueba detecta el fallo que busca:**
+  sin el bloqueo se mueve 698 px durante la cuenta atrás y el escenario falla.
+- **Entrar a mitad** (`match_flow/late_join`, 3 procesos): un tercer proceso intenta conectarse durante LOADING,
+  COUNTDOWN y PLAYING y las tres veces termina con `match_in_progress` en 33-41 ms (límite 3000), con el aviso "La
+  partida de ... ya ha empezado". El host cuenta 3 saludos rechazados y ningún peer nuevo, y ni su registro ni el
+  del otro cliente cambian en toda la partida. Cuando el host vuelve al lobby, el mismo proceso entra y los tres
+  acaban con el mismo registro de 3 jugadores. 3 de 3.
+- **Quien no carga, fuera** (`match_flow/load_timeout`, 3 procesos): un cliente nunca avisa de que cargó el
+  nivel; el host espera 9999 ms (10 s ± 1 s), lo echa y juega la ronda con los otros dos; el cliente echado
+  termina con `load_timeout` a los 9999-10000 ms y el aviso "el nivel tardó demasiado en cargar", y se queda en
+  local, en el lobby, sin nivel ni jugadores. Los 10 s de espera no cortan a nadie por silencio: siguen los pings.
+- **Lobby limpio:** en cada vuelta al lobby, y en el mismo instante en que llega, `World/Players`,
+  `World/Entities` y `World/LevelSlot` tienen 0 hijos y bajo `World` hay los mismos 5 nodos que al arrancar
+  (`World` y sus cuatro contenedores). El lobby no tiene nivel de fondo.
+- **Cargar el nivel no bloquea:** 0.57-0.79 ms el nivel de prueba (los niveles van precargados con el script;
+  cargar es instanciar). En red, LOADING dura 15-16 ms (ida y vuelta del aviso); con `50,10,3`, 124-133 ms.
+- **Reloj por ticks en las corridas de un proceso.** `tools\run_scene.ps1` pasa `--tick-clock` cuando corre con
+  `--fixed-fps`: ahí el juego va más deprisa que el reloj de la máquina y 3 s de cuenta atrás serían miles de
+  ticks, distintos en cada corrida. Con él, `NetManager.now_ms()` cuenta ticks de física (solo cuando este proceso
+  es la referencia del reloj: local o host). Los 24 escenarios de antes siguen verdes con el cambio. Con ventana
+  (`-Visual`) y en red no se usa.
+- **Escenarios de antes, adaptados solo en lo que cambió el juego** (ya no hay "partida de prueba" en la que se
+  entra a mitad): `boot_local` y `net_play` arrancan la partida rápida (`Main.enable_quick`) y su guion empieza
+  cuando acaba la cuenta atrás; `input_router` mete a sus 4 jugadores en el lobby y empieza la partida;
+  `device_join` hace las altas y bajas en el lobby y juega tres partidas (dos en red) para comprobar que cada
+  dispositivo mueve solo a su stickman. Comprueba además lo nuevo: en plena partida no entra un quinto
+  dispositivo, la tecla de salir no saca a nadie y **B mantenido 70 ticks no saca al jugador** (el problema
+  conocido de 3b); un mando que se desconecta en plena partida sí pierde a su jugador (2 ticks). Ninguna
+  comprobación de las que había se quitó ni se aflojó; cambió dónde se hacen (lobby o partida).
+- **Trampa encontrada al escribir `RoundFlow`:** el host atiende su propio aviso de "nivel cargado" DENTRO del
+  reparto del evento `LOADING`. Si en ese momento anunciara `COUNTDOWN`, los nodos que escuchan después recibirían
+  `COUNTDOWN` antes que `LOADING`. Por eso `RoundFlow` solo apunta el aviso y cambia de fase en su tick.
+- **Trampa de la prueba con mala red:** el cliente recibía `LOBBY` y, 2 ticks después, el `LOADING` de la partida
+  siguiente; al mirar el lobby "un poco después" ya había nivel. El mundo se comprueba ahora en el mismo momento
+  en que llega `LOBBY`, y el host espera medio segundo en el lobby entre partidas.
+- **`host.cmd`, `join.cmd` y `play.cmd` no se han lanzado** (abren ventanas). Sus argumentos no cambian; lo que
+  hacen con `--quick` y sin él está probado por el mismo camino (`Main.start_from_args`) sin ventana.
+- Tiempos: `match_flow` en local son 2554 ticks; en red, el caso básico dura unos 23 s (2808 ticks en el host).
+  El gate completo (39 corridas de un proceso y 18 casos de red) tardó 5 min 12 s.
 
 ## Observaciones de 3b
 
@@ -278,17 +369,21 @@ En `play.cmd` (también en `host.cmd` y `join.cmd`), con el mando conectado:
 
 ## Hito H2: qué tiene que probar Erick
 
-1. Doble clic en `host.cmd`: se abre una ventana con tu stickman amarillo y el aviso "Hosteando en 127.0.0.1:24565".
-2. Doble clic en `join.cmd`: segunda ventana, aviso "Conectado a ..." y un segundo stickman (rojo). Cada ventana
-   mueve al suyo con A/D/W cuando tiene el foco; el otro se ve como títere.
-3. Con latencia: cierra las dos y lánzalas desde una consola con `host.cmd --net-sim=50,10,3` y
-   `join.cmd --net-sim=50,10,3` (50 ms de retraso, 10 de variación, 3 % de pérdida en cada sentido; prueba también
-   `100,20,5`). F3 muestra ping, retraso de cada títere y % de frames sin datos.
-4. Tres jugadores: un `host.cmd` y dos `join.cmd`.
+Desde 3c hay que lanzarlos desde una consola con `--quick` (sin él se quedan en el lobby: ver "Cómo probar").
+
+1. `host.cmd --quick`: se abre una ventana con el aviso "Hosteando en 127.0.0.1:24565", en el lobby, esperando.
+2. `join.cmd --quick`: segunda ventana, aviso "Conectado a ..."; la partida empieza sola: aparecen los dos
+   stickmen (amarillo y rojo) y a los 3 s se pueden mover. Cada ventana mueve al suyo con A/D/W cuando tiene el
+   foco; el otro se ve como títere.
+3. Con latencia: cierra las dos y lánzalas con `host.cmd --quick --net-sim=50,10,3` y
+   `join.cmd --quick --net-sim=50,10,3` (50 ms de retraso, 10 de variación, 3 % de pérdida en cada sentido;
+   prueba también `100,20,5`). F3 muestra ping, retraso de cada títere y % de frames sin datos.
+4. Tres jugadores: un `host.cmd --quick=3` y dos `join.cmd --quick`.
 5. Qué mirar: ¿tu personaje responde igual que en `play.cmd`?, ¿el rival se ve fluido o a saltos?, ¿el golpe de
    prueba (K) y reaparecer (R, o tirarte del nivel) se ven bien desde la otra ventana?
-6. Cierra la ventana del host: en la del cliente debe salir "El anfitrion cerro la partida..." y seguir tú solo.
-   Si en vez de cerrarla la matas desde el Administrador de tareas, lo mismo pero 4 s después.
+6. Cierra la ventana del host: en la del cliente debe salir "El anfitrion cerro la partida..." y, a los 3 s,
+   seguir tú solo en una partida local. Si en vez de cerrarla la matas desde el Administrador de tareas, lo mismo
+   pero 4 s después.
 
 Para jugar desde otro PC de tu red: en el que hostea, `host.cmd --bind=*` (Windows preguntará por el Firewall:
 permitir en redes privadas; puerto 24565/UDP); en el otro, `join.cmd <IP del host>` (la IP sale de `ipconfig`).
@@ -422,7 +517,8 @@ El otro PC necesita la carpeta del proyecto con `.tools\godot\`, porque todavía
 
 ## Hito H1: qué tiene que probar Erick
 
-`play.cmd` abre el nivel de prueba con un stickman amarillo. A/D mover, W o Espacio saltar (otra vez en el aire =
+`play.cmd --quick` (desde 3c; sin `--quick` se queda en el lobby) abre el nivel de prueba con un stickman
+amarillo, que se puede mover a los 3 s. A/D mover, W o Espacio saltar (otra vez en el aire =
 salto aéreo), S + salto bajar de una plataforma, K golpe de prueba, R reaparecer. Diez minutos y tres respuestas:
 ¿responde al control?, ¿se cae solo?, ¿el salto se siente bien? Candidatos conocidos a retocar: balanceo de piernas
 al correr (fricción de los pies), fuerza del aturdimiento, velocidad de carrera y de salto. Todo está en
@@ -612,11 +708,14 @@ al correr (fricción de los pies), fuerza del aturdimiento, velocidad de carrera
 ## Problemas conocidos
 
 - **Si un proceso se queda parado más de 4 s en plena partida, pierde la sesión** (si es el host, se van todos
-  los clientes). Hoy nada tarda tanto, pero una carga de nivel larga (Fase 3 en adelante) tendrá que hacerse sin
-  bloquear, o avisando antes. Solo con ENet ya pasaba a los pocos segundos.
+  los clientes). La carga de nivel de 3c no bloquea: los niveles van precargados y cargar uno es instanciarlo
+  (0.6-0.8 ms el de prueba; `match_flow` falla si pasa de 500 ms). Un nivel futuro que tarde segundos en
+  instanciarse habría que cargarlo por trozos. Solo con ENet ya pasaba a los pocos segundos.
 - Sin exe exportado: para probar en otro PC hay que copiar el proyecto con Godot dentro.
-- **En la partida de prueba, mantener B medio segundo en un mando saca a su jugador** (es el botón de bloquear).
-  Vuelve con A. Dejará de pasar cuando unirse y salir solo valgan en el lobby (3d).
+- **El lobby aún no tiene pantalla** (3d): se maneja con los botones de unirse y F5, y solo se ve una línea de
+  texto. No se puede elegir color ni marcar "listo".
+- **`--quick` en el anfitrión empieza con 2 jugadores**: un tercero que llegue después es rechazado ("la partida
+  ya ha empezado"). Para 3, `host.cmd --quick=3`.
 - **Dos ventanas en el mismo PC y un mando:** lo previsible es que el mando actúe en las dos a la vez (sin
   comprobar; ver "Qué probar con un mando de verdad").
 
