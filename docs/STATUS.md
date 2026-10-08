@@ -1062,6 +1062,26 @@ traen a `main` con `git cherry-pick -n`, se pasa el gate completo aquí y se con
     una regla de `validate()` (≥ 410 px); arreglarlo de verdad es tocar `stickman.gd`.
   - Capturas: `.out\shots\niveles\nivel_01..05.png`.
 
+- **Fase 9 (parte) — ajustes y pantalla de opciones** (`src/core/settings.gd`, `src/ui/options.gd`,
+  `default_bus_layout.tres`; escenario `options`). `Settings` es una clase estática: volúmenes general / efectos /
+  música (buses `Master`, `SFX`, `Music`; 100 = 0 dB, 50 = −6 dB, 0 = mudo), pantalla completa, vsync, sacudida de
+  pantalla (ya la lee la cámara) y ayuda en pantalla (guardado; nadie lo lee aún). Se guarda en
+  `user://settings.cfg`; con `--scenario` vive solo en memoria salvo `--settings-file=<ruta>`. "Opciones" está en el
+  menú principal. `run_scene.ps1` acepta `-Extra 'clave=valor;otra'` para pasar argumentos al juego.
+  - **Los botones A y B del mando no funcionaban en los menús:** Godot 4.7.2 trae `ui_accept` y `ui_cancel` solo
+    con teclas. `Options.add_pad_actions()` los añade al crear el menú.
+- **Fase 10 (parte) — efectos de sonido sintetizados** (`src/fx/sfx_synth.gd`, `sfx_library.gd`, `sfx_player.gd`;
+  escenario `sfx`). 14 sonidos generados por código al arrancar (~100 ms en total), sin ningún archivo de terceros:
+  salto, salto aéreo, aterrizaje, golpe flojo y fuerte, KO, reaparición, cuenta atrás, "ya", fin de ronda y menús.
+  Los de los títeres de otros PCs todavía no suenan (salvo reaparición y KO).
+  - **Nadie los ha oído.** Para escucharlos: `play.cmd --sfx-demo` (los 14 en bucle con su nombre en pantalla).
+  - Para el combate: hoy cada `knocked_back` suena como golpe; cuando el combate avise de los golpes por su cuenta,
+    poner `knockback_sounds_enabled = false` y llamar a `SfxPlayer.play(SfxLibrary.HIT_LIGHT | HIT_HEAVY |
+    PUNCH_WHOOSH)`.
+- **Aviso sobre las copias de trabajo:** borrar una con `git worktree remove` sigue el enlace `.tools` y borra el
+  formateador de la copia principal (pasó el 2026-10-07; se restauró de `%TEMP%\stick-brawl-setup\gdfmt\`, mismo
+  SHA-256). Orden correcto: `cmd /c rmdir <copia>\.tools`, comprobar, borrar la carpeta, `git worktree prune`.
+
 ## Tests en cuarentena
 
 Ninguno.

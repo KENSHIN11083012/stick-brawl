@@ -39,7 +39,11 @@ $scenarios = @(
     @{ Name = 'punch'; Seconds = 50; Seeds = @(1, 2, 3) },
     @{ Name = 'camera_group'; Seconds = 40; Seeds = @(1, 2, 3) },
     # Los 6 niveles: validos, de pie en los 4 puntos, recorrido por todas las plataformas y caida por los lados.
-    @{ Name = 'levels_all'; Seconds = 120; Seeds = @(1, 2, 3) }
+    @{ Name = 'levels_all'; Seconds = 120; Seeds = @(1, 2, 3) },
+    # Semilla 1: cambia todos los ajustes desde la pantalla y los guarda. Semilla 2: otro proceso los
+    # encuentra (va siempre despues de la 1). Semilla 3: la pantalla quieta, para ver que todo cabe.
+    @{ Name = 'options'; Seconds = 25; Seeds = @(1, 2, 3) },
+    @{ Name = 'sfx'; Seconds = 30; Seeds = @(1) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.

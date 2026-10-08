@@ -99,7 +99,7 @@ func _check_menu() -> void:
 		if button != null:
 			texts.append(button.text)
 	metrics["options"] = " | ".join(texts)
-	if " | ".join(texts) != "Jugar en este PC | Crear partida | Unirse por IP | Salir":
+	if " | ".join(texts) != "Jugar en este PC | Crear partida | Unirse por IP | Opciones | Salir":
 		_problems.append("opciones del menu: %s" % " | ".join(texts))
 
 

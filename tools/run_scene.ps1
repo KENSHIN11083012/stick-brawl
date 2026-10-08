@@ -8,7 +8,10 @@ param(
     [int]$Seed = 1,
     [switch]$Visual,
     # Con -Visual: tick de fisica en el que se toma la captura (0 = al terminar el escenario).
-    [int]$ShotTick = 0
+    [int]$ShotTick = 0,
+    # Argumentos de usuario extra para el juego, sin los guiones y separados por ';':
+    # -Extra 'settings-file=C:/ruta/a.cfg;real-window' pasa --settings-file=C:/ruta/a.cfg --real-window
+    [string]$Extra = ''
 )
 
 . "$PSScriptRoot\_godot.ps1"
@@ -33,6 +36,7 @@ $userArgs = @('--', "--scenario=$Scenario", "--seed=$Seed", "--out=$dump")
 if (-not $Visual) { $userArgs += '--tick-clock' }
 if ($Visual) { $userArgs += "--shot=$shot" }
 if ($Visual -and $ShotTick -gt 0) { $userArgs += "--shot-tick=$ShotTick" }
+foreach ($item in ($Extra -split ';')) { if ($item.Trim()) { $userArgs += ('--' + $item.Trim()) } }
 
 $r = Invoke-Godot -Name $name -GodotArgs ($engineArgs + $userArgs) -TimeoutSec (4 * $Seconds + 60) -Sentinel 'HARNESS_DONE ok'
 Write-GodotResult -Result $r

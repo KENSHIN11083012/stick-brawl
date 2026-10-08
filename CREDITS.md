@@ -13,4 +13,10 @@ generado con IA, con qué herramienta y plan.
 
 ## Arte, sonido y música
 
-Nada todavía.
+**Efectos de sonido:** los 14 efectos (salto, salto aéreo, aterrizaje, puñetazo al aire, golpe flojo, golpe fuerte, KO,
+reaparición, mover / aceptar / volver de la interfaz, pitido de cuenta atrás, "ya" y fin de ronda) los genera el
+propio juego al arrancar, con el sintetizador del proyecto (`src/fx/sfx_synth.gd`, recetas en
+`src/fx/sfx_library.gd`). No hay archivos de sonido ni assets de terceros, y no se ha usado ninguna herramienta
+externa ni IA generativa de audio para crearlos.
+
+Arte y música: nada todavía.

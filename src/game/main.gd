@@ -65,6 +65,10 @@ var _quick_ready_asked: bool = false
 
 
 func _ready() -> void:
+	Settings.boot()
+	add_child(SfxPlayer.create(_spawn_manager))
+	Settings.events.changed.connect(_on_setting_changed)
+	_on_setting_changed(&"")
 	# Los ids del contenido viajan por la red: si hay alguno repetido o roto, que se vea al arrancar.
 	ContentDB.report_problems()
 	_spawn_manager.player_spawned.connect(_on_player_spawned)
@@ -501,3 +505,8 @@ func _on_session_ended(reason: StringName) -> void:
 	if not text.is_empty():
 		_notify(text)
 	open_menu(text)
+
+
+## Ajustes del jugador que lee alguien de la escena principal. Clave vacia = se recargaron todos.
+func _on_setting_changed(_key: StringName) -> void:
+	_camera.shake_intensity = Settings.get_screen_shake_scale()

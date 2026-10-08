@@ -1,9 +1,10 @@
 class_name MainMenu
 extends Control
-## Menu principal (interfaz de depuracion: el acabado llega en la Fase 9). Cuatro opciones, con el
+## Menu principal (interfaz de depuracion: el acabado llega en la Fase 9). Cinco opciones, con el
 ## foco de Godot: flechas o cruceta para moverse y Enter, Espacio o A para elegir. Solo avisa de lo
 ## que se elige; quien abre la sesion es Main. Si la sesion anterior termino sin que el jugador lo
-## pidiera, muestra el motivo.
+## pidiera, muestra el motivo. "Opciones" abre la pantalla de opciones encima del menu (es hija
+## suya) y, al cerrarla, el foco vuelve a esa opcion.
 
 signal play_local_pressed
 signal host_pressed(port: int)
@@ -24,9 +25,12 @@ var _reason_label: Label = null
 var _play_button: Button = null
 var _host_button: Button = null
 var _join_button: Button = null
+var _options_button: Button = null
 var _quit_button: Button = null
 var _address_edit: LineEdit = null
 var _port_edit: LineEdit = null
+var _content: CenterContainer = null
+var _options: Options = null
 
 
 func _init() -> void:
@@ -40,6 +44,7 @@ func _init() -> void:
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
+	_content = center
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 22)
 	center.add_child(column)
@@ -54,6 +59,7 @@ func _init() -> void:
 	_play_button = _make_button("Jugar en este PC", "Play")
 	_host_button = _make_button("Crear partida", "Host")
 	_join_button = _make_button("Unirse por IP", "Join")
+	_options_button = _make_button("Opciones", "Options")
 	_quit_button = _make_button("Salir", "Quit")
 	_address_edit = _make_edit("Address", "127.0.0.1", 330.0)
 	_port_edit = _make_edit("Port", str(Protocol.DEFAULT_PORT), 190.0)
@@ -68,20 +74,26 @@ func _init() -> void:
 	join_row.add_child(_make_label("Puerto", FONT_SIZE, COLOR_TEXT))
 	join_row.add_child(_port_edit)
 	column.add_child(join_row)
+	column.add_child(_centered(_options_button))
 	column.add_child(_centered(_quit_button))
 	column.add_child(_make_label(HINT, HINT_SIZE, COLOR_TEXT.darkened(0.3)))
 
 	_play_button.pressed.connect(_on_play)
 	_host_button.pressed.connect(_on_host)
 	_join_button.pressed.connect(_on_join)
+	_options_button.pressed.connect(_on_options)
 	_quit_button.pressed.connect(_on_quit)
 	_address_edit.text_submitted.connect(_on_text_submitted)
 	_port_edit.text_submitted.connect(_on_text_submitted)
+	_options = Options.new()
+	_options.visible = false
+	add_child(_options)
+	_options.closed.connect(_on_options_closed)
 
 
 func _ready() -> void:
-	# Arriba y abajo recorren solo los cuatro botones; a los campos se llega con derecha o con Tab.
-	var buttons: Array[Button] = [_play_button, _host_button, _join_button, _quit_button]
+	# Arriba y abajo recorren solo los cinco botones; a los campos se llega con derecha o con Tab.
+	var buttons: Array[Button] = _get_buttons()
 	for index: int in buttons.size():
 		var above: Button = buttons[(index + buttons.size() - 1) % buttons.size()]
 		var below: Button = buttons[(index + 1) % buttons.size()]
@@ -92,7 +104,7 @@ func _ready() -> void:
 	_join_button.focus_neighbor_right = _join_button.get_path_to(_address_edit)
 	for edit: LineEdit in [_address_edit, _port_edit]:
 		edit.focus_neighbor_top = edit.get_path_to(_host_button)
-		edit.focus_neighbor_bottom = edit.get_path_to(_quit_button)
+		edit.focus_neighbor_bottom = edit.get_path_to(_options_button)
 	_address_edit.focus_neighbor_left = _address_edit.get_path_to(_join_button)
 	_address_edit.focus_neighbor_right = _address_edit.get_path_to(_port_edit)
 	_port_edit.focus_neighbor_left = _port_edit.get_path_to(_address_edit)
@@ -103,11 +115,15 @@ func _ready() -> void:
 ## ("" si no hay nada que contar).
 func open(reason: String = "") -> void:
 	_reason_label.text = reason
+	_options.dismiss()
+	_content.visible = true
 	visible = true
 	_play_button.grab_focus()
 
 
 func close() -> void:
+	_options.dismiss()
+	_content.visible = true
 	visible = false
 	var focused: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	if focused != null and is_ancestor_of(focused):
@@ -139,10 +155,19 @@ func get_port() -> int:
 
 ## Texto de la opcion que tiene el foco, o "" si no lo tiene ninguna (para pruebas).
 func get_focused_text() -> String:
-	for button: Button in [_play_button, _host_button, _join_button, _quit_button]:
+	for button: Button in _get_buttons():
 		if button.has_focus():
 			return button.text
 	return ""
+
+
+## Pantalla de opciones (hija del menu; a la vista solo mientras esta abierta).
+func get_options() -> Options:
+	return _options
+
+
+func _get_buttons() -> Array[Button]:
+	return [_play_button, _host_button, _join_button, _options_button, _quit_button]
 
 
 func _make_label(text: String, size: int, color: Color) -> Label:
@@ -188,6 +213,17 @@ func _on_host() -> void:
 
 func _on_join() -> void:
 	join_pressed.emit(get_address(), get_port())
+
+
+## Las opciones tapan el menu: mientras estan abiertas, las opciones del menu no reciben el foco.
+func _on_options() -> void:
+	_content.visible = false
+	_options.open()
+
+
+func _on_options_closed() -> void:
+	_content.visible = true
+	_options_button.grab_focus()
 
 
 func _on_quit() -> void:
