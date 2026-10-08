@@ -87,6 +87,9 @@ var _seen: AbilityLedger = AbilityLedger.new()
 var _controllers: Dictionary[int, AbilityController] = { }
 var _fx: AbilityFx = null
 var _cooldown_view: AbilityCooldownView = null
+## Para preguntar al motor de fisicas si un rectangulo del mundo esta libre de geometria solida.
+var _probe_shape: RectangleShape2D = RectangleShape2D.new()
+var _probe_query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
 
 
 ## Crea el nodo. `spawn_manager`: de donde salen los jugadores; `level_loader`: el nivel (para las
@@ -106,6 +109,10 @@ static func create(
 
 func _ready() -> void:
 	_denials.resize(Denial.size())
+	_probe_query.shape = _probe_shape
+	_probe_query.collision_mask = Layers.WORLD_SOLID
+	_probe_query.collide_with_bodies = true
+	_probe_query.collide_with_areas = false
 	# Los ids de las habilidades viajan por la red: si hay algo roto, que se vea al arrancar.
 	AbilityDB.report_problems()
 	NetManager.request_received.connect(_on_request)
@@ -407,6 +414,8 @@ func _on_player_spawned(player_id: int, node: Node2D) -> void:
 	controller.clock = NetManager.now_ms
 	controller.sender = _send_use
 	controller.targets = _get_targets
+	controller.space_probe = is_space_free
+	controller.blast_rect = get_blast_rect
 	controller.used.connect(_on_controller_used)
 	stickman.ability = controller
 	_controllers[player_id] = controller
@@ -423,6 +432,24 @@ func _on_controller_used(use: AbilityMessage) -> void:
 func _send_use(use: AbilityMessage) -> void:
 	requests_sent += 1
 	NetManager.send_request(Protocol.Request.ABILITY, AbilityMessage.encode(use))
+
+
+## Verdadero si ese rectangulo del mundo no toca geometria solida (suelos y paredes; las
+## plataformas atravesables no cuentan). Lo pregunta al motor de fisicas: llamar desde un tick
+## de fisica. Vale para cualquier solido del mundo, no solo para las piezas del nivel.
+func is_space_free(rect: Rect2) -> bool:
+	if not is_inside_tree() or not rect.has_area():
+		return true
+	_probe_shape.size = rect.size
+	_probe_query.transform = Transform2D(0.0, rect.get_center())
+	var space: PhysicsDirectSpaceState2D = get_viewport().find_world_2d().direct_space_state
+	return space.intersect_shape(_probe_query, 1).is_empty()
+
+
+## Zona de muerte del nivel cargado, o un rectangulo sin area si no hay nivel.
+func get_blast_rect() -> Rect2:
+	var level: Level = _loader.get_level() if _loader != null else null
+	return level.blast_rect if level != null else Rect2()
 
 
 ## Todos los jugadores en juego, como los ve este proceso (stickman simulado o titere).

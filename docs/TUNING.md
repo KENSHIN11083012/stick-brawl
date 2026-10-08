@@ -424,6 +424,32 @@ embestida); sonido `ability_dash` (ruido filtrado de 170 ms con un grave, pico 0
 un aro de 7 px de radio sobre la cabeza de cada jugador de este PC que se cierra mientras se recupera y
 desaparece con un destello corto al completarse.
 
+### Blink (amarillo) - `data/abilities/blink.tres`
+
+| Campo | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `cooldown_ticks` | 720 (6.0 s) | de un uso al siguiente (plan 5.7) | |
+| `distance` | 200 px | lo que salta en campo abierto, hacia donde se apunta (angulo libre). Medido en 8 direcciones: 199.9-200.1 px, 0.0-0.1 px de lado | |
+| `min_distance` | 40 px | con menos sitio libre, no sale y el cooldown no empieza | |
+| `search_step` | 4 px | paso de la busqueda de sitio: el salto se queda como mucho a un paso de lo que estorba | no mas de 16 (el solido mas fino mide 48) |
+| `skin` | 3 px | lo que se encoge la caja del cuerpo al mirar si cabe (estar apoyado no es estar dentro) | con 0, de pie en el suelo no podria resbalar |
+| `body_margin` | 16 px | medio ancho que se da a cada hueso al hacer la caja del cuerpo | |
+| `blast_margin` | 60 px | distancia minima del centro del cuerpo al borde de la zona de muerte tras saltar | |
+| `velocity_keep` | 0.3 | parte de la velocidad que conserva (el mismo recorte para los 11 cuerpos). Medido: queda a 0.1 px/s de lo que dice | 1 = la conserva entera; 0 = se queda parado en el aire |
+
+Busqueda de sitio (`AbilityBlink.find_offset`, geometria pura; pregunta al motor de fisicas por los solidos,
+`AbilityAuthority.is_space_free`): avanza a pasos con la caja del cuerpo; si un paso no cabe entero, prueba
+solo su parte horizontal o solo la vertical (resbala por la pared o el suelo); si tampoco, se queda ahi. No
+cruza paredes. Las plataformas atravesables no cuentan. Medido en el nivel de prueba: recto hacia abajo desde
+el aire se queda encima del suelo (76-80 px de salto, pies en y = 0.1, 0 ticks con algo dentro del suelo en
+los 60 siguientes); de pie y recto hacia abajo no sale; de pie y en diagonal hacia abajo resbala 141.4 px a
+ras de suelo; hacia el canto del suelo se queda pegado (48 px); hacia fuera junto al borde de la zona de
+muerte, 68 px. Pico de separacion de articulaciones tras saltar: 0.14 px (limite 6).
+
+Efectos: `FxParticles.KIND_BLINK` (6 puntos del color del jugador en anillo y un fogonazo flojo) en el origen
+y en el destino, a la altura del torso; sonido `ability_blink` (un "zip" de 110 ms que sube de 520 a 1250 Hz,
+pico 0.45).
+
 ## Matriz del spike A/B (Fase 1d)
 
 Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.

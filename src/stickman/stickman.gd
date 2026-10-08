@@ -79,6 +79,9 @@ var move_target_speed: float = 0.0
 var input: PlayerInput = null
 ## Habilidad de su color (Fase 7), o null si no tiene. La pone AbilityAuthority al aparecer.
 var ability: AbilityController = null
+## Veces que se ha teletransportado (teleport). Viaja en el snapshot: si cambia entre dos, el
+## titere no cruza el hueco interpolando.
+var teleport_seq: int = 0
 
 var _config: StickmanConfig = null
 var _view: StickmanView = null
@@ -1081,6 +1084,7 @@ func get_oneway_toggle_count() -> int:
 ## escribe el transform de cada cuerpo en el servidor de fisicas, todos en el mismo tick, para que
 ## las articulaciones no vean un estiron. Llamar desde _physics_process.
 func teleport(offset: Vector2) -> void:
+	teleport_seq += 1
 	for segment: Segment in segments:
 		var moved: Transform2D = segment.global_transform.translated(offset)
 		PhysicsServer2D.body_set_state(

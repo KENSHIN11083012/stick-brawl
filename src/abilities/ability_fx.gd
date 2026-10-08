@@ -15,6 +15,8 @@ extends Node2D
 ##
 ## Efectos, pocos y sobrios (docs/ESTILO.md):
 ##   embestida   una estela corta de rayas del color del jugador mientras dura, y su sonido
+##   blink       un anillo pequeno con un fogonazo flojo donde desaparece y otro donde aparece,
+##               y su sonido
 ##
 ## Los contadores publicos son para las pruebas (cuentan igual sin pantalla ni audio).
 
@@ -27,6 +29,9 @@ const PREDICTION_TICKS: int = 240
 const VIEW_NODE: NodePath = ^"View"
 const COUNT_DASH: StringName = &"dash"
 const COUNT_DASH_TRAIL: StringName = &"dash_trail"
+const COUNT_BLINK: StringName = &"blink"
+## Altura sobre la cadera a la que salen los destellos del blink (el centro del torso).
+const TORSO_OFFSET: Vector2 = Vector2(0.0, -22.0)
 
 ## Efectos adelantados por un jugador de este proceso, y eventos que por eso no repitieron nada.
 var predicted: int = 0
@@ -105,7 +110,7 @@ func get_waiting_count() -> int:
 ## Los efectos empezados, por tipo, en una linea igual en todos los procesos que vieron los mismos
 ## usos: "dash=2". (Las rafagas de cada estela no entran: dependen de los frames de cada proceso.)
 func describe() -> String:
-	return "dash=%d" % get_count(COUNT_DASH)
+	return "dash=%d blink=%d" % [get_count(COUNT_DASH), get_count(COUNT_BLINK)]
 
 
 ## Lo que identifica un uso en el proceso del dueno y en el evento del host.
@@ -174,6 +179,8 @@ func _begin(show: Show) -> void:
 	match show.use.ability_id:
 		Ability.Id.DASH:
 			_begin_dash(show)
+		Ability.Id.BLINK:
+			_begin_blink(show)
 
 
 func _step_running() -> void:
@@ -204,6 +211,17 @@ func _begin_dash(show: Show) -> void:
 func _step_dash(show: Show) -> void:
 	if show.elapsed_ticks % TRAIL_INTERVAL_TICKS == 0:
 		_emit_trail(show)
+
+
+## Blink: un destello donde estaba y otro donde aparece, y el sonido en el destino.
+func _begin_blink(show: Show) -> void:
+	_count(COUNT_BLINK)
+	var color: Color = PlayerRegistry.get_color(show.use.player_id)
+	var from: Vector2 = show.use.origin + TORSO_OFFSET
+	var to: Vector2 = from + show.use.vector
+	FxRig.spawn_burst(FxParticles.KIND_BLINK, from, color)
+	FxRig.spawn_burst(FxParticles.KIND_BLINK, to, color)
+	_play(AbilitySfx.BLINK, to.x)
 
 
 func _emit_trail(show: Show) -> void:

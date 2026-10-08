@@ -85,6 +85,8 @@ var applied_attacks: Array[int] = []
 var applied_launches: Array[Vector2] = []
 
 var _leaving: bool = false
+## Vida en la que debe estar cada jugador segun las reapariciones que ha pedido el guion.
+var _expected_lives: Dictionary[int, int] = { }
 
 # --- Lo que redefine cada escenario ---
 
@@ -216,6 +218,8 @@ func _run() -> void:
 		expect(flow.host_start_match(), "el host no pudo empezar la partida")
 	await wait_until(is_phase.bind(MatchState.Phase.PLAYING), WAIT_TICKS, "que empiece la ronda")
 	start_ms = MatchState.start_time_ms
+	for player_id: int in PlayerRegistry.get_player_ids():
+		_expected_lives[player_id] = spawner.get_life_id(player_id)
 	for player_id: int in PlayerRegistry.get_local_player_ids():
 		inputs[player_id] = PlayerInput.new()
 		spawner.set_player_input(player_id, inputs[player_id])
@@ -300,6 +304,25 @@ func place(player_id: int, hip: Vector2) -> void:
 func host_respawn(player_id: int, hip: Vector2) -> void:
 	if NetManager.is_host():
 		spawner.host_spawn_player(player_id, hip)
+
+
+## (Corrutina) Reaparicion pedida por el guion: el host hace reaparecer al jugador en ese sitio y
+## todos los procesos esperan a verlo en su vida nueva. Cada proceso lleva la cuenta de las vidas
+## por su lado (no mira la que hay al llegar aqui: el evento del host puede haberse adelantado).
+func respawn(player_id: int, hip: Vector2) -> void:
+	_expected_lives[player_id] = (_expected_lives.get(player_id, 0) + 1) % 256
+	host_respawn(player_id, hip)
+	await wait_until(
+		has_reached_life.bind(player_id, _expected_lives[player_id]),
+		WAIT_TICKS,
+		"que reaparezca el jugador %d" % player_id,
+	)
+
+
+## Verdadero si el jugador esta en juego y en esa vida o en una posterior.
+func has_reached_life(player_id: int, life_id: int) -> bool:
+	var current: int = spawner.get_life_id(player_id)
+	return current != SpawnManager.NO_LIFE and posmod(current - life_id, 256) < 128
 
 
 ## Envia al host, sin pasar por el controlador, un uso de habilidad con esos datos (para probar lo

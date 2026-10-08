@@ -13,6 +13,8 @@ extends MultiMeshInstance2D
 ##   ko         30   28 chispas y 2 fogonazos en el color del jugador: el unico estallido grande
 ##   trail       2   estela de una habilidad: dos rayas finas del color del jugador, a lo largo de
 ##                   `direccion`, que se quedan atras y se apagan en 0.2 s
+##   blink       7   un anillo pequeno de 6 puntos del color del jugador y un fogonazo flojo:
+##                   donde desaparece y donde aparece quien se teletransporta
 ## Lo de cada dia (saltar, aterrizar, atacar) es discreto a proposito; lo grande queda para golpes y KO,
 ## que son raros. Un tipo desconocido no emite nada y se cuenta aparte.
 ##
@@ -34,6 +36,8 @@ const KO_SPARKS: int = 28
 const KO_FLASHES: int = 2
 const TRAIL_COUNT: int = 2
 const TRAIL_ALPHA: float = 0.5
+const BLINK_POINTS: int = 6
+const BLINK_FLASHES: int = 1
 const DUST_ALPHA: float = 0.3
 const SMOKE_ALPHA: float = 0.5
 ## Medio abanico (rad) en el que se abre el humo alrededor de su direccion, y lo que baila cada
@@ -48,6 +52,7 @@ const KIND_HIT_LIGHT: StringName = &"hit_light"
 const KIND_HIT_HEAVY: StringName = &"hit_heavy"
 const KIND_KO: StringName = &"ko"
 const KIND_TRAIL: StringName = &"trail"
+const KIND_BLINK: StringName = &"blink"
 const KINDS: Array[StringName] = [
 	KIND_DUST,
 	KIND_SMOKE,
@@ -56,6 +61,7 @@ const KINDS: Array[StringName] = [
 	KIND_HIT_HEAVY,
 	KIND_KO,
 	KIND_TRAIL,
+	KIND_BLINK,
 ]
 const TEXTURE_SIZE: int = 32
 const COLOR_DUST: Color = Color(0.78, 0.78, 0.84)
@@ -154,6 +160,8 @@ func burst(kind: StringName, at: Vector2, color: Color, direction: Vector2 = Vec
 			_emit_ko(at, color, aim)
 		KIND_TRAIL:
 			_emit_trail(at, color, aim)
+		KIND_BLINK:
+			_emit_blink(at, color)
 	_peak_live = maxi(_peak_live, _live)
 	if _live > before:
 		var center: Vector2 = Vector2.ZERO
@@ -433,6 +441,28 @@ func _emit_trail(at: Vector2, color: Color, aim: Vector2) -> void:
 			6.0,
 			0.09,
 		)
+
+
+## Blink: un anillo pequeno de puntos del color del jugador que se abre despacio, y un fogonazo
+## flojo y corto en el centro.
+func _emit_blink(at: Vector2, color: Color) -> void:
+	var bright: Color = boosted(color, COLOR_BOOST, 0.8)
+	var turn: float = _rng.randf() * TAU
+	for index: int in BLINK_POINTS:
+		var angle: float = turn + TAU * index / BLINK_POINTS
+		_add(
+			at + Vector2.from_angle(angle) * 10.0,
+			Vector2.from_angle(angle) * _rng.randf_range(70.0, 100.0),
+			bright,
+			_rng.randf_range(0.18, 0.24),
+			4.5,
+			1.5,
+			0.0,
+			5.0,
+			0.0,
+		)
+	for index: int in BLINK_FLASHES:
+		_add(at, Vector2.ZERO, Color(1.3, 1.3, 1.3, 0.4), 0.1, 16.0, 30.0, 0.0, 0.0, 0.0)
 
 
 func _add(

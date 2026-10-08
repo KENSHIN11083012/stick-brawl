@@ -143,6 +143,9 @@ func _start_match() -> void:
 	await _wait(2)
 	for player_id: int in [ATTACKER, KB2_PLAYER, PAD_PLAYER]:
 		PlayerRegistry.request_set_ready(player_id, true)
+	# Sin habilidades (opcion del lobby): aqui la tecla de habilidad se pulsa solo para ver que llega
+	# a la entrada de su jugador, y un blink de verdad moveria al atacante de su sitio.
+	_main.get_lobby_options().request_set_abilities_enabled(false)
 	_expect(
 		_main.get_round_flow().host_start_match(LevelLoader.LEVEL_TEST),
 		"no se pudo empezar la partida",

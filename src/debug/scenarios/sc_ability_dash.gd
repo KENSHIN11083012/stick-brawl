@@ -198,7 +198,7 @@ func _run_normal() -> void:
 	_check_hit()
 	# D: el rival un piso mas arriba.
 	await until_ms(D_SPAWN_MS)
-	await _respawn_user(Vector2(150.0 * side, SPAWN_HEIGHT))
+	await respawn(user_id, Vector2(150.0 * side, SPAWN_HEIGHT))
 	place(rival_id, Vector2(330.0 * side, PLATFORM_STAND_Y - 4.0))
 	await until_ms(D_DASH_MS)
 	var rival: Stickman = get_stickman(rival_id)
@@ -210,14 +210,14 @@ func _run_normal() -> void:
 	await _dash_once("above", side, false)
 	# E: el rival detras.
 	await until_ms(E_SPAWN_MS)
-	await _respawn_user(Vector2(0.0, SPAWN_HEIGHT))
+	await respawn(user_id, Vector2(0.0, SPAWN_HEIGHT))
 	place(rival_id, Vector2(-90.0 * side, STAND_Y))
 	await until_ms(E_DASH_MS)
 	await _dash_once("behind", side, false)
 	_stats_set("proposals_after_misses", _user_proposals())
 	# F: el rival de frente, con el escudo levantado.
 	await until_ms(F_SPAWN_MS)
-	await _respawn_user(Vector2(-200.0 * side, SPAWN_HEIGHT))
+	await respawn(user_id, Vector2(-200.0 * side, SPAWN_HEIGHT))
 	place(rival_id, Vector2(0.0, STAND_Y))
 	set_aim(rival_id, Vector2(-side, 0.0))
 	await until_ms(F_BLOCK_MS)
@@ -230,14 +230,14 @@ func _run_normal() -> void:
 	_check_parry()
 	# G: en el aire.
 	await until_ms(G_SPAWN_MS)
-	await _respawn_user(Vector2(-300.0 * side, SPAWN_HEIGHT))
+	await respawn(user_id, Vector2(-300.0 * side, SPAWN_HEIGHT))
 	place(rival_id, Vector2(520.0 * side, STAND_Y))
 	await until_ms(G_JUMP_MS)
 	await _air_dash()
 	# H: diez seguidas con el cooldown acortado.
 	await until_ms(H_SPAWN_MS)
 	_dash.cooldown_ticks = SHORT_COOLDOWN_TICKS
-	await _respawn_user(Vector2(-125.0 * side, SPAWN_HEIGHT))
+	await respawn(user_id, Vector2(-125.0 * side, SPAWN_HEIGHT))
 	await until_ms(H_START_MS)
 	await _mash_many()
 	await until_ms(H_END_MS)
@@ -501,14 +501,6 @@ func _check_drift() -> void:
 		return
 	_stats_set("drift_ms", controller.get_last_use_ms() - last.time_ms)
 	_stats_set("max_rebase_ms", controller.max_rebase_ms)
-
-
-## (Corrutina) El host hace reaparecer al que embiste (otra vida: habilidad lista) y todos esperan
-## a verlo en su sitio.
-func _respawn_user(hip: Vector2) -> void:
-	var life: int = spawner.get_life_id(user_id)
-	host_respawn(user_id, hip)
-	await wait_until(is_past_life.bind(user_id, life), WAIT_TICKS, "que reaparezca el que embiste")
 
 
 func _user_proposals() -> int:

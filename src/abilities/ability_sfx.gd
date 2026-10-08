@@ -6,9 +6,10 @@ extends RefCounted
 ## pedido; los golpes van a 0.88).
 
 const DASH: StringName = &"ability_dash"
+const BLINK: StringName = &"ability_blink"
 
 ## Todos, en orden fijo (el indice entra en la semilla de cada uno).
-const NAMES: Array[StringName] = [DASH]
+const NAMES: Array[StringName] = [DASH, BLINK]
 const PEAK: float = 0.45
 const SEED_BASE: int = 7001
 
@@ -18,6 +19,8 @@ static func get_recipe(sound: StringName) -> SfxSynth.Recipe:
 	match sound:
 		DASH:
 			return _dash()
+		BLINK:
+			return _blink()
 	return null
 
 
@@ -42,6 +45,27 @@ static func _dash() -> SfxSynth.Recipe:
 	rush.cutoff_from = 2400.0
 	rush.cutoff_to = 450.0
 	recipe.add(SfxSynth.Wave.SINE, 0.0, 140.0, 180.0, 85.0, 0.5, 2.0)
+	return recipe
+
+
+## Blink: un "zip" corto y limpio que sube, con un poco de aire.
+static func _blink() -> SfxSynth.Recipe:
+	var recipe: SfxSynth.Recipe = _recipe()
+	var zip: SfxSynth.Layer = recipe.add(SfxSynth.Wave.SINE, 0.0, 110.0, 520.0, 1250.0, 1.0, 1.5)
+	zip.attack_ms = 4.0
+	var shine: SfxSynth.Layer = recipe.add(
+		SfxSynth.Wave.TRIANGLE,
+		20.0,
+		90.0,
+		1040.0,
+		2100.0,
+		0.25,
+		1.5,
+	)
+	shine.attack_ms = 6.0
+	var air: SfxSynth.Layer = recipe.add(SfxSynth.Wave.NOISE, 0.0, 70.0, 6000.0, 6000.0, 0.3, 2.0)
+	air.cutoff_from = 3000.0
+	air.cutoff_to = 800.0
 	return recipe
 
 

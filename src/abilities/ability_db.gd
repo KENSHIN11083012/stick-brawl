@@ -9,7 +9,10 @@ extends RefCounted
 ##
 ## Se comprueba al arrancar: AbilityAuthority llama a report_problems().
 
-const ABILITIES: Array[Ability] = [preload("res://data/abilities/dash.tres")]
+const ABILITIES: Array[Ability] = [
+	preload("res://data/abilities/dash.tres"),
+	preload("res://data/abilities/blink.tres"),
+]
 
 
 ## Habilidad del jugador de ese color (PlayerRegistry.get_color_id), o null si su color no tiene.

@@ -2136,6 +2136,14 @@ todos los números en `docs/TUNING.md` ("Habilidades por color").
   `AbilityLedger` (cuentas del cooldown, puras), `AbilityMessage` (formato), `AbilityDB` (qué color tiene
   cuál), `AbilityFx`, `AbilitySfx` y `AbilityCooldownView`. Datos en `data/abilities/`. Base de los
   escenarios: `src/debug/ability_scenario.gd`.
+- **Blink del amarillo (7b).** Un salto instantáneo de 200 px hacia donde se apunta (ángulo libre: con el
+  ratón, a cualquier sitio), 6 s de cooldown. No golpea. Nunca entra en una pared ni en el suelo: se queda
+  en el último sitio libre y, si choca en diagonal, resbala a lo largo (apuntando un poco hacia abajo con
+  los pies en el suelo, sale a ras de suelo). No cruza paredes; las plataformas atravesables sí. Si quedan
+  menos de 40 px libres no sale y no gasta el cooldown. No se sale de la zona de muerte a propósito (se
+  queda a 60 px del borde). Tras el salto conserva el 30 % de la velocidad que llevaba. Los demás lo ven
+  desaparecer y aparecer, nunca cruzar: destello en los dos sitios. (`AbilityBlink`; el plan B del plan,
+  un impulso aéreo, no ha hecho falta.)
 
 ### Lo medido: embestida (`ability_dash`: local con 4 semillas; en red con el que embiste en el host, en el cliente, con mala red y "sin habilidades")
 
@@ -2166,6 +2174,30 @@ todos los números en `docs/TUNING.md` ("Habilidades por color").
 - "10 seguidas" se mide con el cooldown acortado a 0.5 s en todos los procesos, solo en ese paso de la prueba
   (con el de verdad serían 50 s por corrida); lo que comprueba es el mecanismo, que no depende del valor.
 
+### Lo medido: blink (`ability_blink`: local con 3 semillas; en red con el que salta en el host y en el cliente)
+
+| Qué | Local | Red | Límite |
+|---|---|---|---|
+| Salto en campo abierto, 8 direcciones | 199.9-200.1 px a lo largo, 0.0-0.1 px de lado | 199.9-200.1 / 0.0-0.1 | 200 ± 10 % |
+| De pie, en horizontal | 200.0 px en un tick (199.7 a la carrera) | 200.0 | 200 ± 10 % |
+| Velocidad tras saltar | a 0.1 px/s del 30 % de la que llevaba | 0.1 | 25 px/s |
+| Contador de teletransportes por blink | 1 en los 13 medidos | 1 | exactamente 1 |
+| Pico de separación de articulaciones (toda la corrida) | 0.14 px | 0.14 | 6 px |
+| Hacia el suelo, desde el aire | salta 76 px y queda con los pies en y = 0.1; 0 ticks dentro del suelo | 76-80 px, 0 ticks | nunca dentro, 60 ticks |
+| De pie, recto hacia abajo | no sale: 0 usos, 0 peticiones, cooldown intacto | igual | nada |
+| De pie, en diagonal hacia abajo | resbala 141.4 px a ras de suelo | 141.4 | (decisión) |
+| Hacia el canto del suelo, cayendo a su lado | 48 px, pegado al canto | 48 | ≥ 40 y sin entrar |
+| Hacia fuera, junto a la zona de muerte | 68 px (se queda al margen) | 68 | dentro |
+| Pulsar a mitad del cooldown / siguiente blink | nada / a los 720 ticks (6000 ms) | nada / 6000 ms | 6.0 s ± 2 ticks |
+| El títere, entre el origen y el destino | (no hay títeres) | a 0.1-0.2 px de uno de los dos, siempre | 20 px |
+| El títere en el destino, tras la hora del uso | | 113-121 ms (retraso 100) | retraso + 100 ms |
+| Lista de usos y efectos | 14 usos, 14 destellos dobles, 14 sonidos | idéntica en los dos procesos | igual |
+
+- La semilla 3 llega al primer blink corriendo y cada semilla salta, en el aire, tras caer un rato distinto.
+- **Fallo de la prueba encontrado por el camino** (no del juego): los guiones leían "la vida de ahora" antes
+  de pedir una reaparición y en red el evento del anfitrión podía haberse adelantado. Ahora cada proceso
+  lleva su cuenta de vidas (`AbilityScenario.respawn`).
+
 ### Decisiones tomadas sin ti, por si quieres otras
 
 - **Reaparecer deja la habilidad lista** (cada vida empieza sin cooldown).
@@ -2178,6 +2210,12 @@ todos los números en `docs/TUNING.md` ("Habilidades por color").
 - **La tecla H del lobby** no estaba usada; en el mando, LB (no es de ninguna acción del juego).
 - **Al sonar:** cada embestida añade el silbido flojo de los puñetazos (gasta un número de ataque) además de
   su sonido.
+- **Blink: no cruza paredes** (se queda delante), **resbala** si choca en diagonal, y **se queda con el 30 %
+  de la velocidad** (ni entera ni cero). Las tres cosas son un número o una línea si prefieres otra.
+- **Blink: las recolocaciones de las pruebas también cuentan como teletransporte** para los títeres (ya no
+  se les ve cruzar la pantalla al recolocarlos).
+- **`input_router` y `aim_punch` juegan "sin habilidades":** pulsan la tecla de habilidad solo para ver que
+  llega a la entrada, y una embestida o un blink de verdad movería a quien no debe.
 
 ### Sin probar o pendiente
 

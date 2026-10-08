@@ -653,6 +653,16 @@ Limite conocido: el host descarta un golpe si ve al atacante a mas de `alcance +
 (`DISTANCE`). La embestida recorre 250 px en 0.2 s y el host ve al que embiste con retraso: un golpe dado
 justo al final de la embestida, con mucha latencia, puede quedar en el limite (70 + 250 px).
 
+Blink (7b). Un solo mensaje (`START`): el origen es la cadera antes de saltar y el vector, el desplazamiento
+de verdad en px (ya recortado por la geometria y por la zona de muerte: lo calcula el PC del dueno; el host
+no lo comprueba). Todos ensenan un destello en el origen y otro en `origen + vector`.
+**El byte 5 del snapshot (contador de teletransportes) deja de ir a 0:** `RagdollCodec.capture` copia
+`Stickman.teleport_seq`, que sube 1 en cada `Stickman.teleport()` (el blink, y tambien las recolocaciones de
+los escenarios de prueba). `SnapshotBuffer` ya lo miraba: entre dos snapshots con el contador distinto el
+titere no mezcla posiciones, se queda en el anterior y salta al llegar la hora del siguiente. Medido
+(`ability_blink`): el titere nunca se dibuja a mas de 0.2 px del origen o del destino, y esta en el destino
+113-121 ms despues de la hora del uso (retraso de interpolacion 100 ms).
+
 ## 5.6 - Transporte, canales y los 6 RPC (sustituye a 'Transporte' y 'Estado/Eventos' en 5.6)
 
 ```gdscript

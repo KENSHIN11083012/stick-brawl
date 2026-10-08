@@ -379,6 +379,23 @@ $cases = @{
         Compare = @('abilities_option', 'ability_fx', 'registry', 'colors', 'last_event_seq')
         Show = @('lobby_line', 'client_notice', 'off_move_px', 'off_uses', 'off_gated', 'off_requests',
             'denials', 'lobby_denied') }
+    # Blink (amarillo): el que salta es del host. 200 px en 8 direcciones, nunca dentro de geometria, y en
+    # el cliente su titere esta en el origen o en el destino, nunca a medio camino. Misma lista de usos.
+    'ability_blink/user_host'    = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90
+        Compare = @('ability_log', 'ability_fx', 'registry', 'colors', 'last_event_seq')
+        Show = @('ground_offset', 'air_along_px', 'air_aside_px', 'air_velocity_error', 'floor_offset',
+            'slide_offset', 'wall_offset', 'blast_offset', 'cooldown_gap_ms', 'teleport_seq_jumps',
+            'inside_floor_ticks', 'puppet_between_worst_px', 'puppet_appear_late_ms',
+            'puppet_appear_delay_ms', 'denials', 'peak_separation_px') }
+    # Al reves: salta el jugador del cliente y lo mira el host.
+    'ability_blink/user_client'  = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = @('ability_log', 'ability_fx', 'registry', 'colors', 'last_event_seq')
+        Show = @('ground_offset', 'air_along_px', 'air_aside_px', 'air_velocity_error', 'floor_offset',
+            'slide_offset', 'wall_offset', 'blast_offset', 'cooldown_gap_ms', 'teleport_seq_jumps',
+            'inside_floor_ticks', 'puppet_between_worst_px', 'puppet_appear_late_ms',
+            'puppet_appear_delay_ms', 'denials', 'peak_separation_px') }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }
