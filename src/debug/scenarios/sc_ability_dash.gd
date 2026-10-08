@@ -553,7 +553,7 @@ func record() -> void:
 	var sfx: SfxPlayer = main_node.get_node_or_null("SfxPlayer") as SfxPlayer
 	var sounds: int = sfx.get_request_count(AbilitySfx.DASH) if sfx != null else -1
 	metrics["dash_sounds"] = sounds
-	metrics["dash_trails"] = abilities.get_fx().get_count(AbilityFx.COUNT_DASH_TRAIL)
+	metrics["dash_trails"] = abilities.get_fx().get_count(AbilityFx.COUNT_TRAIL)
 	for key: String in _stats:
 		metrics[key] = _stats[key]
 	if _off:

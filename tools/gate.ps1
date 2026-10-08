@@ -130,7 +130,10 @@ $scenarios = @(
     @{ Name = 'ability_dash'; Seconds = 45; Seeds = @(1, 2, 3, 4) },
     # Blink: 200 px en 8 direcciones, nunca dentro de geometria, sin sitio no sale, zona de muerte y
     # cooldown. Semilla par: espejado.
-    @{ Name = 'ability_blink'; Seconds = 40; Seeds = @(1, 2, 3) }
+    @{ Name = 'ability_blink'; Seconds = 40; Seeds = @(1, 2, 3) },
+    # Pisoton: en el suelo no sale; la caida, el aterrizaje, a quien da la onda (cerca si, lejos y un piso
+    # mas arriba no), plataforma atravesable y cooldown. Semilla par: espejado.
+    @{ Name = 'ability_stomp'; Seconds = 35; Seeds = @(1, 2, 3) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -209,7 +212,10 @@ $netPairs = @(
     @{ Scenario = 'ability_dash'; Case = 'off' },
     # Blink: el que salta en el host y en el cliente; su titere nunca se dibuja a medio camino.
     @{ Scenario = 'ability_blink'; Case = 'user_host' },
-    @{ Scenario = 'ability_blink'; Case = 'user_client' }
+    @{ Scenario = 'ability_blink'; Case = 'user_client' },
+    # Pisoton: el que pisa en el host y en el cliente; mismos golpes de onda y mismo % en los dos.
+    @{ Scenario = 'ability_stomp'; Case = 'user_host' },
+    @{ Scenario = 'ability_stomp'; Case = 'user_client' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

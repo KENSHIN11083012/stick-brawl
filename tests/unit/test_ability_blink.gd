@@ -239,13 +239,44 @@ func test_blink_never_leaves_the_blast_rect_on_purpose() -> void:
 	assert_between(controller.use_vector.x, 40.0, 120.0 - blink.blast_margin + 0.01)
 
 
-func test_snapshot_carries_the_teleport_counter() -> void:
+func test_snapshot_counter_changes_together_with_the_pose() -> void:
 	_make_world()
 	var stickman: Stickman = _spawner.get_stickman(YELLOW)
-	stickman.teleport(Vector2(10.0, 0.0))
-	stickman.teleport(Vector2(10.0, 0.0))
-	var snapshot: RagdollCodec.Snapshot = RagdollCodec.capture(stickman, 0, 1234)
-	assert_eq(snapshot.teleport_seq, stickman.teleport_seq & 0xFF)
-	assert_eq(snapshot.teleport_seq, 2)
-	var decoded: RagdollCodec.Snapshot = RagdollCodec.decode(RagdollCodec.encode(snapshot))
-	assert_eq(decoded.teleport_seq, 2)
+	# Un paso de fisica para que el stickman este de verdad en el mundo.
+	await wait_physics_frames(2)
+	var before: RagdollCodec.Snapshot = RagdollCodec.capture(stickman, 0, 1000)
+	var hip_before: float = before.pose[Segment.Id.HIP * 3]
+	stickman.teleport(Vector2(150.0, 0.0))
+	assert_eq(stickman.teleport_seq, 1, "el contador sube en el acto")
+	# En el mismo tick los nodos siguen donde estaban: el snapshot lleva la pose de antes y, con
+	# ella, el contador de antes. Nunca el contador nuevo con la pose vieja.
+	var same_tick: RagdollCodec.Snapshot = RagdollCodec.capture(stickman, 0, 1008)
+	assert_almost_eq(
+		same_tick.pose[Segment.Id.HIP * 3],
+		hip_before,
+		1.0,
+		"la pose aun es la de antes",
+	)
+	assert_eq(same_tick.teleport_seq, before.teleport_seq, "y el contador tambien")
+	await wait_physics_frames(2)
+	var after: RagdollCodec.Snapshot = RagdollCodec.capture(stickman, 0, 1033)
+	assert_almost_eq(
+		after.pose[Segment.Id.HIP * 3],
+		hip_before + 150.0,
+		2.0,
+		"ya esta en el destino",
+	)
+	assert_eq(after.teleport_seq, 1, "y el snapshot lo dice")
+	var decoded: RagdollCodec.Snapshot = RagdollCodec.decode(RagdollCodec.encode(after))
+	assert_eq(decoded.teleport_seq, 1)
+	# El titere no cruza el hueco: entre los dos snapshots se queda en el de antes.
+	var buffer: SnapshotBuffer = SnapshotBuffer.new()
+	buffer.push(same_tick, 1008)
+	buffer.push(after, 1033)
+	var middle: SnapshotBuffer.Sample = buffer.sample(1020)
+	assert_almost_eq(
+		middle.pose[Segment.Id.HIP * 3],
+		hip_before,
+		1.0,
+		"a medio camino no se dibuja",
+	)

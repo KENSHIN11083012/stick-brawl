@@ -12,6 +12,7 @@ extends RefCounted
 const ABILITIES: Array[Ability] = [
 	preload("res://data/abilities/dash.tres"),
 	preload("res://data/abilities/blink.tres"),
+	preload("res://data/abilities/stomp.tres"),
 ]
 
 

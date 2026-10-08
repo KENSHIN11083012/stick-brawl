@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AbilityStomp" format=3]
+
+[ext_resource type="Script" path="res://src/abilities/ability_stomp.gd" id="1_ability"]
+[ext_resource type="Resource" path="res://data/abilities/stomp_attack.tres" id="2_attack"]
+
+[resource]
+script = ExtResource("1_ability")
+id = 3
+display_name = "Pisoton"
+color_id = 2
+cooldown_ticks = 840
+attack = ExtResource("2_attack")
+hit_window_ticks = 60
+dive_speed = 1500.0
+landing_speed = 240.0
+horizontal_keep = 0.15
+min_clearance = 76.0
+max_dive_ticks = 240
+radius = 150.0
+reach_above = 120.0
+reach_below = 40.0

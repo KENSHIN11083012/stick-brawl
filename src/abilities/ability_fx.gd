@@ -17,6 +17,9 @@ extends Node2D
 ##   embestida   una estela corta de rayas del color del jugador mientras dura, y su sonido
 ##   blink       un anillo pequeno con un fogonazo flojo donde desaparece y otro donde aparece,
 ##               y su sonido
+##   pisoton     unas rayas hacia arriba mientras cae; al aterrizar, un arco bajo que se abre a
+##               ras de suelo hasta el alcance de la onda (dibujado aqui, por codigo), dos
+##               bocanadas de polvo y su sonido
 ##
 ## Los contadores publicos son para las pruebas (cuentan igual sin pantalla ni audio).
 
@@ -28,8 +31,25 @@ const REMOTE_WAIT_MAX_MS: int = 400
 const PREDICTION_TICKS: int = 240
 const VIEW_NODE: NodePath = ^"View"
 const COUNT_DASH: StringName = &"dash"
-const COUNT_DASH_TRAIL: StringName = &"dash_trail"
+## Rafagas de estela, de la embestida y de la caida del pisoton.
+const COUNT_TRAIL: StringName = &"trail"
 const COUNT_BLINK: StringName = &"blink"
+const COUNT_STOMP: StringName = &"stomp"
+const COUNT_STOMP_IMPACT: StringName = &"stomp_impact"
+## Ticks entre dos rafagas de la estela de la caida del pisoton.
+const DIVE_TRAIL_INTERVAL_TICKS: int = 4
+## La onda del pisoton: lo que dura (s), de que radio parte (px), lo alto que es el arco
+## respecto a su radio, su grosor (px) y su opacidad al nacer.
+const RING_SECONDS: float = 0.26
+const RING_START_RADIUS: float = 20.0
+const RING_HEIGHT_RATIO: float = 0.3
+const RING_WIDTH: float = 3.0
+const RING_ALPHA: float = 0.85
+const RING_POINTS: int = 28
+## A que distancia del impacto salen las dos bocanadas de polvo (px).
+const IMPACT_DUST_OFFSET: float = 34.0
+## Por encima de la vista de los stickmen.
+const Z_INDEX: int = 4
 ## Altura sobre la cadera a la que salen los destellos del blink (el centro del torso).
 const TORSO_OFFSET: Vector2 = Vector2(0.0, -22.0)
 
@@ -51,6 +71,8 @@ var _predictions: Dictionary[int, int] = { }
 ## Efectos de otros PCs que esperan a su titere, y efectos en marcha.
 var _waiting: Array[Show] = []
 var _running: Array[Show] = []
+## Formas que se estan dibujando (la onda del pisoton).
+var _shapes: Array[Shape] = []
 
 
 ## Un efecto: el uso que lo causa y lo que le queda.
@@ -65,9 +87,21 @@ class Show:
 	var elapsed_ticks: int = 0
 
 
+## Una forma dibujada por codigo que se abre y se apaga.
+class Shape:
+	extends RefCounted
+
+	var at: Vector2 = Vector2.ZERO
+	var radius: float = 0.0
+	var color: Color = Color.WHITE
+	var age: float = 0.0
+	var span: float = 0.2
+
+
 static func create(authority: AbilityAuthority, spawner: SpawnManager) -> AbilityFx:
 	var fx: AbilityFx = AbilityFx.new()
 	fx.name = "AbilityFx"
+	fx.z_index = Z_INDEX
 	fx._authority = authority
 	fx._spawner = spawner
 	return fx
@@ -94,12 +128,34 @@ func _physics_process(_delta: float) -> void:
 	if not _running.is_empty():
 		_step_running()
 
+
+func _process(delta: float) -> void:
+	if _shapes.is_empty():
+		return
+	var alive: Array[Shape] = []
+	for shape: Shape in _shapes:
+		shape.age += delta
+		if shape.age < shape.span:
+			alive.append(shape)
+	_shapes = alive
+	queue_redraw()
+
+
+func _draw() -> void:
+	for shape: Shape in _shapes:
+		_draw_ring(shape)
+
 # --- Consultas (pruebas) ---
 
 
 ## Veces que salio un efecto de ese tipo (COUNT_*).
 func get_count(what: StringName) -> int:
 	return _counts.get(what, 0)
+
+
+## Formas que se estan dibujando ahora.
+func get_shape_count() -> int:
+	return _shapes.size()
 
 
 ## Efectos de otros PCs que aun esperan a su titere.
@@ -110,7 +166,12 @@ func get_waiting_count() -> int:
 ## Los efectos empezados, por tipo, en una linea igual en todos los procesos que vieron los mismos
 ## usos: "dash=2". (Las rafagas de cada estela no entran: dependen de los frames de cada proceso.)
 func describe() -> String:
-	return "dash=%d blink=%d" % [get_count(COUNT_DASH), get_count(COUNT_BLINK)]
+	return "dash=%d blink=%d stomp=%d/%d" % [
+		get_count(COUNT_DASH),
+		get_count(COUNT_BLINK),
+		get_count(COUNT_STOMP),
+		get_count(COUNT_STOMP_IMPACT),
+	]
 
 
 ## Lo que identifica un uso en el proceso del dueno y en el evento del host.
@@ -181,6 +242,11 @@ func _begin(show: Show) -> void:
 			_begin_dash(show)
 		Ability.Id.BLINK:
 			_begin_blink(show)
+		Ability.Id.STOMP:
+			if show.use.stage == Ability.Stage.IMPACT:
+				_begin_stomp_impact(show)
+			else:
+				_begin_stomp_dive(show)
 
 
 func _step_running() -> void:
@@ -191,6 +257,8 @@ func _step_running() -> void:
 		match show.use.ability_id:
 			Ability.Id.DASH:
 				_step_dash(show)
+			Ability.Id.STOMP:
+				_step_stomp_dive(show)
 		if show.ticks_left > 0:
 			still.append(show)
 	_running = still
@@ -205,12 +273,12 @@ func _begin_dash(show: Show) -> void:
 	_play(AbilitySfx.DASH, show.use.origin.x)
 	show.ticks_left = dash.duration_ticks
 	_running.append(show)
-	_emit_trail(show)
+	_emit_trail(show, -show.use.vector)
 
 
 func _step_dash(show: Show) -> void:
 	if show.elapsed_ticks % TRAIL_INTERVAL_TICKS == 0:
-		_emit_trail(show)
+		_emit_trail(show, -show.use.vector)
 
 
 ## Blink: un destello donde estaba y otro donde aparece, y el sonido en el destino.
@@ -224,16 +292,81 @@ func _begin_blink(show: Show) -> void:
 	_play(AbilitySfx.BLINK, to.x)
 
 
-func _emit_trail(show: Show) -> void:
+## Pisoton, la caida: unas rayas hacia arriba mientras baja, hasta que aterriza (o se rinde).
+func _begin_stomp_dive(show: Show) -> void:
+	var stomp: AbilityStomp = show.ability as AbilityStomp
+	if stomp == null:
+		return
+	_count(COUNT_STOMP)
+	show.ticks_left = stomp.max_dive_ticks
+	_running.append(show)
+
+
+func _step_stomp_dive(show: Show) -> void:
+	if show.elapsed_ticks % DIVE_TRAIL_INTERVAL_TICKS == 0:
+		_emit_trail(show, Vector2.UP)
+
+
+## Pisoton, el impacto: la onda a ras de suelo, polvo a los lados y el golpe sordo.
+func _begin_stomp_impact(show: Show) -> void:
+	var stomp: AbilityStomp = show.ability as AbilityStomp
+	if stomp == null:
+		return
+	_count(COUNT_STOMP_IMPACT)
+	# La caida de ese jugador ya termino: se acabo su estela.
+	var still: Array[Show] = []
+	for other: Show in _running:
+		var same: bool = (
+			other.use.player_id == show.use.player_id and other.use.ability_id == Ability.Id.STOMP
+		)
+		if not same:
+			still.append(other)
+	_running = still
+	var color: Color = PlayerRegistry.get_color(show.use.player_id)
+	var at: Vector2 = show.use.origin
+	var ring: Shape = Shape.new()
+	ring.at = at
+	ring.radius = stomp.radius
+	ring.color = StickmanView.boost(color)
+	ring.span = RING_SECONDS
+	_shapes.append(ring)
+	queue_redraw()
+	for side: float in [-1.0, 1.0]:
+		FxRig.spawn_burst(
+			FxParticles.KIND_DUST,
+			at + Vector2(side * IMPACT_DUST_OFFSET, 0.0),
+			color,
+			Vector2(side, -0.4),
+		)
+	_play(AbilitySfx.STOMP, at.x)
+
+
+## La onda: un arco bajo, pegado al suelo, que se abre hasta su radio y se apaga.
+func _draw_ring(shape: Shape) -> void:
+	var progress: float = clampf(shape.age / shape.span, 0.0, 1.0)
+	var eased: float = 1.0 - (1.0 - progress) * (1.0 - progress)
+	var radius: float = lerpf(RING_START_RADIUS, shape.radius, eased)
+	var tint: Color = shape.color.lerp(Color.WHITE, 0.6)
+	tint.a = RING_ALPHA * (1.0 - progress)
+	var points: PackedVector2Array = PackedVector2Array()
+	for index: int in RING_POINTS + 1:
+		var angle: float = PI + PI * index / RING_POINTS
+		points.append(
+			shape.at + Vector2(cos(angle) * radius, sin(angle) * radius * RING_HEIGHT_RATIO)
+		)
+	draw_polyline(points, tint, lerpf(RING_WIDTH, 1.2, progress), true)
+
+
+func _emit_trail(show: Show, direction: Vector2) -> void:
 	var node: Node2D = _spawner.get_player_node(show.use.player_id) if _spawner != null else null
 	if node == null:
 		return
-	_count(COUNT_DASH_TRAIL)
+	_count(COUNT_TRAIL)
 	FxRig.spawn_burst(
 		FxParticles.KIND_TRAIL,
 		get_body_point(node, Segment.Id.CHEST),
 		PlayerRegistry.get_color(show.use.player_id),
-		-show.use.vector,
+		direction,
 	)
 
 # --- Utilidades ---
@@ -265,3 +398,5 @@ func _on_phase_changed(phase: int, _previous: int) -> void:
 		_waiting.clear()
 		_running.clear()
 		_predictions.clear()
+		_shapes.clear()
+		queue_redraw()

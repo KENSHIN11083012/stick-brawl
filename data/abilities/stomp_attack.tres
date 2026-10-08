@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/attack_data.gd" id="1_attack"]
+
+[resource]
+script = ExtResource("1_attack")
+id = 21
+display_name = "Pisoton"
+damage = 8.0
+base_knockback = 55.0
+knockback_growth = 70.0
+angle_degrees = 60.0
+reach = 150.0
+hitbox_radius = 60.0
+charge_ticks = 0
+startup_ticks = 0
+active_ticks = 1
+recovery_ticks = 0
+cooldown_ticks = 1
+pose = 0
+strike_pose_ticks = 1

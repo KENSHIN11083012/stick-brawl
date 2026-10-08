@@ -7,9 +7,10 @@ extends RefCounted
 
 const DASH: StringName = &"ability_dash"
 const BLINK: StringName = &"ability_blink"
+const STOMP: StringName = &"ability_stomp"
 
 ## Todos, en orden fijo (el indice entra en la semilla de cada uno).
-const NAMES: Array[StringName] = [DASH, BLINK]
+const NAMES: Array[StringName] = [DASH, BLINK, STOMP]
 const PEAK: float = 0.45
 const SEED_BASE: int = 7001
 
@@ -21,6 +22,8 @@ static func get_recipe(sound: StringName) -> SfxSynth.Recipe:
 			return _dash()
 		BLINK:
 			return _blink()
+		STOMP:
+			return _stomp()
 	return null
 
 
@@ -66,6 +69,17 @@ static func _blink() -> SfxSynth.Recipe:
 	var air: SfxSynth.Layer = recipe.add(SfxSynth.Wave.NOISE, 0.0, 70.0, 6000.0, 6000.0, 0.3, 2.0)
 	air.cutoff_from = 3000.0
 	air.cutoff_to = 800.0
+	return recipe
+
+
+## Pisoton (al aterrizar): un golpe grave y sordo contra el suelo, con algo de polvo.
+static func _stomp() -> SfxSynth.Recipe:
+	var recipe: SfxSynth.Recipe = _recipe()
+	recipe.add(SfxSynth.Wave.SINE, 0.0, 230.0, 120.0, 38.0, 1.2, 1.6)
+	var dust: SfxSynth.Layer = recipe.add(SfxSynth.Wave.NOISE, 0.0, 160.0, 4000.0, 4000.0, 0.7, 2.0)
+	dust.attack_ms = 1.0
+	dust.cutoff_from = 1800.0
+	dust.cutoff_to = 200.0
 	return recipe
 
 

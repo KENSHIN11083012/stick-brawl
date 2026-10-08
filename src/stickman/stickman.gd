@@ -79,8 +79,8 @@ var move_target_speed: float = 0.0
 var input: PlayerInput = null
 ## Habilidad de su color (Fase 7), o null si no tiene. La pone AbilityAuthority al aparecer.
 var ability: AbilityController = null
-## Veces que se ha teletransportado (teleport). Viaja en el snapshot: si cambia entre dos, el
-## titere no cruza el hueco interpolando.
+## Veces que se ha teletransportado (teleport). Viaja en el snapshot (ver get_pose_teleport_seq):
+## si cambia entre dos, el titere no cruza el hueco interpolando.
 var teleport_seq: int = 0
 
 var _config: StickmanConfig = null
@@ -139,6 +139,9 @@ var _total_mass: float = 0.0
 ## Pivote de cada articulacion en coordenadas locales del padre y del hijo, para medir su separacion.
 var _anchors_parent: PackedVector2Array = PackedVector2Array()
 var _anchors_child: PackedVector2Array = PackedVector2Array()
+## Tick de fisica del ultimo teletransporte y cuantos hubo en ese tick (ver get_pose_teleport_seq).
+var _teleport_frame: int = -1
+var _teleports_in_frame: int = 0
 
 
 ## Crea un stickman de pie con la cadera en `hip_position`. Hay que anadirlo al arbol despues.
@@ -1084,6 +1087,11 @@ func get_oneway_toggle_count() -> int:
 ## escribe el transform de cada cuerpo en el servidor de fisicas, todos en el mismo tick, para que
 ## las articulaciones no vean un estiron. Llamar desde _physics_process.
 func teleport(offset: Vector2) -> void:
+	var frame: int = Engine.get_physics_frames()
+	if frame != _teleport_frame:
+		_teleport_frame = frame
+		_teleports_in_frame = 0
+	_teleports_in_frame += 1
 	teleport_seq += 1
 	for segment: Segment in segments:
 		var moved: Transform2D = segment.global_transform.translated(offset)
@@ -1092,6 +1100,17 @@ func teleport(offset: Vector2) -> void:
 			PhysicsServer2D.BODY_STATE_TRANSFORM,
 			moved,
 		)
+
+
+## Contador de teletransportes que corresponde a la pose que da get_pose() AHORA. Un teletransporte
+## se pide al motor de fisicas y los nodos no cambian de sitio hasta el paso de fisica de ese tick:
+## durante el resto del tick get_pose() sigue dando el sitio de antes, y con el este contador sigue
+## dando el valor de antes. Asi un snapshot nunca lleva el contador nuevo con la pose vieja (el
+## titere mezclaria esa pose con la siguiente y cruzaria el hueco).
+func get_pose_teleport_seq() -> int:
+	if Engine.get_physics_frames() == _teleport_frame:
+		return teleport_seq - _teleports_in_frame
+	return teleport_seq
 
 
 ## Coordenada Y global del punto mas bajo del cuerpo (Y crece hacia abajo), contando la forma de

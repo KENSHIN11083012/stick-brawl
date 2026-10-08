@@ -396,6 +396,24 @@ $cases = @{
             'slide_offset', 'wall_offset', 'blast_offset', 'cooldown_gap_ms', 'teleport_seq_jumps',
             'inside_floor_ticks', 'puppet_between_worst_px', 'puppet_appear_late_ms',
             'puppet_appear_delay_ms', 'denials', 'peak_separation_px') }
+    # Pisoton (verde): el que pisa es del host. Caida recta, aterriza de pie y la onda golpea al rival
+    # cercano (+8.0 % exactos en los dos procesos, lanzado en el suyo); lejos, un piso mas arriba o debajo
+    # de la plataforma donde se pisa, no. Misma lista de usos (cada pisoton y su impacto) y de golpes.
+    'ability_stomp/user_host'    = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90
+        Compare = @('percents', 'commit_log', 'ability_log', 'ability_fx', 'registry', 'colors',
+            'last_event_seq')
+        Show = @('dive_speed_ticks', 'dive_drift_px', 'dive_landed', 'upright_ticks', 'hip_dip_px',
+            'platform_land_y', 'cooldown_gap_ms', 'launch', 'fx_late_ms', 'fx_delay_ms', 'denials',
+            'discards', 'peak_separation_px') }
+    # Al reves: pisa el jugador del cliente y el rival es del host.
+    'ability_stomp/user_client'  = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = @('percents', 'commit_log', 'ability_log', 'ability_fx', 'registry', 'colors',
+            'last_event_seq')
+        Show = @('dive_speed_ticks', 'dive_drift_px', 'dive_landed', 'upright_ticks', 'hip_dip_px',
+            'platform_land_y', 'cooldown_gap_ms', 'launch', 'fx_late_ms', 'fx_delay_ms', 'denials',
+            'discards', 'peak_separation_px') }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

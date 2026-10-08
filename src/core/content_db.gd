@@ -27,8 +27,12 @@ const ATTACKS: Array[AttackData] = [
 ## Golpes de las habilidades de color (Fase 7): ids del 20 en adelante (del 3 al 19 son de las
 ## armas). Los recursos estan en data/abilities/, junto a su habilidad (ver AbilityDB).
 const ATTACK_DASH: int = 20
-const ABILITY_ATTACK_IDS: Array[int] = [ATTACK_DASH]
-const ABILITY_ATTACKS: Array[AttackData] = [preload("res://data/abilities/dash_attack.tres")]
+const ATTACK_STOMP: int = 21
+const ABILITY_ATTACK_IDS: Array[int] = [ATTACK_DASH, ATTACK_STOMP]
+const ABILITY_ATTACKS: Array[AttackData] = [
+	preload("res://data/abilities/dash_attack.tres"),
+	preload("res://data/abilities/stomp_attack.tres"),
+]
 ## Numeros del escudo: tiempos, cobertura y castigo al atacante (ver ShieldData).
 const SHIELD: ShieldData = preload("res://data/shield.tres")
 

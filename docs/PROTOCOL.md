@@ -587,7 +587,7 @@ snapshot (byte 5) empieza a usarse.
 Numeros reservados (los de habilidades empiezan en 90): `Request.ABILITY = 90`, `Event.ABILITY = 90`,
 `Event.ABILITY_DENIED = 91`. Ids de habilidad (`Ability.Id`, un byte): 1 embestida, 2 blink, 3 pisoton, 4 onda.
 Ids de ataque de las habilidades (`ContentDB`, del 20 en adelante; del 3 al 19 quedan para las armas): 20
-embestida.
+embestida, 21 pisoton.
 
 Uso de una habilidad (`AbilityMessage`, 26 bytes; la peticion y el evento llevan lo mismo):
 
@@ -657,11 +657,28 @@ Blink (7b). Un solo mensaje (`START`): el origen es la cadera antes de saltar y 
 de verdad en px (ya recortado por la geometria y por la zona de muerte: lo calcula el PC del dueno; el host
 no lo comprueba). Todos ensenan un destello en el origen y otro en `origen + vector`.
 **El byte 5 del snapshot (contador de teletransportes) deja de ir a 0:** `RagdollCodec.capture` copia
-`Stickman.teleport_seq`, que sube 1 en cada `Stickman.teleport()` (el blink, y tambien las recolocaciones de
-los escenarios de prueba). `SnapshotBuffer` ya lo miraba: entre dos snapshots con el contador distinto el
-titere no mezcla posiciones, se queda en el anterior y salta al llegar la hora del siguiente. Medido
-(`ability_blink`): el titere nunca se dibuja a mas de 0.2 px del origen o del destino, y esta en el destino
-113-121 ms despues de la hora del uso (retraso de interpolacion 100 ms).
+`Stickman.get_pose_teleport_seq()`: el contador `teleport_seq`, que sube 1 en cada `Stickman.teleport()` (el
+blink, y tambien las recolocaciones de los escenarios de prueba), pero visto junto con la pose. Un
+teletransporte se pide al motor de fisicas y los nodos no cambian de sitio hasta el paso de fisica de ese
+tick; `RagdollRelay` toma el snapshot despues de los stickmen, asi que en ese tick la pose aun es la de antes
+y el contador que viaja tambien (el nuevo sale con el snapshot siguiente, que ya lleva la pose nueva). Sin
+eso, 1 de cada 4 blinks (los que caen en tick de snapshot) viajaba con el contador nuevo y la pose vieja, y
+el titere cruzaba el hueco interpolando (medido: se dibujaba a 78.8 px del origen y del destino).
+`SnapshotBuffer` ya miraba el contador: entre dos snapshots con el contador distinto el titere no mezcla
+posiciones, se queda en el anterior y salta al llegar la hora del siguiente. Medido (`ability_blink`, con el
+blink en tick de snapshot): el titere nunca se dibuja a mas de 0.2 px del origen o del destino, y esta en
+el destino 113-139 ms despues de la hora del uso (retraso de interpolacion 100 ms, mas hasta un intervalo
+de envio).
+
+Pisoton (7c). Ataque 21. Es la unica habilidad con dos mensajes: `START` al pulsar (empieza la caida; origen
+= la cadera, vector = (0, 1)) e `IMPACT` al aterrizar (origen = el punto de impacto, sobre la linea del
+suelo bajo la cadera). El host acepta un solo `IMPACT` por uso, con el mismo numero que su `START` aceptado y
+como mucho `max_dive_ticks` (2 s) + 400 ms despues de la hora de aquel; si no, `NO_START`. El cooldown cuenta
+desde el `START`. Los golpes de la onda (`Request.HIT` con el ataque 21, uno por golpeado, todos con el mismo
+numero de ataque) solo valen tras ese `IMPACT` aceptado y durante 500 ms desde su hora: antes o sin el,
+`ABILITY_UNUSED`. A quien alcanza la onda lo decide el PC del que pisa con lo que ve al aterrizar (los demas,
+como titeres); el host comprueba lo de siempre (vidas, duplicados, distancia <= 150 + 250 px). El lado hacia
+el que sale cada golpeado va en el campo `facing` de la peticion: hacia fuera del punto de impacto.
 
 ## 5.6 - Transporte, canales y los 6 RPC (sustituye a 'Transporte' y 'Estado/Eventos' en 5.6)
 

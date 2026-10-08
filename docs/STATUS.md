@@ -2144,6 +2144,14 @@ todos los números en `docs/TUNING.md` ("Habilidades por color").
   queda a 60 px del borde). Tras el salto conserva el 30 % de la velocidad que llevaba. Los demás lo ven
   desaparecer y aparecer, nunca cruzar: destello en los dos sitios. (`AbilityBlink`; el plan B del plan,
   un impulso aéreo, no ha hecho falta.)
+- **Pisotón del verde (7c).** Solo en el aire (con los pies a 20 px o más del suelo): una caída en picado,
+  recta, a 1500 px/s, que al aterrizar suelta una onda a ras de suelo. Golpea a todos los demás que estén a
+  150 px o menos del punto de impacto y no muy por encima (pies hasta unos 60 px del suelo): 8 %, y salen
+  lanzados hacia fuera y hacia arriba. 7 s de cooldown. En el suelo la tecla no hace nada y no gasta
+  cooldown. Mientras cae no se puede atacar ni bloquear; aterriza de pie. Cae sobre lo primero que tenga
+  debajo, también una plataforma atravesable. Si no encuentra suelo en 2 s (se cayó del nivel), no hay
+  onda. Se anuncia en dos tiempos (la caída y el impacto) y la onda solo cuenta tras el impacto que el
+  anfitrión acepta. (`AbilityStomp`.)
 
 ### Lo medido: embestida (`ability_dash`: local con 4 semillas; en red con el que embiste en el host, en el cliente, con mala red y "sin habilidades")
 
@@ -2190,13 +2198,42 @@ todos los números en `docs/TUNING.md` ("Habilidades por color").
 | Hacia fuera, junto a la zona de muerte | 68 px (se queda al margen) | 68 | dentro |
 | Pulsar a mitad del cooldown / siguiente blink | nada / a los 720 ticks (6000 ms) | nada / 6000 ms | 6.0 s ± 2 ticks |
 | El títere, entre el origen y el destino | (no hay títeres) | a 0.1-0.2 px de uno de los dos, siempre | 20 px |
-| El títere en el destino, tras la hora del uso | | 113-121 ms (retraso 100) | retraso + 100 ms |
+| El títere en el destino, tras la hora del uso | | 113-139 ms (retraso 100) | retraso + 100 ms |
 | Lista de usos y efectos | 14 usos, 14 destellos dobles, 14 sonidos | idéntica en los dos procesos | igual |
 
 - La semilla 3 llega al primer blink corriendo y cada semilla salta, en el aire, tras caer un rato distinto.
+- **Fallo encontrado y arreglado (lo cazó el gate de 7c, 1 corrida de cada 4): el títere cruzaba el hueco.**
+  Si el blink caía en un tick en el que sale snapshot, ese snapshot llevaba ya el contador de
+  teletransportes nuevo con la pose de antes (los cuerpos no cambian de sitio hasta el paso de física), y
+  el otro PC mezclaba esa pose con la siguiente: se veía al stickman a medio camino (78.8 px de los dos
+  extremos) durante un snapshot. Ahora el contador viaja siempre con la pose que le toca
+  (`Stickman.get_pose_teleport_seq`), y la prueba hace el primer blink justo en un tick de snapshot para
+  que el caso difícil se pruebe siempre. (El arreglo va en el commit de 7c.)
 - **Fallo de la prueba encontrado por el camino** (no del juego): los guiones leían "la vida de ahora" antes
   de pedir una reaparición y en red el evento del anfitrión podía haberse adelantado. Ahora cada proceso
   lleva su cuenta de vidas (`AbilityScenario.respawn`).
+
+### Lo medido: pisotón (`ability_stomp`: local con 3 semillas; en red con el que pisa en el host y en el cliente)
+
+Seis pisotones por corrida: saltando en parado, saltando a la carrera (el del cooldown) y cuatro cayendo
+desde 300 px con el rival colocado.
+
+| Qué | Local | Red | Límite |
+|---|---|---|---|
+| En el suelo | 0 usos, 0 peticiones, cooldown intacto, 0.0 px | igual | nada |
+| Ticks hasta la velocidad de caída (1500 px/s) | 1 en los 6 | 1 | ≤ 6 |
+| Lo que se mueve de lado en la caída | 0.7-3.7 px | 0.7-3.7 | ≤ 40 px |
+| Aterriza | 6 de 6 (caídas de 100-225 px en 8-18 ticks) | 6 de 6 | todos |
+| De pie tras aterrizar | 1-7 ticks; la cadera se hunde 6-12 px | 1-6 ticks; 6-11 px | 120 ticks (1.0 s) |
+| Pico de separación de articulaciones | 0.77-0.79 px | 0.79-1.16 | 6 px |
+| Rival a 100 px y a 140 px | +8.0 % cada vez (8.0 y 16.0), sale a (129, −223) px/s en su PC | igual, idéntico en los dos | exacto, hacia fuera y arriba |
+| Rival a 210 px / un piso más arriba / debajo de la plataforma donde se pisa | 0 golpes | 0 | 0 |
+| El que pisa | 0.0 % siempre | 0.0 % | nunca recibe |
+| Sobre una plataforma atravesable | aterriza en ella (cadera en y = −216.9) | −216.8 a −216.9 | (decisión) |
+| Pulsar a mitad del cooldown / siguiente pisotón | nada / a los 841 ticks (7008 ms) | nada / 7008 ms | 7.0 s ± 2 ticks |
+| Peticiones falsas | `COOLDOWN:1 NO_START:1` y golpe `ABILITY_UNUSED:1` | igual | todas |
+| Los efectos en el títere, tras la hora de cada uso | (no hay títeres) | 112-113 ms (retraso 100) | retraso + 100 ms |
+| Lista de usos y efectos | 12 mensajes (6 caídas y 6 impactos), 6 ondas, 6 sonidos | idéntica en los dos procesos | igual |
 
 ### Decisiones tomadas sin ti, por si quieres otras
 
@@ -2214,6 +2251,11 @@ todos los números en `docs/TUNING.md` ("Habilidades por color").
   de la velocidad** (ni entera ni cero). Las tres cosas son un número o una línea si prefieres otra.
 - **Blink: las recolocaciones de las pruebas también cuentan como teletransporte** para los títeres (ya no
   se les ve cruzar la pantalla al recolocarlos).
+- **Pisotón: 8 %** (el plan no daba cifra) y **lanza a 60° hacia fuera**; la onda es una caja baja (150 px
+  a cada lado, hasta 120 px de cadera sobre el suelo), no un círculo: a quien salta alto no le da. **No
+  atraviesa las plataformas atravesables** (aterriza en la primera). **El que pisa no recibe retroceso.**
+  Hace falta estar a 20 px del suelo o más: un saltito mínimo ya vale (si se quiere exigir más altura, es
+  `min_clearance`, pero el sensor de suelo solo ve 84 px).
 - **`input_router` y `aim_punch` juegan "sin habilidades":** pulsan la tecla de habilidad solo para ver que
   llega a la entrada, y una embestida o un blink de verdad movería a quien no debe.
 

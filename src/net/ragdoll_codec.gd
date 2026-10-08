@@ -58,7 +58,7 @@ static func capture(stickman: Stickman, life_id: int, time_ms: int) -> Snapshot:
 	if stickman.is_shielding():
 		snapshot.flags |= Flag.BLOCKING
 		snapshot.shield_direction = pack_direction(stickman.get_shield_direction())
-	snapshot.teleport_seq = stickman.teleport_seq & 0xFF
+	snapshot.teleport_seq = stickman.get_pose_teleport_seq() & 0xFF
 	snapshot.pose = stickman.get_pose()
 	return snapshot
 

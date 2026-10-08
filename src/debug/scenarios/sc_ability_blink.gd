@@ -155,6 +155,10 @@ func run_plan() -> void:
 		inputs[user_id].move = Vector2(side, 0.0)
 		await wait(RUN_UP_TICKS)
 		inputs[user_id].move = Vector2.ZERO
+	# En un tick en el que sale snapshot: es el caso dificil para los demas procesos (el snapshot de
+	# ese tick se toma con el salto ya pedido y los cuerpos aun en el sitio de antes).
+	while Engine.get_physics_frames() % RagdollRelay.SEND_INTERVAL_TICKS != 0:
+		await stepped
 	await _blink_once("ground", Vector2(side, 0.0), true)
 	# B: a mitad del cooldown.
 	await until_ms(B_PRESS_MS)

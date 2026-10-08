@@ -450,6 +450,36 @@ Efectos: `FxParticles.KIND_BLINK` (6 puntos del color del jugador en anillo y un
 y en el destino, a la altura del torso; sonido `ability_blink` (un "zip" de 110 ms que sube de 520 a 1250 Hz,
 pico 0.45).
 
+### Pisoton (verde) - `data/abilities/stomp.tres` y `stomp_attack.tres`
+
+| Campo | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `cooldown_ticks` | 840 (7.0 s) | de un pisoton al siguiente, contado desde que se pulsa (plan 5.7) | |
+| `dive_speed` | 1500 px/s | velocidad de la caida; la alcanza en el primer tick | tope 2600 |
+| `landing_speed` | 240 px/s | lo minimo que baja en el ultimo tramo, ya con suelo debajo | |
+| `horizontal_keep` | 0.15 | parte de la velocidad horizontal que conserva al empezar a caer. Medido: 0.7-3.7 px de lado en toda la caida (saltando a la carrera, 3.7) | con 1 cae en diagonal |
+| `min_clearance` | 76 px | distancia minima de la cadera al suelo para poder empezar (de pie son 56): los pies a 20 px o mas | el sensor de suelo solo ve hasta 84 px: por encima de eso exige no ver suelo |
+| `max_dive_ticks` | 240 (2 s) | si en ese tiempo no toca suelo (se cayo del nivel), la caida se acaba sin onda | el host espera el impacto ese tiempo + 400 ms |
+| `radius` | 150 px | distancia horizontal maxima del punto de impacto a la cadera de un golpeado (plan 5.7) | |
+| `reach_above` | 120 px | hasta donde llega la onda por encima de la linea del suelo, a la cadera: alcanza a quien tenga los pies hasta 64 px por encima | con 56 solo daria a quien esta de pie en el suelo |
+| `reach_below` | 40 px | lo mismo por debajo (un rival tumbado, o medio escalon mas abajo) | |
+| `hit_window_ticks` | 60 (0.5 s) | (host) desde el impacto aceptado, lo que valen los golpes de la onda | |
+| ataque: `damage` | 8 % | "en el espiritu del plan": algo menos que la embestida, porque da a varios a la vez y no hay que apuntar | |
+| ataque: `base_knockback` / `knockback_growth` / `angle_degrees` | 55 / 70 / 60 | hacia fuera del impacto y sobre todo hacia arriba. KB 71.5 al 0 % (257 px/s: sale a (129, -223) px/s, un salto de ~25 px), 120 al 100 % (434 px/s) | |
+| ataque: `reach` | 150 px | solo para la comprobacion de distancia del host (igual al radio) | no bajarlo del radio |
+
+Como cae: cada tick los 11 cuerpos reciben el mismo cambio de velocidad (las articulaciones no se estiran:
+pico medido 0.79 px, 1.16 en red). Cuando el sensor de suelo ya ve suelo, baja lo justo para llegar a la altura
+de estar de pie en el tick siguiente, y al tocar suelo se queda con velocidad cero: no se estampa. Medido:
+caidas de 100-225 px en 8-18 ticks, la cadera se hunde 6-12 px al llegar y esta de pie 1-7 ticks despues de
+aterrizar. Aterriza en lo primero que tenga debajo, tambien una plataforma atravesable (medido: cadera en
+y = -216.9 sobre la plataforma del nivel de prueba, y el rival que estaba debajo, en el suelo, no recibe nada).
+
+Efectos: unas rayas hacia arriba cada 4 ticks mientras cae (`KIND_TRAIL`); al aterrizar, un arco bajo dibujado
+por codigo (`AbilityFx`: se abre de 20 a 150 px de radio en 0.26 s, con un 30 % de alto, y se apaga), dos
+bocanadas de polvo a 34 px a cada lado y el sonido `ability_stomp` (golpe grave de 230 ms, 120 a 38 Hz, con
+ruido sordo; pico 0.45). El golpe es "fuerte" para `HitFeel` (8 %): pausa de golpe, destello y sacudida.
+
 ## Matriz del spike A/B (Fase 1d)
 
 Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.
