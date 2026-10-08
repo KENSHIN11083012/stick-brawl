@@ -28,6 +28,8 @@ var _shield_view: ShieldView = null
 var _shield_byte: int = 0
 ## Segundos que lleva viendose el escudo levantado (para apagarlo poco a poco).
 var _shield_seconds: float = 0.0
+## Segundos que lleva viendose la marca CHARGING (el brillo del brazo sube con ellos).
+var _charge_seconds: float = 0.0
 
 
 ## Crea un titere de pie con la cadera en `hip_position`. Hay que anadirlo al arbol despues.
@@ -67,6 +69,7 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_shield_seconds = _shield_seconds + delta if is_shielding() else 0.0
+	_charge_seconds = _charge_seconds + delta if is_charging() else 0.0
 	_refresh_shield_view()
 
 
@@ -101,6 +104,17 @@ func is_stunned() -> bool:
 ## con el que se dibuja el titere.
 func is_shielding() -> bool:
 	return has_flag(RagdollCodec.Flag.BLOCKING)
+
+
+## Verdadero mientras su dueno mantiene el boton de atacar sin golpe en curso (marca CHARGING).
+func is_charging() -> bool:
+	return has_flag(RagdollCodec.Flag.CHARGING)
+
+
+## Segundos que lleva viendose cargar (0 si no carga). Es una estimacion local: cuanto lleva
+## cargando no viaja en el snapshot.
+func get_charge_seconds() -> float:
+	return _charge_seconds if is_charging() else 0.0
 
 
 ## Direccion del escudo del snapshot que se muestra (0-255). La pone PuppetDriver despues de la pose

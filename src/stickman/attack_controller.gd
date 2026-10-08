@@ -180,6 +180,11 @@ func get_held_ticks() -> int:
 	return _held_ticks
 
 
+## Ticks que hay que mantener el boton para que salga el ataque cargado (0 si no hay).
+func get_charge_ticks() -> int:
+	return _hold_attack.charge_ticks if _hold_attack != null else 0
+
+
 ## Que pose de ataque toca en este tick.
 func get_pose_stage() -> PoseStage:
 	match phase:

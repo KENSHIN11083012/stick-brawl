@@ -14,6 +14,8 @@ extends Node2D
 ## dibujarla. Al acabar, la figura alcanza la pose real en HOLD_BLEND_SECONDS, sin salto. Y
 ## flash_for(segundos) la aclara hacia el blanco un instante. Nada de esto toca la fisica, la
 ## entrada ni la red: quien lee poses las lee del Stickman o del titere, no de aqui.
+## Brillo de carga (set_charge_glow): el brazo que golpea se aclara hacia GLOW_COLOR y engorda un
+## poco; lo pide ChargeGlow en cada frame mientras el jugador carga un golpe.
 
 const POSE_FLOATS: int = Segment.COUNT * 3
 ## Lo que tarda la figura en alcanzar la pose real al acabar una pausa (5 frames a 120 fps).
@@ -23,6 +25,12 @@ const MAX_HOLD_SECONDS: float = 0.2
 ## Destello: hacia que color se aclara la figura y cuanto en su primer instante (0..1).
 const FLASH_COLOR: Color = Color(1.0, 1.0, 1.0)
 const FLASH_STRENGTH: float = 0.65
+## Brillo de carga: hacia que color se aclara el brazo que golpea con el brillo a 1, cuanto como
+## mucho (0..1) y cuanto engorda su trazo con el brillo a 1 (fraccion del grosor normal).
+const GLOW_COLOR: Color = Color(1.0, 1.0, 0.9)
+const GLOW_STRENGTH: float = 0.85
+const GLOW_WIDTH_GAIN: float = 0.6
+const GLOW_SEGMENTS: Array[int] = [Segment.Id.UPPER_ARM_NEAR, Segment.Id.FOREARM_NEAR]
 const HEAD_POINTS: int = 24
 ## Cuanto se oscurecen las extremidades del lado lejano (casi nada: la figura es plana).
 const FAR_SIDE_DARKEN: float = 0.08
@@ -65,6 +73,9 @@ var _hold_left: float = 0.0
 var _blend_left: float = 0.0
 var _flash_left: float = 0.0
 var _flash_span: float = 0.0
+var _flash_amount: float = 0.0
+var _charge_glow: float = 0.0
+var _bone_width: float = 0.0
 
 
 ## Crea las piezas dibujables. La vista trabaja en coordenadas globales (top_level).
@@ -73,6 +84,7 @@ func setup(config: StickmanConfig, color: Color) -> void:
 	_parts.resize(Segment.COUNT)
 	_part_colors.resize(Segment.COUNT)
 	var bright: Color = boost(color)
+	_bone_width = config.line_width * WIDTH_SCALE
 	for id: int in DRAW_ORDER:
 		var part_color: Color = bright.darkened(FAR_SIDE_DARKEN) if FAR_SEGMENTS.has(id) else bright
 		var part: Node2D = null
@@ -163,6 +175,19 @@ func is_flashing() -> bool:
 	return _flash_span > 0.0
 
 
+## Brillo del brazo que golpea (0 = su color, 1 = carga completa). Solo dibujo.
+func set_charge_glow(amount: float) -> void:
+	var clamped: float = clampf(amount, 0.0, 1.0)
+	if is_equal_approx(clamped, _charge_glow) or _parts.size() != Segment.COUNT:
+		return
+	_charge_glow = clamped
+	_refresh_colors()
+
+
+func get_charge_glow() -> float:
+	return _charge_glow
+
+
 func _is_animating() -> bool:
 	return _hold_left > 0.0 or _blend_left > 0.0 or _flash_span > 0.0
 
@@ -205,9 +230,19 @@ static func _mix(
 
 ## Aclara todas las piezas hacia FLASH_COLOR (`amount` 0 = su color, 1 = FLASH_COLOR).
 func _apply_flash(amount: float) -> void:
+	_flash_amount = clampf(amount, 0.0, 1.0)
+	_refresh_colors()
+
+
+## Color de cada pieza: el suyo, aclarado por el destello y, en el brazo que golpea, por el brillo
+## de carga (que ademas engorda el trazo).
+func _refresh_colors() -> void:
 	for id: int in Segment.COUNT:
-		var color: Color = _part_colors[id].lerp(FLASH_COLOR, clampf(amount, 0.0, 1.0))
+		var color: Color = _part_colors[id].lerp(FLASH_COLOR, _flash_amount)
 		var bone: Line2D = _parts[id] as Line2D
+		if GLOW_SEGMENTS.has(id) and bone != null:
+			color = color.lerp(GLOW_COLOR, _charge_glow * GLOW_STRENGTH)
+			bone.width = _bone_width * (1.0 + GLOW_WIDTH_GAIN * _charge_glow)
 		if bone != null:
 			bone.default_color = color
 		else:

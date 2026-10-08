@@ -653,7 +653,7 @@ Snapshot de un jugador = 74 bytes, little-endian (PackedByteArray.encode_u8 / en
 | 0 | u8 | player_id (0-3) |
 | 1 | u8 | life_id: contador de spawns de ese jugador; el receptor descarta snapshots de otra vida |
 | 2 | u16 | t_src_ms = tiempo de red del tick muestreado, & 0xFFFF (comparar con wrap) |
-| 4 | u8 | flags: b0 en_suelo, b1 mirando_izq, b2 hitstun, b3 ataque_activo, b4 defensa_activa, b5 con_arma, b6 invencible, b7 reservado |
+| 4 | u8 | flags: b0 en_suelo, b1 mirando_izq, b2 hitstun, b3 ataque_activo, b4 defensa_activa, b5 con_arma, b6 invencible, b7 cargando (el dueno mantiene el boton de atacar sin golpe en curso; el titere hace brillar el brazo y estima cuanto lleva contando desde que ve el bit. Era "reservado" hasta el aviso de carga; usarlo sube `Protocol.VERSION`) |
 | 5 | u8 | tp_seq: +1 en cada discontinuidad (blink); el titere no interpola entre tp_seq distintos |
 | 6 | u8 | hit_ack: byte bajo del ultimo event_seq de golpe ya aplicado por el dueno |
 | 7 | u8 | direccion del escudo en 256 pasos (0 derecha, 64 abajo, 128 izquierda, 192 arriba); solo cuenta con b4 defensa_activa. Era "reservado" hasta el escudo: ver "Escudo y golpes bloqueados" |

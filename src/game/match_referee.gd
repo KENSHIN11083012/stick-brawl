@@ -240,6 +240,7 @@ func _on_player_ko(ko: Protocol.KoEvent) -> void:
 
 func _on_player_spawned(player_id: int, node: Node2D) -> void:
 	InvincibleBlink.attach(node, player_id)
+	ChargeGlow.attach(node)
 	Crown.apply_to(node, MatchState.has_crown(player_id), SpawnManager.CONFIG)
 	_reported_life.erase(player_id)
 	_outside_since_ms.erase(player_id)
