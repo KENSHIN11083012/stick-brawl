@@ -5,7 +5,8 @@ extends MultiMeshInstance2D
 ##
 ## API: burst(tipo, posicion, color, direccion). Tipos (KINDS) y cuantas particulas echa cada uno:
 ##   dust        4   polvo al saltar y al aterrizar: bocanadas pequenas, casi transparentes, 0.3 s
-##   smoke       4   humo blanco de un ataque, en el puno: pequeno y corto, hacia `direccion`
+##   smoke       5   humo blanco de un ataque, en el puno: una bocanada blanda y corta que se abre
+##                   en abanico estrecho hacia `direccion` y sube un poco
 ##   spawn       8   aparicion de un jugador: anillo pequeno en su color, 0.3 s
 ##   hit_light   5   chispas de un golpe flojo, hacia `direccion`
 ##   hit_heavy  13   12 chispas y un fogonazo: golpe fuerte
@@ -22,7 +23,7 @@ extends MultiMeshInstance2D
 const MAX_PARTICLES: int = 160
 ## Particulas de cada tipo de rafaga.
 const DUST_COUNT: int = 4
-const SMOKE_COUNT: int = 4
+const SMOKE_COUNT: int = 5
 const SPAWN_COUNT: int = 8
 const HIT_LIGHT_SPARKS: int = 5
 const HIT_HEAVY_SPARKS: int = 12
@@ -30,7 +31,11 @@ const HIT_HEAVY_FLASHES: int = 1
 const KO_SPARKS: int = 28
 const KO_FLASHES: int = 2
 const DUST_ALPHA: float = 0.3
-const SMOKE_ALPHA: float = 0.4
+const SMOKE_ALPHA: float = 0.5
+## Medio abanico (rad) en el que se abre el humo alrededor de su direccion, y lo que baila cada
+## bocanada dentro de el.
+const SMOKE_FAN: float = 0.45
+const SMOKE_FAN_JITTER: float = 0.08
 const COLOR_SMOKE: Color = Color(0.95, 0.96, 1.0)
 const KIND_DUST: StringName = &"dust"
 const KIND_SMOKE: StringName = &"smoke"
@@ -61,6 +66,9 @@ var _emitted: int = 0
 var _dropped: int = 0
 var _unknown_bursts: int = 0
 var _bursts: Dictionary[StringName, int] = { }
+## De la ultima rafaga que emitio algo: donde nacieron sus particulas y con que velocidad (medias).
+var _last_burst_center: Vector2 = Vector2.ZERO
+var _last_burst_velocity: Vector2 = Vector2.ZERO
 ## Hay algo dibujado que aun no se ha borrado del MultiMesh.
 var _uploaded: int = 0
 # Una entrada por particula viva (0 .. _live - 1).
@@ -139,6 +147,14 @@ func burst(kind: StringName, at: Vector2, color: Color, direction: Vector2 = Vec
 		KIND_KO:
 			_emit_ko(at, color, aim)
 	_peak_live = maxi(_peak_live, _live)
+	if _live > before:
+		var center: Vector2 = Vector2.ZERO
+		var velocity: Vector2 = Vector2.ZERO
+		for index: int in range(before, _live):
+			center += _positions[index]
+			velocity += _velocities[index]
+		_last_burst_center = center / (_live - before)
+		_last_burst_velocity = velocity / (_live - before)
 	return _live - before
 
 
@@ -221,6 +237,16 @@ func get_particle_position(index: int) -> Vector2:
 	return _positions[index] if index >= 0 and index < _live else Vector2.INF
 
 
+## Punto medio en el que nacieron las particulas de la ultima rafaga que emitio algo (pruebas).
+func get_last_burst_center() -> Vector2:
+	return _last_burst_center
+
+
+## Velocidad media (px/s) con la que salieron las particulas de esa rafaga: hacia donde se va.
+func get_last_burst_velocity() -> Vector2:
+	return _last_burst_velocity
+
+
 ## Disco blanco de borde suave, generado por codigo: la forma de todas las particulas.
 static func make_texture() -> GradientTexture2D:
 	var gradient: Gradient = Gradient.new()
@@ -268,21 +294,31 @@ func _emit_dust(at: Vector2, color: Color, aim: Vector2) -> void:
 		)
 
 
-## Humo: unas pocas bocanadas blancas que se hinchan y se van enseguida, empujadas hacia `aim`.
+## Humo: unas pocas bocanadas blancas y blandas que nacen juntas, se hinchan y se van enseguida. Se
+## abren en un abanico estrecho y simetrico alrededor de `aim` (asi el conjunto deriva hacia donde
+## va el golpe, no hacia un lado) y suben un poco, como humo. Sin direccion se abren en redondo.
 ## Siempre blanco: el color pedido no cuenta.
 func _emit_smoke(at: Vector2, aim: Vector2) -> void:
+	var turn: float = _rng.randf() * TAU
 	for index: int in SMOKE_COUNT:
-		var spread: Vector2 = Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(8.0, 34.0)
-		var size: float = _rng.randf_range(5.0, 8.0)
+		# De -1 a 1 a lo ancho del abanico; las del centro van mas deprisa que las de los lados.
+		var side: float = 2.0 * index / (SMOKE_COUNT - 1) - 1.0
+		var angle: float = turn + TAU * index / SMOKE_COUNT
+		var speed: float = _rng.randf_range(20.0, 40.0)
+		if aim != Vector2.ZERO:
+			var jitter: float = _rng.randf_range(-SMOKE_FAN_JITTER, SMOKE_FAN_JITTER)
+			angle = aim.angle() + side * SMOKE_FAN + jitter
+			speed = _rng.randf_range(65.0, 110.0) * (1.0 - 0.35 * absf(side))
+		var size: float = _rng.randf_range(8.0, 12.0)
 		_add(
-			at + Vector2(_rng.randf_range(-3.0, 3.0), _rng.randf_range(-3.0, 3.0)),
-			spread + aim * _rng.randf_range(40.0, 110.0) + Vector2(0.0, -12.0),
+			at + Vector2(_rng.randf_range(-2.0, 2.0), _rng.randf_range(-2.0, 2.0)),
+			Vector2.from_angle(angle) * speed,
 			Color(COLOR_SMOKE, SMOKE_ALPHA),
-			_rng.randf_range(0.2, 0.32),
+			_rng.randf_range(0.24, 0.32),
 			size,
-			size * 2.0,
-			-30.0,
-			5.0,
+			size * 2.2,
+			-60.0,
+			4.5,
 			0.0,
 		)
 

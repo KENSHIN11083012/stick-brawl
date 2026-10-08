@@ -418,6 +418,9 @@ func _end_traverse() -> void:
 	_report["ground_jumps"] = _ground_jumps
 	_report["air_jumps"] = _air_jumps
 	_report["drops"] = _drops
+	# Cambios de estado de plataformas atravesables (cada uno, 11 llamadas al motor) en el recorrido.
+	if not _stickmen.is_empty() and _stickmen[0] != null:
+		_report["oneway_toggles"] = _stickmen[0].get_oneway_toggle_count()
 	if not missing.is_empty():
 		_fail("plataformas sin pisar: %s" % ", ".join(missing))
 	if _route.is_empty() or _route[0] != _route[_route.size() - 1]:

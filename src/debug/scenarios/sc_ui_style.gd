@@ -1,7 +1,8 @@
 extends Scenario
 ## El aspecto comun de los menus (UiTheme), pantalla por pantalla y por el camino de verdad: menu
-## principal, opciones, lobby con 3 huecos ocupados, menu de la partida (lista y confirmacion) y las
-## opciones abiertas desde la partida. La semilla elige que se hace:
+## principal, opciones, controles, lobby con 3 huecos ocupados, menu de la partida (lista y
+## confirmacion) y las opciones y los controles abiertos desde la partida. La semilla elige que se
+## hace:
 ##   --seed=1   recorre las pantallas con teclas simuladas y en cada una comprueba:
 ##              - tema: botones, campos y recuadros salen del tema comun, sin estilos puestos a
 ##                mano en el control (fuente, tamano, colores, cajas). Las etiquetas llevan la
@@ -18,7 +19,11 @@ extends Scenario
 ##              - el raton (simulado): al pasar por una entrada, el foco se va a ella
 ##                (UiHoverFocus), y tras un clic, que da el foco sin ensenarlo, vuelve a verse en
 ##                cuanto el raton se mueve; nunca hay dos entradas con el foco;
-##              - la ayuda de prueba y los datos de red siguen con la fuente normal del motor.
+##              - la ayuda de prueba y los datos de red siguen con la fuente normal del motor;
+##              - la pantalla de controles (desde las opciones del menu principal y desde las de
+##                la partida): todo lo anterior y, ademas, titulo de pantalla, una caja de tecla
+##                (TYPE_KEY) por dispositivo y accion, todas igual de anchas, "Volver" ancho, la
+##                tabla centrada, ningun fondo propio y nada de las opciones a la vista debajo.
 ##              Con -Visual ademas guarda una captura de cada pantalla, con glow y sin el, en
 ##              .out/shots/menus/, y mide en los pixeles lo mismo: el relleno de la entrada con
 ##              el foco es mas claro que el de otra y tiene flecha y borde donde la otra no, y el
@@ -53,6 +58,9 @@ const SETTLE_TICKS: int = 150
 const GLOW_TICKS: int = 12
 const WAIT_TICKS: int = 1500
 const MAX_STEPS_TO_ENTRY: int = 12
+## Pantalla de controles: ancho minimo de "Volver" y lo que puede desviarse la tabla del centro.
+const MIN_BACK_WIDTH: float = 560.0
+const MAX_OFF_CENTER: float = 2.0
 const PAD_DEVICE: int = 0
 const PLAYERS: int = 4
 const REASON: String = "El anfitrion cerro la partida o se perdio la conexion."
@@ -174,6 +182,7 @@ func _run_walk() -> void:
 	await _tap_key(KEY_DOWN)
 	await _check_click(options)
 	await _review("options", options, 1, menu_backdrop)
+	await _review_controls("controls", options, options, menu_backdrop)
 	await _tap_key(KEY_ESCAPE)
 	await _wait(REACT_TICKS)
 	_expect(not options.is_open(), "Esc no cierra las opciones")
@@ -218,6 +227,7 @@ func _run_walk() -> void:
 	await _wait(REACT_TICKS)
 	_expect(match_menu.get_view_name() == "OPTIONS", "no se ven las opciones de la partida")
 	await _review("match_options", match_menu, 1, match_backdrop)
+	await _review_controls("match_controls", match_menu, match_menu.get_options(), match_backdrop)
 	await _tap_key(KEY_ESCAPE)
 	await _wait(REACT_TICKS)
 	await _tap_key(KEY_ESCAPE)
@@ -422,6 +432,105 @@ func _check_debug_overlays() -> void:
 			"la ayuda de prueba se sale de la pantalla: %s" % help.get_global_rect(),
 		)
 
+# --- La pantalla de controles ---
+
+
+## Abre la tabla de controles desde la fila "Controles" de `options` (que esta abierta), la revisa
+## como cualquier pantalla (`root` es lo que se ve entero: las opciones, o el menu de la partida) y
+## la cierra con Esc: el foco vuelve a su fila.
+func _review_controls(screen: String, root: Control, options: Options, backdrop: Color) -> void:
+	await _focus_entry(
+		_get_options_row_text.bind(options),
+		Options.LABELS[Options.CONTROLS],
+		KEY_DOWN,
+	)
+	await _tap_key(KEY_ENTER)
+	await _wait(REACT_TICKS)
+	var table: ControlsScreen = options.get_controls()
+	if not table.is_open():
+		_problems.append("%s: Enter sobre 'Controles' no abre la tabla" % screen)
+		return
+	# Solo tiene un boton ("Volver"): una entrada con la que elegir, no dos.
+	await _review(screen, root, 1, backdrop, 1)
+	_check_controls_screen(screen, options)
+	await _tap_key(KEY_ESCAPE)
+	await _wait(REACT_TICKS)
+	_expect(not table.is_open() and options.is_open(), "%s: Esc no cierra solo la tabla" % screen)
+	_expect(
+		options.get_focused_key() == Options.CONTROLS,
+		"%s: al cerrar la tabla el foco queda en '%s'" % [screen, options.get_focused_key()],
+	)
+
+
+## Texto de la fila de `options` que tiene el foco ("" si ninguna).
+func _get_options_row_text(options: Options) -> String:
+	var key: StringName = options.get_focused_key()
+	var text: String = Options.LABELS.get(key, "")
+	return text
+
+
+## Lo propio de la pantalla de controles: como la referencia (titulo, una caja por tecla, boton
+## ancho), sin fondo propio y sin que se vea debajo nada de las opciones.
+func _check_controls_screen(screen: String, options: Options) -> void:
+	var table: ControlsScreen = options.get_controls()
+	var inside: Array[Control] = []
+	_collect(table, inside)
+	var titles: int = 0
+	var keys: int = 0
+	var key_width: float = -1.0
+	var uneven: int = 0
+	var grid: GridContainer = null
+	for control: Control in inside:
+		if (
+			control is ColorRect or control is Panel
+			or control is PanelContainer or control is TextureRect
+		):
+			_problems.append("%s: la tabla trae un fondo propio (%s)" % [screen, control.name])
+		if control is GridContainer:
+			grid = control as GridContainer
+		var label: Label = control as Label
+		if label == null:
+			continue
+		if label.theme_type_variation == UiTheme.TYPE_TITLE:
+			titles += 1
+		if label.theme_type_variation == UiTheme.TYPE_KEY:
+			keys += 1
+			_expect(label.uppercase, "%s: la tecla '%s' no va en mayusculas" % [screen, label.text])
+			if key_width < 0.0:
+				key_width = label.size.x
+			elif absf(label.size.x - key_width) > 0.5:
+				uneven += 1
+	var wanted: int = ControlsScreen.get_row_count() * (ControlsScreen.COLUMNS - 1)
+	metrics["%s_key_boxes" % screen] = keys
+	metrics["%s_key_box_width" % screen] = snappedf(key_width, 0.1)
+	_expect(titles == 1, "%s: %d titulos de pantalla (se esperaba 1)" % [screen, titles])
+	_expect(keys == wanted, "%s: %d cajas de tecla (se esperaban %d)" % [screen, keys, wanted])
+	_expect(uneven == 0, "%s: %d cajas de tecla de otro ancho" % [screen, uneven])
+	var back: Button = table.find_child("Back", true, false) as Button
+	if back == null or grid == null:
+		_problems.append("%s: falta 'Volver' o la tabla" % screen)
+		return
+	metrics["%s_back_width" % screen] = snappedf(back.size.x, 0.1)
+	_expect(
+		back.size.x >= MIN_BACK_WIDTH,
+		"%s: 'Volver' mide %.0f de ancho (min %.0f)" % [screen, back.size.x, MIN_BACK_WIDTH],
+	)
+	var center_x: float = _get_frame().get_center().x
+	for centered: Control in [grid, back]:
+		var off: float = absf(centered.get_global_rect().get_center().x - center_x)
+		_expect(
+			off <= MAX_OFF_CENTER,
+			"%s: '%s' esta a %.1f px del centro" % [screen, centered.name, off],
+		)
+	# Lo de debajo (las filas de las opciones) no se ve mientras la tabla esta abierta.
+	var seen_below: int = 0
+	for key: StringName in options.get_row_keys():
+		var row: Control = options.find_child("Row_%s" % key, true, false) as Control
+		if row != null and row.is_visible_in_tree():
+			seen_below += 1
+	metrics["%s_rows_seen_below" % screen] = seen_below
+	_expect(seen_below == 0, "%s: se ven %d filas de las opciones debajo" % [screen, seen_below])
+
 # --- Muestra del tema ---
 
 
@@ -582,11 +691,19 @@ func _move_mouse(point: Vector2) -> void:
 # --- Una pantalla ---
 
 
-func _review(screen: String, root: Control, focus_expected: int, backdrop: Color) -> void:
+## `min_interactive`: con cuantos controles se puede elegir como poco en esa pantalla (2, salvo en
+## las que solo tienen un boton).
+func _review(
+	screen: String,
+	root: Control,
+	focus_expected: int,
+	backdrop: Color,
+	min_interactive: int = 2,
+) -> void:
 	var controls: Array[Control] = []
 	_collect(root, controls)
 	metrics["%s_controls" % screen] = controls.size()
-	_check_themed(screen, controls)
+	_check_themed(screen, controls, min_interactive)
 	var focused: Button = _check_focus(screen, controls, focus_expected, backdrop)
 	_check_layout(screen, controls, focused)
 	_check_text_fits(screen, controls)
@@ -601,7 +718,7 @@ func _review(screen: String, root: Control, focus_expected: int, backdrop: Color
 		var shot_name: String = screen if glow else "%s_noglow" % screen
 		var image: Image = await _grab()
 		_save_image(image, shot_name)
-		_check_pixels(shot_name, controls, focused, image)
+		_check_pixels(shot_name, controls, focused, image, min_interactive < 2)
 	Settings.set_value(Settings.GLOW, 1)
 	await _wait(GLOW_TICKS)
 
@@ -617,7 +734,7 @@ func _collect(root: Control, into: Array[Control]) -> void:
 
 
 ## Botones, campos y recuadros salen del tema comun, sin nada puesto a mano.
-func _check_themed(screen: String, controls: Array[Control]) -> void:
+func _check_themed(screen: String, controls: Array[Control], min_interactive: int) -> void:
 	var theme: Theme = UiTheme.get_theme()
 	var interactive: int = 0
 	for control: Control in controls:
@@ -689,7 +806,7 @@ func _check_themed(screen: String, controls: Array[Control]) -> void:
 	metrics["%s_interactive" % screen] = interactive
 	metrics["label_overrides"] = _label_overrides
 	_expect(
-		interactive >= 2,
+		interactive >= min_interactive,
 		"%s: solo hay %d controles con los que elegir" % [screen, interactive],
 	)
 
@@ -947,7 +1064,15 @@ func _get_colors_behind(label: Control, backdrop: Color) -> PackedColorArray:
 
 ## Lo mismo, medido en la captura: la entrada con el foco es mas clara que otra igual sin el y
 ## tiene flecha y borde donde la otra no; y cada texto contrasta con lo que tiene alrededor.
-func _check_pixels(shot: String, controls: Array[Control], focused: Button, image: Image) -> void:
+## `alone`: la entrada con el foco es la unica de la pantalla (no hay otra con la que compararla:
+## se mira solo que su flecha y su borde se ven).
+func _check_pixels(
+	shot: String,
+	controls: Array[Control],
+	focused: Button,
+	image: Image,
+	alone: bool = false,
+) -> void:
 	var lowest: float = INF
 	var worst: String = ""
 	for control: Control in controls:
@@ -991,12 +1116,31 @@ func _check_pixels(shot: String, controls: Array[Control], focused: Button, imag
 			continue
 		other = candidate
 		break
+	var focus: UiButtonBox = focused.get_theme_stylebox(&"focus") as UiButtonBox
+	if other == null and alone:
+		var own_marker: float = _peak_luminance(
+			image,
+			_get_marker_center(focus, focused.get_global_rect()),
+		)
+		var own_rim: float = _peak_luminance(
+			image,
+			_get_rim_point(focus, focused.get_global_rect()),
+		)
+		metrics["%s_pixel_focus" % shot] = "unica entrada: flecha %.2f  borde %.2f" % [
+			own_marker,
+			own_rim,
+		]
+		_expect(
+			own_marker >= MIN_MARK_LUMINANCE and own_rim >= MIN_MARK_LUMINANCE,
+			"%s: no se ven la flecha (%.2f) o el borde (%.2f) de la entrada con el foco"
+			% [shot, own_marker, own_rim],
+		)
+		return
 	if other == null:
 		_problems.append("%s: no hay otra entrada con la que comparar la del foco" % shot)
 		return
 	var focus_fill: float = _median_luminance(image, focused.get_global_rect())
 	var other_fill: float = _median_luminance(image, other.get_global_rect())
-	var focus: UiButtonBox = focused.get_theme_stylebox(&"focus") as UiButtonBox
 	var marker: float = _peak_luminance(image, _get_marker_center(focus, focused.get_global_rect()))
 	var marker_other: float = _peak_luminance(
 		image,

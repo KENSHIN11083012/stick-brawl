@@ -1368,6 +1368,25 @@ traen a `main` con `git cherry-pick -n`, se pasa el gate completo aquí y se con
   - **A juicio de Erick:** el atacante se congela con el brazo a medio extender (el golpe cuenta antes de que
     llegue el puño); el silbido suena hasta ~3 veces por segundo aporreando; el humo del ataque parece salir de la
     mano que cuelga (sin investigar).
+- **Tres arreglos (2026-10-08)** (escenarios `attack_smoke` con caso de red, `oneway_probe`, `oneway_stack`):
+  - **Humo del ataque en el puño que golpea.** Antes salía 6 ticks después de disparar, con el brazo a medio
+    camino. Ahora sale cuando el brazo llega al 70 % de su extensión (5 partículas blancas, siempre 1 por ataque,
+    0 si el ataque se corta). Los títeres también lo sueltan (flanco de `ATTACKING` + 10 ticks; ese retraso supone
+    los tiempos del puño: con ataques de armas puede hacer falta otro).
+  - **Pantalla "Controles" con el tema común**, construida desde las teclas reales de `src/input/`
+    (`test_controls_screen` la compara con un mando y un teclado simulados). Mientras está abierta oculta las filas
+    de Opciones.
+  - **Plataformas atravesables decididas una a una.** Ya no se tocan las máscaras: cada uno de los 11 cuerpos tiene
+    una excepción de colisión con cada plataforma que no le es sólida, cambiada solo cuando cambia su estado
+    (`oneway_probe` comprueba que Rapier respeta las excepciones). Se puede bajar de una plataforma a otra debajo
+    y subir a través de ellas. **Regla nueva de `validate()`:** 132 px libres entre la base de la de arriba y el
+    techo de la de abajo (180 px entre techos con 48 px de grosor), en vez de 410 px.
+    - El encargo pedía "todo el cuerpo por debajo en 60 ticks" y "de pie en 120": imposible por caída libre (66
+      ticks para 150 px). El escenario comprueba contra la caída libre más un margen. El error era del encargo.
+  - **`perf4` es sensible a la carga de la máquina:** 1.14 ms por tick con 6 procesos de Godot a la vez, 1.26–1.44
+    con 8, 1.68–1.87 con 12–16 (límite 1.5). En reposo queda en ~1.1. Si falla en un gate con otros subagentes
+    trabajando, repetirlo con la máquina tranquila antes de sospechar del juego. Pendiente proponer a Erick una
+    medida que no dependa de la carga.
 - **Estilo y sensación pedidos por Erick el 2026-10-07:** ver `docs/ESTILO.md` (manda sobre el plan en esos puntos).
 - **Aviso sobre las copias de trabajo:** borrar una con `git worktree remove` sigue el enlace `.tools` y borra el
   formateador de la copia principal (pasó el 2026-10-07; se restauró de `%TEMP%\stick-brawl-setup\gdfmt\`, mismo

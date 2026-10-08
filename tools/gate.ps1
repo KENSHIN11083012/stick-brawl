@@ -94,7 +94,16 @@ $scenarios = @(
     @{ Name = 'hit_feel'; Seconds = 45; Seeds = @(1) },
     # Cuerpos de gelatina: vaivenes tras un flinch, brazos con retraso, aterrizaje, vuelo y levantarse
     # sin tirones. Semillas pares: el golpe llega desde la derecha.
-    @{ Name = 'jelly'; Seconds = 45; Seeds = @(1, 2, 3) }
+    @{ Name = 'jelly'; Seconds = 45; Seeds = @(1, 2, 3) },
+    # Humo de ataque: una bocanada por ataque, en el puno que golpea y hacia donde va (8 direcciones,
+    # clic y toque, sin apuntar, cargado, en el aire, con golpe y cortado). Las semillas cambian el clic.
+    @{ Name = 'attack_smoke'; Seconds = 55; Seeds = @(1, 2, 3) },
+    # Sonda de Rapier: excepciones de colision cuerpo-plataforma y consultas con exclusiones, que es
+    # con lo que el stickman decide cada plataforma atravesable por separado.
+    @{ Name = 'oneway_probe'; Seconds = 15; Seeds = @(1) },
+    # Dos plataformas atravesables una sobre otra (a 150, 180, 220 y 300 px): bajar, andar por debajo,
+    # subir saltando y 8 lanzamientos por semilla.
+    @{ Name = 'oneway_stack'; Seconds = 120; Seeds = @(1, 2, 3) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -139,7 +148,9 @@ $netPairs = @(
     @{ Scenario = 'shield'; Case = 'lag' },
     # HitFeel en red: los mismos efectos en los dos procesos, tambien con mala red.
     @{ Scenario = 'hit_feel'; Case = 'host_attacks' },
-    @{ Scenario = 'hit_feel'; Case = 'lag' }
+    @{ Scenario = 'hit_feel'; Case = 'lag' },
+    # Humo de ataque en red: el titere del atacante echa una bocanada por golpe, a tiempo y en su puno.
+    @{ Scenario = 'attack_smoke'; Case = 'basic' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

@@ -6,7 +6,8 @@ extends RefCounted
 ## solo el lado que reacciona o detecta lleva mascara. Ver docs/PLAN.md seccion 5.2.
 
 const WORLD_SOLID: int = 1 << 0
-## Plataformas atravesables: sin one_way_collision; se atraviesan quitando este bit de la mascara del ragdoll.
+## Plataformas atravesables: sin one_way_collision. El ragdoll las enmascara siempre y atraviesa las
+## que tocan con una excepcion de colision por plataforma (Stickman._update_oneway).
 const WORLD_ONEWAY: int = 1 << 1
 const BODY_P1: int = 1 << 2
 const BODY_P2: int = 1 << 3

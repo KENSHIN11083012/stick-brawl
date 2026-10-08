@@ -58,9 +58,10 @@ const LIGHT_LAUNCH: Vector2 = Vector2(260.0, -160.0)
 const ACTION_MIN_TICK: int = 300
 const ACTION_DELAY_TICKS: int = 4
 ## Lo mas que puede haber a la vez jugando tal cual: los 4 jugadores con el polvo de un salto, el
-## de un aterrizaje y el humo de un ataque aun en el aire (12 bocanadas de 4) y dos anillos.
+## de un aterrizaje y el humo de un ataque aun en el aire (4 + 4 + 5 particulas cada uno) y un
+## anillo (8), con algo de margen.
 const MAX_DEFAULT_LIVE: int = 64
-## Ataques que pueden quedarse sin humo: los que se cortan antes de que salga (un golpe, una caida).
+## Ataques que pueden quedarse sin humo: los que se cortan antes de golpear (un golpe, una caida).
 const MAX_ATTACKS_WITHOUT_SMOKE: int = 4
 ## Prueba de carga: lo que dura, cada cuanto se pide una rafaga y cuando caen las avalanchas.
 const STRESS_TICKS: int = 600
@@ -435,8 +436,9 @@ func _play(ticks: int) -> void:
 		pilot.move = Vector2.ZERO
 		pilot.jump = false
 		pilot.attack = false
-	# El humo del ultimo ataque sale unos ticks despues de dispararse.
-	await _wait(FxRig.SMOKE_DELAY_TICKS + 2)
+	# El humo del ultimo ataque sale al golpear, unos ticks despues de dispararse.
+	var jab: AttackData = ContentDB.get_attack(ContentDB.ATTACK_JAB)
+	await _wait(jab.startup_ticks + jab.active_ticks + 2)
 
 
 ## Lo que salio solo jugando tal cual: una bocanada por salto desde el suelo y por aterrizaje y un

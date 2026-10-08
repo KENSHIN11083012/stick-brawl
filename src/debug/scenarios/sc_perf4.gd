@@ -89,6 +89,15 @@ func step(tick: int) -> void:
 	metrics["samples"] = _samples_usec.size()
 	metrics["max_joint_separation_px"] = snappedf(_max_separation, 0.01)
 	metrics["invalid_state"] = _invalid
+	# Cambios de estado de plataformas atravesables de los 4 stickmen (cada uno, 11 llamadas al motor).
+	var toggles: int = 0
+	for stickman: Stickman in _stickmen:
+		toggles += stickman.get_oneway_toggle_count()
+	metrics["oneway_toggles"] = toggles
+	metrics["oneway_toggles_per_second"] = snappedf(
+		float(toggles) * Engine.physics_ticks_per_second / TICKS,
+		0.01,
+	)
 	var problems: PackedStringArray = PackedStringArray()
 	if _invalid:
 		problems.append("estado no finito")

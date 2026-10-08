@@ -28,6 +28,10 @@ enum View {
 	OPTIONS,
 }
 
+## Lo que abre este menu (y lo cierra): una tecla fisica y un boton de cualquier mando. La pantalla
+## de controles los lee de aqui.
+const OPEN_KEY: Key = KEY_ESCAPE
+const OPEN_PAD_BUTTON: JoyButton = JOY_BUTTON_START
 const TITLE: String = "MENU"
 const NOTE: String = "La partida sigue: aqui no hay pausa"
 const TEXT_RESUME: String = "Seguir"
@@ -312,12 +316,12 @@ func _make_button(text: String, node_name: String) -> Button:
 
 func _is_escape_key(event: InputEvent) -> bool:
 	var key_event: InputEventKey = event as InputEventKey
-	return key_event != null and key_event.physical_keycode == KEY_ESCAPE
+	return key_event != null and key_event.physical_keycode == OPEN_KEY
 
 
 func _is_start_button(event: InputEvent) -> bool:
 	var button_event: InputEventJoypadButton = event as InputEventJoypadButton
-	return button_event != null and button_event.button_index == JOY_BUTTON_START
+	return button_event != null and button_event.button_index == OPEN_PAD_BUTTON
 
 
 ## Las opciones tapan el menu: mientras estan abiertas, sus entradas no reciben el foco.

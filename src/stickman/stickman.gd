@@ -26,6 +26,18 @@ signal hit_parried(from_point: Vector2)
 
 ## Por debajo de esta velocidad vertical (px/s, negativa = hacia arriba) el stickman "esta subiendo".
 const ONEWAY_RISING_SPEED: float = -20.0
+## Plataformas atravesables: se siguen las que tocan una caja centrada en la cadera que cubre el
+## cuerpo en cualquier postura (ONEWAY_BODY_REACH) mas un margen. La caja se consulta cada
+## ONEWAY_SCAN_EVERY_TICKS ticks (es lo que mas cuesta de la regla); el margen da de sobra para eso:
+## a la velocidad maxima de un cuerpo (27 px por tick) una plataforma se ve como mucho 54 px mas
+## tarde y aun le quedan 66 px, y su excepcion surte efecto al tick siguiente de ponerla.
+const ONEWAY_BODY_REACH: float = 90.0
+const ONEWAY_SCAN_MARGIN: float = 120.0
+const ONEWAY_SCAN_MAX: int = 16
+const ONEWAY_SCAN_EVERY_TICKS: int = 3
+## Una plataforma que ya se sigue no se olvida hasta quedar esto mas lejos que la caja de busqueda:
+## sin esa holgura, una que esta justo en el borde entraria y saldria con cada vaiven del cuerpo.
+const ONEWAY_FORGET_MARGIN: float = 80.0
 ## Por debajo de esta componente horizontal, apuntar no cambia el lado al que mira (apuntando recto
 ## hacia arriba o hacia abajo sigue mirando a donde miraba).
 const AIM_SIDE_DEADZONE: float = 0.05
@@ -87,6 +99,15 @@ var _shield_view: ShieldView = null
 ## Hacia donde mira el escudo (unitaria): sigue al apuntado mientras esta levantado.
 var _shield_direction: Vector2 = Vector2.RIGHT
 var _drop_ticks_left: int = 0
+## Plataformas atravesables que tiene cerca, por el id de su cuerpo, con lo que son para el ahora
+## mismo (ver _update_oneway). Las que no estan aqui estan lejos y son solidas (sin excepcion).
+var _oneways: Dictionary[int, OnewayPlatform] = { }
+var _oneway_query: PhysicsShapeQueryParameters2D = null
+## Veces que una plataforma cambio de solida a atravesable o al reves para este stickman (cada una
+## son 11 llamadas al motor de fisicas).
+var _oneway_toggles: int = 0
+## Ticks que faltan para volver a buscar plataformas atravesables cercanas.
+var _oneway_scan_wait: int = 0
 var _hitstun_ticks_left: int = 0
 var _recover_ticks_left: int = 0
 ## Ticks que dura la recuperacion en curso (mas corta tras un lanzamiento flojo).
@@ -812,25 +833,191 @@ func _set_vertical_speed(speed_y: float) -> void:
 		segment.linear_velocity = Vector2(segment.linear_velocity.x, speed_y)
 
 
-## Plataformas atravesables: una plataforma solo es solida para el stickman cuando todo su cuerpo esta
-## por encima de ella. Asi se sube saltando a traves, se camina por debajo sin chocar y, al pedir
-## "bajar", se suelta durante un momento. Usa la plataforma mas cercana bajo la cadera.
+## Lo que se recuerda de una plataforma atravesable cercana.
+class OnewayPlatform:
+	extends RefCounted
+
+	var body: PhysicsBody2D = null
+	## Lo que ocupan sus formas, en coordenadas del propio cuerpo.
+	var local_rect: Rect2 = Rect2()
+	## Es solida para este stickman (sus cuerpos no tienen excepcion de colision con ella).
+	var solid: bool = true
+	## El stickman pidio bajar estando encima: no es solida mientras dure la bajada.
+	var dropping: bool = false
+	## Sigue tocando la caja de busqueda en este tick.
+	var seen: bool = false
+
+
+## Plataformas atravesables, decididas UNA A UNA: cada plataforma es solida para el stickman solo
+## mientras todo su cuerpo esta por encima de la parte de arriba de ESA plataforma, sin mirar a las
+## demas. Asi se sube saltando a traves, se camina por debajo sin chocar, dos plataformas una sobre
+## otra no se estorban (la de abajo sostiene mientras se cruza la de arriba) y, al pedir "bajar",
+## solo se sueltan las que se pisan, durante `drop_ticks`.
+##   solida -> atravesable   el punto mas bajo del cuerpo queda mas de `oneway_release_depth` por
+##                           debajo de su parte de arriba (se cayo por un lado, o se esta bajando)
+##   atravesable -> solida   todo el cuerpo esta por encima (con `oneway_rest_tolerance`) y no sube
+## No se tocan las mascaras: cada cuerpo del stickman tiene una excepcion de colision con cada
+## plataforma que no es solida para el (Rapier las respeta: escenario `oneway_probe`), y se ponen o
+## se quitan solo cuando el estado de esa plataforma cambia, nunca en cada tick. Las consultas con
+## que Balance mide el suelo excluyen esas mismas plataformas.
 func _update_oneway() -> void:
-	if _drop_ticks_left > 0:
+	var changed: bool = false
+	if _oneway_scan_wait <= 0:
+		_oneway_scan_wait = ONEWAY_SCAN_EVERY_TICKS
+		changed = _scan_oneways()
+	_oneway_scan_wait -= 1
+	var dropping: bool = _drop_ticks_left > 0
+	# El primer tick de una bajada (lo marca _apply_jump_action en este mismo tick).
+	var drop_started: bool = _drop_ticks_left == _config.drop_ticks
+	if dropping:
 		_drop_ticks_left -= 1
-		set_oneway_enabled(false)
+	if _oneways.is_empty():
+		if changed:
+			_sync_oneway_exclusions()
 		return
-	var distance: float = _balance.get_oneway_distance()
-	if distance == Balance.NO_GROUND:
-		set_oneway_enabled(false)
-		return
-	# Cuanto queda el punto mas bajo del cuerpo por debajo de la parte superior de la plataforma.
-	var depth: float = get_bottom_y() - (get_center().y + distance)
-	if is_oneway_enabled():
-		set_oneway_enabled(depth <= _config.oneway_release_depth)
-	else:
-		var rising: bool = get_velocity().y < ONEWAY_RISING_SPEED
-		set_oneway_enabled(depth <= _config.oneway_rest_tolerance and not rising)
+	# El punto mas bajo del cuerpo cuesta de calcular (11 cuerpos): solo se mide si hace falta. Esta
+	# entre la cadera y ONEWAY_BODY_REACH por debajo de ella, y con eso basta casi siempre: una
+	# plataforma que queda muy por debajo sigue solida y una que queda por encima de la cadera
+	# sigue atravesable, este como este el resto del cuerpo.
+	var hip_y: float = get_center().y
+	var bottom: float = NAN
+	for id: int in _oneways:
+		var platform: OnewayPlatform = _oneways[id]
+		if not is_instance_valid(platform.body):
+			# Se quito de la escena: la proxima busqueda la olvida.
+			continue
+		var top: float = _get_oneway_top(platform)
+		if not dropping:
+			platform.dropping = false
+		if platform.dropping:
+			# Se esta bajando a traves de ella: atravesable hasta que acabe la bajada.
+			changed = _set_oneway_solid(platform, false) or changed
+			continue
+		if not drop_started:
+			if platform.solid and hip_y + ONEWAY_BODY_REACH - top <= _config.oneway_release_depth:
+				continue
+			if not platform.solid and hip_y - top > _config.oneway_rest_tolerance:
+				continue
+		if is_nan(bottom):
+			bottom = get_bottom_y()
+		# Cuanto queda el punto mas bajo del cuerpo por debajo de la parte de arriba de la plataforma.
+		var depth: float = bottom - top
+		if drop_started and platform.solid and depth >= -_config.oneway_release_depth:
+			# Las que se pisan (las que quedan mas abajo siguen solidas: sobre ellas se aterriza).
+			platform.dropping = true
+		var solid: bool = false
+		if platform.dropping:
+			solid = false
+		elif platform.solid:
+			solid = depth <= _config.oneway_release_depth
+		elif depth <= _config.oneway_rest_tolerance:
+			solid = get_velocity().y >= ONEWAY_RISING_SPEED
+		changed = _set_oneway_solid(platform, solid) or changed
+	if changed:
+		_sync_oneway_exclusions()
+
+
+## Pone al dia la lista de plataformas atravesables cercanas: entran las que tocan la caja de
+## busqueda (solidas si todo el cuerpo esta por encima; si no, atravesables desde ya) y salen las
+## que quedan a mas de ONEWAY_FORGET_MARGIN de ella (sin excepcion: lejos, todas son solidas).
+## Devuelve true si alguna excepcion cambio.
+func _scan_oneways() -> bool:
+	if _oneway_query == null:
+		var box: RectangleShape2D = RectangleShape2D.new()
+		box.size = Vector2.ONE * 2.0 * (ONEWAY_BODY_REACH + ONEWAY_SCAN_MARGIN)
+		_oneway_query = PhysicsShapeQueryParameters2D.new()
+		_oneway_query.shape = box
+		_oneway_query.collision_mask = Layers.WORLD_ONEWAY
+		_oneway_query.collide_with_areas = false
+		_oneway_query.collide_with_bodies = true
+	var center: Vector2 = get_center()
+	_oneway_query.transform = Transform2D(0.0, center)
+	var hits: Array[Dictionary] = get_world_2d().direct_space_state.intersect_shape(
+		_oneway_query,
+		ONEWAY_SCAN_MAX,
+	)
+	if hits.is_empty() and _oneways.is_empty():
+		return false
+	var changed: bool = false
+	for id: int in _oneways:
+		_oneways[id].seen = false
+	for hit: Dictionary in hits:
+		var body: PhysicsBody2D = hit.get("collider") as PhysicsBody2D
+		if body == null:
+			continue
+		var id: int = body.get_instance_id()
+		var platform: OnewayPlatform = _oneways.get(id)
+		if platform == null:
+			platform = OnewayPlatform.new()
+			platform.body = body
+			platform.local_rect = _get_local_rect(body)
+			_oneways[id] = platform
+			# Recien vista: lejos aun. Solida si todo el cuerpo esta por encima; si no, se atraviesa.
+			var depth: float = get_bottom_y() - _get_oneway_top(platform)
+			changed = _set_oneway_solid(platform, depth <= _config.oneway_rest_tolerance) or changed
+		platform.seen = true
+	var keep_half: float = ONEWAY_BODY_REACH + ONEWAY_SCAN_MARGIN + ONEWAY_FORGET_MARGIN
+	var keep: Rect2 = Rect2(center - Vector2.ONE * keep_half, Vector2.ONE * 2.0 * keep_half)
+	for id: int in _oneways.keys():
+		var platform: OnewayPlatform = _oneways[id]
+		if not is_instance_valid(platform.body):
+			# El cuerpo ya no existe (se quito el nivel): no queda nada que excluir.
+			changed = changed or not platform.solid
+			_oneways.erase(id)
+		elif not platform.seen and not keep.intersects(_get_oneway_rect(platform)):
+			changed = _set_oneway_solid(platform, true) or changed
+			_oneways.erase(id)
+	return changed
+
+
+## Hace solida o atravesable una plataforma para este stickman, si no lo era ya: quita o pone la
+## excepcion de colision de sus 11 cuerpos con ella. Devuelve true si cambio.
+func _set_oneway_solid(platform: OnewayPlatform, solid: bool) -> bool:
+	if platform.solid == solid:
+		return false
+	platform.solid = solid
+	_oneway_toggles += 1
+	for segment: Segment in segments:
+		if solid:
+			segment.remove_collision_exception_with(platform.body)
+		else:
+			segment.add_collision_exception_with(platform.body)
+	return true
+
+
+## Dice a Balance que plataformas no son solidas ahora: sus barridos de suelo las ignoran.
+func _sync_oneway_exclusions() -> void:
+	var excluded: Array[RID] = []
+	for id: int in _oneways:
+		var platform: OnewayPlatform = _oneways[id]
+		if not platform.solid and is_instance_valid(platform.body):
+			excluded.append(platform.body.get_rid())
+	_balance.set_excluded(excluded)
+
+
+## Coordenada Y global de la parte de arriba de una plataforma.
+func _get_oneway_top(platform: OnewayPlatform) -> float:
+	return _get_oneway_rect(platform).position.y
+
+
+## Rectangulo global que ocupa una plataforma.
+func _get_oneway_rect(platform: OnewayPlatform) -> Rect2:
+	return platform.body.global_transform * platform.local_rect
+
+
+## Rectangulo que envuelve las formas de un cuerpo, en sus propias coordenadas.
+static func _get_local_rect(body: PhysicsBody2D) -> Rect2:
+	var rect: Rect2 = Rect2()
+	var first: bool = true
+	for owner_id: int in body.get_shape_owners():
+		var owner_transform: Transform2D = body.shape_owner_get_transform(owner_id)
+		for index: int in body.shape_owner_get_shape_count(owner_id):
+			var shape_rect: Rect2 = owner_transform * body \
+					.shape_owner_get_shape(owner_id, index) \
+					.get_rect()
+			rect = shape_rect if first else rect.merge(shape_rect)
+			first = false
+	return rect
 
 
 ## Verdadero si hay suelo bajo la cadera a la altura de estar de pie.
@@ -851,19 +1038,38 @@ func set_target_pose(pose: PackedFloat32Array) -> void:
 	_target_pose = pose
 
 
-## Activa o desactiva la colision con las plataformas atravesables (capa world_oneway) en todos los
-## cuerpos. No se usa one_way_collision: un ragdoll de 11 cuerpos quedaria a horcajadas.
+## Hace solidas (true) o atravesables (false) de golpe todas las plataformas atravesables que tiene
+## cerca. Vale hasta el siguiente tick de fisica, en que la regla de _update_oneway vuelve a
+## decidir una a una. No se usa one_way_collision: un ragdoll de 11 cuerpos quedaria a horcajadas.
 func set_oneway_enabled(enabled: bool) -> void:
-	# Solo al cambiar: reasignar la mascara en cada tick hace que Godot Physics rehaga los contactos.
-	if enabled == is_oneway_enabled():
-		return
-	var mask: int = Layers.WORLD if enabled else Layers.WORLD_SOLID
-	for segment: Segment in segments:
-		segment.collision_mask = mask
+	var changed: bool = false
+	for id: int in _oneways:
+		var platform: OnewayPlatform = _oneways[id]
+		if is_instance_valid(platform.body):
+			changed = _set_oneway_solid(platform, enabled) or changed
+	if changed:
+		_sync_oneway_exclusions()
 
 
+## Verdadero si alguna plataforma atravesable cercana es solida para el stickman ahora mismo (la que
+## pisa, o una que tiene debajo).
 func is_oneway_enabled() -> bool:
-	return (segments[Segment.Id.HIP].collision_mask & Layers.WORLD_ONEWAY) != 0
+	for id: int in _oneways:
+		if _oneways[id].solid:
+			return true
+	return false
+
+
+## Verdadero si esa plataforma atravesable es solida para el stickman ahora mismo. Una que esta
+## lejos (no se sigue) lo es: no hay excepcion con ella.
+func is_oneway_solid(body: PhysicsBody2D) -> bool:
+	var platform: OnewayPlatform = _oneways.get(body.get_instance_id())
+	return platform == null or platform.solid
+
+
+## Veces que una plataforma atravesable cambio de estado para este stickman desde que aparecio.
+func get_oneway_toggle_count() -> int:
+	return _oneway_toggles
 
 
 ## Desplaza los 11 cuerpos a la vez sin cambiar sus velocidades (Blink). La raiz no se mueve: se

@@ -46,6 +46,9 @@ $killAfterSec = 4
 #   (proposal_unix_ms) y a la que aplico cada lanzamiento a una victima suya (applied_unix_ms), con la
 #   misma clave "atacante:ataque". De la propuesta al lanzamiento no puede pasar mas.
 # HitLatencyMin (opcional): ms. Y tampoco menos (para el caso en que el host espera su plazo).
+# PuffLatency (opcional): ms. El host anota la hora de cada bocanada de humo de su atacante y el cliente
+#   la de cada bocanada del titere: las mismas, y cada una no mas tarde que su retraso de interpolacion
+#   mas esto.
 $hitCompare = @('percent_after_jabs', 'percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
 $hitShow = @('launches', 'reaction_ms', 'discards', 'commit_delays_ms', 'forged_sent')
 $cases = @{
@@ -228,6 +231,13 @@ $cases = @{
         Compare = @('fx_counts', 'percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
         Show = @('holds', 'victim_holds_ms', 'contact_latency_ticks', 'predicted', 'deduped', 'whooshes',
             'dropped_holds', 'fx_after_discarded') }
+    # Humo de ataque en red: el jugador del host da 10 golpes (hacia 8 direcciones; los 3 ultimos, seguidos). El host ve
+    # una bocanada por golpe en su stickman y el cliente una por golpe en el titere, en el puno de la
+    # pose que muestra, como mucho (retraso de interpolacion + 100) ms despues que la del original.
+    'attack_smoke/basic'         = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; PuffLatency = 100
+        Compare = @('smoke_puffs', 'registry', 'player_nodes', 'last_event_seq')
+        Show = @('attacks', 'puppet_delay_ms', 'puppet_direction_error_deg', 'worst_fist_error_px') }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }
@@ -435,6 +445,39 @@ if ($spec.HitLatency -and $failed -eq 0) {
             Write-Output ("  de la propuesta al lanzamiento: {0} ms (entre {1} y {2})" -f ($hitDelays -join ', '), $minDelay, $spec.HitLatency)
         } else {
             Write-Output ("FAIL: de la propuesta al lanzamiento pasan {0} ms (debe estar entre {1} y {2})" -f ($hitDelays -join ', '), $minDelay, $spec.HitLatency)
+            $failed++
+        }
+    }
+}
+# Humo de ataque: el host anota la hora de la maquina de cada bocanada de su stickman (puff_unix_ms) y
+# cada cliente la de cada bocanada del titere (puppet_puff_unix_ms) con el retraso de interpolacion
+# que llevaba (puppet_delay_ms). Las mismas, y la del titere no mas tarde que ese retraso + PuffLatency.
+if ($spec.PuffLatency -and $failed -eq 0) {
+    $hostPuffs = @((Get-Content -LiteralPath $dumps[0] -Raw | ConvertFrom-Json).metrics.puff_unix_ms)
+    if ($hostPuffs.Count -eq 0) { Write-Output 'FAIL: el host no anoto ninguna bocanada de humo'; $failed++ }
+    for ($i = 1; $i -lt $dumps.Count; $i++) {
+        if ($i -eq $killedIndex) { continue }
+        $own = (Get-Content -LiteralPath $dumps[$i] -Raw | ConvertFrom-Json).metrics
+        $seen = @($own.puppet_puff_unix_ms)
+        $delays = @($own.puppet_delay_ms)
+        if ($seen.Count -ne $hostPuffs.Count -or $delays.Count -ne $seen.Count) {
+            Write-Output ("FAIL: {0} vio {1} bocanadas en el titere y el host echo {2}" -f $roles[$i], $seen.Count, $hostPuffs.Count)
+            $failed++
+            continue
+        }
+        $lates = @()
+        $over = 0
+        for ($n = 0; $n -lt $seen.Count; $n++) {
+            $late = [int]([long]$seen[$n] - [long]$hostPuffs[$n])
+            $lates += $late
+            if ($late -lt -20 -or $late -gt ([int]$delays[$n] + $spec.PuffLatency)) { $over++ }
+        }
+        if ($over -eq 0) {
+            Write-Output ("  humo del titere en {0}: {1} ms despues del original (retraso de interpolacion {2} ms; max retraso + {3})" -f `
+                    $roles[$i], ($lates -join ', '), ($delays -join ', '), $spec.PuffLatency)
+        } else {
+            Write-Output ("FAIL: humo del titere en {0}: {1} ms despues del original, {2} fuera de plazo (retraso de interpolacion {3} ms; max retraso + {4})" -f `
+                    $roles[$i], ($lates -join ', '), $over, ($delays -join ', '), $spec.PuffLatency)
             $failed++
         }
     }

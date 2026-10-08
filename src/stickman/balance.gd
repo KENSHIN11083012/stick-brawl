@@ -46,6 +46,13 @@ func setup(config: StickmanConfig, segments: Array[Segment]) -> void:
 	_query.collide_with_bodies = true
 
 
+## Plataformas atravesables que ahora mismo NO son solidas para este stickman (sus cuerpos tienen
+## una excepcion de colision con ellas): los barridos que miden el suelo las ignoran, igual que el
+## cuerpo. Lo pone Stickman cada vez que cambia el estado de alguna.
+func set_excluded(bodies: Array[RID]) -> void:
+	_query.exclude = bodies
+
+
 ## Un tick de equilibrio. `target_speed_x`: velocidad horizontal pedida (px/s); 0 = quedarse quieto.
 func apply(strength: float, target_speed_x: float) -> void:
 	var hip: Segment = _segments[Segment.Id.HIP]
@@ -87,8 +94,8 @@ func is_grounded() -> bool:
 	return _grounded
 
 
-## Distancia (px) de la cadera a la plataforma atravesable mas cercana que tiene debajo, este o no
-## activa para el stickman; INF si no hay ninguna al alcance.
+## Distancia (px) de la cadera a la plataforma atravesable mas cercana que tiene debajo y que es
+## solida para el stickman (las que esta atravesando no cuentan); INF si no hay ninguna al alcance.
 func get_oneway_distance() -> float:
 	return _oneway_distance
 
@@ -144,8 +151,8 @@ func _apply_shared(targets: Array[int], force: Vector2) -> void:
 
 
 ## Barre un circulo hacia abajo desde la cadera y devuelve la distancia de la cadera a lo primero que
-## toca con esa mascara, o NO_GROUND. Para el suelo se usa la mascara actual del stickman (asi respeta
-## si las plataformas atravesables estan activas para el).
+## toca con esa mascara, o NO_GROUND. Las plataformas atravesables que no son solidas para el stickman
+## (set_excluded) no cuentan: el barrido ve el mismo mundo con el que chocan sus cuerpos.
 func _measure(hip: Segment, mask: int, length: float) -> float:
 	_query.transform = Transform2D(0.0, hip.global_position)
 	_query.collision_mask = mask

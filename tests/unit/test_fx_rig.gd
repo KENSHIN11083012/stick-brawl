@@ -100,6 +100,12 @@ func test_attack_puffs_white_smoke_at_the_fist() -> void:
 	var stickman: Stickman = _spawn_local_stickman()
 	var input: PlayerInput = PlayerInput.new()
 	stickman.input = input
+	# Cada bocanada: de quien, donde, hacia donde, y donde estaba el puno en ese mismo instante.
+	var puffs: Array[Array] = []
+	_rig.attack_smoke_emitted.connect(
+		func(player_id: int, at: Vector2, direction: Vector2) -> void:
+			puffs.append([player_id, at, direction, stickman.get_fist_position()]),
+	)
 	await wait_physics_frames(3)
 	assert_eq(_rig.get_auto_count(FxRig.AUTO_ATTACK), 0)
 	# Un toque de atacar: el ataque sale al soltar.
@@ -110,21 +116,110 @@ func test_attack_puffs_white_smoke_at_the_fist() -> void:
 	await wait_physics_frames(2)
 	input.end_tick()
 	assert_eq(stickman.get_attack_seq(), 1, "el ataque se disparo")
-	assert_eq(_rig.get_auto_count(FxRig.AUTO_ATTACK), 0, "el humo no sale en el mismo tick")
-	await wait_physics_frames(FxRig.SMOKE_DELAY_TICKS + 2)
+	assert_eq(_rig.get_auto_count(FxRig.AUTO_ATTACK), 0, "el humo no sale al dispararse el ataque")
+	var jab: AttackData = ContentDB.get_attack(ContentDB.ATTACK_JAB)
+	await wait_physics_frames(jab.startup_ticks + jab.active_ticks + 2)
 	assert_eq(_rig.get_auto_count(FxRig.AUTO_ATTACK), 1, "una bocanada por ataque")
 	assert_eq(_particles.get_burst_count(FxParticles.KIND_SMOKE), 1)
 	assert_eq(_particles.get_total_bursts(), 1, "y nada mas")
 	await wait_physics_frames(30)
 	assert_eq(_rig.get_auto_count(FxRig.AUTO_ATTACK), 1, "no se repite mientras dura el ataque")
-	# El puno es el extremo del antebrazo cercano.
-	var forearm: Segment = stickman.segments[Segment.Id.FOREARM_NEAR]
-	var fist: Vector2 = FxRig.get_fist(stickman)
-	assert_almost_eq(
-		fist.distance_to(forearm.global_position),
-		CONFIG.bone_lengths[Segment.Id.FOREARM_NEAR] * 0.5,
-		0.01,
+	assert_eq(puffs.size(), 1, "y avisa una vez")
+	var player_id: int = puffs[0][0]
+	var at: Vector2 = puffs[0][1]
+	var direction: Vector2 = puffs[0][2]
+	var fist: Vector2 = puffs[0][3]
+	assert_eq(player_id, 0)
+	assert_almost_eq(at, fist, Vector2(0.01, 0.01), "sale en el puno que golpea")
+	assert_almost_eq(direction, Vector2.RIGHT, Vector2(0.01, 0.01), "hacia donde va el ataque")
+	assert_gt(_particles.get_last_burst_velocity().x, 10.0, "y deriva hacia alli")
+
+
+func test_cut_attack_puffs_nothing() -> void:
+	var stickman: Stickman = _spawn_local_stickman()
+	var input: PlayerInput = PlayerInput.new()
+	stickman.input = input
+	await wait_physics_frames(3)
+	input.set_held(&"attack", true)
+	await wait_physics_frames(2)
+	input.set_held(&"attack", false)
+	await wait_physics_frames(3)
+	assert_eq(stickman.get_attack_seq(), 1, "el ataque se disparo")
+	# Un golpe lo aturde antes de que llegue a pegar.
+	stickman.apply_knockback(Vector2(200.0, -100.0), 0.3)
+	await wait_physics_frames(80)
+	assert_false(stickman.is_attacking())
+	assert_eq(_rig.get_auto_count(FxRig.AUTO_ATTACK), 0, "un ataque cortado no echa humo")
+	assert_eq(_particles.get_burst_count(FxParticles.KIND_SMOKE), 0)
+
+
+func test_puppet_attack_puffs_at_the_fist_of_its_pose() -> void:
+	PlayerRegistry.request_add_player(1)
+	var other: StickmanPuppet = StickmanPuppet.create(CONFIG, 1, Vector2(300.0, -100.0), Color.RED)
+	add_child_autofree(other)
+	_rig._on_player_spawned(1, other)
+	# Pose de pie con el brazo que golpea estirado hacia la derecha.
+	var pose: PackedFloat32Array = StickmanPuppet.make_standing_pose(CONFIG, Vector2(300.0, -100.0))
+	var upper: int = Segment.Id.UPPER_ARM_NEAR * 3
+	var forearm: int = Segment.Id.FOREARM_NEAR * 3
+	var shoulder: Vector2 = FxRig.get_pose_shoulder(pose)
+	var upper_length: float = CONFIG.bone_lengths[Segment.Id.UPPER_ARM_NEAR]
+	var forearm_length: float = CONFIG.bone_lengths[Segment.Id.FOREARM_NEAR]
+	pose[upper] = shoulder.x + upper_length * 0.5
+	pose[upper + 1] = shoulder.y
+	pose[upper + 2] = -PI * 0.5
+	pose[forearm] = shoulder.x + upper_length + forearm_length * 0.5
+	pose[forearm + 1] = shoulder.y
+	pose[forearm + 2] = -PI * 0.5
+	other.set_pose(pose)
+	var fist: Vector2 = shoulder + Vector2(upper_length + forearm_length, 0.0)
+	assert_almost_eq(FxRig.get_pose_fist(pose), fist, Vector2(0.01, 0.01))
+	var puffs: Array[Array] = []
+	_rig.attack_smoke_emitted.connect(
+		func(player_id: int, at: Vector2, direction: Vector2) -> void:
+			puffs.append([player_id, at, direction]),
 	)
+	await wait_physics_frames(3)
+	assert_eq(puffs.size(), 0, "sin atacar no hay humo")
+	other.set_flags(RagdollCodec.Flag.ATTACKING)
+	await wait_physics_frames(FxRig.PUPPET_SMOKE_DELAY_TICKS - 2)
+	assert_eq(puffs.size(), 0, "no sale al empezar el ataque")
+	await wait_physics_frames(4)
+	assert_eq(puffs.size(), 1, "una bocanada al golpear")
+	await wait_physics_frames(30)
+	assert_eq(puffs.size(), 1, "no se repite mientras dura la marca")
+	var player_id: int = puffs[0][0]
+	var at: Vector2 = puffs[0][1]
+	var direction: Vector2 = puffs[0][2]
+	assert_eq(player_id, 1)
+	assert_almost_eq(at, fist, Vector2(0.01, 0.01), "en el puno de la pose que muestra")
+	assert_almost_eq(direction, Vector2.RIGHT, Vector2(0.01, 0.01), "hacia donde apunta el brazo")
+	assert_eq(_rig.get_auto_count(FxRig.AUTO_ATTACK), 1)
+	# Otro ataque: otra bocanada. Uno que se corta antes de golpear: ninguna.
+	other.set_flags(0)
+	await wait_physics_frames(2)
+	other.set_flags(RagdollCodec.Flag.ATTACKING)
+	await wait_physics_frames(FxRig.PUPPET_SMOKE_DELAY_TICKS + 2)
+	assert_eq(puffs.size(), 2)
+	other.set_flags(0)
+	await wait_physics_frames(2)
+	other.set_flags(RagdollCodec.Flag.ATTACKING)
+	await wait_physics_frames(4)
+	other.set_flags(RagdollCodec.Flag.HITSTUN)
+	await wait_physics_frames(FxRig.PUPPET_SMOKE_DELAY_TICKS + 2)
+	assert_eq(puffs.size(), 2, "un ataque cortado no echa humo")
+
+
+func test_puppet_smoke_delay_falls_inside_the_strike() -> void:
+	# La marca ATTACKING de un titere se enciende hasta 2 ticks antes o despues del inicio real.
+	for id: int in [ContentDB.ATTACK_JAB, ContentDB.ATTACK_STRONG_PUNCH]:
+		var attack: AttackData = ContentDB.get_attack(id)
+		assert_gte(FxRig.PUPPET_SMOKE_DELAY_TICKS - 2, attack.startup_ticks, attack.display_name)
+		assert_lt(
+			FxRig.PUPPET_SMOKE_DELAY_TICKS + 2,
+			attack.startup_ticks + attack.active_ticks,
+			attack.display_name,
+		)
 
 
 func test_running_turning_and_stopping_emit_nothing() -> void:

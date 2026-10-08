@@ -255,16 +255,61 @@ func test_floor_made_of_two_pieces() -> void:
 
 func test_stacked_oneway_platforms_need_room() -> void:
 	var level: Level = _make(LevelLoader.LEVEL_01)
-	# La plataforma izquierda se mete 18 px bajo la de arriba, que queda 160 px por encima.
-	_body(level, "PlatformLeft").position = Vector2(-262.0, -136.0)
+	var top: Rect2 = level.get_piece("PlatformTop").rect
+	var left: StaticBody2D = _body(level, "PlatformLeft")
+	assert_eq(top.size.y, Level.MIN_SOLID_THICKNESS, "la de arriba mide 48 px de grosor")
+	# La plataforma izquierda se mete 18 px bajo la de arriba, que queda 160 px por encima: entre
+	# las dos quedan 112 px, justo lo que mide el stickman.
+	left.position = Vector2(-262.0, -136.0)
+	assert_almost_eq(level.get_piece("PlatformLeft").rect.position.y - top.position.y, 160.0, 0.01)
 	_expect_only(
 		level,
-		"las plataformas atravesables 'PlatformLeft' y 'PlatformTop' estan una sobre otra a 160 px (minimo 410)",
+		"entre las plataformas atravesables 'PlatformLeft' y 'PlatformTop', una sobre otra, quedan 112 px libres (minimo 132)",
 	)
-	# Lo bastante separadas en vertical ya no se estorban.
-	_body(level, "PlatformLeft").position = Vector2(-262.0, 114.0)
+	# Con 180 px entre sus partes de arriba (132 libres) ya vale: es el minimo.
+	left.position = Vector2(-262.0, -116.0)
+	assert_almost_eq(
+		Level.get_oneway_headroom(top, level.get_piece("PlatformLeft").rect),
+		Level.MIN_ONEWAY_HEADROOM,
+		0.01,
+	)
+	assert_false(_has_stack_problem(level), "con 132 px libres vale")
+	# Un pixel menos, no.
+	left.position = Vector2(-262.0, -117.0)
+	assert_true(_has_stack_problem(level), "con 131 px libres no vale")
+	# Muy separadas tampoco se estorban.
+	left.position = Vector2(-262.0, 114.0)
+	assert_false(_has_stack_problem(level))
+
+
+func test_oneway_headroom_fits_a_standing_stickman() -> void:
+	var config: StickmanConfig = preload("res://data/stickman_config.tres")
+	# De los pies a la coronilla, de pie: la altura de la cadera y, de ahi, a lo alto de la cabeza.
+	var head_top: float = (
+		config.get_center_offsets()[Segment.Id.HEAD].y - config.radii[Segment.Id.HEAD]
+	)
+	var height: float = config.stand_height - head_top
+	gut.p("stickman de pie: %.1f px" % height)
+	assert_between(
+		Level.MIN_ONEWAY_HEADROOM - height,
+		12.0,
+		40.0,
+		"cabe de pie, con algo de holgura",
+	)
+	# El hueco no depende del orden en que se den las dos plataformas.
+	var upper: Rect2 = Rect2(0.0, -180.0, 400.0, 48.0)
+	var lower: Rect2 = Rect2(100.0, 0.0, 400.0, 48.0)
+	assert_almost_eq(Level.get_oneway_headroom(upper, lower), 132.0, 0.01)
+	assert_almost_eq(Level.get_oneway_headroom(lower, upper), 132.0, 0.01)
+	# Lo que pedia la regla de antes (410 px entre partes de arriba) sigue valiendo de sobra.
+	assert_gt(410.0 - Level.MIN_SOLID_THICKNESS, Level.MIN_ONEWAY_HEADROOM)
+
+
+func _has_stack_problem(level: Level) -> bool:
 	for problem: String in level.validate():
-		assert_false(problem.begins_with("las plataformas atravesables"), problem)
+		if problem.begins_with("entre las plataformas atravesables"):
+			return true
+	return false
 
 
 func test_body_rules_of_the_collision_table() -> void:

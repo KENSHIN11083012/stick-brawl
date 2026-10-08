@@ -31,12 +31,13 @@ const MAX_BLAST_MARGIN_TOP: float = 1000.0
 ## Un hueco entre dos piezas de este ancho atrapa un brazo o una pierna del ragdoll.
 const MIN_WEDGE_GAP: float = 8.0
 const MAX_WEDGE_GAP: float = 60.0
-## Dos plataformas atravesables, una encima de otra, necesitan esta distancia entre sus partes de
-## arriba. El stickman activa o desactiva TODAS a la vez mirando solo la que tiene debajo de la cadera
-## (hasta 300 px): con otra mas cerca, la de arriba le hace de techo al saltar y, al bajar a traves
-## de ella, vuelve a ser solida con medio cuerpo aun dentro (medido: se queda colgado, 57 px de
-## separacion de articulaciones). 300 de sonda + 54 de cadera a coronilla + 48 de grosor = 402.
-const MIN_ONEWAY_STACK: float = 410.0
+## Dos plataformas atravesables, una encima de otra, necesitan este hueco libre entre la parte de
+## abajo de la de arriba y la parte de arriba de la de abajo: lo que mide un stickman de pie (112 px
+## de los pies a la coronilla) y 20 px de holgura. El stickman decide cada plataforma por separado
+## (ya no hay una distancia minima por como choca: el escenario oneway_stack lo prueba con 150 px
+## entre partes de arriba), pero con menos hueco, de pie en la de abajo, la cabeza queda metida en
+## la de arriba. Con plataformas de 48 px de grosor son 180 px entre partes de arriba.
+const MIN_ONEWAY_HEADROOM: float = 132.0
 const ONEWAY_STACK_MARGIN: float = 12.0
 const MIN_HAZARD_SIZE: float = 48.0
 const MIN_HAZARD_SPAWN_DISTANCE: float = 200.0
@@ -215,6 +216,14 @@ static func get_rect_gap(a: Rect2, b: Rect2) -> float:
 	return Vector2(gap_x, gap_y).length()
 
 
+## Hueco libre (px) entre dos plataformas puestas una sobre otra: de la parte de abajo de la que
+## esta mas arriba a la parte de arriba de la otra. Negativo si se pisan en vertical.
+static func get_oneway_headroom(a: Rect2, b: Rect2) -> float:
+	var upper: Rect2 = a if a.position.y <= b.position.y else b
+	var lower: Rect2 = b if a.position.y <= b.position.y else a
+	return lower.position.y - upper.end.y
+
+
 ## Distancia (px) de un punto a un rectangulo; 0 si esta dentro.
 static func get_point_gap(point: Vector2, rect: Rect2) -> float:
 	return get_rect_gap(Rect2(point, Vector2.ZERO), rect)
@@ -293,16 +302,18 @@ func _validate_geometry(pieces: Array[Piece]) -> PackedStringArray:
 					"'%s' y '%s' forman un mismo suelo con dos piezas (debe ser una sola forma)"
 					% [a.label, b.label]
 				)
-			# Dos atravesables una sobre otra (comparten columna) y demasiado cerca en vertical.
+			# Dos atravesables una sobre otra (comparten columna) sin sitio entre las dos para un
+			# stickman de pie.
+			var headroom: float = get_oneway_headroom(a.rect, b.rect)
 			var same_column: bool = (
 				a.rect.position.x < b.rect.end.x + ONEWAY_STACK_MARGIN
 				and b.rect.position.x < a.rect.end.x + ONEWAY_STACK_MARGIN
 			)
 			if a.oneway and b.oneway and same_column and step >= MIN_WEDGE_GAP \
-					and step < MIN_ONEWAY_STACK:
+					and headroom < MIN_ONEWAY_HEADROOM:
 				problems.append(
-					"las plataformas atravesables '%s' y '%s' estan una sobre otra a %d px (minimo %d)"
-					% [a.label, b.label, step, MIN_ONEWAY_STACK]
+					"entre las plataformas atravesables '%s' y '%s', una sobre otra, quedan %d px libres (minimo %d)"
+					% [a.label, b.label, headroom, MIN_ONEWAY_HEADROOM]
 				)
 	return problems
 
