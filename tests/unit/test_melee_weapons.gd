@@ -180,7 +180,7 @@ func test_a_melee_weapon_in_hand_shows_no_ammo_number() -> void:
 	var weapon_id: int = _give(HOLDER, ContentDB.WEAPON_SWORD)
 	var held: HeldWeapon = _weapons.get_held_view(HOLDER)
 	assert_not_null(held)
-	assert_null(held.get_ammo_tag())
+	assert_eq(AmmoHud.get_ammo_text(_weapons, HOLDER), "", "sin municion no hay numero")
 	assert_eq(_weapons.describe(), "%d:2:HELD:0:P0" % weapon_id)
 
 # --- Aparicion ---

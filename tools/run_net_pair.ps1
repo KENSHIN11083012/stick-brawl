@@ -61,6 +61,11 @@ $hudCompare = @('names_final', 'hud_log', 'hud_final', 'winners', 'results_log',
 $hudShow = @('names', 'lobby_slots', 'timer_shown_s', 'timer_expected_s', 'timer_texts', 'crown_samples',
     'crown_max_error_px', 'crown_wearer_move_px', 'crown_wearer_rise_px', 'crown_after_leave',
     'percent_width_needed_px', 'percent_width_room_px', 'screen', 'hud_checks', 'title_font')
+# Las armas con las reglas de partida (KO, invencibilidad): mismos registros en todos.
+$rulesCompare = @('commit_log', 'holder_log', 'drop_log', 'gone_log', 'safe_log', 'shot_log', 'ko_log',
+    'stocks', 'winner', 'registry')
+$rulesShow = @('sword_after_ko', 'hits_refused_while_invincible', 'invincible_until_offset_ms',
+    'weapons_at_round_end', 'weapons_in_lobby')
 
 # Casos por escenario: argumentos extra de host y cliente, numero de clientes y codigo de salida esperado.
 # Compare (opcional): medidas del escenario que deben valer lo mismo en todos los procesos.
@@ -426,6 +431,18 @@ $cases = @{
     'melee_weapons/lag'            = @{ Clients = 1; HostArgs = @('--attacker=1', '--victim=0', '--settle-ms=450', $lagSim)
         ClientArgs = @('--attacker=1', '--victim=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
         TimeoutSec = 150; Compare = $meleeCompare; Show = $meleeShow }
+    # Las armas con las reglas de partida: H pierde sus 2 vidas con un arma en la mano (se le cae las dos
+    # veces) y, mientras es invencible, ni el disparo ni la pistola lanzada de S cuentan. H en el host.
+    'weapon_rules/host_holder'     = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $rulesCompare; Show = $rulesShow }
+    # H en el cliente.
+    'weapon_rules/client_holder'   = @{ Clients = 1; HostArgs = @('--holder=1', '--shooter=0')
+        ClientArgs = @('--holder=1', '--shooter=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $rulesCompare; Show = $rulesShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido), H en el cliente.
+    'weapon_rules/lag'             = @{ Clients = 1; HostArgs = @('--holder=1', '--shooter=0', '--settle-ms=450', $lagSim)
+        ClientArgs = @('--holder=1', '--shooter=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Compare = $rulesCompare; Show = $rulesShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

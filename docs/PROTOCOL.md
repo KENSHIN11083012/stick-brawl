@@ -935,3 +935,16 @@ ragdoll, no dentro de su paquete):
 - Ids nuevos que viajan por la red: ataques 3 y 4 (`ContentDB.ATTACK_SWORD`, `ATTACK_SPEAR`), armas 2 y 3
   (`WEAPON_SWORD`, `WEAPON_SPEAR`). Un proceso de una version anterior no los conoce: otro motivo para subir
   `Protocol.VERSION` al integrar.
+
+### Sobre main (`2492a21`): `Protocol.VERSION = 11`
+
+- Las armas van encima de la version 10 (reglas de partida: peticiones `KO` 70 y `SET_NAME` 71; eventos `KO` 70,
+  `MATCH_STOCKS` 71, `INVINCIBLE` 72, `CROWN` 73). Los numeros de armas no cambian: peticiones 80 a 82 y
+  eventos 80 a 86. La version sube a 11 (el numero final lo pone quien integre).
+- Sin mensajes nuevos para convivir con las reglas: un KO o una eliminacion despawnea al jugador
+  (`DESPAWN_PLAYER`) y el host suelta su arma en el tick siguiente (`WEAPON_DROPPED`, sin lanzar, donde vio su
+  mano por ultima vez; si es fuera de la zona de muerte, `WEAPON_GONE` con motivo 1 acto seguido). Contra una
+  victima invencible, `WEAPON_SHOT` se difunde igual (la bala se gasta) pero no hay `HIT`; un arma lanzada no
+  abre golpe y sigue su camino.
+- La municion que ensena el HUD sale de `WEAPON_SPAWN` / `WEAPON_PICKED` / `WEAPON_SHOT` (absoluta): no viaja
+  nada nuevo.

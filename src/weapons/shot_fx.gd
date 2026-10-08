@@ -18,8 +18,8 @@ const MAX_DRAWN_LENGTH: float = 2600.0
 ## Por encima de los jugadores y de las armas.
 const Z_INDEX: int = 6
 ## Blanco calido, por encima de 1.0 para que el glow lo recoja.
-const COLOR_TRACER: Color = Color(1.7, 1.6, 1.3)
-const COLOR_FLASH: Color = Color(2.0, 1.85, 1.4)
+const COLOR_TRACER: Color = Color(1.35, 1.3, 1.1)
+const COLOR_FLASH: Color = Color(1.6, 1.5, 1.2)
 const MAX_SHOTS: int = 48
 
 ## Trazos y fogonazos pedidos desde que existe el nodo (para las pruebas).

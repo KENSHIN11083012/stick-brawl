@@ -472,8 +472,10 @@ func _expect_holding(moment: String, kind: int) -> void:
 	)
 	var held: HeldWeapon = _weapons.get_held_view(_attacker_id)
 	_expect(held != null, "%s: el arma no se ve en la mano" % moment)
-	if held != null:
-		_expect(held.get_ammo_tag() == null, "%s: un arma sin municion ensena un numero" % moment)
+	_expect(
+		AmmoHud.get_ammo_text(_weapons, _attacker_id) == "",
+		"%s: un arma sin municion ensena un numero" % moment,
+	)
 	var stickman: Stickman = _spawner.get_stickman(_attacker_id)
 	if stickman != null:
 		_expect(stickman.is_armed(), "%s: el stickman no esta armado" % moment)

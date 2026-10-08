@@ -140,7 +140,10 @@ $scenarios = @(
     # La espada y la lanza con tres jugadores de este PC: dano exacto de cada una (12 % y 8 %), alcance
     # (a 125 px la lanza llega y la espada no), lanzadas (14 % y 9 %), escudo con castigo y peticiones
     # falsas (el ataque de un arma sin llevarla). Semilla par: todo espejado.
-    @{ Name = 'melee_weapons'; Seconds = 45; Seeds = @(1, 2, 3) }
+    @{ Name = 'melee_weapons'; Seconds = 45; Seeds = @(1, 2, 3) },
+    # Las armas con las reglas de partida: un KO de verdad suelta el arma, contra un jugador invencible
+    # ni la bala ni el arma lanzada cuentan, y quien queda eliminado no se queda con ella.
+    @{ Name = 'weapon_rules'; Seconds = 45; Seeds = @(1) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -231,7 +234,12 @@ $netPairs = @(
     @{ Scenario = 'melee_weapons'; Case = 'host_attacks' },
     @{ Scenario = 'melee_weapons'; Case = 'client_attacks' },
     @{ Scenario = 'melee_weapons'; Case = 'm3' },
-    @{ Scenario = 'melee_weapons'; Case = 'lag' }
+    @{ Scenario = 'melee_weapons'; Case = 'lag' },
+    # Las armas con las reglas de partida, en red: quien pierde las vidas en el host, en el cliente, y
+    # con mala red.
+    @{ Scenario = 'weapon_rules'; Case = 'host_holder' },
+    @{ Scenario = 'weapon_rules'; Case = 'client_holder' },
+    @{ Scenario = 'weapon_rules'; Case = 'lag' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

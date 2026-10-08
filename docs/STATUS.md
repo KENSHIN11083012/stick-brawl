@@ -2108,9 +2108,10 @@ siguen en el código, pero solo se usan con `--classic-menu` y en las pruebas au
 
 ## Armas (copia `weapons`, 2026-10-08; pendiente de integrar)
 
-Hecho en una copia de trabajo aparte, como lo de "Trabajo en paralelo integrado". **Al integrarlo hay que subir
-`Protocol.VERSION`** (sigue en 9 en esta copia): hay eventos nuevos (del 80 en adelante) y un paquete nuevo en el
-canal de estado. Lógica en archivos nuevos (`src/weapons/`, `data/weapons/`); lo tocado en archivos compartidos
+Hecho en una copia de trabajo aparte, como lo de "Trabajo en paralelo integrado". Desde el 2026-10-08 esta copia
+va **encima de main (`2492a21`, reglas de partida) con `Protocol.VERSION = 11`** (ver "Sobre main" al final de
+esta sección; el número definitivo lo pone quien integre): hay eventos nuevos (del 80 en adelante) y un paquete
+nuevo en el canal de estado. Lógica en archivos nuevos (`src/weapons/`, `data/weapons/`); lo tocado en archivos compartidos
 está listado en cada sub-fase.
 
 ### 6a1 — armas que caen del cielo, del host y sincronizadas
@@ -2412,6 +2413,59 @@ está listado en cada sub-fase.
 - **Sin probar o pendiente:** nadie lo ha jugado; el texto de ayuda en pantalla sigue diciendo "jab" para el clic
   izquierdo; un puñetazo que conecta en el mismo instante en que el anfitrión te da un arma (antes de que tu PC
   se entere) se descarta: se pierde ese golpe.
+
+### Sobre main (`2492a21`): reglas de partida, HUD y versión 11
+
+Los cuatro commits de armas (6a1 a 6b) se pusieron encima de main cuando entraron las reglas de partida (KO, vidas,
+reaparición con invencibilidad, HUD, nombres, corona), los cuerpos de gelatina y los efectos de golpe. Las líneas
+`Gate:` de esos cuatro commits son las de antes de moverlos; la de después está en el commit de este apartado.
+
+- **Conflictos al moverlos** (resueltos conservando las dos partes): las listas de `tools/gate.ps1` y
+  `tools/run_net_pair.ps1`, los `enum` y constantes de `protocol.gd`, y `docs/`. En `stickman.gd`, una línea: los
+  músculos reciben ahora `_get_muscle_scales()` (la versión que suelta el brazo del arma) dentro del bloque nuevo
+  de la gelatina. `Protocol.VERSION` pasa de 10 a **11**.
+- **KO de verdad con un arma en la mano:** al salir de la zona de muerte, el arma deja la mano en todos los
+  procesos (queda suelta donde el anfitrión vio su mano por última vez; si eso ya era fuera del nivel, desaparece
+  enseguida) y el jugador **reaparece sin arma**. Quien se queda sin vidas tampoco se la queda. No hizo falta
+  tocar nada: `WeaponAuthority` ya soltaba el arma cuando su dueño desaparece.
+- **Invencible al reaparecer (2 s):** un disparo contra él **sale y gasta la bala, pero no le hace nada** (0 %, sin
+  golpe); un arma lanzada **pasa de largo**. Tampoco hizo falta tocar nada: el árbitro avisa a `CombatAuthority`
+  (`host_set_invincible_until`) y `host_open_hit` rechaza el golpe.
+- **Munición en el HUD:** el número que iba sobre la cabeza (chocaba con la corona) ya no existe. Ahora es un
+  número pequeño y apagado **justo encima de la esquina derecha del panel de cada jugador**, con una bala diminuta
+  delante; rojo cuando quedan 0; solo mientras lleva un arma con munición. Es un nodo aparte (`AmmoHud`,
+  `src/weapons/ammo_hud.gd`) que lee del HUD dónde está cada panel (`Hud.get_panel_ids` / `get_panel_rects`):
+  **`hud.gd` no se ha tocado**. Lo crea `WeaponAuthority` como hermano del HUD.
+- **El arma en la mano con los cuerpos blandos:** se ve bien en las capturas (brazo recto hacia donde se apunta,
+  empuñadura en la mano). Con el retroceso el brazo sube más que antes de la gelatina y tarda algo más en volver.
+- **El trazo y el fogonazo** brillaban bastante más sobre main (más halo): bajados de (1.7, 1.6, 1.3) a
+  (1.35, 1.3, 1.1) y de (2.0, 1.85, 1.4) a (1.6, 1.5, 1.2).
+- **Fallo arreglado (armas sueltas con mala red):** al mover los commits, `weapon_drops/lag` falló una vez (un arma
+  con p95 13.1 px, máximo 27.6). Causa: se pierde justo el paquete del choque contra el suelo y el siguiente llega
+  hasta 67 ms después; mientras tanto el cliente iba en línea recta y a velocidad constante hacia esa posición, más
+  despacio que la caída de verdad. Arreglo en `LooseWeapon.Track`: entre dos posiciones, si el arma aún volaba
+  libre, **sigue su caída** (misma cuenta que al adelantar un paquete perdido) y se queda en la siguiente en cuanto
+  llega. Medido después, 3 corridas con mala red: p95 0.47-1.20 px, máximo 7.5 (antes del arreglo, en las buenas:
+  0.6-2.0). Sin mala red: p95 0.55-0.78.
+- **Escenario nuevo `weapon_rules`** (local con 2 jugadores; en red con quien pierde las vidas en el host, en el
+  cliente y con mala red). Partida a 2 vidas, igual en todos los procesos:
+
+  | Qué | Resultado |
+  |---|---|
+  | KO con la espada en la mano | la espada deja su mano; reaparece sin arma, con 1 vida |
+  | Disparo a un invencible | 1 disparo anunciado, 14 balas, 0 %, ningún golpe |
+  | Pistola lanzada a un invencible | pasa de largo y cae al suelo (`LANDED`), 0 % |
+  | Golpes rechazados por el anfitrión mientras es invencible | 2 (el disparo y el arma lanzada) |
+  | Disparo al acabar la invencibilidad | +6.0 % |
+  | Segundo KO con la lanza en la mano | la lanza deja su mano, queda eliminado y gana el otro |
+  | Armas al volver al lobby | ninguna |
+
+- **Tocado en archivos compartidos en este paso:** `protocol.gd` (solo `VERSION = 11`), `tools/gate.ps1` y
+  `tools/run_net_pair.ps1` (escenario y casos nuevos, al final). Nada en `main.gd`, `hud.gd`, `match_referee.gd`
+  ni `spawn_manager.gd`.
+- **Para decidir Erick:** si el número de munición se lee bien ahí (es pequeño a propósito) o lo quiere dentro
+  del panel; si un arma debe caer al morir donde estaba su dueño (hoy: sí, y si es fuera del nivel se pierde) o
+  volver al centro; y el brillo del trazo.
 
 ## Tests en cuarentena
 

@@ -371,6 +371,8 @@ func _place_view() -> void:
 
 ## Posiciones recibidas de un arma, por hora de red. Se muestra la de hace un momento, mezclando
 ## las dos que la rodean.
+## Entre dos posiciones, mientras el arma vuela libre, no va en linea recta: sigue su caida y se
+## queda en la segunda en cuanto llega (ver _follow_fall).
 ## Si faltan datos (se perdio un paquete) y el arma aun no ha tocado nada, se sigue su caida un
 ## momento: su velocidad sale de las dos ultimas posiciones y la gravedad es la del juego, asi que
 ## mientras no choque con nada el resultado es el mismo que tendra el host. Como mucho
@@ -386,6 +388,8 @@ class Track:
 	const EXTRAPOLATE_MAX_MS: int = 100
 	## Las dos ultimas posiciones deben estar como mucho asi de separadas (ms) para fiarse de ellas.
 	const EXTRAPOLATE_MAX_GAP_MS: int = 150
+	## Lo mas que la posicion siguiente puede apartarse de la caida libre para seguirla (px).
+	const FALL_MAX_OFF: float = 16.0
 
 	var _times: PackedInt64Array = PackedInt64Array()
 	var _centers: PackedVector2Array = PackedVector2Array()
@@ -394,6 +398,8 @@ class Track:
 	var _contacts: PackedByteArray = PackedByteArray()
 	## Ya llego alguna posicion de choque: el arma dejo de volar libre.
 	var _touched: bool = false
+	## Alguna posicion de choque salio ya del historial (por antigua).
+	var _contact_dropped: bool = false
 	## Hora de la posicion definitiva (el arma se quedo quieta), o -1.
 	var _final_ms: int = -1
 
@@ -445,6 +451,7 @@ class Track:
 		var weight: float = float(render_ms - _times[index]) / span if span > 0.0 else 1.0
 		result.center = _centers[index].lerp(_centers[index + 1], weight)
 		result.angle = lerp_angle(_angles[index], _angles[index + 1], weight)
+		_follow_fall(result, index, render_ms)
 		return result
 
 
@@ -454,21 +461,79 @@ class Track:
 		var last: int = _times.size() - 1
 		if last < 1 or ahead_ms > EXTRAPOLATE_MAX_MS or _touched:
 			return
-		var gap_ms: int = _times[last] - _times[last - 1]
-		if gap_ms <= 0 or gap_ms > EXTRAPOLATE_MAX_GAP_MS:
+		var velocity: Vector2 = _get_velocity_at(last)
+		if not velocity.is_finite():
 			return
-		var gap: float = gap_ms / 1000.0
-		var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
-		# La velocidad media del ultimo tramo es la del centro del tramo: medio tramo de gravedad
-		# despues esta la del final.
-		var velocity: Vector2 = (_centers[last] - _centers[last - 1]) / gap
-		velocity.y += 0.5 * gravity * gap
+		var gap: float = (_times[last] - _times[last - 1]) / 1000.0
 		var ahead: float = ahead_ms / 1000.0
 		result.anchor = result.center
-		result.center += velocity * ahead + Vector2(0.0, 0.5 * gravity * ahead * ahead)
+		result.center = _fall_from(_centers[last], velocity, ahead)
 		var spin: float = angle_difference(_angles[last - 1], _angles[last]) / gap
 		result.angle += spin * ahead
 		result.extrapolated = true
+
+
+	## Entre dos posiciones recibidas, si en la primera el arma aun volaba libre: en vez de ir en
+	## linea recta y a velocidad constante hasta la siguiente, sigue su caida de verdad (la misma
+	## cuenta que _extrapolate) y se queda en la siguiente en cuanto llega a ella. Asi, cuando se
+	## pierde justo el paquete del choque, el arma dibujada llega al suelo a la vez que la del
+	## host y no cuando llega el paquete siguiente (medido: hasta 27 px de retraso). Solo si la
+	## posicion siguiente esta sobre esa caida; si no (reboto hacia otro lado), vale la recta.
+	func _follow_fall(result: Sample, index: int, render_ms: int) -> void:
+		if index < 1 or _is_touched_at(index):
+			return
+		var velocity: Vector2 = _get_velocity_at(index)
+		if not velocity.is_finite():
+			return
+		var from: Vector2 = _centers[index]
+		var to: Vector2 = _centers[index + 1]
+		var whole: float = (_times[index + 1] - _times[index]) / 1000.0
+		var chord: Vector2 = _fall_from(from, velocity, whole) - from
+		var length: float = chord.length()
+		if length < 1.0:
+			return
+		var along: Vector2 = chord / length
+		var reach: float = (to - from).dot(along)
+		var off: float = absf((to - from).cross(along))
+		if off > FALL_MAX_OFF or reach < 0.0 or reach > length + FALL_MAX_OFF:
+			return
+		var point: Vector2 = _fall_from(from, velocity, (render_ms - _times[index]) / 1000.0)
+		if (point - from).dot(along) >= reach:
+			result.center = to
+			result.angle = _angles[index + 1]
+		else:
+			result.center = point
+
+
+	## Velocidad del arma en la posicion `index` (px/s), sacada del tramo anterior; Vector2.INF si
+	## no hay tramo anterior o es demasiado largo para fiarse.
+	func _get_velocity_at(index: int) -> Vector2:
+		if index < 1:
+			return Vector2.INF
+		var gap_ms: int = _times[index] - _times[index - 1]
+		if gap_ms <= 0 or gap_ms > EXTRAPOLATE_MAX_GAP_MS:
+			return Vector2.INF
+		var gap: float = gap_ms / 1000.0
+		var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
+		# La velocidad media del tramo es la de su centro: medio tramo de gravedad despues esta la
+		# del final.
+		var velocity: Vector2 = (_centers[index] - _centers[index - 1]) / gap
+		velocity.y += 0.5 * gravity * gap
+		return velocity
+
+
+	## Donde esta `seconds` despues un arma que cae libre desde `from` con esa velocidad.
+	func _fall_from(from: Vector2, velocity: Vector2, seconds: float) -> Vector2:
+		var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
+		return from + velocity * seconds + Vector2(0.0, 0.5 * gravity * seconds * seconds)
+
+
+	## Verdadero si en la posicion `index`, o en alguna anterior, el arma ya habia chocado.
+	func _is_touched_at(index: int) -> bool:
+		for at: int in index + 1:
+			if _contacts[at] != 0:
+				return true
+		return _contact_dropped
 
 
 	func _insert(time_ms: int, center: Vector2, angle: float, contact: bool) -> void:
@@ -490,6 +555,7 @@ class Track:
 
 
 	func _remove_at(index: int) -> void:
+		_contact_dropped = _contact_dropped or _contacts[index] != 0
 		_times.remove_at(index)
 		_centers.remove_at(index)
 		_angles.remove_at(index)

@@ -280,6 +280,47 @@ func test_track_does_not_extrapolate_once_the_weapon_has_touched_something() -> 
 	assert_false(stale.sample(1450).extrapolated, "dos posiciones demasiado separadas")
 
 
+func test_track_reaches_the_ground_on_time_when_the_impact_packet_is_lost() -> void:
+	# Caida libre (y = 490 t^2) muestreada cada 66 ms. Choca con el suelo en t = 0.75 (y = 275.6) y
+	# se queda ahi, pero el paquete del choque y el siguiente se pierden: lo siguiente que llega
+	# es la posicion en reposo, 200 ms despues de la ultima en vuelo.
+	var track: LooseWeapon.Track = LooseWeapon.Track.new()
+	for index: int in 4:
+		var t: float = 0.5 + index * 0.066
+		track.push(roundi(t * 1000.0), Vector2(0.0, 490.0 * t * t), 0.0)
+	var ground: float = 490.0 * 0.75 * 0.75
+	track.finish(898, Vector2(0.0, ground), 0.0)
+	# A mitad de camino sigue cayendo como el cuerpo del host, no en linea recta hacia el final.
+	var falling: LooseWeapon.Sample = track.sample(730)
+	assert_almost_eq(falling.center.y, 490.0 * 0.73 * 0.73, 0.5, "sigue la caida")
+	assert_false(falling.held)
+	# En el instante del choque ya esta en el suelo, y ahi se queda.
+	assert_almost_eq(track.sample(752).center.y, ground, 1.5)
+	assert_eq(track.sample(800).center.y, ground, "no rebasa la posicion siguiente")
+	assert_eq(track.sample(898).center.y, ground)
+	# La recta habria ido por detras: a los 752 ms estaria aun 30 px por encima.
+	var straight: float = lerpf(490.0 * 0.698 * 0.698, ground, (752.0 - 698.0) / 200.0)
+	assert_gt(ground - straight, 25.0)
+
+
+func test_track_goes_straight_when_the_next_position_is_not_on_the_fall() -> void:
+	# Volaba hacia la derecha y lo siguiente que llega esta a la izquierda (reboto): linea recta.
+	var track: LooseWeapon.Track = LooseWeapon.Track.new()
+	track.push(1000, Vector2(0.0, 0.0), 0.0)
+	track.push(1066, Vector2(60.0, 0.0), 0.0)
+	track.push(1132, Vector2(20.0, 10.0), 0.0)
+	var middle: LooseWeapon.Sample = track.sample(1099)
+	assert_almost_eq(middle.center.x, 40.0, 0.01)
+	assert_almost_eq(middle.center.y, 5.0, 0.01)
+	# Y tras un choque conocido tampoco se sigue ninguna caida.
+	var hit: LooseWeapon.Track = LooseWeapon.Track.new()
+	hit.push(1000, Vector2(0.0, 0.0), 0.0)
+	hit.push(1066, Vector2(0.0, 30.0), 0.0, true)
+	hit.push(1132, Vector2(0.0, 60.0), 0.0)
+	hit.push(1198, Vector2(0.0, 90.0), 0.0)
+	assert_almost_eq(hit.sample(1165).center.y, 75.0, 0.01)
+
+
 func test_track_keeps_a_bounded_history() -> void:
 	var track: LooseWeapon.Track = LooseWeapon.Track.new()
 	for index: int in 100:

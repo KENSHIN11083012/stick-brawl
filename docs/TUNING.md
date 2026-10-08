@@ -701,3 +701,13 @@ KB del espadazo = 46.2 + 0.882 x % (ya con el dano sumado): 57 al 12 % (204 px/s
 KB del lanzazo = 45.2 + 0.98 x %: 53 al 8 % (191 px/s), 143 al 100 % (516 px/s). El jab, para comparar:
 27.2 + 0.196 x % (no lanza hasta el 15 %). Contra un rival de pie la espada conecta hasta unos 98 px y la lanza
 hasta unos 148 (el alcance mas el radio del cuerpo del rival); medido: a 125 px la lanza da y la espada no.
+
+### Municion en el HUD y trazo (sobre main)
+
+| Que | Valor | Donde |
+|---|---|---|
+| Numero de municion junto al panel | 20 px de letra, gris al 70 %; rojo con 0 | `AmmoHud.FONT_SIZE`, `COLOR`, `COLOR_EMPTY` |
+| Donde va | acaba a 8 px del borde derecho del panel y 6 px por encima | `AmmoHud.RIGHT_INSET`, `RISE` |
+| Bala delante del numero | 4 x 12 px | `AmmoHud.BULLET_SIZE` |
+| Color del trazo / del fogonazo | (1.35, 1.3, 1.1) / (1.6, 1.5, 1.2) | `ShotFx.COLOR_TRACER`, `COLOR_FLASH` |
+| Seguir la caida entre dos posiciones recibidas | si la siguiente esta a menos de 16 px de esa caida | `LooseWeapon.Track.FALL_MAX_OFF` |

@@ -253,6 +253,7 @@ var _shot_hits: Dictionary[int, ShotInfo] = { }
 ## (Host) Disparos devueltos por un escudo, a la espera del siguiente tick.
 var _reflections: Array[ShotInfo] = []
 var _shot_fx: ShotFx = null
+var _ammo_hud: AmmoHud = null
 
 @onready var _players: SpawnManager = get_node("../SpawnManager") as SpawnManager
 @onready var _combat: CombatAuthority = get_node("../CombatAuthority") as CombatAuthority
@@ -292,6 +293,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	_ensure_ammo_hud()
 	if NetManager.is_host():
 		return
 	# La misma hora para todas las armas: llegan en los mismos paquetes.
@@ -737,6 +739,25 @@ func _play_sound(sound: StringName, world_x: float) -> void:
 ## El nodo que dibuja los trazos de las balas.
 func get_shot_fx() -> ShotFx:
 	return _shot_fx
+
+
+## El nodo que ensena la municion junto a los paneles del HUD, o null si no hay HUD (pruebas).
+func get_ammo_hud() -> AmmoHud:
+	return _ammo_hud
+
+
+## Crea el numero de municion del HUD en cuanto existe el HUD de Main: como hermano suyo y justo
+## encima, para que quede por debajo de los menus igual que el.
+func _ensure_ammo_hud() -> void:
+	if is_instance_valid(_ammo_hud):
+		return
+	var main: Main = get_parent() as Main
+	var hud: Hud = main.get_hud() if main != null else null
+	if hud == null or hud.get_parent() == null:
+		return
+	_ammo_hud = AmmoHud.create(hud, self)
+	hud.get_parent().add_child(_ammo_hud)
+	hud.get_parent().move_child(_ammo_hud, hud.get_index() + 1)
 
 
 ## (Pruebas) Todo lo que este proceso sabe de un arma, o null si no existe.
