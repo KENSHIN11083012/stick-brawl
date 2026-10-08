@@ -349,6 +349,40 @@ boton (arranque) y su cooldown son 36; el golpe fuerte necesita 36 ticks de carg
 que el rival carga llega de sobra; contra un jab a bocajarro hay que tenerlo ya arriba (2 ticks de escudo
 frente a 8 de arranque, pero en red el rival se ve con 100 ms de retraso = 12 ticks).
 
+## Reglas de partida (4f)
+
+Todo en `src/core/match_rules.gd`; las vidas y el tiempo de una partida, en `MatchReferee` (host).
+
+| Constante | Valor | Que es |
+|---|---|---|
+| `DEFAULT_STOCKS` | 3 | vidas por jugador (`--stocks=N`, tope 99) |
+| `DEFAULT_TIME_LIMIT_S` | 300 | limite de tiempo de la ronda (`--time-limit=S`; 0 = sin limite) |
+| `RESPAWN_DELAY_MS` | 1500 | del KO a la reaparicion |
+| `INVINCIBLE_MS` | 2000 | invencibilidad al reaparecer |
+| `OUTSIDE_FALLBACK_MS` | 1000 | el host da por KO a quien ve fuera de la zona este tiempo sin aviso |
+| `SILENCE_FALLBACK_MS` | 3000 | y a quien no le envia datos en este tiempo |
+| `KO_CREDIT_WINDOW_MS` | 5000 | un KO se acredita al ultimo que le pego en este tiempo |
+| `END_PAUSE_MS` | 700 | de que se decide la ronda a que se cierra |
+
+Parpadeo de invencibilidad (`src/fx/invincible_blink.gd`): alterna cada 90 ms entre opaco y 0.25 de alfa.
+
+### HUD y corona (4g)
+
+Todo en `src/ui/hud.gd` salvo la corona (`src/fx/crown.gd`).
+
+| Constante | Valor | Que es |
+|---|---|---|
+| `PANEL_SIZE`, `PANEL_GAP`, `BOTTOM_MARGIN` | 212 x 70, 16, 14 | panel de cada jugador, hueco entre paneles y margen de abajo (lienzo de 1920 de ancho). Antes de que Erick pidiera encogerlo: 360 x 150, 28, 26 |
+| `PERCENT_SIZE`, `NAME_SIZE` | 44, 17 (minimo 11) | letra del % y del nombre (antes 84 y 30) |
+| `ICON_RADIUS`, `ICON_STEP` | 4.5, 13 | puntos de vida (antes 9 y 26) |
+| `TIMER_SIZE` | 48 | letra del reloj (antes 64) |
+| `PERCENT_STOPS` / `PERCENT_COLORS` | 0 / 50 / 100 / 150 | blanco, amarillo, naranja, rojo oscuro (entre medias, mezcla lineal) |
+| `POP_SCALE`, `POP_SECONDS` | 1.28, 0.2 | salto de las cifras al cambiar el % |
+| `MAX_STOCK_ICONS` | 5 | con mas vidas se escribe el numero |
+| `TIMER_WARNING_MS`, `TIMER_BLINK_HALF_MS` | 10000, 250 | el reloj avisa en los ultimos 10 s |
+| `ELIMINATED_ALPHA` | 0.6 | panel de un eliminado |
+| `Crown.WORLD_SIZE`, `HEAD_GAP` | 24 x 15, 2 | corona sobre el stickman y hueco con la cabeza |
+
 ## Matriz del spike A/B (Fase 1d)
 
 Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.

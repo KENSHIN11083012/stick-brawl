@@ -263,6 +263,26 @@ func test_nothing_is_predicted_outside_the_round() -> void:
 	assert_eq(_sfx.get_request_count(SfxLibrary.HIT_LIGHT), 0)
 
 
+func test_nothing_is_predicted_against_an_invincible_victim() -> void:
+	# El host anuncia la invencibilidad de quien reaparece (MatchReferee): la conocen todos.
+	var life: int = _spawner.get_life_id(LOCAL_VICTIM)
+	MatchState.host_announce_invincible(LOCAL_VICTIM, life, NetManager.now_ms() + 60000)
+	_combat.hit_proposed.emit(_proposal(LOCAL_VICTIM, 1, ContentDB.ATTACK_STRONG_PUNCH))
+	assert_eq(_feel.predicted, 0, "el host lo va a descartar: no se adelanta nada")
+	assert_eq(_feel.skipped_invincible, 1)
+	assert_eq(_feel.get_open_prediction_count(), 0)
+	assert_eq(_particles.get_total_bursts(), 0)
+	assert_eq(_sfx.get_request_count(SfxLibrary.HIT_HEAVY), 0)
+	# A otra victima, que no es invencible, si.
+	_combat.hit_proposed.emit(_proposal(PUPPET_VICTIM, 1, ContentDB.ATTACK_STRONG_PUNCH))
+	assert_eq(_feel.predicted, 1)
+	# Y a la misma en cuanto se le acaba.
+	MatchState.host_announce_invincible(LOCAL_VICTIM, life, 1)
+	_combat.hit_proposed.emit(_proposal(LOCAL_VICTIM, 2, ContentDB.ATTACK_STRONG_PUNCH))
+	assert_eq(_feel.predicted, 2)
+	assert_eq(_feel.skipped_invincible, 1)
+
+
 func test_a_hit_to_another_life_does_nothing() -> void:
 	var hit: Protocol.HitEvent = _hit(LOCAL_VICTIM, 1, STRONG_TENTHS)
 	_spawner.host_spawn_player(LOCAL_VICTIM, Vector2(50.0, -56.0))

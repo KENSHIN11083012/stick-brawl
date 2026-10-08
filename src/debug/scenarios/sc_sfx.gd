@@ -280,6 +280,11 @@ func _round() -> void:
 	metrics["lands_after_knockback"] = _delta(base, SfxLibrary.LAND)
 	_expect(_delta(base, SfxLibrary.HIT_HEAVY) == 0, "el golpe de prueba sono a golpe fuerte")
 	_expect(_delta(base, SfxLibrary.HIT_LIGHT) == 0, "el golpe de prueba sono a golpe flojo")
+	# El golpe de prueba lo saca del nivel: pierde una vida y reaparece 1.5 s despues (4f). Se espera
+	# a que vuelva a estar en juego y asentado antes de probar la tecla R.
+	await _wait_until(_has_player, "que el jugador vuelva a estar en juego")
+	await _wait(SETTLE_TICKS)
+	player = _main.get_player()
 	# Reaparecer (R): el jugador desaparece (KO) y aparece otro.
 	base = _counts()
 	await _tap_key(KEY_R)
@@ -420,6 +425,10 @@ func _players_are(count: int) -> bool:
 
 func _is_phase(phase: int) -> bool:
 	return MatchState.phase == phase
+
+
+func _has_player() -> bool:
+	return _main.get_player() != null
 
 
 func _level_is_test() -> bool:

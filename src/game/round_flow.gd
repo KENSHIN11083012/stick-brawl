@@ -28,6 +28,9 @@ extends Node
 
 ## El host no empezo la partida: `reason` es una de las constantes REFUSED_*.
 signal start_refused(reason: StringName)
+## (Host) La ronda va a empezar: se emite justo antes de anunciar COUNTDOWN y de hacer aparecer a
+## los jugadores, desde el tick de este nodo. Quien lleve las reglas reparte ahi las vidas.
+signal round_starting(round_number: int)
 
 const COUNTDOWN_MS: int = 3000
 const LOAD_TIMEOUT_MS: int = 10000
@@ -206,6 +209,7 @@ func _get_missing_peers() -> PackedInt32Array:
 ## Fija la hora de inicio y hace aparecer a todos. La fase va antes que las apariciones: quien la
 ## recibe ya tiene la entrada bloqueada cuando aparece su jugador.
 func _begin_countdown(now_ms: int) -> void:
+	round_starting.emit(MatchState.round_number)
 	MatchState.host_announce(
 		MatchState.Phase.COUNTDOWN,
 		MatchState.round_number,

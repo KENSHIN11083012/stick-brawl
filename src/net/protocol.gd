@@ -7,7 +7,7 @@ extends RefCounted
 ## va dentro de los bytes y sube VERSION.
 
 ## Subir en cada cambio de formato de mensajes, de snapshot o de reglas que deban coincidir.
-const VERSION: int = 9
+const VERSION: int = 10
 const DEFAULT_PORT: int = 24565
 ## Un host y hasta 3 peers remotos (4 jugadores en total).
 const MAX_REMOTE_PEERS: int = 3
@@ -44,6 +44,16 @@ const PLAYER_PERCENT_BYTES: int = 3
 const MAX_SEQ_16: int = 0xFFFF
 const HIT_FLAG_FLINCH: int = 1
 const HIT_FLAG_FACING_LEFT: int = 2
+## Mensajes de las reglas de partida (4f): aviso de KO, KO decidido, vidas y reloj, invencibilidad.
+const KO_REPORT_BYTES: int = 10
+const KO_EVENT_BYTES: int = 13
+const MATCH_STOCKS_BYTES: int = 12
+const INVINCIBLE_BYTES: int = 6
+## Tope de vidas por jugador que cabe en la partida (el juego usa 3).
+const MAX_STOCKS: int = 99
+## Lo mas que puede ocupar el nombre de una peticion SET_NAME antes de limpiarlo: lo que escribe
+## alguien con prisa (espacios de mas incluidos), no un archivo.
+const MAX_NAME_REQUEST_BYTES: int = 256
 
 ## Peticiones de un peer al host (canal de eventos, fiable).
 enum Request {
@@ -72,6 +82,12 @@ enum Request {
 	## Golpe, paso 3: el dueno de la victima dice que paso con el golpe `hit_id` (u16): resultado
 	## (u8, ver HitResult).
 	HIT_RESULT = 9,
+	## KO: un jugador propio se ha salido de la zona de muerte (ver KoReport): player_id (u8), su
+	## vida (u8) y donde estaba (f32 x, f32 y). El host lo valida; si no vale lo descarta en silencio.
+	KO = 70,
+	## (Lobby) Poner nombre a un jugador propio: player_id (u8) y el nombre en UTF-8 (hasta
+	## PlayerNames.MAX_BYTES bytes). El host lo limpia y lo recorta; vacio = el nombre por defecto.
+	SET_NAME = 71,
 }
 
 ## Eventos del host (canal de eventos, fiable). Los numerados forman un unico flujo ordenado.
@@ -102,6 +118,25 @@ enum Event {
 	## % absoluto de un jugador, fijado por el host fuera de un golpe: player_id (u8) y % en decimas
 	## (u16).
 	PLAYER_PERCENT = 10,
+	## KO decidido por el host (ver KoEvent): victima, su vida, las vidas ABSOLUTAS que le quedan, a
+	## quien se acredita, por que se decidio y donde ocurrio.
+	KO = 70,
+	## Vidas y reloj de la partida, enteros en cada cambio (ver MatchStocks).
+	MATCH_STOCKS = 71,
+	## Un jugador es invencible hasta una hora de red: player_id (u8), vida (u8) y hora (u32, ms).
+	INVINCIBLE = 72,
+	## Quien lleva la corona (el ganador de la partida anterior): player_id (u8; 255 = nadie).
+	CROWN = 73,
+}
+
+## Por que decidio el host un KO.
+enum KoCause {
+	## Lo aviso el PC que simula al jugador.
+	REPORTED = 0,
+	## El host lo vio fuera de la zona de muerte demasiado tiempo sin que su dueno avisara.
+	HOST_OUTSIDE = 1,
+	## El host lleva demasiado tiempo sin recibir datos de ese jugador.
+	HOST_SILENCE = 2,
 }
 
 ## Que paso con un golpe aceptado por el host. Lo decide el PC de la victima (paso 3) y lo confirma
@@ -252,9 +287,13 @@ static func decode_spawn_player(data: PackedByteArray) -> SpawnPlayer:
 	return result
 
 
-## Tabla de jugadores: MAX_PLAYERS entradas en orden de player_id.
+## Tabla de jugadores: MAX_PLAYERS entradas de REGISTRY_SLOT_BYTES en orden de player_id y, solo si
+## algun jugador tiene nombre propio, un bloque de nombres detras: por cada player_id, longitud en
+## bytes (u8) y el nombre en UTF-8. Sin nombres, la tabla ocupa lo de siempre.
 static func encode_registry(slots: Array[PlayerSlot]) -> PackedByteArray:
 	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	var names: Array[PackedByteArray] = []
+	var any_name: bool = false
 	for player_id: int in MAX_PLAYERS:
 		var slot: PlayerSlot = slots[player_id] if player_id < slots.size() else PlayerSlot.new()
 		buffer.put_u8(1 if slot.joined else 0)
@@ -262,13 +301,21 @@ static func encode_registry(slots: Array[PlayerSlot]) -> PackedByteArray:
 		buffer.put_u8(slot.local_index)
 		buffer.put_u8(slot.color_id)
 		buffer.put_u8(1 if slot.ready else 0)
+		var text: String = PlayerNames.sanitize(slot.name) if slot.joined else ""
+		names.append(text.to_utf8_buffer())
+		any_name = any_name or not text.is_empty()
+	if any_name:
+		for bytes: PackedByteArray in names:
+			buffer.put_u8(bytes.size())
+			buffer.put_data(bytes)
 	return buffer.data_array
 
 
 ## Devuelve MAX_PLAYERS entradas, o una lista vacia si los datos no son validos.
 static func decode_registry(data: PackedByteArray) -> Array[PlayerSlot]:
 	var slots: Array[PlayerSlot] = []
-	if data.size() != MAX_PLAYERS * REGISTRY_SLOT_BYTES:
+	var fixed_bytes: int = MAX_PLAYERS * REGISTRY_SLOT_BYTES
+	if data.size() < fixed_bytes:
 		return slots
 	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
 	buffer.data_array = data
@@ -280,6 +327,24 @@ static func decode_registry(data: PackedByteArray) -> Array[PlayerSlot]:
 		slot.color_id = buffer.get_u8() % MAX_PLAYERS
 		slot.ready = buffer.get_u8() != 0
 		slots.append(slot)
+	if data.size() == fixed_bytes:
+		return slots
+	# Detras viene el bloque de nombres, y tiene que cuadrar hasta el ultimo byte.
+	for player_id: int in MAX_PLAYERS:
+		if buffer.get_available_bytes() < 1:
+			return []
+		var length: int = buffer.get_u8()
+		if length > PlayerNames.MAX_BYTES or length > buffer.get_available_bytes():
+			return []
+		var bytes: PackedByteArray = data.slice(
+			buffer.get_position(),
+			buffer.get_position() + length,
+		)
+		buffer.seek(buffer.get_position() + length)
+		if slots[player_id].joined:
+			slots[player_id].name = PlayerNames.from_utf8(bytes)
+	if buffer.get_available_bytes() != 0:
+		return []
 	return slots
 
 
@@ -658,6 +723,8 @@ class PlayerSlot:
 	var color_id: int = 0
 	## Listo para empezar (lobby). El host lo pone a false al volver al lobby.
 	var ready: bool = false
+	## Nombre propio, ya limpio (PlayerNames.sanitize); "" = el de por defecto ("Jugador N").
+	var name: String = ""
 
 
 	func duplicate() -> PlayerSlot:
@@ -667,4 +734,200 @@ class PlayerSlot:
 		copy.local_index = local_index
 		copy.color_id = color_id
 		copy.ready = ready
+		copy.name = name
 		return copy
+
+
+## Aviso de KO del dueno de un jugador (peticion KO), 10 bytes: player_id (u8), vida (u8) y donde
+## estaba su centro al salir (f32 x, f32 y).
+static func encode_ko_report(player_id: int, life_id: int, position: Vector2) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u8(player_id & 0xFF)
+	buffer.put_u8(life_id & 0xFF)
+	buffer.put_float(position.x)
+	buffer.put_float(position.y)
+	return buffer.data_array
+
+
+static func decode_ko_report(data: PackedByteArray) -> KoReport:
+	var result: KoReport = KoReport.new()
+	if data.size() != KO_REPORT_BYTES or data[0] >= MAX_PLAYERS:
+		return result
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.data_array = data
+	result.player_id = buffer.get_u8()
+	result.life_id = buffer.get_u8()
+	result.position = Vector2(buffer.get_float(), buffer.get_float())
+	result.valid = result.position.is_finite()
+	return result
+
+
+## KO decidido por el host (evento KO), 13 bytes: victima (u8), su vida (u8), vidas ABSOLUTAS que le
+## quedan (u8), a quien se acredita (u8; 255 = nadie), causa (u8, KoCause) y donde ocurrio (f32 x,
+## f32 y).
+static func encode_ko_event(ko: KoEvent) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u8(ko.victim_id & 0xFF)
+	buffer.put_u8(ko.victim_life & 0xFF)
+	buffer.put_u8(clampi(ko.stocks_left, 0, MAX_STOCKS))
+	buffer.put_u8(NONE_BYTE if ko.attacker_id < 0 else ko.attacker_id)
+	buffer.put_u8(ko.cause & 0xFF)
+	buffer.put_float(ko.position.x)
+	buffer.put_float(ko.position.y)
+	return buffer.data_array
+
+
+static func decode_ko_event(data: PackedByteArray) -> KoEvent:
+	var result: KoEvent = KoEvent.new()
+	if data.size() != KO_EVENT_BYTES or data[0] >= MAX_PLAYERS or data[2] > MAX_STOCKS:
+		return result
+	var attacker_ok: bool = data[3] < MAX_PLAYERS or data[3] == NONE_BYTE
+	if not attacker_ok or data[4] > KoCause.HOST_SILENCE:
+		return result
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.data_array = data
+	result.victim_id = buffer.get_u8()
+	result.victim_life = buffer.get_u8()
+	result.stocks_left = buffer.get_u8()
+	var attacker_byte: int = buffer.get_u8()
+	result.attacker_id = -1 if attacker_byte == NONE_BYTE else attacker_byte
+	result.cause = buffer.get_u8()
+	result.position = Vector2(buffer.get_float(), buffer.get_float())
+	result.valid = result.position.is_finite()
+	return result
+
+
+## Vidas y reloj de la partida (evento MATCH_STOCKS), 12 bytes: jugadores que juegan la ronda (u8,
+## un bit por player_id), vidas con las que empezo cada uno (u8), vidas que le quedan a cada
+## player_id (4 x u8), limite de tiempo en segundos (u16; 0 = sin limite) y hora de red a la que se
+## paro el reloj (u32, ms; 0 = sigue corriendo).
+static func encode_match_stocks(state: MatchStocks) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u8(state.in_match_mask & ((1 << MAX_PLAYERS) - 1))
+	buffer.put_u8(clampi(state.stocks_per_player, 0, MAX_STOCKS))
+	for player_id: int in MAX_PLAYERS:
+		var stocks: int = state.stocks[player_id] if player_id < state.stocks.size() else 0
+		buffer.put_u8(clampi(stocks, 0, MAX_STOCKS))
+	buffer.put_u16(clampi(state.time_limit_s, 0, 0xFFFF))
+	buffer.put_u32(maxi(state.clock_stop_ms, 0) & 0xFFFFFFFF)
+	return buffer.data_array
+
+
+static func decode_match_stocks(data: PackedByteArray) -> MatchStocks:
+	var result: MatchStocks = MatchStocks.new()
+	if data.size() != MATCH_STOCKS_BYTES or data[0] >= (1 << MAX_PLAYERS) or data[1] > MAX_STOCKS:
+		return result
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.data_array = data
+	result.in_match_mask = buffer.get_u8()
+	result.stocks_per_player = buffer.get_u8()
+	for player_id: int in MAX_PLAYERS:
+		var stocks: int = buffer.get_u8()
+		if stocks > MAX_STOCKS:
+			return result
+		result.stocks[player_id] = stocks
+	result.time_limit_s = buffer.get_u16()
+	result.clock_stop_ms = buffer.get_u32()
+	result.valid = true
+	return result
+
+
+## Invencibilidad de un jugador (evento INVINCIBLE): player_id (u8), vida (u8) y hora de red hasta
+## la que dura (u32, ms).
+static func encode_invincible(player_id: int, life_id: int, until_ms: int) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u8(player_id & 0xFF)
+	buffer.put_u8(life_id & 0xFF)
+	buffer.put_u32(maxi(until_ms, 0) & 0xFFFFFFFF)
+	return buffer.data_array
+
+
+static func decode_invincible(data: PackedByteArray) -> Invincible:
+	var result: Invincible = Invincible.new()
+	if data.size() != INVINCIBLE_BYTES or data[0] >= MAX_PLAYERS:
+		return result
+	result.valid = true
+	result.player_id = data[0]
+	result.life_id = data[1]
+	result.until_ms = data.decode_u32(2)
+	return result
+
+
+class KoReport:
+	var valid: bool = false
+	var player_id: int = 0
+	var life_id: int = 0
+	var position: Vector2 = Vector2.ZERO
+
+
+class KoEvent:
+	var valid: bool = false
+	var victim_id: int = 0
+	var victim_life: int = 0
+	## Vidas que le quedan a la victima despues de este KO (valor absoluto).
+	var stocks_left: int = 0
+	## Ultimo jugador que le dio un golpe confirmado hace poco, o -1 (nadie: se cayo solo).
+	var attacker_id: int = -1
+	## KoCause.
+	var cause: int = 0
+	var position: Vector2 = Vector2.ZERO
+
+
+class MatchStocks:
+	var valid: bool = false
+	## Un bit por player_id: juega la ronda en curso.
+	var in_match_mask: int = 0
+	var stocks_per_player: int = 0
+	var stocks: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
+	## 0 = sin limite de tiempo.
+	var time_limit_s: int = 0
+	## Hora de red a la que se paro el reloj de la ronda; 0 = corre.
+	var clock_stop_ms: int = 0
+
+
+class Invincible:
+	var valid: bool = false
+	var player_id: int = 0
+	var life_id: int = 0
+	var until_ms: int = 0
+
+
+## Nombre que pide el dueno de un jugador (peticion SET_NAME): player_id (u8) y el nombre en UTF-8,
+## que ocupa el resto del mensaje.
+static func encode_set_name(player_id: int, player_name: String) -> PackedByteArray:
+	var data: PackedByteArray = PackedByteArray([player_id & 0xFF])
+	data.append_array(player_name.to_utf8_buffer())
+	return data
+
+
+## El nombre sale ya limpio y recortado. Un mensaje vacio, de un jugador imposible o mas largo de
+## lo que puede ocupar un nombre sin limpiar razonable -> valid = false.
+static func decode_set_name(data: PackedByteArray) -> PlayerName:
+	var result: PlayerName = PlayerName.new()
+	if data.is_empty() or data[0] >= MAX_PLAYERS or data.size() > 1 + MAX_NAME_REQUEST_BYTES:
+		return result
+	result.valid = true
+	result.player_id = data[0]
+	result.name = PlayerNames.from_utf8(data.slice(1))
+	return result
+
+
+## Quien lleva la corona (evento CROWN): player_id (u8), o NONE_BYTE si nadie.
+static func encode_crown(player_id: int) -> PackedByteArray:
+	return PackedByteArray([NONE_BYTE if player_id < 0 else player_id & 0xFF])
+
+
+## Devuelve un PlayerName con el jugador en `player_id` (-1 = nadie) y sin nombre.
+static func decode_crown(data: PackedByteArray) -> PlayerName:
+	var result: PlayerName = PlayerName.new()
+	if data.size() != 1 or (data[0] >= MAX_PLAYERS and data[0] != NONE_BYTE):
+		return result
+	result.valid = true
+	result.player_id = -1 if data[0] == NONE_BYTE else data[0]
+	return result
+
+
+class PlayerName:
+	var valid: bool = false
+	var player_id: int = 0
+	var name: String = ""

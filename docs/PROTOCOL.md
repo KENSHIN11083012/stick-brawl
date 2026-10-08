@@ -101,6 +101,72 @@ Diferencias de lo implementado respecto a la especificacion de abajo:
   (`REMOVE_PLAYER`), siempre. `DeviceJoin` solo atiende los botones de unirse y salir en el lobby (lo activa
   `Main` segun la fase); un mando que se desconecta pierde a su jugador en cualquier fase.
 
+### Nombres y corona (4g)
+
+Mensajes nuevos (**hay que subir `Protocol.VERSION` al integrar**: la tabla del registro cambia de formato):
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| Peticion `SET_NAME` = 71 | 1 + nombre | el dueno del jugador | (lobby) poner nombre a un jugador propio: player_id (u8) y el nombre en UTF-8 (el resto del mensaje; hasta 256 bytes antes de limpiar). Fuera del lobby o para un jugador ajeno: `DENIED` |
+| Evento `CROWN` = 73 | 1 | host | quien lleva la corona: player_id (u8; 255 = nadie). Quien entra en el lobby lo recibe tambien, sin numerar |
+
+Tabla del registro (`REGISTRY`): los 4 x 8 bytes de siempre y, **solo si algun jugador tiene nombre propio**, un
+bloque de nombres detras: por cada player_id (0-3), longitud en bytes (u8, hasta 64) y el nombre en UTF-8. Sin
+nombres la tabla sigue ocupando 32 bytes. El bloque tiene que cuadrar hasta el ultimo byte; si no, la tabla
+entera se descarta.
+
+Nombres (`PlayerNames`, `src/core/`): hasta 16 caracteres imprimibles. El host limpia lo que le llega (y quien
+lee la tabla lo vuelve a limpiar, que da lo mismo): fuera caracteres de control y de formato invisible, los
+saltos de linea, tabuladores y espacios raros cuentan como un espacio, sin espacios al principio ni al final ni
+dos seguidos, y se corta a 16. Unos bytes que no son UTF-8 valido son "sin nombre" (se comprueba a mano, sin
+dejar que el motor escriba errores). Sin nombre propio el jugador se llama "Jugador N" (N = player_id + 1); ese
+texto no viaja, lo pone cada proceso.
+
+Corona: `MatchState.crown_player_id`. El host la anuncia al entrar en MATCH_END (el ganador, o nadie si no lo
+hubo) y cuando quien la lleva deja el registro (nadie). No se borra al volver al lobby; si al empezar o
+terminar una sesion.
+
+### Zonas de muerte, vidas y reaparicion (4f)
+
+Las reglas (`MatchRules`, funciones puras en `src/core/`) las aplica `MatchReferee` (nodo `Main/MatchReferee`,
+solo trabaja en el host y en la partida local) y el resultado vive en `MatchState`, igual en todos.
+
+Mensajes nuevos (numeros a partir de 70; **hay que subir `Protocol.VERSION` al integrar**), todos por el canal
+de eventos (fiable y ordenado):
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| Peticion `KO` = 70 | 10 | el PC que simula al jugador | "mi jugador ha salido de la zona de muerte": player_id (u8), vida (u8), donde estaba (f32 x, f32 y). Una vez por vida |
+| Evento `KO` = 70 | 13 | host | KO decidido: victima (u8), su vida (u8), **vidas absolutas que le quedan** (u8), a quien se acredita (u8; 255 = nadie), causa (u8: 0 aviso, 1 el host lo vio fuera, 2 el host dejo de recibir datos) y donde fue (f32 x, f32 y) |
+| Evento `MATCH_STOCKS` = 71 | 12 | host | estado entero de vidas y reloj: quien juega la ronda (u8, un bit por player_id), vidas iniciales (u8), vidas de cada player_id (4 x u8), limite de tiempo en s (u16; 0 = sin limite) y hora de red a la que se paro el reloj (u32; 0 = corre) |
+| Evento `INVINCIBLE` = 72 | 6 | host | esa vida de ese jugador es invencible hasta una hora de red: player_id (u8), vida (u8), hora (u32) |
+
+Orden de los eventos (lo ven igual todos los procesos):
+
+- Empieza una ronda: `MATCH_STOCKS` (todos con sus vidas, reloj corriendo) -> `MATCH_PHASE` COUNTDOWN ->
+  `SPAWN_PLAYER` de cada uno. `RoundFlow` emite `round_starting` justo antes de anunciar la cuenta atras y ahi
+  reparte el arbitro.
+- KO: `KO` (vidas absolutas) -> `DESPAWN_PLAYER`. Si le quedan vidas, 1.5 s despues: `SPAWN_PLAYER` (vida
+  nueva, 0 %) -> `INVINCIBLE` (hasta dentro de 2 s).
+- Fin por vidas: `MATCH_STOCKS` con el reloj parado en el instante del ultimo KO; 0.7 s despues, `MATCH_PHASE`
+  ROUND_END con el ganador. Fin por tiempo: `MATCH_STOCKS` con el reloj parado en inicio + limite y, en el mismo
+  tick, ROUND_END.
+- Un jugador deja la partida a mitad: `REGISTRY` sin el -> `DESPAWN_PLAYER` -> (en el tick siguiente del
+  host) `MATCH_STOCKS` sin su bit.
+
+Validacion de la peticion `KO` en el host (lo que no vale se descarta en silencio y se cuenta,
+`MatchReferee.Discard`): bytes mal formados (`MALFORMED`), fase distinta de PLAYING (`PHASE`), ronda ya decidida
+(`DECIDED`), jugador que no es de quien lo envia (`NOT_OWNER`), jugador que no esta en juego -aviso repetido-
+(`GONE`) u otra vida (`LIFE`).
+
+Respaldo del host (`MatchRules.OUTSIDE_FALLBACK_MS` = 1000, `SILENCE_FALLBACK_MS` = 3000): si el propio host ve
+a un jugador (su stickman o el titere) fuera de la zona 1 s seguido sin aviso, o no le llega ningun snapshot de
+un jugador de otro PC en 3 s (contados desde el inicio de la ronda), decide el KO el.
+
+El reloj no viaja: cada proceso lo saca de `MatchState.start_time_ms` (la misma hora de red en todos), su
+reloj de red y el limite. La marca `INVINCIBLE` del snapshot (bit 6 del byte de marcas) la pone el dueno
+mientras `MatchState.is_invincible(jugador)`; la escribe `RagdollRelay` al enviar, no `RagdollCodec.capture`.
+
 ### Golpe validado por el host (4d)
 
 Todo en `CombatAuthority` (nodo `Main/CombatAuthority`), igual en local, en el host y en los clientes. El % de

@@ -1,0 +1,136 @@
+class_name ResultsOverlay
+extends Control
+## Lo que se ve al acabar la partida (fase MATCH_END), igual en todos los procesos: sobre una banda
+## oscura, "GANADOR" y debajo el nombre de quien gano, en su color y con una corona dibujada encima;
+## si nadie gano, "EMPATE" (o "FIN DE LA PARTIDA" si se cerro a mano, sin que la decidieran las
+## reglas). Despues se vuelve al lobby (RoundFlow).
+##
+## Solo escucha a MatchState y a PlayerRegistry: no decide nada, no recibe raton ni foco.
+
+const TEXT_WINNER: String = "GANADOR"
+const TEXT_DRAW: String = "EMPATE"
+const TEXT_OVER: String = "FIN DE LA PARTIDA"
+const TITLE_SIZE: int = 84
+const NAME_SIZE: int = 150
+const DRAW_SIZE: int = 150
+const CROWN_WIDTH: float = 150.0
+const BAND_HEIGHT: float = 410.0
+## Altura del centro del bloque, como fraccion de la pantalla.
+const CENTER_HEIGHT: float = 0.38
+const COLOR_BAND: Color = Color(0.0, 0.01, 0.03, 0.62)
+const COLOR_TITLE: Color = Color(0.92, 0.91, 0.88)
+
+var _band: ColorRect = null
+var _crown: Control = null
+var _title: Label = null
+var _name: Label = null
+
+
+func _init() -> void:
+	name = "ResultsOverlay"
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	focus_mode = Control.FOCUS_NONE
+	visible = false
+	_band = ColorRect.new()
+	_band.name = "Band"
+	_band.color = COLOR_BAND
+	_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_band.anchor_left = 0.0
+	_band.anchor_right = 1.0
+	_band.anchor_top = CENTER_HEIGHT
+	_band.anchor_bottom = CENTER_HEIGHT
+	_band.offset_top = -BAND_HEIGHT * 0.5
+	_band.offset_bottom = BAND_HEIGHT * 0.5
+	add_child(_band)
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# El bloque va algo por encima del centro: asi no tapa a quien sigue de pie en el nivel.
+	center.anchor_bottom = 2.0 * CENTER_HEIGHT
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 4)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(column)
+	_crown = Crown.make_icon(CROWN_WIDTH)
+	_crown.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(_crown)
+	_title = _make_label("Title", TITLE_SIZE, COLOR_TITLE)
+	column.add_child(_title)
+	_name = _make_label("Winner", NAME_SIZE, COLOR_TITLE)
+	column.add_child(_name)
+
+
+func _ready() -> void:
+	MatchState.phase_changed.connect(_on_changed)
+	MatchState.winner_changed.connect(_on_changed)
+	PlayerRegistry.changed.connect(refresh)
+	refresh()
+
+
+## Pone al dia lo que se ve con el estado de este instante.
+func refresh() -> void:
+	visible = MatchState.phase == MatchState.Phase.MATCH_END
+	if not visible:
+		return
+	var winner: int = MatchState.winner_id
+	var has_winner: bool = winner != MatchState.NO_WINNER and PlayerRegistry.is_joined(winner)
+	_crown.visible = has_winner
+	_name.visible = has_winner
+	if has_winner:
+		_title.text = TEXT_WINNER
+		_title.add_theme_font_size_override("font_size", TITLE_SIZE)
+		_name.text = PlayerRegistry.get_player_name(winner)
+		_name.add_theme_color_override(
+			"font_color",
+			StickmanView.boost(PlayerRegistry.get_color(winner)),
+		)
+	else:
+		# Con el reloj parado la decidieron las reglas (tiempo agotado, o nadie en pie): empate.
+		_title.text = TEXT_DRAW if MatchState.clock_stop_ms > 0 else TEXT_OVER
+		_title.add_theme_font_size_override("font_size", DRAW_SIZE)
+
+
+## Lo que se lee, en una linea: "GANADOR | Ana", "EMPATE", "FIN DE LA PARTIDA" o "" si no se ve.
+func get_text() -> String:
+	if not visible:
+		return ""
+	if _name.visible:
+		return "%s | %s" % [_title.text, _name.text]
+	return _title.text
+
+
+## Verdadero si se esta viendo la corona (hay ganador).
+func is_crown_shown() -> bool:
+	return visible and _crown.visible
+
+
+## Color con el que se escribe el nombre del ganador.
+func get_name_color() -> Color:
+	return _name.get_theme_color("font_color")
+
+
+## Rectangulos en pantalla de lo que se ve (para comprobar que nada se sale).
+func get_text_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for control: Control in [_crown, _title, _name]:
+		if control.visible:
+			rects.append(control.get_global_rect())
+	return rects
+
+
+func _make_label(node_name: String, size: int, color: Color) -> Label:
+	var label: Label = Label.new()
+	label.name = node_name
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("font", UiTheme.get_title_font())
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+func _on_changed(_first: Variant = null, _second: Variant = null) -> void:
+	refresh()

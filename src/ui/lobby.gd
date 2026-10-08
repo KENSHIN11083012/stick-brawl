@@ -36,6 +36,8 @@ const COLOR_READY: Color = Color(0.45, 0.95, 0.5)
 const COLOR_STATUS: Color = Color(1.0, 0.72, 0.3)
 const COLOR_LEVEL: Color = Color(1.0, 0.85, 0.2)
 const COLOR_EMPTY: Color = Color(0.18, 0.19, 0.23)
+## Ancho de la corona que marca el hueco del ganador de la partida anterior.
+const CROWN_WIDTH: float = 46.0
 
 var _router: InputRouter = null
 var _options: LobbyOptions = null
@@ -98,6 +100,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	PlayerRegistry.changed.connect(refresh)
+	MatchState.crown_changed.connect(_on_crown_changed)
 	refresh()
 
 
@@ -249,6 +252,15 @@ func _on_level_step(direction: int) -> void:
 	level_step_pressed.emit(direction)
 
 
+func _on_crown_changed(_player_id: int) -> void:
+	refresh()
+
+
+## Verdadero si el hueco de ese jugador lleva la marca de la corona (para pruebas).
+func is_slot_crowned(player_id: int) -> bool:
+	return _slots[player_id].crown.visible
+
+
 ## Un hueco del lobby: el panel y sus cuatro lineas.
 class SlotView:
 	var player_id: int = 0
@@ -258,6 +270,8 @@ class SlotView:
 	var color_name: Label = null
 	var owner_line: Label = null
 	var ready_line: Label = null
+	## La corona del ganador de la partida anterior: va en la esquina del hueco, sin mover lo demas.
+	var crown: Control = null
 
 
 	func _init(p_player_id: int, lobby: Lobby) -> void:
@@ -280,10 +294,19 @@ class SlotView:
 		ready_line = lobby._make_label("", Lobby.FONT_SIZE, Lobby.COLOR_DIM)
 		for node: Control in [number, swatch, color_name, owner_line, ready_line]:
 			column.add_child(node)
+		var corner: Control = Control.new()
+		corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(corner)
+		crown = Crown.make_icon(Lobby.CROWN_WIDTH)
+		crown.position = Vector2(10.0, 8.0)
+		crown.visible = false
+		corner.add_child(crown)
 
 
 	func show_player(router: InputRouter) -> void:
+		crown.visible = MatchState.has_crown(player_id) and PlayerRegistry.is_joined(player_id)
 		if not PlayerRegistry.is_joined(player_id):
+			number.text = PlayerNames.get_default(player_id)
 			swatch.color = Lobby.COLOR_EMPTY
 			color_name.text = "-"
 			owner_line.text = "Libre"
@@ -291,6 +314,7 @@ class SlotView:
 			number.add_theme_color_override("font_color", Lobby.COLOR_DIM)
 			return
 		number.add_theme_color_override("font_color", Lobby.COLOR_TEXT)
+		number.text = PlayerRegistry.get_player_name(player_id)
 		swatch.color = PlayerRegistry.get_color(player_id)
 		color_name.text = Lobby.COLOR_NAMES[PlayerRegistry.get_color_id(player_id)]
 		owner_line.text = "Otro PC"

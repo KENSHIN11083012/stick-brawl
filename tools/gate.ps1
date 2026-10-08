@@ -108,7 +108,11 @@ $scenarios = @(
     # guarda su reposo, y la cruceta lo mueve. Semilla 2: otro proceso encuentra el reposo guardado (va
     # siempre despues de la 1). Semilla 3: el eje desviado no da senal hasta despues de unirse.
     # Con un mando de verdad es 'pad_live' (manual, con ventana; no va aqui).
-    @{ Name = 'pad_drift'; Seconds = 45; Seeds = @(1, 2, 3) }
+    @{ Name = 'pad_drift'; Seconds = 45; Seeds = @(1, 2, 3) },
+    # Zonas de muerte, vidas, reaparicion y fin de partida. Semilla 1: 2 jugadores. Semilla 2: 3.
+    @{ Name = 'ko_stocks'; Seconds = 75; Seeds = @(1, 2) },
+    # HUD, nombres, resultado y corona. Semilla 1: 2 jugadores. Semilla 2: 3. Semilla 3: 4.
+    @{ Name = 'hud_crown'; Seconds = 60; Seeds = @(1, 2, 3) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -155,7 +159,16 @@ $netPairs = @(
     @{ Scenario = 'hit_feel'; Case = 'host_attacks' },
     @{ Scenario = 'hit_feel'; Case = 'lag' },
     # Humo de ataque en red: el titere del atacante echa una bocanada por golpe, a tiempo y en su puno.
-    @{ Scenario = 'attack_smoke'; Case = 'basic' }
+    @{ Scenario = 'attack_smoke'; Case = 'basic' },
+    # Vidas y KO en red: la victima en el cliente, en el host, 2 + 1 (M3) y con mala red.
+    @{ Scenario = 'ko_stocks'; Case = 'client_victim' },
+    @{ Scenario = 'ko_stocks'; Case = 'host_victim' },
+    @{ Scenario = 'ko_stocks'; Case = 'm3' },
+    @{ Scenario = 'ko_stocks'; Case = 'lag' },
+    # HUD y corona en red: gana el del host, gana el del cliente (con nombre propio) y 2 + 1 (M3).
+    @{ Scenario = 'hud_crown'; Case = 'host_wins' },
+    @{ Scenario = 'hud_crown'; Case = 'client_wins' },
+    @{ Scenario = 'hud_crown'; Case = 'm3' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

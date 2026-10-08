@@ -66,6 +66,13 @@ const VALUE_MARGIN: float = 36.0
 const FONT_SIZE: int = UiTheme.SIZE_ROW
 const COLOR_TEXT: Color = UiTheme.COLOR_TEXT
 const COLOR_VALUE: Color = UiTheme.COLOR_ACCENT
+## El nombre del jugador: un rotulo y un campo, uno sobre otro, en el hueco de la derecha de la lista.
+const NAME_LABEL: String = "Nombre"
+const NAME_PLACEHOLDER: String = "Jugador 1"
+const NAME_BOX_SIZE: Vector2 = Vector2(388.0, 120.0)
+## Tamano de la pantalla para la que estan pensados los tamanos (la base del proyecto).
+const FRAME_SIZE: Vector2 = Vector2(1920.0, 1080.0)
+const NAME_BOX_MARGIN: Vector2 = Vector2(32.0, 40.0)
 
 var _rows: Array[RowView] = []
 ## Fila que tenia el foco la ultima vez: si el foco se pierde, vuelve a ella.
@@ -73,6 +80,8 @@ var _last_row: int = 0
 ## Hay cambios sin guardar.
 var _dirty: bool = false
 var _controls: ControlsScreen = null
+## Campo del nombre del jugador (arriba a la derecha, fuera de la lista: se llega con el raton).
+var _name_edit: LineEdit = null
 
 
 func _init() -> void:
@@ -100,6 +109,7 @@ func _init() -> void:
 		row.button.gui_input.connect(_on_row_input.bind(index))
 		row.button.focus_entered.connect(_on_row_focused.bind(index))
 	column.add_child(UiTheme.make_hint(HINT))
+	_add_name_row()
 	# La tabla de controles tapa esta pantalla mientras esta abierta (trae su propio fondo).
 	_controls = ControlsScreen.new()
 	add_child(_controls)
@@ -129,7 +139,7 @@ func _process(_delta: float) -> void:
 		return
 	# El foco no se puede quedar fuera de la pantalla (un clic en otro sitio, una ventana que
 	# vuelve): si no lo tiene ninguna fila, lo recupera la ultima que lo tuvo.
-	if get_focused_key() == &"":
+	if get_focused_key() == &"" and not _name_edit.has_focus():
 		_rows[_last_row].button.grab_focus()
 
 
@@ -175,6 +185,8 @@ func is_open() -> bool:
 func refresh() -> void:
 	for row: RowView in _rows:
 		row.show_value()
+	if not _name_edit.has_focus():
+		_name_edit.text = Settings.get_player_name()
 
 
 ## Claves de las filas, en orden (la ultima es BACK).
@@ -405,3 +417,64 @@ class RowView:
 	func show_value() -> void:
 		if Options.is_setting(key):
 			value.text = Options.format_value(key, Settings.get_value(key))
+
+# --- Nombre del jugador (4g) ---
+
+
+## Texto del campo del nombre tal como se ve (para pruebas).
+func get_name_text() -> String:
+	return _name_edit.text
+
+
+## Escribe un nombre como lo haria el jugador (para pruebas): queda limpio y pendiente de guardar.
+func type_name(text: String) -> void:
+	_name_edit.text = text
+	_on_name_changed(text)
+
+
+## Rectangulo en pantalla de la fila del nombre (para comprobar que no pisa nada).
+func get_name_rect() -> Rect2:
+	return (_name_edit.get_parent() as Control).get_global_rect()
+
+
+## El nombre: un rotulo y un campo de texto con el aspecto del tema, uno sobre otro, en el hueco que
+## queda a la derecha de la lista, arriba. Va fuera de la lista de ajustes (que se recorre con arriba
+## y abajo): se entra con un clic y se sale con Enter. El nombre se limpia al escribirlo y se guarda
+## al salir de la pantalla.
+func _add_name_row() -> void:
+	var box: VBoxContainer = VBoxContainer.new()
+	box.name = "NameRow"
+	box.add_theme_constant_override("separation", 6)
+	# Como el resto de la pantalla, se coloca respecto al centro (el marco de 1920x1080 centrado):
+	# en la esquina de arriba a la derecha de ese marco.
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		box.set_anchor(side, 0.5)
+	box.offset_right = FRAME_SIZE.x * 0.5 - NAME_BOX_MARGIN.x
+	box.offset_left = box.offset_right - NAME_BOX_SIZE.x
+	box.offset_top = -FRAME_SIZE.y * 0.5 + NAME_BOX_MARGIN.y
+	box.offset_bottom = box.offset_top + NAME_BOX_SIZE.y
+	box.add_child(UiTheme.make_hint(NAME_LABEL))
+	_name_edit = LineEdit.new()
+	_name_edit.name = "NameEdit"
+	_name_edit.max_length = PlayerNames.MAX_LENGTH
+	_name_edit.placeholder_text = NAME_PLACEHOLDER
+	_name_edit.focus_neighbor_top = NodePath(".")
+	_name_edit.focus_neighbor_bottom = NodePath(".")
+	box.add_child(_name_edit)
+	add_child(box)
+	_name_edit.text_changed.connect(_on_name_changed)
+	_name_edit.text_submitted.connect(_on_name_submitted)
+
+
+func _on_name_changed(text: String) -> void:
+	if PlayerNames.sanitize(text) == Settings.get_player_name():
+		return
+	Settings.set_player_name(text)
+	_dirty = true
+	value_changed.emit(Settings.PLAYER_NAME)
+
+
+## Enter en el campo: el foco vuelve a la lista.
+func _on_name_submitted(_text: String) -> void:
+	_name_edit.text = Settings.get_player_name()
+	_rows[_last_row].button.grab_focus()

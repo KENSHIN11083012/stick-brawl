@@ -16,6 +16,9 @@ extends RefCounted
 ##                                             lee GamepadInputProvider con get_pad_deadzone)
 ## Aparte, en la seccion [pad_rest], el reposo aprendido de los sticks de cada mando con desvio
 ## (PadCalibration): una clave por mando y eje, en milesimas (-1000 a 1000).
+## Y uno de texto, aparte de los demas: player_name, el nombre del primer jugador de este PC (ya
+## limpio, ver PlayerNames; "" = el de por defecto). En el archivo va en hexadecimal (name_hex), para
+## que quepa cualquier letra sin que el archivo deje de ser ASCII.
 ##
 ## Archivo: ConfigFile en user://settings.cfg, o el de --settings-file=<ruta absoluta>. Con
 ## --scenario y sin --settings-file no hay archivo: los ajustes viven en memoria (las pruebas no
@@ -84,6 +87,10 @@ const SECTION_PAD_REST: String = "pad_rest"
 const PAD_REST_AXES: PackedStringArray = ["lx", "ly", "rx", "ry"]
 const PAD_REST_SCALE: float = 1000.0
 const MAX_PAD_REST_KEYS: int = 64
+## El nombre del jugador: clave con la que se avisa de su cambio, y donde va en el archivo.
+const PLAYER_NAME: StringName = &"player_name"
+const SECTION_PLAYER: String = "player"
+const KEY_NAME_HEX: String = "name_hex"
 
 const BUS_MASTER: StringName = &"Master"
 const BUS_SFX: StringName = &"SFX"
@@ -103,6 +110,7 @@ static var events: Events = Events.new()
 static var window_changes_enabled: bool = true
 
 static var _values: Dictionary[StringName, int] = DEFAULTS.duplicate()
+static var _player_name: String = ""
 ## Archivo de los ajustes, o "" si viven solo en memoria.
 static var _path: String = ""
 ## Version que decia el ultimo archivo leido (0 = no habia archivo o no lo decia).
@@ -135,6 +143,7 @@ static func use_memory() -> void:
 static func reread() -> void:
 	_values = DEFAULTS.duplicate()
 	_pad_rest.clear()
+	_player_name = ""
 	_loaded_version = 0
 	if not _path.is_empty():
 		_read_file(_path)
@@ -155,6 +164,8 @@ static func save() -> Error:
 			config.set_value(SECTIONS[key], String(key), _values[key])
 	for rest_key: String in _pad_rest:
 		config.set_value(SECTION_PAD_REST, rest_key, _pad_rest[rest_key])
+	if not _player_name.is_empty():
+		config.set_value(SECTION_PLAYER, KEY_NAME_HEX, _player_name.to_utf8_buffer().hex_encode())
 	var folder: String = _path.get_base_dir()
 	if not DirAccess.dir_exists_absolute(folder):
 		DirAccess.make_dir_recursive_absolute(folder)
@@ -335,6 +346,8 @@ static func _read_file(path: String) -> void:
 		if config.has_section_key(SECTIONS[key], String(key)):
 			_values[key] = sanitize(key, config.get_value(SECTIONS[key], String(key)))
 	_read_pad_rest(config)
+	if config.has_section_key(SECTION_PLAYER, KEY_NAME_HEX):
+		_player_name = decode_name_hex(config.get_value(SECTION_PLAYER, KEY_NAME_HEX))
 
 
 ## Hueco para convertir archivos de versiones anteriores. Con la version 1 no hay nada que hacer:
@@ -373,7 +386,7 @@ static func clean_text(bytes: PackedByteArray) -> String:
 	if _line_pattern == null:
 		_line_pattern = RegEx.new()
 		_line_pattern.compile(
-			"^(\\[[a-z_]{1,32}\\]|[a-z_]{1,32}=(true|false|-?[0-9]{1,9}(\\.[0-9]{1,6})?))$"
+			"^(\\[[a-z_]{1,32}\\]|[a-z_]{1,32}=(true|false|-?[0-9]{1,9}(\\.[0-9]{1,6})?)|name_hex=\"[0-9a-f]{0,128}\")$"
 		)
 	var kept: PackedStringArray = PackedStringArray()
 	var line: PackedByteArray = PackedByteArray()
@@ -469,6 +482,35 @@ static func _read_pad_rest(config: ConfigFile) -> void:
 		var whole: int = raw
 		var limit: int = roundi(PAD_REST_SCALE)
 		_pad_rest[rest_key] = clampi(whole, -limit, limit)
+
+
+## Nombre del primer jugador de este PC ("" = el de por defecto).
+static func get_player_name() -> String:
+	return _player_name
+
+
+## Cambia el nombre (se limpia y se recorta: PlayerNames.sanitize) y avisa con la clave PLAYER_NAME.
+## No guarda: save().
+static func set_player_name(text: String) -> void:
+	var clean: String = PlayerNames.sanitize(text)
+	if clean == _player_name:
+		return
+	_player_name = clean
+	events.changed.emit(PLAYER_NAME)
+
+
+## El nombre que hay en un valor name_hex del archivo: bytes UTF-8 en hexadecimal. Lo que no sea
+## eso (otro tipo, cifras sueltas, UTF-8 roto) queda en "".
+static func decode_name_hex(raw: Variant) -> String:
+	if typeof(raw) != TYPE_STRING:
+		return ""
+	var hex: String = raw
+	if (
+		hex.length() % 2 != 0 or hex.length() > 4 * PlayerNames.MAX_BYTES
+		or not hex.is_valid_hex_number()
+	):
+		return ""
+	return PlayerNames.from_utf8(hex.hex_decode())
 
 
 ## Senales de Settings (una clase estatica no puede tener senales propias).

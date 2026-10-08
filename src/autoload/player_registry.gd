@@ -8,6 +8,10 @@ extends Node
 ## (SET_COLOR) se pide uno concreto: si lo tiene otro jugador, la peticion se rechaza y no cambia
 ## nada; quien pide (el lobby) elige antes el siguiente libre con get_next_free_color.
 ##
+## Nombres: cada jugador tiene uno, de hasta PlayerNames.MAX_LENGTH caracteres. Lo pide su dueno
+## (SET_NAME, solo en el lobby), el host lo limpia y lo recorta, y viaja con la tabla. Sin nombre
+## propio se llama "Jugador N" (N = player_id + 1).
+##
 ## Un mismo peer puede aportar varios jugadores locales. Son tres identificadores distintos:
 ##   player_id   0-3, lo asigna el host; es el que viaja en todos los mensajes del juego
 ##   peer_id     de que proceso es ese jugador (1 = host o partida local)
@@ -68,6 +72,14 @@ func request_set_ready(player_id: int, ready: bool) -> void:
 	NetManager.send_request(
 		Protocol.Request.SET_READY,
 		Protocol.encode_player_value(player_id, 1 if ready else 0),
+	)
+
+
+## Pide ese nombre para un jugador propio (lobby). El host lo limpia; "" = el de por defecto.
+func request_set_name(player_id: int, player_name: String) -> void:
+	NetManager.send_request(
+		Protocol.Request.SET_NAME,
+		Protocol.encode_set_name(player_id, player_name),
 	)
 
 # --- Host ---
@@ -144,6 +156,19 @@ func host_set_ready(player_id: int, ready: bool) -> bool:
 	return true
 
 
+## (Host) Pone nombre a un jugador: el texto se limpia y se recorta (PlayerNames.sanitize); vacio
+## deja el de por defecto. Devuelve false si el jugador no existe.
+func host_set_name(player_id: int, player_name: String) -> bool:
+	if not NetManager.is_host() or not is_joined(player_id):
+		return false
+	var clean: String = PlayerNames.sanitize(player_name)
+	if _slots[player_id].name != clean:
+		var table: Array[Protocol.PlayerSlot] = _copy_table()
+		table[player_id].name = clean
+		_broadcast(table)
+	return true
+
+
 ## (Host) Nadie esta listo: al volver al lobby despues de una partida.
 func host_clear_ready() -> void:
 	if not NetManager.is_host():
@@ -207,6 +232,26 @@ func get_color(player_id: int) -> Color:
 
 func is_ready(player_id: int) -> bool:
 	return is_joined(player_id) and _slots[player_id].ready
+
+
+## Nombre con el que se ve al jugador: el suyo o, si no tiene, "Jugador N". "" si el slot esta vacio.
+func get_player_name(player_id: int) -> String:
+	if not is_joined(player_id):
+		return ""
+	return PlayerNames.get_display(player_id, _slots[player_id].name)
+
+
+## Nombre propio guardado para el jugador ("" = usa el de por defecto).
+func get_stored_name(player_id: int) -> String:
+	return _slots[player_id].name if is_joined(player_id) else ""
+
+
+## Los nombres de los jugadores en texto: "0:Ana 1:Jugador 2" (para volcados y comparaciones).
+func describe_names() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for player_id: int in get_player_ids():
+		parts.append("%d:%s" % [player_id, get_player_name(player_id)])
+	return " ".join(parts)
 
 
 ## Verdadero si hay algun jugador y todos estan listos.
@@ -310,6 +355,14 @@ func _on_request(sender: int, kind: int, data: PackedByteArray) -> void:
 		if not (
 			_is_lobby_request_of(sender, mark) and host_set_ready(mark.player_id, mark.value != 0)
 		):
+			_deny(sender, kind)
+	elif kind == Protocol.Request.SET_NAME:
+		var naming: Protocol.PlayerName = Protocol.decode_set_name(data)
+		var allowed: bool = (
+			naming.valid and MatchState.is_in_lobby() and is_joined(naming.player_id)
+			and _slots[naming.player_id].peer_id == sender
+		)
+		if not (allowed and host_set_name(naming.player_id, naming.name)):
 			_deny(sender, kind)
 
 

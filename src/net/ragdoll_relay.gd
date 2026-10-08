@@ -33,6 +33,9 @@ var rejected_life: int = 0
 var rejected_unspawned: int = 0
 ## Paquetes que llegaron a un cliente que aun no tenia el reloj de red sincronizado: se tiran enteros.
 var rejected_unsynced: int = 0
+## Solo para pruebas: este proceso deja de enviar snapshots de sus jugadores sin desconectarse (como
+## un PC colgado a medias). Lo que recibe lo sigue atendiendo y reenviando.
+var debug_mute_send: bool = false
 
 var _drivers: Dictionary[int, PuppetDriver] = { }
 var _clock_frame: int = -1
@@ -51,16 +54,23 @@ func _physics_process(_delta: float) -> void:
 	var time_ms: float = get_tick_time_ms()
 	if not NetManager.is_online() or Engine.get_physics_frames() % SEND_INTERVAL_TICKS != 0:
 		return
-	if not NetManager.clock.is_synced():
+	if not NetManager.clock.is_synced() or debug_mute_send:
 		return
 	var own: Array[PackedByteArray] = []
 	for player_id: int in PlayerRegistry.get_local_player_ids():
 		var stickman: Stickman = _spawner.get_stickman(player_id)
 		if stickman != null:
 			var life_id: int = _spawner.get_life_id(player_id)
-			own.append(
-				RagdollCodec.encode(RagdollCodec.capture(stickman, life_id, roundi(time_ms)))
+			var snapshot: RagdollCodec.Snapshot = RagdollCodec.capture(
+				stickman,
+				life_id,
+				roundi(time_ms),
 			)
+			# La invencibilidad no es cosa del stickman: la decide el host (MatchState) y viaja en la
+			# marca del snapshot, para que los demas la vean a la vez que la pose.
+			if MatchState.is_invincible(player_id, NetManager.now_ms()):
+				snapshot.flags |= RagdollCodec.Flag.INVINCIBLE
+			own.append(RagdollCodec.encode(snapshot))
 	if own.is_empty():
 		return
 	var packet: PackedByteArray = RagdollCodec.encode_packet(own)

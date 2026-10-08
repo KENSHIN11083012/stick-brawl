@@ -186,6 +186,9 @@ func _run() -> void:
 	await _wait_until(_players_are.bind(2), WAIT_TICKS, "tener los dos jugadores")
 	for player_id: int in PlayerRegistry.get_player_ids():
 		PlayerRegistry.request_set_ready(player_id, true)
+	# El barrido da mas KO que vidas tiene una partida normal: aqui la victima no se queda sin ellas.
+	_main.get_referee().stocks_per_player = Protocol.MAX_STOCKS
+	_main.get_referee().time_limit_s = 0
 	_expect(_flow.host_start_match(), "no se pudo empezar la partida")
 	await _wait_until(_is_phase.bind(MatchState.Phase.PLAYING), WAIT_TICKS, "que empiece la ronda")
 	var level: Level = _main.get_level()
@@ -300,7 +303,7 @@ func _run_case(attack_id: int, percent: int, mode: Mode) -> Dictionary:
 	# El tick en que se aplica el golpe ya cuenta como aturdido.
 	while true:
 		if _spawner.get_life_id(_victim_id) != life:
-			# Main ya la hizo reaparecer: salio de la zona en el tick anterior.
+			# El arbitro ya le quito la vida: salio de la zona en el tick anterior.
 			ko = true
 			break
 		var center: Vector2 = victim.get_center()
@@ -441,6 +444,11 @@ func _prepare(center_x: float, distance: float, settle_ticks: int, label: String
 		var victim: Stickman = _spawner.get_stickman(_victim_id)
 		var attacker: Stickman = _spawner.get_stickman(_attacker_id)
 		if victim == null or attacker == null:
+			# Tras un KO la victima tarda 1.5 s en reaparecer.
+			steady = 0
+			continue
+		if MatchState.is_invincible(_victim_id, NetManager.now_ms()):
+			# Recien reaparecida es invencible 2 s: un golpe ahora no contaria.
 			steady = 0
 			continue
 		if not _is_standing(victim) or not _is_standing(attacker):

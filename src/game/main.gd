@@ -4,8 +4,9 @@ extends Node
 ## otro) y de vuelta, y muestra en cada momento la pantalla que toca:
 ##   sin sesion                 menu principal (MainMenu)
 ##   sesion en la fase LOBBY    lobby (Lobby)
-##   sesion en otra fase        la partida, con la ayuda de prueba y, con F3, los datos de red; con
-##                              Esc o Start, el menu de la partida (MatchMenu) encima
+##   sesion en otra fase        la partida, con el HUD (Hud), la ayuda de prueba y, con F3, los
+##                              datos de red; al acabar, el resultado (ResultsOverlay); con Esc o
+##                              Start, el menu de la partida (MatchMenu) encima
 ## Argumentos:
 ##   sin argumentos                  abre el menu
 ##   --host [--port=N] [--bind=IP]   hostea y va directo al lobby (por defecto solo en 127.0.0.1;
@@ -21,9 +22,10 @@ extends Node
 ## LobbyOptions (un hijo que crea este nodo al arrancar). Aqui solo se junta lo
 ## que depende de la fase en cada proceso: en el lobby se atienden los botones de unirse y fuera de
 ## el no; durante la carga y la cuenta atras la entrada esta bloqueada (InputRouter.frozen); al
-## cargar un nivel se encuadra la camara; jugando, el jugador de este proceso que se sale del nivel
-## pide otra vida al host. Y las teclas de prueba: K golpe, R reaparecer, F3 datos de red y, en el
-## anfitrion, F6 cerrar la ronda y F7 cerrar la partida.
+## cargar un nivel se encuadra la camara. Las reglas de la partida (zona de muerte, vidas,
+## reaparicion, quien gana) las lleva MatchReferee, otro hijo que crea este nodo. Y las teclas de
+## prueba: K golpe, R reaparecer, F3 datos de red y, en el anfitrion, F6 cerrar la ronda y F7 cerrar
+## la partida.
 ##
 ## El menu de la partida es de cada proceso y no para nada: mientras esta abierto, los jugadores de
 ## este PC se quedan sin entrada (InputRouter.suspended) y las teclas de prueba no hacen nada (F3
@@ -47,14 +49,21 @@ const QUICK_HOST_PLAYERS: int = 2
 ## Lo que dura MATCH_END cuando la partida se cierra desde el menu ("Salir al lobby"): nadie ha
 ## ganado y no hay nada que ensenar, asi que no se esperan los 3 s de un final de partida normal.
 const LEAVE_MATCH_END_MS: int = 1000
+## Hueco entre la ayuda de prueba y el reloj del HUD cuando se ven los dos.
+const HUD_HELP_GAP: float = 6.0
 
 var _debug_input: DebugInput = DebugInput.new()
 var _menu: MainMenu = null
 var _lobby: Lobby = null
 var _lobby_options: LobbyOptions = null
+var _referee: MatchReferee = null
 var _overlay: DebugOverlay = null
 var _net_overlay: NetDebugOverlay = null
 var _match_menu: MatchMenu = null
+var _hud: Hud = null
+var _results: ResultsOverlay = null
+## Jugadores de este PC que acaban de entrar y aun no han pedido su nombre (se pide en el tick).
+var _name_wishes: PackedInt32Array = PackedInt32Array()
 var _lives_spawned: int = 0
 ## "ip:puerto" de la sesion pedida, para los avisos.
 var _session_target: String = ""
@@ -86,6 +95,8 @@ func _ready() -> void:
 	_router.aim_origin_source = _get_aim_origin
 	_lobby_options = LobbyOptions.new()
 	add_child(_lobby_options)
+	_referee = MatchReferee.new()
+	add_child(_referee)
 	add_child(SfxPlayer.create(_spawn_manager))
 	add_child(FxRig.create(_spawn_manager, _level_loader))
 	add_child(HitFeel.new())
@@ -118,17 +129,15 @@ func _physics_process(_delta: float) -> void:
 		_step_quick()
 	if _lobby.visible:
 		_lobby.set_status(_overlay.get_notice())
+	_send_name_wishes()
+	# El reloj del HUD va arriba en el centro; con la ayuda de prueba a la vista, justo debajo de ella.
+	_hud.set_top(
+		_overlay.get_global_rect().end.y + HUD_HELP_GAP if _overlay.visible else Hud.DEFAULT_TOP
+	)
 	# Con el menu de la partida abierto las teclas de prueba se leen (para no dispararse al cerrarlo
 	# si siguen pulsadas) pero no hacen nada.
 	var menu_open: bool = _match_menu.is_open()
 	_poll_host_keys(menu_open)
-	var level: Level = _level_loader.get_level()
-	if level != null and MatchState.phase == MatchState.Phase.PLAYING:
-		# Cualquier jugador de este proceso que se salga del nivel pide otra vida.
-		for player_id: int in PlayerRegistry.get_local_player_ids():
-			var stickman: Stickman = _spawn_manager.get_stickman(player_id)
-			if stickman != null and not level.blast_rect.has_point(stickman.get_center()):
-				_spawn_manager.request_respawn(player_id)
 	var knock: bool = _debug_input.just_pressed(DebugInput.KEY_KNOCKBACK)
 	var respawn: bool = _debug_input.just_pressed(DebugInput.KEY_RESPAWN)
 	if get_player() == null or menu_open:
@@ -290,6 +299,11 @@ func get_lobby_options() -> LobbyOptions:
 	return _lobby_options
 
 
+## El arbitro de la partida: zona de muerte, vidas, reaparicion y fin de ronda.
+func get_referee() -> MatchReferee:
+	return _referee
+
+
 ## Menu principal, o null si aun no se ha abierto nada.
 func get_menu() -> MainMenu:
 	return _menu
@@ -298,6 +312,16 @@ func get_menu() -> MainMenu:
 ## Menu de la partida en marcha, o null si aun no se ha abierto nada.
 func get_match_menu() -> MatchMenu:
 	return _match_menu
+
+
+## HUD de la partida (paneles de los jugadores y reloj), o null si aun no se ha abierto nada.
+func get_hud() -> Hud:
+	return _hud
+
+
+## Pantalla de resultado de la partida, o null si aun no se ha abierto nada.
+func get_results() -> ResultsOverlay:
+	return _results
 
 
 ## Pantalla del lobby, o null si aun no se ha abierto nada.
@@ -334,6 +358,11 @@ func _begin() -> void:
 	_lobby.set_router(_router)
 	_lobby.set_options(_lobby_options)
 	_ui.add_child(_lobby)
+	# El HUD y el resultado, por debajo de la ayuda de prueba y del menu de la partida.
+	_hud = Hud.new()
+	_ui.add_child(_hud)
+	_results = ResultsOverlay.new()
+	_ui.add_child(_results)
 	_overlay = DebugOverlay.new()
 	_overlay.name = "DebugOverlay"
 	_overlay.set_router(_router)
@@ -367,7 +396,8 @@ func _update_view() -> void:
 	if _in_session:
 		_menu.close()
 	_lobby.visible = in_lobby
-	_overlay.visible = _in_session and not in_lobby
+	# La ayuda de prueba se puede quitar en Opciones ("Ayuda en pantalla").
+	_overlay.visible = _in_session and not in_lobby and Settings.is_help_shown()
 	_match_menu.available = (
 		_in_session
 		and (
@@ -528,6 +558,13 @@ func _on_player_added(player_id: int) -> void:
 	var input: PlayerInput = _router.get_player_input(player_id)
 	if input != null:
 		_spawn_manager.set_player_input(player_id, input)
+	# El primer jugador de este PC lleva el nombre de los ajustes (o el de --name). Se pide en el
+	# tick: esta llamada llega dentro del reparto del registro.
+	if (
+		PlayerRegistry.is_local(player_id)
+		and PlayerRegistry.get_local_index(player_id) == LOCAL_INDEX
+	):
+		_name_wishes.append(player_id)
 
 
 func _on_player_spawned(player_id: int, node: Node2D) -> void:
@@ -611,3 +648,16 @@ func _on_session_ended(reason: StringName) -> void:
 ## Ajustes del jugador que lee alguien de la escena principal. Clave vacia = se recargaron todos.
 func _on_setting_changed(_key: StringName) -> void:
 	_camera.shake_intensity = Settings.get_screen_shake_scale()
+	if _started:
+		_update_view()
+
+
+## Pide al host el nombre de los jugadores de este PC que acaban de entrar (ver _on_player_added).
+func _send_name_wishes() -> void:
+	if _name_wishes.is_empty():
+		return
+	var wish: String = PlayerNames.get_local_wish()
+	for player_id: int in _name_wishes:
+		if not wish.is_empty() and PlayerRegistry.is_local(player_id):
+			PlayerRegistry.request_set_name(player_id, wish)
+	_name_wishes.clear()

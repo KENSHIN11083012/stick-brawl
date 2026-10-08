@@ -72,6 +72,8 @@ var whooshes: int = 0
 ## Contactos adelantados por un atacante de este proceso, y confirmaciones que por eso no repitieron.
 var predicted: int = 0
 var deduped: int = 0
+## Contactos que no se adelantaron porque la victima es invencible (el host lo va a descartar).
+var skipped_invincible: int = 0
 ## Golpes aceptados cuya victima ya no estaba en esa vida al llegar aqui: sin efecto.
 var stale_hits: int = 0
 ## Pausas empezadas: segundos de cada una, y el dano del golpe, en orden.
@@ -230,6 +232,11 @@ func _on_hit_proposed(proposal: HitProposal) -> void:
 		return
 	var attack: AttackData = ContentDB.get_attack(proposal.attack_id)
 	if attack == null:
+		return
+	# Una victima recien reaparecida es invencible, y todos lo saben (MatchState): el host va a
+	# descartar el golpe, asi que no hay contacto que adelantar.
+	if MatchState.is_invincible(proposal.victim_id, NetManager.now_ms()):
+		skipped_invincible += 1
 		return
 	# Lo mismo que calculara el host, con el % que este proceso conoce de la victima.
 	var percent_after: float = MatchState.get_percent(proposal.victim_id) + attack.damage

@@ -160,6 +160,141 @@ La 0c del plan se partió en 0c (harness y captura) y 0d (lint, gate y sondas); 
   snapshot (`StickmanPuppet.is_stunned()`), sin nada nuevo en el cable. Escenarios `knockback_sweep` (M1, 3
   semillas: 27 golpes por semilla) y `knockback_net` (M1 y 2 casos de M2). 8 tests nuevos. 434 tests.
 
+## Observaciones de 4g (HUD, nombres, resultado y corona)
+
+- **Hecho en 4g:** `Hud` (`src/ui/hud.gd`: paneles abajo y reloj arriba), `ResultsOverlay`
+  (`src/ui/results_overlay.gd`: "GANADOR" + nombre + corona, o "EMPATE"), `Crown` (`src/fx/crown.gd`: la corona
+  dibujada por codigo, sobre la cabeza de un jugador o como icono de la interfaz), `PlayerNames`
+  (`src/core/player_names.gd`: limpieza de nombres). El registro guarda un nombre por jugador (peticion
+  `SET_NAME`), `MatchState` quien lleva la corona (evento `CROWN`), `Settings` el nombre del jugador de este PC
+  y `MatchReferee` reparte la corona. Argumento `--name=<texto>`. Escenario `hud_crown` (M1 con 2, 3 y 4
+  jugadores y 3 casos de red) y 66 tests nuevos (`test_hud`, `test_player_names`, 4 mas en
+  `test_match_referee`). 895 tests con lo demas ya integrado.
+- **Portado a la main nueva y HUD encogido (2026-10-08).** Erick vio la primera captura y dijo "el HUD
+  esta muy grande": los paneles pasan de 360 x 150 a **212 x 70** (lienzo de 1920x1080; en la ventana de
+  1280x720 son 141 x 47 px), las cifras del % de 84 a **44**, el nombre de 30 a **17** (minimo 11), los
+  puntos de vida de 9 a **4.5** de radio, el reloj de 64 a **48**, el fondo del panel es mas transparente
+  (0.74 -> 0.5) y la fila va mas pegada abajo (14 px). Cuatro paneles ocupan 896 px de los 1920. "999.9%"
+  necesita 134 px de 191 y un nombre de 16 letras anchas cabe sin cortarse (con 3 vidas; con 4 o 5 vidas y
+  16 "W" se cortaria). La corona no se toco. Sobre lo que traia la main: la corona sigue a la pose que
+  DIBUJA la vista (durante la pausa de golpe de HitFeel, la clavada), el campo "Nombre" de Opciones usa
+  el tema comun (rotulo y campo sin estilos propios, colocados respecto al centro como el resto de la
+  pantalla) y HitFeel ya no adelanta la chispa contra una victima que MatchState da por invencible.
+- **El HUD:** una fila de paneles abajo, centrada, uno por jugador de la ronda en orden de numero: barra de
+  su color, nombre (en su color; si es largo se escribe mas pequeno, hasta 18), un punto por vida (las
+  perdidas, apagadas; con mas de 5 vidas se escribe "x12") y el % en cifras (Impact, 44 tras encogerlo) que van de
+  blanco (0) a amarillo (50), naranja (100) y rojo oscuro (150 en adelante) y dan un salto de 0.2 s (escala
+  1.28) cada vez que cambia. Sin vidas: panel apagado y "ELIMINADO". Arriba en el centro, el reloj (mm:ss, los
+  segundos redondeados hacia arriba; rojo y parpadeando en los ultimos 10 s). Se ve en la cuenta atras, la
+  ronda y el fin de ronda. No tiene logica: lee `MatchState` y `PlayerRegistry` dentro de sus senales.
+- **El reloj y la ayuda de prueba:** la ayuda ocupa la parte de arriba de la pantalla (sus dos primeras lineas
+  la cruzan casi entera), asi que con ella a la vista el reloj va justo debajo, centrado; sin ella, arriba del
+  todo. No movi ni recorte la ayuda. **"Ayuda en pantalla" de Opciones ahora si hace algo:** en "No", la ayuda
+  de prueba no se ve en la partida (y los avisos que salen bajo ella, tampoco).
+- **Mismo HUD en todos los procesos** (`hud_crown`: local con 2, 3 y 4, red 1+1 ganando el del host y ganando
+  el del cliente, y red 2+1): en cada cambio de `MatchState` o del registro (60-74 por corrida) el texto de
+  cada panel coincide con el estado replicado en ese mismo instante; la lista de textos por los que pasa el
+  HUD, los tres finales (`ABCDEFGHIJKLMNOP | 0/2 | ELIMINADO   Zoe | 2/2 | 120.0% // ...`), los ganadores
+  (`m1:w1 m2:w-1 m3:w1`), lo que dice el resultado (`GANADOR | Zoe // EMPATE // GANADOR | Zoe`) y por quien
+  pasa la corona (`1 -1 1`) son identicos entre procesos.
+- **Nombres:** por defecto "Jugador N". Un cliente lanzado con `--name=Zoe` se llama Zoe en el lobby y en el
+  HUD del host. El jugador 0 pide un nombre con espacios de mas, un tabulador, un salto de linea y un caracter
+  de control y todos ven "Ka te Li"; pide 40 letras y todos ven las 16 primeras. En Opciones hay un campo
+  "Nombre" arriba a la derecha (se entra con un clic del raton, no con las flechas); se guarda con los demas
+  ajustes (en hexadecimal: `name_hex`) y lo usa el primer jugador de este PC la proxima vez que entra en un
+  lobby.
+- **Reloj:** a los 2.2 s de una ronda de 90 s todos ensenan 88 s; en la partida por tiempo se queda en "0:00"
+  en todos al cerrarse la ronda.
+- **Corona:** tras ganar la partida 1, el ganador la lleva en la partida 2 en todos los procesos (su stickman
+  en su PC, su titere en los demas) y nadie mas; mientras corre (385 px) y salta (202 px) la corona queda a
+  0.0 px de su sitio sobre la cabeza, en su PC y en el titere (limite 12; se coloca con la misma pose que se
+  dibuja en ese frame, 276 medidas por proceso). Su hueco del lobby lleva la marca. Tras el empate de la
+  partida 2 no la lleva nadie; la recupera al ganar la 3 y, cuando deja la sesion (o quita a su jugador), la
+  corona desaparece en todos.
+- **Colocacion:** con 2, 3 y 4 jugadores los paneles (212 x 70 en un lienzo de 1920 de ancho) no se pisan
+  ni se salen. El juego estira un lienzo de 1920x1080, asi que a 1280x720 y a 1920x1080 la colocacion es la
+  misma: la cuenta se prueba con ese lienzo en los tests, y los rectangulos de verdad se comprueban en el
+  escenario sin ventana (lienzo de 1920x1920) y con ventana de 1280x720 (una corrida con 4 jugadores). **A
+  1920x1080 de verdad no lo he abierto.** "999.9%" necesita 134 px y tiene 191.
+- **Capturas** (`.out\shots\hud\`, con 4 jugadores locales, sin nadie delante): `hud_4.png`,
+  `resultado.png`, `partida2_corona.png`, `lobby_corona.png`.
+- **Escenarios de antes:** `options` cuenta un texto mas en la pantalla (el rotulo "Nombre") y lo incluye en
+  sus comprobaciones de que nada se sale ni se pisa. Ningun umbral cambio.
+- **Pruebas de 4f retocadas aqui** (carreras de la propia prueba, no del juego): `ko_stocks` daba 2 ticks al
+  proceso que mira para ver desaparecer a la victima tras el KO; con mala red el evento de desaparicion puede
+  llegar algo despues que el del KO (fallo 1 vez de 6 en `ko_stocks/lag`). Ahora espera a que desaparezca, con
+  1 s de plazo. Y tres tests leian el reloj dos veces dando por hecho que no avanzaba entre medias.
+- **Decisiones tomadas sin Erick**, por si quiere otras: la corona cambia de dueno al acabar CADA partida
+  (tambien si se cierra a mano con F7 o desde el menu: entonces se queda sin dueno); el ganador ya la lleva
+  puesta durante la pantalla de resultado; una partida cerrada a mano dice "FIN DE LA PARTIDA", no "EMPATE";
+  el nombre solo se puede cambiar en el lobby; los nombres se ven tal como se escriben (sin pasar a
+  mayusculas); la corona sobre el stickman es pequena (24 x 15 px del mundo).
+- **A juicio de Erick, jugando:** si el reloj debajo de la ayuda molesta (se arregla quitando la ayuda en
+  Opciones); si la corona se ve lo bastante con la camara alejada; si el parpadeo de la invencibilidad y el
+  salto de las cifras se notan o cansan; si 0.7 s de pausa tras el ultimo KO es poco.
+
+## Observaciones de 4f (zonas de muerte, vidas y reaparicion)
+
+- **Hecho en 4f:** `MatchRules` (`src/core/match_rules.gd`, funciones puras: vidas, quien queda, quien gana por
+  vidas y por tiempo, reloj, punto de aparicion mas alejado, a quien se acredita un KO), `MatchReferee` (nodo
+  `Main/MatchReferee`, lo crea `Main`: aplica las reglas en el host), `InvincibleBlink` (`src/fx/`: parpadeo de
+  quien acaba de reaparecer). `MatchState` guarda ademas vidas, quien juega la ronda, limite de tiempo, reloj
+  parado, ultimo KO, KOs acreditados e invencibilidad. `Main` ya no pide reaparecer cuando alguien sale de la
+  zona: lo decide el arbitro. Escenario `ko_stocks` (M1 con 2 y 3 jugadores, 4 casos de red) y 62 tests nuevos
+  (`test_match_rules`, `test_match_stocks`, `test_match_referee`). 697 tests.
+- **Las reglas, como quedaron:** 3 vidas y 5 minutos (`--stocks=N`, `--time-limit=S`; en pruebas,
+  `MatchReferee.stocks_per_player` y `time_limit_s` en el host). Salir de la zona de muerte quita una vida;
+  con vidas se reaparece a los 1.5 s en el punto mas alejado de los que estan en el nivel, con 0 % y 2 s de
+  invencibilidad (parpadea); sin vidas se queda fuera hasta la ronda siguiente. Queda uno con vidas: gana, y la
+  ronda se cierra 0.7 s despues (para ver el ultimo KO). Se agota el tiempo: gana quien mas vidas tiene; a
+  igualdad, el de menor %; a igualdad de todo, nadie (empate). Una partida que empezo con un solo jugador
+  (`--quick`) no la gana nadie: termina cuando se queda sin vidas o por tiempo.
+- **Mismo resultado en todos los procesos** (`ko_stocks`: local con 2 y con 3, red 1+1 con la victima en el
+  cliente y en el host, red 2+1 y red 1+1 con `--net-sim=50,10,3`): el registro de vidas
+  (`m1:0=3 m1:1=3 m1:1=2 m1:1=1 m1:1=0 ...`), el de KO (`m1:1/L0/s2/a-1/aviso m1:1/L1/s1/a0/fuera
+  m1:1/L2/s0/a-1/aviso m2:1/L3/s2/a-1/silencio`), los ganadores de las cuatro partidas (`m1:w0 m2:w0 m3:w1
+  m4:w-1`), las fases, el registro y el numero de evento (69 con 2 jugadores, 91 con 3) son identicos.
+- **Un KO, una vida, una vez:** cada KO baja las vidas exactamente 1 en todos (4 KO con 2 jugadores, 7 con 3;
+  el sonido de KO y el estallido se piden esas mismas veces en cada proceso). Avisos falsos, todos descartados
+  y contados por el host: con la ronda sin empezar (`PHASE`), repetido (`GONE`), de otra vida (`LIFE`), de un
+  jugador ajeno (`NOT_OWNER`, solo en red) y 3 bytes sueltos (`MALFORMED`).
+- **Reaparicion:** 1500-1509 ms despues del KO en el host y en limpio (limite 1500 +- 60); en el cliente con
+  mala red, 1476-1540 (ahi el limite de la prueba es +- 120, porque los dos eventos llegan cada uno con su
+  retraso). Siempre en el punto mas alejado de los demas (margen sobre el segundo punto: 93-260 px; cuando dos
+  puntos quedan a menos de 50 px de diferencia la prueba no lo exige) y con 0.0 % (la victima estaba al 40 %).
+- **Invencibilidad:** el host la fija a 2000 ms de la reaparicion (1998-2000 medido en el host, 1923-1995 visto
+  desde un cliente). Un jab dado 0.9 s antes de que acabe se descarta (`INVINCIBLE`: 1 descarte, % = 0.0
+  exacto, ningun golpe aceptado); otro dado 0.13 s despues de acabar llega a los ~0.2 s y cuenta (5.0 %). En el
+  otro proceso el titere lleva la marca `INVINCIBLE` 2041-2074 ms en limpio y 1934-1947 con mala red (limite
+  2000 +- retraso de interpolacion + 100 = +- 200) y su vista llega a la transparencia minima (0.25).
+- **Respaldo del host:** con el dueno sin avisar, el host decide el KO a los 1000-1001 ms de ver el fuera a la
+  victima (1008-1009 ms despues del teletransporte si la simula el propio host, 1142-1158 si es de un cliente:
+  el titere va con retraso). Con un cliente que deja de enviar snapshots sin desconectarse, a los 2992-3068 ms.
+- **Fin de partida:** la victima pierde sus 3 vidas y gana el otro en todos; con 3, el eliminado no tiene nodo
+  mientras los otros dos acaban. Por tiempo: mas vidas gana; mismas vidas, menor % (12.5 frente a 30.0 y
+  40.0); todo igual, empate (-1). El reloj se para donde toca (al cerrarse por tiempo quedan 0 ms exactos).
+- **El cliente se va a mitad:** con 2 jugadores la ronda se cierra con el que queda a los 707-716 ms (limite
+  2000); con 3, la partida sigue con los otros dos y sus 3 vidas.
+- **La prueba detecta los fallos que busca** (cuatro cambios a proposito, probados y deshechos): un KO que
+  quita 2 vidas, sin invencibilidad en el host, reaparicion a 1.7 s y reaparecer siempre en el mismo punto
+  fallan cada uno con su mensaje.
+- **Escenarios de antes, adaptados solo en lo que cambio el juego:** `knockback_sweep` da 99 vidas a la
+  victima (el barrido da 9 KO por semilla) y, tras cada KO, espera a que reaparezca y deje de ser invencible
+  antes del golpe siguiente; `sfx` espera a que el jugador reaparezca tras el golpe de prueba (que lo saca del
+  nivel) antes de probar la tecla R; `match_menu/basic` (el cliente se sale por su menu con 2 jugadores)
+  ya no espera que la partida del anfitrion siga en PLAYING, sino que la ronda se cierre con el anfitrion
+  como ganador (es la regla nueva), y sigue comprobando lo demas: hueco libre, anfitrion hosteando, con
+  su stickman y moviendose. Ningun umbral cambio.
+- **Decisiones tomadas sin Erick**, por si quiere otras: la pausa de 0.7 s antes de cerrar la ronda; con la
+  ronda ya decidida los KO ya no cuentan (el ganador puede caerse sin perder nada); el KO se acredita a quien
+  dio el ultimo golpe confirmado a esa vida en los 5 s anteriores (se guarda y viaja en el evento; aun no se
+  ensena); la tecla R (prueba) sigue dando una vida nueva sin gastar ninguna; un jugador que espera para
+  reaparecer cuenta como vivo; `play.cmd --quick` (un jugador) vuelve al lobby cuando gasta sus 3 vidas.
+- **Para 4g:** vidas `MatchState.get_stocks(id)`, `stocks_per_player`, `is_in_match`, `is_eliminated`,
+  senales `stocks_changed(id, vidas)`, `rules_changed`, `player_ko(ko)`; reloj `get_time_left_ms()` (-1 sin
+  limite); invencibilidad `is_invincible(id, hora)`.
+- Tiempos: `ko_stocks` en local son 5708 ticks con 2 jugadores y unos 6600 con 3; cada caso de red, 65-75 s.
+
 ## Observaciones de 4e
 
 - **Tabla de KO del golpe fuerte** (`knockback_sweep`, 3 semillas; víctima en el centro de la plataforma, cara
@@ -1387,6 +1522,11 @@ traen a `main` con `git cherry-pick -n`, se pasa el gate completo aquí y se con
     con 8, 1.68–1.87 con 12–16 (límite 1.5). En reposo queda en ~1.1. Si falla en un gate con otros subagentes
     trabajando, repetirlo con la máquina tranquila antes de sospechar del juego. Pendiente proponer a Erick una
     medida que no dependa de la carga.
+- **Reglas de partida (4f y 4g; copia `integ`, 2026-10-08):** zonas de muerte, vidas, reaparición con
+  invencibilidad, fin de partida, HUD pequeño abajo (paneles de 212×70 con color, nombre, vidas y %), nombres de
+  jugador, pantalla de resultados y corona del ganador de la partida anterior. `Protocol.VERSION` = 10. Al traerlo a
+  `main` hubo que juntarlo con el mando (ajuste `pad_deadzone` y sección `[pad_rest]`) en `src/core/settings.gd` y
+  con las listas de `tools/gate.ps1` y `tools/run_net_pair.ps1`. Detalle en "Observaciones de 4f" y "de 4g".
 - **Estilo y sensación pedidos por Erick el 2026-10-07:** ver `docs/ESTILO.md` (manda sobre el plan en esos puntos).
 - **Aviso sobre las copias de trabajo:** borrar una con `git worktree remove` sigue el enlace `.tools` y borra el
   formateador de la copia principal (pasó el 2026-10-07; se restauró de `%TEMP%\stick-brawl-setup\gdfmt\`, mismo

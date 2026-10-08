@@ -28,6 +28,19 @@ $lagRelayLimits = @{ MaxMean = 4.0; MaxP95 = 15.0; MaxDelay = 150.0; MaxDelayRel
 # Lo que tarda en estar todo en marcha antes de matar a un proceso (segundos desde el ultimo lanzado).
 $killAfterSec = 4
 
+# Medidas que comparan y ensenan los casos de ko_stocks (4f).
+$koCompare = @('stocks_log', 'ko_log', 'winners', 'phase_log', 'registry', 'last_event_seq')
+$koShow = @('respawn_delays_ms', 'spawn_margins_px', 'invincible_ms_from_spawn', 'invincible_flag_ms',
+    'invincible_flag_tolerance_ms', 'invincible_min_alpha', 'invincible_discards', 'forced_ko_after_seen_ms',
+    'forced_ko_after_throw_ms', 'silence_ko_ms', 'discards', 'leave_end_ms', 'stocks_after_leave',
+    'ko_sounds', 'ko_bursts', 'reports_sent')
+# Y los de hud_crown (4g).
+$hudCompare = @('names_final', 'hud_log', 'hud_final', 'winners', 'results_log', 'crown_log', 'phase_log',
+    'registry', 'last_event_seq')
+$hudShow = @('names', 'lobby_slots', 'timer_shown_s', 'timer_expected_s', 'timer_texts', 'crown_samples',
+    'crown_max_error_px', 'crown_wearer_move_px', 'crown_wearer_rise_px', 'crown_after_leave',
+    'percent_width_needed_px', 'percent_width_room_px', 'screen', 'hud_checks', 'title_font')
+
 # Casos por escenario: argumentos extra de host y cliente, numero de clientes y codigo de salida esperado.
 # Compare (opcional): medidas del escenario que deben valer lo mismo en todos los procesos.
 # Traces (opcional): limites para cruzar las trazas de pose de todos los procesos.
@@ -238,6 +251,38 @@ $cases = @{
         TimeoutSec = 90; PuffLatency = 100
         Compare = @('smoke_puffs', 'registry', 'player_nodes', 'last_event_seq')
         Show = @('attacks', 'puppet_delay_ms', 'puppet_direction_error_deg', 'worst_fist_error_px') }
+    # Zonas de muerte, vidas y reaparicion (4f). Cinco partidas: vidas (KO avisado, invencibilidad, KO que
+    # decide el host, eliminacion), tres por tiempo (mas vidas, menor %, empate) y una en la que el cliente
+    # se va. Mismas vidas, mismos KO y mismos ganadores en todos. La victima, en el cliente.
+    'ko_stocks/client_victim'    = @{ Clients = 1; HostArgs = @('--victim=1', '--attacker=0')
+        ClientArgs = @('--victim=1', '--attacker=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 180
+        Compare = $koCompare; Show = $koShow }
+    # La victima, en el host (y quien deja de enviar snapshots en la segunda partida es el atacante).
+    'ko_stocks/host_victim'      = @{ Clients = 1; HostArgs = @('--victim=0', '--attacker=1')
+        ClientArgs = @('--victim=0', '--attacker=1'); HostExit = 0; ClientExit = 0; TimeoutSec = 180
+        Compare = $koCompare; Show = $koShow }
+    # M3: el host con 2 jugadores y un cliente con 1. La victima es del host y le pega el del cliente; el
+    # eliminado mira mientras los otros dos acaban.
+    'ko_stocks/m3'               = @{ Clients = 1; HostArgs = @('--local-players=2', '--victim=1', '--attacker=2')
+        ClientArgs = @('--victim=1', '--attacker=2'); HostExit = 0; ClientExit = 0; TimeoutSec = 180
+        Compare = $koCompare; Show = $koShow }
+    # Con mala red simulada, la victima en el cliente.
+    'ko_stocks/lag'              = @{ Clients = 1; HostArgs = @('--victim=1', '--attacker=0', $lagSim)
+        ClientArgs = @('--victim=1', '--attacker=0', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 180
+        Compare = $koCompare; Show = $koShow }
+    # HUD, nombres, resultado y corona (4g). Tres partidas: el HUD de cada proceso dice lo que dice el estado
+    # replicado; quien gana lleva la corona en la partida siguiente; un empate la deja sin dueno; y si quien la
+    # lleva se va, desaparece en todos. Gana el jugador del host (que al final quita a su jugador).
+    'hud_crown/host_wins'        = @{ Clients = 1; HostArgs = @('--winner=0'); ClientArgs = @('--winner=0')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 150; Compare = $hudCompare; Show = $hudShow }
+    # Gana el jugador del cliente, que entra con --name=Zoe y al final deja la sesion.
+    'hud_crown/client_wins'      = @{ Clients = 1; HostArgs = @('--winner=1', '--expect-name=1:Zoe')
+        ClientArgs = @('--winner=1', '--name=Zoe', '--expect-name=1:Zoe'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Compare = $hudCompare; Show = $hudShow }
+    # M3: el host con 2 jugadores y un cliente con 1. Gana el segundo jugador del host.
+    'hud_crown/m3'               = @{ Clients = 1; HostArgs = @('--local-players=2', '--winner=1')
+        ClientArgs = @('--winner=1', '--players=3'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Compare = $hudCompare; Show = $hudShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

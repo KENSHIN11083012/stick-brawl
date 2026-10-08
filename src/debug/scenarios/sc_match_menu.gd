@@ -459,9 +459,12 @@ func _run_host() -> void:
 		% [_slot_free_ms, MAX_SLOT_FREE_MS],
 	)
 	await _wait(HOLD_TICKS)
+	# Desde 4f, con un solo jugador con vidas la ronda se cierra sola y la gana el que queda; los
+	# jugadores siguen en el nivel (y se pueden mover) hasta que se vuelve al lobby.
 	_expect(
-		MatchState.phase == MatchState.Phase.PLAYING,
-		"al irse el cliente la partida del anfitrion no sigue",
+		MatchState.phase == MatchState.Phase.ROUND_END and MatchState.winner_id == 0,
+		"al irse el cliente la ronda no se cierra con el anfitrion como ganador: %s, gana %d"
+		% [MatchState.get_phase_name(), MatchState.winner_id],
 	)
 	_expect(
 		NetManager.mode == NetManager.Mode.HOSTING,
