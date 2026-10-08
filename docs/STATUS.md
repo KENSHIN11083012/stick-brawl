@@ -1355,6 +1355,19 @@ traen a `main` con `git cherry-pick -n`, se pasa el gate completo aquí y se con
   - Distinto de la referencia de Erick (a su juicio): solo el botón enfocado es blanco puro; texto en mayúsculas y
     minúsculas; la fila "Unirse por IP" queda descentrada; el lobby sigue siendo de paneles.
     Capturas en `.out\shots\menus\`.
+- **5b — lo que se ve y se oye al golpear** (`src/fx/hit_feel.gd`, pausa y destello en `stickman_view.gd`;
+  escenario `hit_feel` con dos casos de red). `HitFeel` escucha a `CombatAuthority`:
+  - el atacante local ve chispa y oye el contacto en el mismo tick de la propuesta (también con `50,10,3`), sin
+    repetirse al llegar la confirmación;
+  - golpes < 8 %: `hit_light` + sonido suave; desde 8 %: `hit_heavy`, pausa visual de 60–120 ms en la vista de
+    atacante y víctima (85 ms el golpe fuerte), destello blanco de 50 ms y sacudida de ~3.4 px. La física no se
+    detiene: durante la pausa el cuerpo recorre 27–47 px y la vista lo alcanza en 5 frames;
+  - silbido del puño a −12 dB en cada ataque propio. El golpe de prueba (K) ya no suena ni suelta chispas.
+  - Lo que cuelgue de un stickman (corona, escudo) sigue la pose física, no la vista congelada: usar
+    `StickmanView.get_drawn_pose()` si debe quedarse pegado durante la pausa.
+  - **A juicio de Erick:** el atacante se congela con el brazo a medio extender (el golpe cuenta antes de que
+    llegue el puño); el silbido suena hasta ~3 veces por segundo aporreando; el humo del ataque parece salir de la
+    mano que cuelga (sin investigar).
 - **Estilo y sensación pedidos por Erick el 2026-10-07:** ver `docs/ESTILO.md` (manda sobre el plan en esos puntos).
 - **Aviso sobre las copias de trabajo:** borrar una con `git worktree remove` sigue el enlace `.tools` y borra el
   formateador de la copia principal (pasó el 2026-10-07; se restauró de `%TEMP%\stick-brawl-setup\gdfmt\`, mismo

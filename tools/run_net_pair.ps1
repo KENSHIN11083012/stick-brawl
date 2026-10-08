@@ -212,6 +212,22 @@ $cases = @{
         Show = @('commit_log', 'lock_ticks', 'shield_up_ticks', 'cooldown_ticks', 'drop_to_hit_ticks',
             'parry_move_px', 'puppet_late_ms', 'puppet_delay_ms', 'seen_landing_but_parried',
             'seen_blocked_but_hit', 'discards') }
+    # Lo que se ve y se oye al golpear (HitFeel): 3 jabs, 2 ataques al aire, 3 golpes fuertes, peticiones
+    # falsas y un golpe descartado. Los dos procesos cuentan las mismas chispas, sonidos, pausas y
+    # sacudidas; el atacante (en el host) adelanta el contacto y no lo repite; y mientras la vista de la
+    # victima esta clavada, su cuerpo (en el cliente) y su titere (en el host) siguen moviendose.
+    'hit_feel/host_attacks'      = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90
+        Compare = @('fx_counts', 'percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
+        Show = @('holds', 'victim_holds_ms', 'contact_latency_ticks', 'predicted', 'deduped', 'whooshes',
+            'dropped_holds', 'fx_after_discarded') }
+    # Lo mismo al reves (ataca el cliente, la victima es del host) y con mala red: el contacto adelantado
+    # sigue saliendo en el mismo tick que la propuesta.
+    'hit_feel/lag'               = @{ Clients = 1; HostArgs = @('--attacker=1', '--victim=0', $lagSim)
+        ClientArgs = @('--attacker=1', '--victim=0', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = @('fx_counts', 'percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
+        Show = @('holds', 'victim_holds_ms', 'contact_latency_ticks', 'predicted', 'deduped', 'whooshes',
+            'dropped_holds', 'fx_after_discarded') }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

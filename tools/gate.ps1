@@ -89,7 +89,9 @@ $scenarios = @(
     @{ Name = 'controls_shot'; Seconds = 15; Seeds = @(1, 2) },
     # Escudo (bloquear): golpes de frente bloqueados, por la espalda no, tiempos del escudo y castigo al
     # atacante. Semilla par: el atacante a la derecha (todo espejado).
-    @{ Name = 'shield'; Seconds = 45; Seeds = @(1, 2) }
+    @{ Name = 'shield'; Seconds = 45; Seeds = @(1, 2) },
+    # Lo que se ve y se oye al golpear: chispas, sonidos, pausa de golpe, destello y sacudida, contados.
+    @{ Name = 'hit_feel'; Seconds = 45; Seeds = @(1) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -131,7 +133,10 @@ $netPairs = @(
     # todos. Atacante en el host, atacante en el cliente, y con mala red.
     @{ Scenario = 'shield'; Case = 'host_attacks' },
     @{ Scenario = 'shield'; Case = 'client_attacks' },
-    @{ Scenario = 'shield'; Case = 'lag' }
+    @{ Scenario = 'shield'; Case = 'lag' },
+    # HitFeel en red: los mismos efectos en los dos procesos, tambien con mala red.
+    @{ Scenario = 'hit_feel'; Case = 'host_attacks' },
+    @{ Scenario = 'hit_feel'; Case = 'lag' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

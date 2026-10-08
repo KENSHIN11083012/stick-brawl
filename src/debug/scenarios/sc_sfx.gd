@@ -8,8 +8,9 @@ extends Scenario
 ##   - lobby: entrar, cambiar de color y marcarse listo;
 ##   - cuenta atras: 3 pitidos a -3 s, -2 s y -1 s de la hora de inicio comun y "ya" en ella;
 ##   - en la ronda: 1 salto = 1 `jump`, 1 salto aereo = 1 `air_jump`, 1 aterrizaje = 1 `land`, un
-##     golpe de prueba = 1 `hit_heavy`, reaparecer = 1 `ko` + 1 `respawn`, cerrar la ronda = 1
-##     `round_end`;
+##     golpe de prueba (la tecla K, que no es un golpe de combate) = ningun sonido de golpe (los
+##     golpes los anuncia HitFeel: ver el escenario hit_feel), reaparecer = 1 `ko` + 1 `respawn`,
+##     cerrar la ronda = 1 `round_end`;
 ##   - el ajuste de volumen de efectos mueve el bus SFX y a 0 lo silencia; un sonido con posicion
 ##     sale por el bus de su lado;
 ##   - una rafaga de 50 peticiones en un tick: ningun error y nunca mas voces sonando que las que hay.
@@ -268,15 +269,17 @@ func _round() -> void:
 		{ SfxLibrary.JUMP: 1, SfxLibrary.AIR_JUMP: 1, SfxLibrary.LAND: 1 },
 	)
 	metrics["land_ticks_after_jump"] = _ticks_of(SfxLibrary.LAND)
-	# Golpe de prueba (K): lanza a 1030 px/s, o sea, golpe fuerte. Sus aterrizajes no se cuentan
-	# (rodando por el suelo puede haber uno, varios o ninguno).
+	# Golpe de prueba (K): lanza a 1030 px/s, pero no es un golpe de combate y no suena a golpe (el
+	# apano de SfxPlayer lo apaga HitFeel, que es quien anuncia los golpes). Sus aterrizajes no se
+	# cuentan (rodando por el suelo puede haber uno, varios o ninguno).
 	base = _counts()
+	_expect(not _sfx.knockback_sounds_enabled, "el apano de sonido de SfxPlayer sigue encendido")
 	await _tap_key(KEY_K)
-	_expect(_delta(base, SfxLibrary.HIT_HEAVY) == 1, "el golpe de prueba no sono una vez a fuerte")
-	_expect(_delta(base, SfxLibrary.HIT_LIGHT) == 0, "el golpe de prueba sono a flojo")
+	_expect(player.is_stunned(), "K no lanzo al jugador")
 	await _wait(LAND_WAIT_TICKS)
 	metrics["lands_after_knockback"] = _delta(base, SfxLibrary.LAND)
-	_expect(_delta(base, SfxLibrary.HIT_HEAVY) == 1, "el golpe sono mas de una vez")
+	_expect(_delta(base, SfxLibrary.HIT_HEAVY) == 0, "el golpe de prueba sono a golpe fuerte")
+	_expect(_delta(base, SfxLibrary.HIT_LIGHT) == 0, "el golpe de prueba sono a golpe flojo")
 	# Reaparecer (R): el jugador desaparece (KO) y aparece otro.
 	base = _counts()
 	await _tap_key(KEY_R)

@@ -12,8 +12,9 @@ extends Node
 ## Lo que suena solo, sin que nadie llame a play:
 ##   - jump / air_jump: la senal `jumped` de cada stickman simulado en este proceso;
 ##   - hit_light / hit_heavy: su senal `knocked_back`, segun la velocidad de lanzamiento. Es un
-##     apano hasta que el combate avise de cada golpe: quien lo haga pone
-##     `knockback_sounds_enabled = false` y llama a play con HIT_LIGHT / HIT_HEAVY / PUNCH_WHOOSH;
+##     apano para cuando nadie avisa de cada golpe: en el juego lo apaga HitFeel al arrancar
+##     (`knockback_sounds_enabled = false`), que es quien llama a play con HIT_LIGHT / HIT_HEAVY /
+##     PUNCH_WHOOSH. Con el apagado, un knockback que no venga de un golpe (la tecla K) no suena;
 ##   - land: un stickman simulado que vuelve a tocar suelo tras un rato en el aire;
 ##   - respawn / ko: un jugador (simulado o titere) aparece o desaparece en plena ronda;
 ##   - countdown_beep x3, go y round_end: las fases de MatchState, con su hora de inicio comun;
@@ -156,8 +157,9 @@ func _input(event: InputEvent) -> void:
 
 
 ## Pide un sonido de SfxLibrary. `world_x`: donde ocurre en el mundo (NAN = en el centro).
+## `volume_db`: cuanto mas bajo que su volumen normal (0 = el suyo; negativo = mas flojo).
 ## Un nombre desconocido se cuenta aparte y no suena.
-func play(sound: StringName, world_x: float = NAN) -> void:
+func play(sound: StringName, world_x: float = NAN, volume_db: float = 0.0) -> void:
 	var stream: AudioStreamWAV = _streams.get(sound)
 	if stream == null:
 		_unknown_requests += 1
@@ -169,6 +171,7 @@ func play(sound: StringName, world_x: float = NAN) -> void:
 	_serial += 1
 	_voice_serials[index] = _serial
 	voice.stream = stream
+	voice.volume_db = minf(volume_db, 0.0)
 	voice.pitch_scale = 1.0
 	if not FIXED_PITCH.has(sound):
 		voice.pitch_scale = 1.0 + _rng.randf_range(-PITCH_SPREAD, PITCH_SPREAD)

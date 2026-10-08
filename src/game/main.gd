@@ -88,6 +88,7 @@ func _ready() -> void:
 	add_child(_lobby_options)
 	add_child(SfxPlayer.create(_spawn_manager))
 	add_child(FxRig.create(_spawn_manager, _level_loader))
+	add_child(HitFeel.new())
 	Settings.events.changed.connect(_on_setting_changed)
 	_on_setting_changed(&"")
 	# Los ids del contenido viajan por la red: si hay alguno repetido o roto, que se vea al arrancar.

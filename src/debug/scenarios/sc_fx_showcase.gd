@@ -9,10 +9,11 @@ extends Scenario
 ##                  - un minuto de juego TAL CUAL (correr, girar, parar, saltar, atacar, reaparecer
 ##                    y dos golpes de prueba), sin pedir ninguna rafaga: solo sale una bocanada de
 ##                    polvo por cada salto desde el suelo y por cada aterrizaje, un anillo por cada
-##                    reaparicion (tantos como los sonidos que SfxPlayer saca por lo mismo) y una
-##                    bocanada de humo blanco por cada ataque; correr, girar, frenar, el salto aereo
-##                    y los golpes recibidos no echan nada, y nunca hay mas de MAX_DEFAULT_LIVE
-##                    particulas vivas;
+##                    reaparicion (tantos como los sonidos que SfxPlayer saca por lo mismo), una
+##                    bocanada de humo blanco por cada ataque y, por cada golpe que los pilotos
+##                    conecten, una rafaga de chispas y un sonido de contacto (HitFeel); correr,
+##                    girar, frenar, el salto aereo y los golpes de prueba (que no son golpes de
+##                    combate) no echan nada, y nunca hay mas de MAX_DEFAULT_LIVE particulas vivas;
 ##                  - despues, una PRUEBA DE CARGA que no es el juego (lo dice un cartel): rafagas
 ##                    pedidas cada 4 ticks y tres avalanchas que llenan el tope. Nunca hay mas
 ##                    particulas vivas que FxParticles.MAX_PARTICLES ni mas nodos bajo World/Fx que
@@ -87,6 +88,8 @@ const MAX_CHEST_COLOR_ERROR: float = 0.2
 var _main: Main = null
 var _rig: FxRig = null
 var _sfx: SfxPlayer = null
+var _feel: HitFeel = null
+var _combat: CombatAuthority = null
 var _spawner: SpawnManager = null
 var _particles: FxParticles = null
 var _overlay: CountdownOverlay = null
@@ -163,10 +166,12 @@ func setup() -> void:
 	_main = get_tree().current_scene as Main
 	_rig = _main.get_node_or_null("FxRig") as FxRig
 	_sfx = _main.get_node_or_null("SfxPlayer") as SfxPlayer
+	_feel = _main.get_node_or_null("HitFeel") as HitFeel
+	_combat = _main.get_node("CombatAuthority") as CombatAuthority
 	_spawner = _main.get_node("SpawnManager") as SpawnManager
 	_fx_root = get_world_slot("Fx")
-	if _rig == null or _sfx == null:
-		finish(false, "Main no tiene FxRig o SfxPlayer")
+	if _rig == null or _sfx == null or _feel == null:
+		finish(false, "Main no tiene FxRig, SfxPlayer o HitFeel")
 		return
 	_particles = _rig.get_particles()
 	_overlay = _rig.get_overlay()
@@ -435,7 +440,8 @@ func _play(ticks: int) -> void:
 
 
 ## Lo que salio solo jugando tal cual: una bocanada por salto desde el suelo y por aterrizaje y un
-## anillo por reaparicion, contados contra los sonidos que SfxPlayer saca por lo mismo. Nada mas.
+## anillo por reaparicion, contados contra los sonidos que SfxPlayer saca por lo mismo; una bocanada
+## de humo por ataque; y una rafaga de chispas y un sonido por cada golpe que acepto el host. Nada mas.
 func _check_default_play() -> void:
 	metrics["auto_bursts"] = _rig.describe_auto()
 	metrics["default_bursts"] = _particles.describe_bursts()
@@ -446,9 +452,11 @@ func _check_default_play() -> void:
 	var air_jumps: int = _sfx.get_request_count(SfxLibrary.AIR_JUMP)
 	var lands: int = _sfx.get_request_count(SfxLibrary.LAND)
 	var respawns: int = _sfx.get_request_count(SfxLibrary.RESPAWN)
-	var hits: int = (
-		_sfx.get_request_count(SfxLibrary.HIT_LIGHT) + _sfx.get_request_count(SfxLibrary.HIT_HEAVY)
-	)
+	var light_hits: int = _feel.sparks_light
+	var heavy_hits: int = _feel.sparks_heavy
+	metrics["hit_feel"] = _feel.describe()
+	metrics["hits_accepted"] = _combat.hits_accepted
+	metrics["whooshes"] = _feel.whooshes
 	_expect_auto(FxRig.AUTO_JUMP, jumps, "saltos desde el suelo")
 	_expect_auto(FxRig.AUTO_LAND, lands, "aterrizajes")
 	_expect_auto(FxRig.AUTO_SPAWN, respawns, "reapariciones")
@@ -467,8 +475,35 @@ func _check_default_play() -> void:
 	)
 	_expect(air_jumps >= 1, "no hubo ningun salto aereo con el que comprobar que no echa polvo")
 	_expect(respawns >= 1, "no reaparecio nadie")
-	if seed_value != SEED_TOUR:
-		_expect(hits >= 2, "los golpes de prueba fueron %d" % hits)
+	# Golpes: lo que pidio HitFeel es un contacto por golpe aceptado, y es lo unico que suena o echa
+	# chispas de golpe (los dos golpes de prueba no pasan por el combate: nada).
+	_expect(
+		light_hits + heavy_hits == _combat.hits_accepted - _feel.stale_hits,
+		"golpes: %d rafagas de chispas para %d golpes aceptados"
+		% [light_hits + heavy_hits, _combat.hits_accepted],
+	)
+	_expect(
+		_sfx.get_request_count(SfxLibrary.HIT_LIGHT) == light_hits
+		and _sfx.get_request_count(SfxLibrary.HIT_HEAVY) == heavy_hits,
+		"golpes: sonidos %s para %d flojos y %d fuertes"
+		% [_sfx.describe_requests(), light_hits, heavy_hits],
+	)
+	_expect(
+		_particles.get_burst_count(FxParticles.KIND_HIT_LIGHT) == light_hits
+		and _particles.get_burst_count(FxParticles.KIND_HIT_HEAVY) == heavy_hits,
+		"golpes: rafagas %s para %d flojos y %d fuertes"
+		% [_particles.describe_bursts(), light_hits, heavy_hits],
+	)
+	_expect(
+		_feel.victim_holds.size() == heavy_hits and _feel.trauma_adds.size() == heavy_hits,
+		"golpes fuertes: %d, con %d pausas de victima y %d sacudidas"
+		% [heavy_hits, _feel.victim_holds.size(), _feel.trauma_adds.size()],
+	)
+	_expect(
+		_feel.whooshes == _attacks_seen
+		and _sfx.get_request_count(SfxLibrary.PUNCH_WHOOSH) == _attacks_seen,
+		"silbidos: %d para %d ataques" % [_feel.whooshes, _attacks_seen],
+	)
 	_expect(
 		_particles.get_burst_count(FxParticles.KIND_DUST) == jumps + lands,
 		"polvo: %d rafagas para %d saltos y %d aterrizajes"
@@ -485,13 +520,14 @@ func _check_default_play() -> void:
 		% [_particles.get_burst_count(FxParticles.KIND_SMOKE), smokes],
 	)
 	_expect(
-		_particles.get_total_bursts() == jumps + lands + respawns + smokes,
+		_particles.get_total_bursts() == jumps + lands + respawns + smokes + light_hits + heavy_hits,
 		"jugando tal cual salieron %d rafagas (%s)"
 		% [_particles.get_total_bursts(), _particles.describe_bursts()],
 	)
 	var expected: int = (
-		(jumps + lands) * FxParticles.DUST_COUNT
-		+ respawns * FxParticles.SPAWN_COUNT + smokes * FxParticles.SMOKE_COUNT
+		(jumps + lands) * FxParticles.DUST_COUNT + respawns * FxParticles.SPAWN_COUNT
+		+ smokes * FxParticles.SMOKE_COUNT + light_hits * FxParticles.HIT_LIGHT_SPARKS
+		+ heavy_hits * (FxParticles.HIT_HEAVY_SPARKS + FxParticles.HIT_HEAVY_FLASHES)
 	)
 	_expect(
 		_particles.get_emitted_count() == expected and _particles.get_dropped_count() == 0,
