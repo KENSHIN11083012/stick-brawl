@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/attack_data.gd" id="1_attack"]
+
+[resource]
+script = ExtResource("1_attack")
+id = 4
+display_name = "Lanzazo"
+damage = 8.0
+base_knockback = 20.0
+knockback_growth = 140.0
+angle_degrees = 25.0
+reach = 140.0
+hitbox_radius = 12.0
+charge_ticks = 0
+startup_ticks = 12
+active_ticks = 6
+recovery_ticks = 24
+cooldown_ticks = 60
+pose = 0
+strike_pose_ticks = 12

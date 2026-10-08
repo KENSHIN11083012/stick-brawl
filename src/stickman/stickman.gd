@@ -363,9 +363,10 @@ func set_facing(direction: int) -> void:
 ## la locomocion. `standing_still`: de pie y sin moverse (entonces el ataque tambien coloca las piernas).
 func _update_attack(stunned: bool, standing_still: bool) -> void:
 	var previous_seq: int = _attack.attack_seq
-	# Con el escudo levantado no se puede empezar un ataque. Con un arma en la mano tampoco se dan
-	# punetazos: el boton de atacar es del arma.
-	_attack.update(input, stunned or _shield.is_active() or is_armed())
+	# Con el escudo levantado no se puede empezar un ataque. Con un arma en la mano no se dan
+	# punetazos: el boton de atacar es del arma (si es cuerpo a cuerpo, da el ataque del arma).
+	var no_attack: bool = is_armed() and ContentDB.get_weapon_attack(_held_weapon) == null
+	_attack.update(input, stunned or _shield.is_active() or no_attack)
 	var started: bool = _attack.attack_seq != previous_seq
 	_update_attack_aim(started)
 	if started:
@@ -473,6 +474,11 @@ func _update_attack_aim(started: bool) -> void:
 		_attack_aimed = aim.is_finite() and aim.length_squared() > 0.0001
 		if _attack_aimed:
 			_attack_aim = aim.normalized()
+		elif is_armed():
+			# Con un arma el golpe siempre va apuntado (al frente si no hay apuntado): el brazo
+			# del arma lo lleva _drive_striking_arm, no la pose del punetazo.
+			_attack_aimed = true
+			_attack_aim = Vector2(facing, 0.0)
 	if _attack_aimed and absf(_attack_aim.x) > AIM_SIDE_DEADZONE:
 		set_facing(1 if _attack_aim.x > 0.0 else -1)
 
@@ -511,8 +517,20 @@ func get_shoulder_position() -> Vector2:
 ## Le pone (o le quita, con null) un arma en la mano. Solo cambia como se mueve el stickman: quien
 ## lleva la cuenta de las armas es WeaponAuthority.
 func set_held_weapon(weapon: WeaponData) -> void:
+	if weapon != _held_weapon:
+		_attack.cancel()
 	_held_weapon = weapon
 	_arm_kick_degrees = 0.0
+	# El boton de atacar da el ataque del arma cuerpo a cuerpo (un toque; no se carga) o, sin arma,
+	# los punetazos de siempre.
+	var weapon_attack: AttackData = ContentDB.get_weapon_attack(weapon)
+	if weapon_attack != null:
+		_attack.setup(weapon_attack, null)
+	else:
+		_attack.setup(
+			ContentDB.get_attack(ContentDB.ATTACK_JAB),
+			ContentDB.get_attack(ContentDB.ATTACK_STRONG_PUNCH),
+		)
 
 
 func get_held_weapon() -> WeaponData:

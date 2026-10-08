@@ -17,22 +17,33 @@ extends RefCounted
 ## Ataques sin arma.
 const ATTACK_JAB: int = 1
 const ATTACK_STRONG_PUNCH: int = 2
+## Ataques de las armas cuerpo a cuerpo (solo valen con esa arma en la mano).
+const ATTACK_SWORD: int = 3
+const ATTACK_SPEAR: int = 4
 
 ## Todos los ids de ataque declarados arriba: cada uno debe tener su recurso en ATTACKS, y al reves.
-const ATTACK_IDS: Array[int] = [ATTACK_JAB, ATTACK_STRONG_PUNCH]
+const ATTACK_IDS: Array[int] = [ATTACK_JAB, ATTACK_STRONG_PUNCH, ATTACK_SWORD, ATTACK_SPEAR]
 const ATTACKS: Array[AttackData] = [
 	preload("res://data/attacks/jab.tres"),
 	preload("res://data/attacks/strong_punch.tres"),
+	preload("res://data/attacks/sword_slash.tres"),
+	preload("res://data/attacks/spear_thrust.tres"),
 ]
 ## Numeros del escudo: tiempos, cobertura y castigo al atacante (ver ShieldData).
 const SHIELD: ShieldData = preload("res://data/shield.tres")
 
 ## Armas. El id es el "tipo" que viaja en los mensajes de armas (WeaponMessages).
 const WEAPON_PISTOL: int = 1
+const WEAPON_SWORD: int = 2
+const WEAPON_SPEAR: int = 3
 
 ## Todos los ids de arma declarados arriba: cada uno debe tener su recurso en WEAPONS, y al reves.
-const WEAPON_IDS: Array[int] = [WEAPON_PISTOL]
-const WEAPONS: Array[WeaponData] = [preload("res://data/weapons/pistol.tres")]
+const WEAPON_IDS: Array[int] = [WEAPON_PISTOL, WEAPON_SWORD, WEAPON_SPEAR]
+const WEAPONS: Array[WeaponData] = [
+	preload("res://data/weapons/pistol.tres"),
+	preload("res://data/weapons/sword.tres"),
+	preload("res://data/weapons/spear.tres"),
+]
 
 
 ## Ataque con ese id, o null si no existe (un id desconocido no es un error: puede venir de la red).
@@ -70,6 +81,21 @@ static func has_weapon(id: int) -> bool:
 
 static func get_weapons() -> Array[WeaponData]:
 	return WEAPONS
+
+
+## El ataque que se da con esa arma cuerpo a cuerpo, o null si el arma no golpea asi.
+static func get_weapon_attack(weapon: WeaponData) -> AttackData:
+	if weapon == null or weapon.kind != WeaponData.Kind.MELEE:
+		return null
+	return get_attack(weapon.melee_attack_id)
+
+
+## Verdadero si ese ataque es el de alguna arma (y por tanto no se puede dar sin ella).
+static func is_weapon_attack(attack_id: int) -> bool:
+	for weapon: WeaponData in WEAPONS:
+		if weapon.kind == WeaponData.Kind.MELEE and weapon.melee_attack_id == attack_id:
+			return true
+	return false
 
 
 ## Lista de problemas de todo el contenido; vacia si esta bien.
@@ -144,6 +170,12 @@ static func validate_weapons(
 			seen[weapon.id] = weapon.display_name
 		if not declared_ids.has(weapon.id):
 			problems.append("%s: su id no esta declarado en ContentDB" % label)
+		if weapon.kind == WeaponData.Kind.MELEE:
+			var attack: AttackData = get_attack(weapon.melee_attack_id)
+			if attack == null:
+				problems.append("%s: su ataque %d no existe" % [label, weapon.melee_attack_id])
+			elif not is_equal_approx(attack.damage, weapon.damage):
+				problems.append("%s: su dano no es el de su ataque" % label)
 	for id: int in declared_ids:
 		if not seen.has(id):
 			problems.append("el id de arma %d esta declarado pero no tiene recurso" % id)

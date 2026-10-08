@@ -2339,6 +2339,80 @@ está listado en cada sub-fase.
   reglas; `--sfx-demo` enseña ya los 16 sonidos; la mezcla con los efectos de golpe de la copia `hitfeel` (hoy el
   impacto pide `hit_light` a `FxRig` directamente).
 
+### 6b — espada y lanza
+
+- **Qué hay:** dos armas cuerpo a cuerpo que caen como la pistola. Con una en la mano, **atacar da el golpe del
+  arma** (un toque; no hay golpe cargado) hacia donde se apunta: el brazo se recoge y sale estirado con el arma,
+  como el puñetazo apuntado. No gastan munición ni enseñan número.
+  - **Espada:** 12 % por golpe, alcance 90 px (el jab llega a 60), sale en 10 ticks y se puede repetir cada 0.4 s.
+    Lanzada hace **14 %** (las demás armas, 9 %) y gira en el aire.
+  - **Lanza:** 8 % por golpe, alcance **140 px** (1.56 veces la espada), sale en 12 ticks y se repite cada 0.5 s.
+    Pega poco pero empuja cada vez más (crecimiento 140: al 100 % lanza más fuerte que la espada). Lanzada hace
+    9 % y vuela recta, sin girar.
+- **Escudo:** un golpe de espada o de lanza contra el escudo queda bloqueado y **castiga al atacante** (0.5 s sin
+  poder atacar), igual que un puñetazo. Lanzadas no castigan (como cualquier arma lanzada).
+- **Quién decide:** es un golpe normal de los de siempre (lo detecta el PC del atacante, el anfitrión lo valida y
+  el PC de la víctima responde). Lo nuevo: el anfitrión **solo acepta el ataque de un arma a quien la lleva**, y a
+  quien lleva un arma no le acepta puñetazos (`WRONG_WEAPON`).
+- **Piezas nuevas:** `data/attacks/sword_slash.tres` y `spear_thrust.tres` (ataques 3 y 4), `data/weapons/sword.tres`
+  y `spear.tres` (armas 2 y 3); dibujos `SWORD` y `SPEAR` en `WeaponView`. Sin mensajes de red nuevos.
+- **Tocado en archivos compartidos:**
+  - `content_db.gd`: los 2 ataques y las 2 armas, `get_weapon_attack()`, `is_weapon_attack()` y dos
+    comprobaciones en `validate_weapons` (el ataque existe y su daño es el que dice el arma).
+  - `stickman.gd`: `set_held_weapon` cambia el ataque del botón (el del arma, o jab / golpe fuerte) y corta el
+    ataque en curso si cambia lo que lleva; con un arma el golpe siempre va apuntado; solo las armas que no golpean
+    bloquean el botón de atacar. `attack_controller.gd`: `cancel()` (8 líneas).
+  - `combat_authority.gd`: `attack_gate` (un `Callable` que pone `WeaponAuthority`) y el descarte `WRONG_WEAPON`,
+    al final de la lista.
+  - `tools/gate.ps1`, `tools/run_net_pair.ps1`: escenario y casos nuevos, al final; `weapon_shot` corre también
+    las semillas 4 y 5.
+  - **Dos pruebas de antes cambian** (`test_content_db`): el id 3 ya no es "desconocido" (ahora prueba el 99) y
+    "los tiempos del puñetazo" mira solo el jab y el golpe fuerte (antes recorría todos los ataques, y los de las
+    armas tienen los suyos).
+- **Otros retoques en lo de armas:** cada arma dice cuánto gira al lanzarla (`throw_spin`: pistola 10, espada 14,
+  lanza 0; antes era una constante); un arma larga cae más lejos de los bordes de las piezas (media arma + 10 px:
+  la lanza, a 75 px); las armas que caen solas son ya tres, a partes iguales.
+- **Lo medido** (`melee_weapons`: local con 3 jugadores y 3 semillas; en red con el atacante en el host, en el
+  cliente, 2 + 1 y con mala red `50,10,3`). Idéntico en todos los casos y en todos los procesos:
+
+  | Qué | Resultado | Límite |
+  |---|---|---|
+  | Puñetazo sin arma | +5.0 % | exacto |
+  | Espada a 125 px de un rival de pie (su cadera a 0.7 px de su altura) | no llega: 0 golpes | 0 |
+  | Lanza a los mismos 125 px | llega: +8.0 % | exacto |
+  | Espadazo contra el escudo | `PARRIED`, 0 %, atacante castigado | exacto |
+  | Lanza lanzada a 230 px | +9.0 % | exacto |
+  | Espadazo a 40 px | +12.0 % | exacto |
+  | Espada lanzada a 230 px | +14.0 % | exacto |
+  | Total de la víctima / del atacante | 48.0 % / 0.0 % | exacto |
+  | Ataque que sale de cada toque | jab, espada, espada, lanza, espada, jab | exacto |
+  | Peticiones falsas | 4 descartadas (`WRONG_WEAPON:4`), ningún otro descarte | 4 |
+
+  Peticiones falsas probadas: espadazo sin llevar espada, lanzazo sin llevar lanza (lo pide el otro jugador), y
+  con la espada en la mano, un puñetazo y un lanzazo.
+- **Fallo encontrado por el camino:** en la primera versión del guion el arma caía con el rival a 40 px y, en red,
+  la recogía el jugador del anfitrión (su petición llega antes). No era un fallo del juego: dos jugadores pegados
+  compiten por el arma y gana la petición que llega primero al anfitrión. El guion ahora los separa al repartir.
+- **Capturas** (`.out/shots/`, con ventana, sin audio, solo teclados):
+  - `scene_weapon_shot_s4_visual.png`: la espada en alto se lee como espada (hoja, guarda y mango) y la lanza
+    posada en la plataforma, fina y larga con la punta en rombo.
+  - `scene_weapon_shot_s5_visual.png`: un lanzazo a medio golpe; la lanza atraviesa al rival (8.0 %) y la espada
+    queda posada en la plataforma. Sale el humo del golpe en la mano, como en un puñetazo.
+  - `scene_weapon_shot_s6_visual.png`: lo mismo que la 4 con todo el nivel.
+- **Decisiones tomadas sin ti, por si quieres otras:**
+  - *El golpe del arma es una estocada* (el brazo se recoge y sale recto con el arma), no un tajo en arco: reutiliza
+    el golpe apuntado que ya existe. Un tajo de verdad pediría una pose nueva.
+  - *Sin golpe cargado con arma:* mantener el botón solo recoge el brazo; al soltar sale el mismo golpe.
+  - *Tiempos:* espada 10 + 6 + 20 ticks (preparación, activo, recuperación), una cada 48; lanza 12 + 6 + 24, una
+    cada 60. Algo más lentas que el jab (8 + 6 + 18, cada 36).
+  - *Knockback:* espada bkb 30, kbg 90, 35° (KB 57 al 12 %: lanza a 204 px/s; al 100 %, 484 px/s); lanza bkb 20,
+    kbg 140, 25° (KB 53 al 8 %: 191 px/s; al 100 %, 516 px/s). Las dos lanzan ya al 0 %.
+  - *Cambiar lo que llevas corta el golpe que estabas dando* (recoger un arma a medio puñetazo, o lanzar la espada
+    a medio espadazo): si no, el anfitrión lo descartaría igual por `WRONG_WEAPON`.
+- **Sin probar o pendiente:** nadie lo ha jugado; el texto de ayuda en pantalla sigue diciendo "jab" para el clic
+  izquierdo; un puñetazo que conecta en el mismo instante en que el anfitrión te da un arma (antes de que tu PC
+  se entere) se descarta: se pierde ese golpe.
+
 ## Tests en cuarentena
 
 Ninguno.

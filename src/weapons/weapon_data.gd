@@ -5,7 +5,8 @@ extends Resource
 ##
 ## Un arma hace dano de dos maneras, y las dos pasan por el golpe en 4 pasos de CombatAuthority:
 ##   - usandola (segun `kind`): con una de fuego, cada disparo es un rayo desde la boca del canon
-##     (`damage`, `base_knockback`, `knockback_growth`, `angle_degrees`);
+##     (`damage`, `base_knockback`, `knockback_growth`, `angle_degrees`); con una cuerpo a cuerpo,
+##     el boton de atacar da el ataque `melee_attack_id` (un AttackData como los punetazos);
 ##   - lanzandola: cualquier arma, tambien sin municion, golpea al primer rival que toca
 ##     (`throw_damage`, `throw_base_knockback`, `throw_knockback_growth`, `throw_angle_degrees`).
 ## Tiempos en ticks de fisica (120 por segundo).
@@ -14,8 +15,8 @@ extends Resource
 ## empunadura es el origen del dibujo; `muzzle_offset` va desde ahi hasta la boca del canon, con el
 ## arma apuntando hacia +X.
 
-## Como se usa un arma. HITSCAN: cada disparo es un rayo instantaneo. MELEE y LAUNCHER llegan con
-## las armas cuerpo a cuerpo y los lanzadores (6b, 6d); se anade al final, nunca se reordena.
+## Como se usa un arma. HITSCAN: cada disparo es un rayo instantaneo. MELEE: golpea con su propio
+## ataque. LAUNCHER llega con los lanzadores (6d); se anade al final, nunca se reordena.
 enum Kind {
 	HITSCAN,
 	MELEE,
@@ -25,6 +26,8 @@ enum Kind {
 ## Que forma dibuja WeaponView. Se anade al final, nunca se reordena.
 enum Look {
 	PISTOL,
+	SWORD,
+	SPEAR,
 }
 
 ## Los ids viajan en un byte; el 0 significa "ninguna arma".
@@ -37,6 +40,7 @@ const MAX_KNOCKBACK_GROWTH: float = 300.0
 const MAX_COOLDOWN_TICKS: int = 1200
 const MAX_RANGE: float = 6000.0
 const MAX_THROW_SPEED: float = 2600.0
+const MAX_THROW_SPIN: float = 40.0
 const MAX_BODY_SIZE: float = 200.0
 const MAX_WEIGHT: float = 1000.0
 
@@ -65,6 +69,11 @@ const MAX_WEIGHT: float = 1000.0
 ## Lo que se levanta el brazo del tirador con cada disparo, en grados (solo se ve).
 @export var recoil_degrees: float = 0.0
 
+@export_group("Cuerpo a cuerpo")
+## (Kind.MELEE) Id en ContentDB del ataque que se da con ella: alcance, tiempos, dano y knockback
+## salen de ese AttackData (los de "Uso" de arriba deben decir el mismo dano). 0 = no golpea.
+@export var melee_attack_id: int = 0
+
 @export_group("Lanzada")
 @export var throw_damage: float = 9.0
 @export var throw_base_knockback: float = 0.0
@@ -72,6 +81,8 @@ const MAX_WEIGHT: float = 1000.0
 @export var throw_angle_degrees: float = 0.0
 ## Velocidad con la que sale al lanzarla (px/s), hacia donde se apunta.
 @export var throw_speed: float = 0.0
+## Lo que gira al salir lanzada (rad/s). 0 = vuela recta, como una jabalina.
+@export var throw_spin: float = 10.0
 
 @export_group("Suelta")
 ## Caja con la que choca contra el mundo cuando esta suelta (px), con el arma apuntando a +X.
@@ -140,6 +151,10 @@ func validate() -> PackedStringArray:
 		problems.append("municion %d fuera de 0-%d" % [ammo, MAX_AMMO])
 	if kind == Kind.HITSCAN and ammo <= 0:
 		problems.append("un arma de fuego necesita municion")
+	if kind == Kind.MELEE and melee_attack_id <= 0:
+		problems.append("un arma cuerpo a cuerpo necesita su ataque")
+	if kind != Kind.MELEE and melee_attack_id != 0:
+		problems.append("solo un arma cuerpo a cuerpo lleva ataque")
 	problems.append_array(
 		_validate_hit("uso", damage, base_knockback, knockback_growth, angle_degrees)
 	)
@@ -160,6 +175,8 @@ func validate() -> PackedStringArray:
 		problems.append("alcance %s fuera de (0, %s]" % [max_range, MAX_RANGE])
 	if not (recoil_degrees >= 0.0 and recoil_degrees <= 90.0):
 		problems.append("retroceso %s fuera de [0, 90]" % recoil_degrees)
+	if not (throw_spin >= 0.0 and throw_spin <= MAX_THROW_SPIN):
+		problems.append("giro al lanzarla %s fuera de [0, %s]" % [throw_spin, MAX_THROW_SPIN])
 	if not (throw_speed > 0.0 and throw_speed <= MAX_THROW_SPEED):
 		problems.append(
 			"velocidad de lanzamiento %s fuera de (0, %s]" % [throw_speed, MAX_THROW_SPEED]

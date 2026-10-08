@@ -34,6 +34,9 @@ extends Node
 ## al dar a alguien, al tocar el mundo o a los THROWN_MAX_MS; hasta entonces nadie puede recogerla.
 ## Si quien la lleva desaparece (KO, se va), el host la suelta donde estaba (WEAPON_DROPPED sin marca).
 ##
+## Golpear (armas cuerpo a cuerpo, WeaponData.Kind.MELEE): con el boton de atacar el stickman da
+## el ataque del arma (un AttackData, como los punetazos: mismo hitbox, misma peticion HIT y mismos
+## 4 pasos). Aqui solo se comprueba, en el host, que quien golpea lleva esa arma (host_can_use_attack).
 ## Disparar (armas de fuego, WeaponData.Kind.HITSCAN): con el boton de atacar. El proceso del
 ## tirador lanza el rayo en su pantalla (Hitscan: mundo solido y hurtbox, lo primero que toca; no
 ## puede darse a si mismo), ensena el trazo al instante y envia el disparo (WEAPON_FIRE: origen,
@@ -179,9 +182,8 @@ const PICKUP_MAX_DISTANCE: float = 150.0
 const PICKUP_RETRY_MS: int = 300
 ## Lo mas que un arma lanzada sigue haciendo dano sin tocar nada (ms de red).
 const THROWN_MAX_MS: int = 1500
-## Un arma lanzada sale un poco por delante de la mano (px) y girando (rad/s).
+## Un arma lanzada sale un poco por delante de la mano (px), girando lo que diga su WeaponData.
 const THROW_START_OFFSET: float = 12.0
-const THROW_SPIN: float = 10.0
 ## Por debajo de esta velocidad horizontal (px/s), un arma lanzada empuja a su victima hacia el
 ## lado contrario al que la lanzo, no hacia donde va el arma.
 const THROW_SIDE_MIN_SPEED: float = 30.0
@@ -265,6 +267,7 @@ func _ready() -> void:
 	_shot_fx = ShotFx.create()
 	add_child(_shot_fx)
 	_combat.host_hit_closed.connect(_on_host_hit_closed)
+	_combat.attack_gate = host_can_use_attack
 	_players.player_spawned.connect(_on_player_spawned)
 	_players.player_despawned.connect(_on_player_despawned)
 	NetManager.request_received.connect(_on_request)
@@ -422,6 +425,17 @@ func describe_discards() -> String:
 		if _discards[reason] > 0:
 			parts.append("%s:%d" % [DISCARD_NAMES[reason], _discards[reason]])
 	return " ".join(parts)
+
+
+## (Host) Verdadero si ese jugador puede dar ahora ese ataque: el de un arma cuerpo a cuerpo solo
+## con esa arma en la mano; los punetazos, solo sin arma. CombatAuthority lo pregunta al validar
+## cada golpe (attack_gate).
+func host_can_use_attack(player_id: int, attack_id: int) -> bool:
+	var record: Record = _records.get(get_held_weapon_id(player_id))
+	if record == null:
+		return not ContentDB.is_weapon_attack(attack_id)
+	var weapon_attack: AttackData = ContentDB.get_weapon_attack(record.data)
+	return weapon_attack != null and weapon_attack.id == attack_id
 
 
 ## La mano con la que un jugador lleva las armas, tal como lo ve este proceso (stickman o titere);
@@ -807,7 +821,7 @@ func _host_handle_throw(sender: int, request: WeaponMessages.HolderRequest) -> v
 		_players.get_player_center(request.player_id),
 		hand + direction * THROW_START_OFFSET,
 	)
-	var spin: float = THROW_SPIN * (-1.0 if direction.x < 0.0 else 1.0)
+	var spin: float = record.data.throw_spin * (-1.0 if direction.x < 0.0 else 1.0)
 	_host_broadcast_drop(
 		record,
 		center,
@@ -1136,8 +1150,14 @@ func _host_step_spawner(now_ms: int) -> void:
 		spawns_skipped += 1
 		return
 	var weapon: WeaponData = _spawner_logic.pick_weapon(ContentDB.get_weapons())
-	var center: Vector2 = _spawner_logic.pick_drop_position(level)
-	if weapon == null or not center.is_finite():
+	if weapon == null:
+		spawns_skipped += 1
+		return
+	var center: Vector2 = _spawner_logic.pick_drop_position(
+		level,
+		WeaponSpawner.get_drop_margin(weapon),
+	)
+	if not center.is_finite():
 		spawns_skipped += 1
 		return
 	host_spawn_weapon(weapon.id, center, due_ms)

@@ -652,7 +652,7 @@ por eso caen planas.
 | Distancia maxima que acepta el host al recoger | 150 px | `WeaponAuthority.PICKUP_MAX_DISTANCE` |
 | Reintento de la misma peticion | 300 ms | `WeaponAuthority.PICKUP_RETRY_MS` |
 | Velocidad de lanzamiento | 900 px/s | `throw_speed` en `data/weapons/pistol.tres` |
-| Giro al lanzar | 10 rad/s | `WeaponAuthority.THROW_SPIN` |
+| Giro al lanzar | 10 rad/s | `throw_spin` en `pistol.tres` (desde 6b, cada arma el suyo) |
 | Dano y knockback del arma lanzada | 9 %, bkb 25, kbg 60, 35 grados | `throw_*` en `pistol.tres` |
 | Tiempo maximo "lanzada" sin tocar nada | 1.5 s | `WeaponAuthority.THROWN_MAX_MS` |
 | Rebote al dar a alguien | un cuarto de su velocidad hacia atras y 140 px/s hacia arriba | `LooseWeapon.BOUNCE_BACK`, `BOUNCE_UP_SPEED` |
@@ -682,3 +682,22 @@ de suelo resbalaba mas de 400 px (medido: se salio de la plataforma de 1200 px l
 KB de un disparo = 20.4 + 0.168 x % (ya con el dano sumado): por debajo del 57 % es un flinch (KB < 30); al
 100 % lanza a 134 px/s y al 200 % a 194 px/s. Quince balas son 90 %: la pistola desgasta, no remata.
 Un arma lanzada (9 %, bkb 25, kbg 60) lanza siempre: KB 40 al 9 %, 144 px/s.
+
+### Espada y lanza (6b)
+
+| Que | Espada | Lanza | Donde |
+|---|---|---|---|
+| Dano del golpe | 12 % | 8 % | `damage` en `data/attacks/sword_slash.tres` / `spear_thrust.tres` |
+| Knockback del golpe | bkb 30, kbg 90, 35 grados | bkb 20, kbg 140, 25 grados | `base_knockback`, `knockback_growth`, `angle_degrees` |
+| Alcance y medio grosor del hitbox | 90 px, 16 px | 140 px, 12 px | `reach`, `hitbox_radius` |
+| Preparacion / activo / recuperacion | 10 / 6 / 20 ticks | 12 / 6 / 24 ticks | `startup_ticks`, `active_ticks`, `recovery_ticks` |
+| Uno cada | 48 ticks (0.4 s) | 60 ticks (0.5 s) | `cooldown_ticks` |
+| Lanzada | 14 %, bkb 30, kbg 70, 35 grados | 9 %, bkb 25, kbg 60, 35 grados | `throw_*` en `data/weapons/sword.tres` / `spear.tres` |
+| Giro al lanzarla | 14 rad/s | 0 (vuela recta) | `throw_spin` (pistola: 10) |
+| Caja cuando esta suelta | 60 x 14 px | 130 x 10 px | `body_size` |
+| Margen a los bordes al caer | 40 px | 75 px (media arma + 10) | `WeaponSpawner.get_drop_margin`, `LONG_WEAPON_CLEARANCE` |
+
+KB del espadazo = 46.2 + 0.882 x % (ya con el dano sumado): 57 al 12 % (204 px/s), 134 al 100 % (484 px/s).
+KB del lanzazo = 45.2 + 0.98 x %: 53 al 8 % (191 px/s), 143 al 100 % (516 px/s). El jab, para comparar:
+27.2 + 0.196 x % (no lanza hasta el 15 %). Contra un rival de pie la espada conecta hasta unos 98 px y la lanza
+hasta unos 148 (el alcance mas el radio del cuerpo del rival); medido: a 125 px la lanza da y la espada no.

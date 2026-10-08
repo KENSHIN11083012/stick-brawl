@@ -81,6 +81,51 @@ static func build_polygons(look: WeaponData.Look) -> Array[PackedVector2Array]:
 					],
 				),
 			)
+		WeaponData.Look.SWORD:
+			# Hoja con punta, guarda y mango: simetrica, apunta a +X desde la mano.
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(4.0, -2.5),
+						Vector2(44.0, -2.5),
+						Vector2(50.0, 0.0),
+						Vector2(44.0, 2.5),
+						Vector2(4.0, 2.5),
+					],
+				),
+			)
+			polygons.append(
+				PackedVector2Array(
+					[Vector2(1.5, -7.0), Vector2(4.5, -7.0), Vector2(4.5, 7.0), Vector2(1.5, 7.0)],
+				),
+			)
+			polygons.append(
+				PackedVector2Array(
+					[Vector2(-9.0, -2.0), Vector2(1.5, -2.0), Vector2(1.5, 2.0), Vector2(-9.0, 2.0)],
+				),
+			)
+		WeaponData.Look.SPEAR:
+			# Asta larga y fina, cogida por el tercio de atras, con la punta en rombo.
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(-30.0, -1.5),
+						Vector2(84.0, -1.5),
+						Vector2(84.0, 1.5),
+						Vector2(-30.0, 1.5),
+					],
+				),
+			)
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(80.0, 0.0),
+						Vector2(86.0, -4.5),
+						Vector2(98.0, 0.0),
+						Vector2(86.0, 4.5),
+					],
+				),
+			)
 	return polygons
 
 

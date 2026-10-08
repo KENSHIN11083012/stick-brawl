@@ -16,6 +16,8 @@ const MAX_INTERVAL_MS: int = 12000
 ## Lo que se aleja de los bordes de cada pieza (px): media arma y algo mas, para que no quede
 ## colgando del canto.
 const EDGE_MARGIN: float = 40.0
+## Con un arma mas larga que eso, el margen es media arma mas esto (px).
+const LONG_WEAPON_CLEARANCE: float = 10.0
 ## Altura sobre la pieza mas alta del nivel desde la que cae (px).
 const DROP_HEIGHT: float = 450.0
 ## Margen con el techo de la zona de muerte (px): un arma nunca aparece fuera de ella.
@@ -79,14 +81,25 @@ func pick_weapon(weapons: Array[WeaponData]) -> WeaponData:
 	return null
 
 
+## Lo que debe separarse de los bordes de las piezas el punto del que cae esa arma: EDGE_MARGIN o,
+## si es larga, media arma y un poco mas (cae tumbada: que no pise el canto de otra pieza).
+static func get_drop_margin(weapon: WeaponData) -> float:
+	return maxf(EDGE_MARGIN, weapon.body_size.x * 0.5 + LONG_WEAPON_CLEARANCE)
+
+
 ## Punto del que cae un arma en ese nivel, o Vector2.INF si el nivel no tiene suelo donde soltarla.
-func pick_drop_position(level: Level) -> Vector2:
-	return pick_drop_position_in(level.get_pieces(), level.blast_rect)
+## `margin`: lo que se separa de los bordes de las piezas (ver get_drop_margin).
+func pick_drop_position(level: Level, margin: float = EDGE_MARGIN) -> Vector2:
+	return pick_drop_position_in(level.get_pieces(), level.blast_rect, margin)
 
 
 ## Lo mismo a partir de las piezas del nivel y de su zona de muerte.
-func pick_drop_position_in(pieces: Array[Level.Piece], blast_rect: Rect2) -> Vector2:
-	var spans: Array[Vector2] = get_ground_spans(pieces, EDGE_MARGIN)
+func pick_drop_position_in(
+	pieces: Array[Level.Piece],
+	blast_rect: Rect2,
+	margin: float = EDGE_MARGIN,
+) -> Vector2:
+	var spans: Array[Vector2] = get_ground_spans(pieces, margin)
 	var total: float = 0.0
 	for span: Vector2 in spans:
 		total += span.y - span.x

@@ -922,3 +922,16 @@ ragdoll, no dentro de su paquete):
   nunca se responde con `REFLECTED`** (contra un escudo es `PARRIED`): una bala rebota como mucho una vez y no
   hay bucle posible entre dos escudos.
 - Sin balas el tirador no envia nada (clic en seco local). Lanzar un arma vacia vale.
+
+### 6b: espada y lanza (sin mensajes nuevos)
+
+- El golpe de un arma cuerpo a cuerpo es un `Request.HIT` normal (origen 0, `ATTACK`) con el `attack_id` del
+  ataque del arma: 3 (espadazo) o 4 (lanzazo). Pasa por los 4 pasos de siempre; el escudo lo para (`PARRIED`) y
+  el host castiga al atacante como con un punetazo.
+- Descarte nuevo en `CombatAuthority.Discard`, al final: `WRONG_WEAPON`. El host pregunta a `WeaponAuthority`
+  (`CombatAuthority.attack_gate` -> `host_can_use_attack(player_id, attack_id)`): el ataque de un arma solo vale
+  si el atacante lleva esa arma; con cualquier arma en la mano no valen los punetazos. Se comprueba despues de
+  la vida del atacante y antes de todo lo demas (victima, numero de ataque, cadencia, distancia).
+- Ids nuevos que viajan por la red: ataques 3 y 4 (`ContentDB.ATTACK_SWORD`, `ATTACK_SPEAR`), armas 2 y 3
+  (`WEAPON_SWORD`, `WEAPON_SPEAR`). Un proceso de una version anterior no los conoce: otro motivo para subir
+  `Protocol.VERSION` al integrar.

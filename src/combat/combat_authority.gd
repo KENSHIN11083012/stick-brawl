@@ -63,6 +63,9 @@ enum Discard {
 	DISTANCE,
 	## A ese atacante le acaban de bloquear un golpe: aun no puede atacar.
 	PARRY_LOCKOUT,
+	## Ese ataque no se puede dar con lo que el atacante lleva en la mano (el de un arma sin
+	## llevarla, o un punetazo llevando un arma). Lo dice `attack_gate`.
+	WRONG_WEAPON,
 }
 
 ## Un stickman de este proceso ha tocado a otro jugador con un ataque (paso 1, antes de enviarlo).
@@ -96,6 +99,7 @@ const DISCARD_NAMES: PackedStringArray = [
 	"INVINCIBLE",
 	"DISTANCE",
 	"PARRY_LOCKOUT",
+	"WRONG_WEAPON",
 ]
 ## Sin respuesta del dueno de la victima en este tiempo (ms de red), el host da el golpe por bueno.
 const RESULT_TIMEOUT_MS: int = 400
@@ -136,6 +140,10 @@ var debug_never_answer: bool = false
 ## donde los jugadores ya estan en el mundo y se pegan para empezar la partida; con el lobby de
 ## paneles no hay nadie a quien pegar y sigue apagado. Es el mismo camino de 4 pasos, sin atajos.
 var lobby_hits_enabled: bool = false
+## (Host) Si esta puesta, dice si un jugador puede dar ahora ese ataque: (player_id, attack_id) ->
+## bool. La pone WeaponAuthority (los ataques de un arma solo valen con esa arma en la mano, y con
+## un arma no hay punetazos). Sin ella vale cualquier ataque que exista.
+var attack_gate: Callable = Callable()
 
 var _discards: PackedInt32Array = PackedInt32Array()
 var _ledger: AttackLedger = AttackLedger.new()
@@ -333,6 +341,10 @@ func _find_discard_reason(sender: int, request: Protocol.HitRequest, now_ms: int
 		return Discard.UNKNOWN_ATTACK
 	if _spawner.get_life_id(request.attacker_id) != request.attacker_life:
 		return Discard.ATTACKER_LIFE
+	if attack_gate.is_valid():
+		var allowed: bool = attack_gate.call(request.attacker_id, request.attack_id)
+		if not allowed:
+			return Discard.WRONG_WEAPON
 	var victim_life: int = _spawner.get_life_id(request.victim_id)
 	if victim_life == SpawnManager.NO_LIFE:
 		return Discard.VICTIM_GONE

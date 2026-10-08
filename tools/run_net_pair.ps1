@@ -41,6 +41,10 @@ $pistolCompare = @('percent_after_hits', 'percents', 'commit_log', 'ammo_log', '
     'weapons', 'registry', 'player_nodes', 'last_event_seq')
 $pistolShow = @('directions', 'aim_off_nominal_deg', 'tracer_delay_ms', 'mash_shots_per_second',
     'mash_shortest_interval_ticks', 'shots_triggered', 'dry_clicks', 'tracers_shown', 'discards', 'forged_sent')
+# La espada y la lanza: % y registros de golpes y de armas, iguales en todos.
+$meleeCompare = @('percents', 'commit_log', 'holder_log', 'safe_log', 'weapons', 'registry', 'player_nodes',
+    'last_event_seq')
+$meleeShow = @('attack_ids', 'standing_error_px', 'combat_discards', 'forged_sent')
 
 # Lo que tarda en estar todo en marcha antes de matar a un proceso (segundos desde el ultimo lanzado).
 $killAfterSec = 4
@@ -406,6 +410,22 @@ $cases = @{
     'pistol/lag'                 = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', $lagSim)
         ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
         TimeoutSec = 180; Compare = $pistolCompare; Show = $pistolShow }
+    # La espada y la lanza (6b). Golpea el jugador del host al del cliente: 12.0 % y 8.0 % exactos, la
+    # lanza llega a 125 px y la espada no, lanzadas 14.0 % y 9.0 %, escudo y peticiones falsas.
+    'melee_weapons/host_attacks'   = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $meleeCompare; Show = $meleeShow }
+    # Al reves: golpea el jugador del cliente al del host.
+    'melee_weapons/client_attacks' = @{ Clients = 1; HostArgs = @('--attacker=1', '--victim=0')
+        ClientArgs = @('--attacker=1', '--victim=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $meleeCompare; Show = $meleeShow }
+    # M3: el host con 2 jugadores y un cliente con 1. Golpea el segundo jugador del host al del cliente.
+    'melee_weapons/m3'             = @{ Clients = 1; HostArgs = @('--local-players=2', '--attacker=1', '--victim=2')
+        ClientArgs = @('--attacker=1', '--victim=2'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $meleeCompare; Show = $meleeShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido) y el atacante en el cliente.
+    'melee_weapons/lag'            = @{ Clients = 1; HostArgs = @('--attacker=1', '--victim=0', '--settle-ms=450', $lagSim)
+        ClientArgs = @('--attacker=1', '--victim=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Compare = $meleeCompare; Show = $meleeShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

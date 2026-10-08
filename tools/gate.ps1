@@ -136,7 +136,11 @@ $scenarios = @(
     # direcciones, pared, escudo que devuelve la bala y peticiones falsas. Semilla par: todo espejado.
     @{ Name = 'pistol'; Seconds = 75; Seeds = @(1, 2, 3) },
     # Las capturas de las armas, sin ventana: solo que la escena se monta (se miran con -Visual).
-    @{ Name = 'weapon_shot'; Seconds = 15; Seeds = @(1, 2) }
+    @{ Name = 'weapon_shot'; Seconds = 15; Seeds = @(1, 2, 4, 5) },
+    # La espada y la lanza con tres jugadores de este PC: dano exacto de cada una (12 % y 8 %), alcance
+    # (a 125 px la lanza llega y la espada no), lanzadas (14 % y 9 %), escudo con castigo y peticiones
+    # falsas (el ataque de un arma sin llevarla). Semilla par: todo espejado.
+    @{ Name = 'melee_weapons'; Seconds = 45; Seeds = @(1, 2, 3) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -221,7 +225,13 @@ $netPairs = @(
     @{ Scenario = 'pistol'; Case = 'host_shoots' },
     @{ Scenario = 'pistol'; Case = 'client_shoots' },
     @{ Scenario = 'pistol'; Case = 'm3' },
-    @{ Scenario = 'pistol'; Case = 'lag' }
+    @{ Scenario = 'pistol'; Case = 'lag' },
+    # La espada y la lanza en red: el atacante en el host, en el cliente, 2 + 1 (M3) y con mala red.
+    # Mismo % y mismos registros de golpes en todos los procesos.
+    @{ Scenario = 'melee_weapons'; Case = 'host_attacks' },
+    @{ Scenario = 'melee_weapons'; Case = 'client_attacks' },
+    @{ Scenario = 'melee_weapons'; Case = 'm3' },
+    @{ Scenario = 'melee_weapons'; Case = 'lag' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el
