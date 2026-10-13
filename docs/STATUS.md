@@ -2541,6 +2541,69 @@ ni red. La corona no se toca; solo se asienta en la cabeza nueva (`Crown.get_lif
   velocidad.
 - **Sin probar:** nadie lo ha visto jugando ni en movimiento (solo capturas); no se probo en red (los titeres
   comparten la vista y no cambia nada que viaje).
+## Fase 11 — exportación preparada (copia `export`, 2026-10-12; sin ejecutar)
+
+Preparada, **no ejecutada**: las plantillas de exportación 4.7.2 no están instaladas y su descarga (1,28 GB) no
+está aprobada. Nada de esto ha producido todavía un `.exe`.
+
+### Hecho
+- `export_presets.cfg`: preset "Windows Desktop", x86_64, release. `.exe` + `.pck` **separados**
+  (`embed_pck=false`): la DLL de Rapier no puede ir dentro del pck (el cargador de GDExtension la necesita en
+  disco, junto al exe), así que un exe único no es posible; con el pck aparte se comprueba qué lleva la build
+  con solo mirar tamaños y es el camino más trillado. Sin consola de depuración en release
+  (`debug/export_console_wrapper=1` = solo en export de depuración, que añade `stick-brawl.console.exe`).
+  Exporta todos los recursos salvo `tests/`, `addons/gut/`, `tools/`, `docs/`, `.out/`, `.tools/`, `*.md`,
+  `*.cmd` y ajustes de editor. `include_filter` fuerza el `.gdextension` de Rapier; el exportador de GDExtension
+  copia solo la DLL al lado del exe.
+- `src/debug/` **va entero en la build**: `project.godot` carga `DebugHarness` como autoload y este usa la clase
+  `Scenario`; sin ella el autoload no compila y el juego no arranca. Es inerte sin `--scenario`. Además
+  `smoke_build.ps1` usa `net_smoke` dentro de la build, que da un centinela fiable (el juego normal no escribe
+  nada al conectar). Coste: unos cientos de KB de GDScript de pruebas y que alguien pueda lanzar
+  `--scenario=` en su copia. Si se quiere quitar para publicar, excluir `src/debug/scenarios/*` (verificar
+  antes si el filtro de inclusión puede salvar `sc_net_smoke.gd`) y usar `smoke_build.ps1 -Normal` (prueba débil).
+- Icono: `application/icon=""` en el preset, o sea, el del exe sale de `config/icon` cuando exista (otra copia lo
+  añade). **Incrustarlo en el `.exe` exige `rcedit`** (descarga aparte, sin aprobar, y su ruta se pone en
+  Editor Settings, que vive en `%APPDATA%`): hasta entonces `application/modify_resources=false`; con rcedit,
+  ponerlo a `true`. Sin eso el exe sale con el icono por defecto de Godot; la ventana sí usa `config/icon`.
+- `tools\export.ps1 [-Debug] [-NoZip]`: comprueba las plantillas y, si faltan, sale con 2 diciendo archivo,
+  origen y tamaño, sin lanzar Godot. Si están, exporta a `.out\build\`, comprueba (exit, log, líneas de error,
+  existen exe, pck y DLL de Rapier, el pck lleva `main.tscn` y el `.gdextension` y no lleva `tests/`, `gut/`,
+  `docs/` ni `tools/`) y deja `.out\build\stick-brawl-win64.zip` (exe, pck, todas las DLL de la carpeta,
+  `CREDITS.md` y licencias de Rapier).
+- `tools\smoke_build.ps1 [-Normal]`: lanza el exe exportado como host y cliente en 127.0.0.1 con el mecanismo
+  de `run_net_pair.ps1` y el escenario `net_smoke`; verde = ambos con exit 0, sin errores, `HARNESS_DONE ok`,
+  host con 1 peer, cliente con reloj sincronizado, motor `Rapier2D`. Sin build: exit 2.
+- Rapier para Windows release: el `.gdextension` declara para `windows.release.x86_64` y `windows.debug.x86_64`
+  la misma `bin/libgodot_rapier.windows.x86_64-pc-windows-msvc.dll`, y esa DLL existe (11,5 MB). Faltan
+  (declaradas, no necesarias) las de x86_32 y arm64, y las de otras plataformas: no afectan a este preset.
+
+### NO se ha podido probar
+Todo lo que depende de las plantillas: la exportación real; que el exportador copie la DLL junto al exe; que
+las comprobaciones del pck acierten con el formato real; el zip; el arranque del exe; `smoke_build.ps1` entero
+(solo se probó su salida "sin build" y que ambos scripts analizan sin errores y son ASCII); los nombres de
+opciones del preset contra 4.7.2 (se escribió sin abrir el editor: **al abrir Project > Export una vez, el
+editor reescribe el archivo; revisar el diff**).
+
+### Pasos cuando se aprueben las plantillas
+1. Descargar `Godot_v4.7.2-stable_export_templates.tpz` (1 281 349 702 bytes) de
+   https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz,
+   anotar su SHA-256 en `VERSIONS.md` e instalarlas (editor: Manage Export Templates > Install From File, o
+   copiar la carpeta `templates\` del tpz a `%APPDATA%\Godot\export_templates\4.7.2.stable\`).
+2. Opcional: abrir Project > Export, comprobar que el preset se lee sin avisos (sobre todo
+   `application/export_d3d12`, ver riesgos) y guardar; revisar el diff de `export_presets.cfg`.
+3. `tools\import.ps1` y `tools\export.ps1`; mirar la lista del zip.
+4. `tools\smoke_build.ps1` (con el candado `_heavy` si hay más agentes: usa tiempo real).
+5. Lanzar `stick-brawl.exe` a mano en un PC o carpeta sin Godot y jugar; `host.cmd` desde el proyecto y la
+   build unida con `--join=127.0.0.1` (paso 4 de la sección 10 del plan).
+
+### Riesgos previstos
+- `project.godot` pide `d3d12`: la build necesita las DLL del Agility SDK (`D3D12Core.dll`) junto al exe. El
+  preset usa `application/export_d3d12=2` (auto según el proyecto); si el export no las deja, el exe puede
+  caer a Vulkan o no arrancar. El zip incluye toda DLL que haya en la carpeta; mirar la lista.
+- Los escenarios con ventana no se prueban en la build; solo `net_smoke` en headless.
+- Con `script_export_mode=2` los scripts van como tokens binarios comprimidos: un error de parseo que el
+  editor tolera puede aparecer solo en la build.
+- `Settings`/`user://` de la build usan la misma carpeta de usuario que el proyecto (`stick-brawl`).
 
 ## Tests en cuarentena
 
