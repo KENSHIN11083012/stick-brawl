@@ -2686,6 +2686,10 @@ numeros en `docs/TUNING.md` ("Trampas por nivel").
   vuelta cada 4 s; arriba asoma 68 px sobre las islas, abajo queda por debajo de ellas) y gira: 14 % y fuera a
   45 grados. Cruzar el hueco por abajo hay que medirlo; por el puente no llega. Es la primera trampa que se
   mueve: posicion y giro salen solo del reloj de la ronda.
+- **Laser (8.4, nivel 3 "La torre").** Una columna sobre la plataforma mas alta que cada 4 s pasa 2.2 s
+  apagada, 0.8 s avisando (una linea fina que parpadea) y 1 s encendida. Encendida: 10 % cada 0.25 s a quien
+  siga dentro, y un empujon casi horizontal que lo saca. El primer rayo llega a los 3 s de empezar la ronda.
+  Los dos emisores (arriba y abajo) se ven siempre.
 
 ### Lo medido (trampas)
 
@@ -2703,6 +2707,10 @@ numeros en `docs/TUNING.md` ("Trampas por nivel").
   hace un frame); junto a ella, +14.0 % exactos y sale a 378.1 px/s a 45 grados hacia su lado; abajo en el
   hueco no recibe nada hasta que la sierra llega (a los 1.56-1.62 s de cada vaiven), dos golpes mientras esta
   (uno cada 500 ms) y nada cuando se va.
+- `trap_laser` (local, 2 semillas): apagado / aviso / encendido en 136 marcas (cada 100 ms) igual en todas
+  las corridas; a 46 px de la columna no hace nada; dentro, ni un aviso al anfitrion mientras esta apagado o
+  avisando y, al encenderse, cuatro golpes de +10.0 % exactos, uno cada 250 ms; de pie dentro sin sujetar, un
+  golpe y sale a 227.0 px/s (acaba a 75-96 px del eje); un aviso con el laser apagado se descarta.
 
 ### Decisiones tomadas sin ti en las trampas, por si quieres otras
 
@@ -2737,7 +2745,11 @@ numeros en `docs/TUNING.md` ("Trampas por nivel").
   `.out\shots\scene_trap_spikes_s1_visual.png` (`tools\run_scene.ps1 -Scenario trap_spikes -Visual
   -ShotTick 716 -Extra 'plan=shot'`). De la lava: `.out\shots\scene_trap_lava_s1_visual.png` (`-Scenario
   trap_lava`, `-ShotTick 748`). De la sierra: `.out\shots\scene_trap_saw_s1_visual.png` (`-Scenario
-  trap_saw`, `-ShotTick 726`).
+  trap_saw`, `-ShotTick 726`). Del laser: `.out\shots\scene_trap_laser_s1_visual.png` (`-Scenario
+  trap_laser`, `-ShotTick 770`; el rayo lleva brillo y es lo mas llamativo de las cinco: si deslumbra, se
+  bajan `COLOR_CORE` y `COLOR_HALO`).
+- El laser sigue su ciclo tambien durante la cuenta atras (sin hacer dano): hay un rayo justo en el segundo
+  anterior a empezar.
 - El anfitrion no puede comprobar con precision que la sierra estaba donde dice el aviso: su holgura (un
   cuerpo + 250 px, por el retraso con que ve a los demas) es mayor que el recorrido de la sierra (210 px). Un
   cliente tramposo solo podria danar a sus propios jugadores.

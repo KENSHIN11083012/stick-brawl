@@ -616,6 +616,33 @@ px) con la hora de hace un frame (9 ms). Sujeto junto a la sierra cuando esta ar
 vaiven y se va a los 2367-2442 (centrado en los 2000, su punto mas bajo); el primer aviso sale en el tick en
 que llega y hay otro a los 500 ms: dos golpes (28.0 %) y ninguno mas hasta el vaiven siguiente.
 
+### Laser (nivel 3, "La torre") - `data/traps/laser.tres`, id 43
+
+Una columna fija de 48 x 360 px sobre la plataforma mas alta (x de -24 a 24). Clase `TrapLaser`. **Si esta
+encendido es funcion pura de la hora de la ronda** (`get_state_at`; constantes de
+`src/levels/traps/trap_laser.gd`):
+
+| Constante | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `OFF_MS` | 2200 | apagado. A la hora 0 de la ronda empieza apagado | |
+| `WARNING_MS` | 800 | aviso: una linea fina que parpadea (`BLINK_MS` 160). No quema | menos de ~500 no da tiempo a apartarse |
+| `ON_MS` | 1000 | encendido: hay rayo de los 3 a los 4 s de ronda, de los 7 a los 8... (ciclo de 4 s) | |
+
+| Campo | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `damage` | 10 % | el del plan ("10 % por tick") | |
+| `cooldown_ticks` | 30 (0.25 s) | **el "tick" de dano**: quien sigue dentro recibe otro golpe cada 0.25 s, hasta 4 por rayo | es el "laser 250 ms" de la especificacion |
+| `base_knockback` | 45 | KB 58.2 al 0 % = 227.0 px/s | por debajo de ~17 el primer golpe seria un flinch y no sacaria a nadie |
+| `knockback_growth` | 50 | KB 75 al 50 % (292 px/s) | |
+| `angle_degrees` | 25 | casi horizontal: saca de la columna hacia el lado en el que esta la cadera | |
+
+Medido (`trap_laser`, 2 semillas): el ciclo en 136 marcas (cada 100 ms) sale igual en todas las corridas y
+el nodo dibuja lo que dice la funcion. Sujeto a 46 px de la columna durante un rayo entero: nada. Sujeto
+dentro desde 2 s antes: ni un aviso mientras esta apagado o avisando; al encenderse, el primer golpe en ese
+tick y uno cada 250 ms exactos: cuatro, +10.0 % cada uno (40.0 %). De pie dentro, sin sujetar: un golpe
+(+10.0 %), sale a (205.7, -95.9) px/s y acaba a 75-96 px del eje, fuera de la columna. Un aviso con el laser
+apagado: descartado (`INACTIVE`).
+
 ## Matriz del spike A/B (Fase 1d)
 
 Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.

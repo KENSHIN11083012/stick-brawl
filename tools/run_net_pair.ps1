@@ -73,6 +73,7 @@ $lavaShow = @('launch_speeds', 'a_rise_px', 'a_lowest_y', 'b_end', 'victim_stock
 $trackCompare = @('track', 'track_marks')
 $trackShow = @('track_worst_late_ms', 'track_show_error_px', 'track_show_age_ms')
 $sawShow = @('a_hits', 'a_first_pure_ms', 'a_last_pure_ms', 'a_touch_times_ms', 'a_first_touch_late_ms')
+$laserShow = @('b_hits', 'b_touch_times_ms', 'b_first_touch_late_ms', 'c_hits', 'c_end_x')
 $cases = @{
     # Golpes validados por el host. Atacante en el cliente y victima en el host: 5 jabs = 25.0 % en los
     # dos procesos, mismos golpes confirmados en el mismo orden, y las peticiones falsas descartadas.
@@ -512,6 +513,16 @@ $cases = @{
     'trap_saw/victim_client'     = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
         ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $trapCompare + $trackCompare; Show = $trapShow + $trackShow + $sawShow }
+    # Laser (nivel 3): la victima es del host. El ciclo (apagado, aviso, encendido) sale del reloj de la
+    # ronda: en cada marca de 100 ms los dos procesos dicen lo mismo ('track'). Dentro de la columna no
+    # recibe nada hasta que se enciende, y entonces +10.0 % cada 0.25 s: cuatro golpes por rayo.
+    'trap_laser/victim_host'     = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = $trapCompare + $trackCompare; Show = $trapShow + $trackShow + $laserShow }
+    # Al reves: la victima es del cliente, que detecta con su reloj; el host comprueba con el suyo que el
+    # laser estaba encendido a la hora del aviso.
+    'trap_laser/victim_client'   = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $trapCompare + $trackCompare; Show = $trapShow + $trackShow + $laserShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

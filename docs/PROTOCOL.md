@@ -703,7 +703,7 @@ proceso, porque sale de los eventos `ABILITY`.
 **Hay que subir `Protocol.VERSION` al integrar** (en la copia sigue en 12): hay una peticion nueva y una regla
 que debe coincidir en todos (las trampas hacen dano en `PLAYING`). Numeros reservados: del 120 en adelante.
 Ids de los golpes de las trampas (`AttackData.id`, en `TrapAuthority.ATTACKS`, **no** en `ContentDB`): del 40 en
-adelante; 40 pinchos, 41 lava, 42 sierra.
+adelante; 40 pinchos, 41 lava, 42 sierra, 43 laser.
 
 | Mensaje | Bytes | Quien | Para que |
 |---|---|---|---|
@@ -722,7 +722,9 @@ hora de la ronda, `NetManager.now_ms() - MatchState.start_time_ms` (`Trap.get_el
 la calcula con su reloj de red y sale lo mismo. Los pinchos y la lava son fijos y estan siempre activos. La
 sierra (`TrapSaw`) va y viene por un tramo recto con `0.5 - 0.5 * cos(TAU * t / 4000 ms)` y gira una vuelta
 cada 900 ms, con `t` = esa hora (las horas negativas de la cuenta atras siguen la misma funcion, con
-`posmod`). El nodo de cada trampa se pone al dia en cada frame (`Trap.sync_to`) y solo es lo que se ve: a
+`posmod`). El laser (`TrapLaser`) repite un ciclo de 4000 ms: 2200 apagado, 800 de aviso y 1000 encendido
+(solo entonces esta activo); el host comprueba que lo estaba a la hora del aviso, con 100 ms de margen a
+cada lado (`INACTIVE` si no). El nodo de cada trampa se pone al dia en cada frame (`Trap.sync_to`) y solo es lo que se ve: a
 quien toca lo deciden las funciones puras, con la hora del aviso.
 
 Reparto (plan 5.6, "Trampa"):
