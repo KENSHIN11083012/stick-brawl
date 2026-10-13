@@ -2663,6 +2663,59 @@ guía para la sustentación (tema → qué hace el juego → archivo y función 
   - "Atacar" incluye el golpe de una habilidad; el valor nominal de una casilla sin datos es el jab (5 %).
   - Con más de dos jugadores el informe de juegos es el de los dos finalistas.
 - **Sin probar:** nadie lo ha visto jugando a mano; todo sale de entrada simulada y de 127.0.0.1.
+## Fase 8: trampas por nivel (copia `traps`, 2026-10-12; pendiente de integrar)
+
+Hecha en una copia de trabajo aparte, sobre `main` `1ae7521` (habilidades integradas, sin armas). Un commit
+`wip(levels): ...` por nivel; el primero trae el marco comun. **`Protocol.VERSION` no se ha tocado** (sigue en
+12): hay que subirlo al integrar. Detalle del cable en `docs/PROTOCOL.md` ("Trampas de los niveles") y los
+numeros en `docs/TUNING.md` ("Trampas por nivel").
+
+- **El marco (8.1).** Cada nivel ya declaraba donde iban sus trampas (`HazardAnchor`). Ahora `TrapAuthority`
+  (nodo `Main/TrapAuthority`, creado por `Main` como el de las habilidades) crea una `Trap` por cada ancla al
+  cargar el nivel. Una trampa es **dano + empujon, nunca muerte instantanea**: un golpe sin atacante que va por
+  la cadena de golpes de siempre. Detecta el PC que simula a la victima (el centro de alguno de sus 11 cuerpos
+  dentro de la zona), avisa al anfitrion (`TRAP_HIT` = 120), el anfitrion valida y calcula, y el PC de la
+  victima aplica el lanzamiento. Donde esta cada trampa y si esta encendida es **funcion pura de la hora de la
+  ronda** (el reloj de red menos la hora de inicio, igual en todos): no viaja ningun estado.
+- **Pinchos (8.1, nivel 4 "El puente").** Tres filas fijas (una sobre el escalon central, dos en el suelo
+  bajo las plataformas): 15 %, hacia arriba y hacia el lado, y otro golpe cada 0.5 s a quien se quede dentro.
+
+### Lo medido (trampas)
+
+- `trap_spikes` (local, 2 semillas): al lado de los pinchos (40 px) no pasa nada; dentro, +15.0 % exactos y
+  sale a 317.9 px/s a 60 grados (sube 37-38 px); sujeto dentro, un golpe cada 500 ms exactos; recien
+  reaparecido (invencible) no recibe nada y su PC ni avisa, y a los 8 ms de dejar de serlo llega el golpe; con
+  el escudo hacia los pinchos, bloqueado; los avisos falsos (trampa que no existe, otra vida, jugador ajeno,
+  desde lejos, repetido) se descartan.
+
+### Decisiones tomadas sin ti en las trampas, por si quieres otras
+
+- **El escudo para las trampas** si mira hacia ellas (hacia abajo, en un suelo de pinchos). Es lo que hace la
+  cadena de golpes con cualquier golpe; no se ha anadido ninguna excepcion.
+- **Un invencible (recien reaparecido) no recibe dano de trampas**, y un KO por culpa de una trampa no se
+  acredita a nadie.
+- **El aturdimiento de una trampa se recorta a 0.3 s** (la formula daria de 0.5 a 1.2 s): asi quien cae
+  sobre la misma trampa recupera el control a tiempo de salir, en vez de encadenar golpes.
+- **Las trampas solo hacen dano con la ronda en juego** (ni en la cuenta atras ni en el fin de ronda).
+- **La zona de dano es el rectangulo del ancla tal cual**, y cuenta el centro de cada hueso, no su grosor.
+- La deteccion es por cuentas (un punto dentro de una zona), no por areas del motor de fisicas: asi la zona
+  puede ser funcion pura del reloj y se prueba sin simular.
+
+### Para los otros frentes (trampas)
+
+- `CombatAuthority.host_open_trap_hit(...)` abre un golpe sin atacante desde el anfitrion. Cuando entren las
+  armas, que traen `host_open_hit(HitSpec)`, se puede rehacer encima con un `HitSource.TRAP` nuevo.
+- `AbilityScenario.get_level_id()` (nuevo, por defecto el nivel de prueba) deja jugar un escenario de dos
+  jugadores en cualquier nivel; `TrapScenario` lo usa.
+- Los escenarios que juegan en los niveles 1-5 (`level_select`, `fx_showcase`, `ui_style`, la segunda ronda
+  de `match_flow`) ahora tienen trampas vivas.
+
+### Sin probar o pendiente (trampas)
+
+- Nadie las ha jugado: capturas y numeros. Captura de los pinchos:
+  `.out\shots\scene_trap_spikes_s1_visual.png` (`tools\run_scene.ps1 -Scenario trap_spikes -Visual
+  -ShotTick 716 -Extra 'plan=shot'`).
+- Las armas (cuando existan en `main`) no interactuan con las trampas: una bala no las activa ni las rompe.
 
 ## Tests en cuarentena
 

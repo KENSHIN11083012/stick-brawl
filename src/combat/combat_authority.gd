@@ -216,6 +216,52 @@ func is_invincible(player_id: int, now_ms: int) -> bool:
 func host_get_parry_lock_until_ms(attacker_id: int) -> int:
 	return _parry_lock_until_ms.get(attacker_id, 0)
 
+# --- Golpes sin atacante: las trampas de los niveles ---
+
+
+## (Host) Abre el golpe de una trampa del nivel a un jugador: nadie lo propone con la peticion HIT
+## (TrapAuthority ya valido el aviso del dueno de la victima). Desde aqui es un golpe mas, con los
+## mismos pasos 2 a 4: evento HIT sin atacante, decide el dueno de la victima (escudo incluido) y
+## el host confirma el % absoluto. `attack`: los numeros de la trampa; `trap_id` viaja en el campo
+## del numero de ataque; `side`: hacia donde sale la victima (+1 derecha, -1 izquierda);
+## `max_hitstun_ticks`: tope del aturdimiento (0 = el de la formula).
+## Devuelve el numero de golpe, o 0 si no se abre: no es el host, la partida no esta en PLAYING, la
+## victima no esta en juego o es de otra vida, o es invencible.
+func host_open_trap_hit(
+	victim_id: int,
+	victim_life: int,
+	attack: AttackData,
+	trap_id: int,
+	side: int,
+	source: Vector2,
+	max_hitstun_ticks: int = 0,
+) -> int:
+	var now_ms: int = NetManager.now_ms()
+	var valid: bool = (
+		NetManager.is_host() and MatchState.phase == MatchState.Phase.PLAYING
+		and attack != null and victim_life != SpawnManager.NO_LIFE
+		and _spawner.get_life_id(victim_id) == victim_life and not is_invincible(victim_id, now_ms)
+	)
+	if not valid:
+		return 0
+	var request: Protocol.HitRequest = Protocol.HitRequest.new()
+	request.attacker_id = -1
+	request.victim_id = victim_id
+	request.victim_life = victim_life
+	request.attack_id = attack.id
+	request.attack_seq = trap_id
+	request.facing = -1 if side < 0 else 1
+	request.hit_position = source
+	var pending: PendingHit = PendingHit.new()
+	pending.hit = _build_hit(request, attack)
+	if max_hitstun_ticks > 0:
+		pending.hit.hitstun_ticks = mini(pending.hit.hitstun_ticks, max_hitstun_ticks)
+	pending.created_ms = now_ms
+	_pending[pending.hit.hit_id] = pending
+	hits_accepted += 1
+	NetManager.broadcast_event(Protocol.Event.HIT, Protocol.encode_hit_event(pending.hit))
+	return pending.hit.hit_id
+
 # --- Paso 1: el PC del atacante propone ---
 
 

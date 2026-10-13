@@ -103,6 +103,11 @@ func get_rival_color() -> int:
 	return (get_user_color() + 2) % Protocol.MAX_PLAYERS
 
 
+## Nivel en el que se juega la ronda (LevelLoader.LEVEL_*). Por defecto, el de prueba.
+func get_level_id() -> int:
+	return LevelLoader.LEVEL_TEST
+
+
 ## (Corrutina) En el lobby, con los dos jugadores ya dentro y antes de marcarse listos.
 func lobby_stage() -> void:
 	pass
@@ -222,7 +227,7 @@ func _run() -> void:
 			# reloj. La captura se queda con las reglas de siempre (asi sale el HUD de verdad).
 			main_node.get_referee().stocks_per_player = Protocol.MAX_STOCKS
 			main_node.get_referee().time_limit_s = 0
-		expect(flow.host_start_match(), "el host no pudo empezar la partida")
+		expect(flow.host_start_match(get_level_id()), "el host no pudo empezar la partida")
 	await wait_until(is_phase.bind(MatchState.Phase.PLAYING), WAIT_TICKS, "que empiece la ronda")
 	start_ms = MatchState.start_time_ms
 	for player_id: int in PlayerRegistry.get_player_ids():

@@ -518,6 +518,51 @@ el 30 % de su radio en 0.2 s y apagandose; salen del centro del torso) y el soni
 se abre de 700 a 2400 Hz en 200 ms, con un grave de 95 a 60 Hz; pico 0.45). El golpe es "flojo" para
 `HitFeel` (5 % < 8 %): chispas pequenas y sonido de golpe suave, sin pausa ni sacudida.
 
+## Trampas por nivel (Fase 8) - valores para revisar jugando
+
+Cada trampa que hace dano tiene sus numeros en `data/traps/<nombre>.tres` (un `AttackData` normal, dado de
+alta en `TrapAuthority.ATTACKS`, no en `ContentDB`); los comprueba `TrapAuthority.validate_attacks()` al
+arrancar (entre otras cosas, que al 0 % el golpe lance: una trampa que solo sacudiera dejaria a la victima
+dentro). Donde va cada una y cuanto ocupa lo dice su `HazardAnchor` en la escena del nivel. **Erick no ha
+probado ninguna.**
+
+De un `AttackData` las trampas usan: `damage`, `base_knockback`, `knockback_growth`, `angle_degrees` (sobre
+la horizontal, hacia el lado de la trampa en el que esta la victima) y `cooldown_ticks` (lo que tarda la
+misma trampa en volver a danar al mismo jugador). El resto (`reach`, `hitbox_radius`, tiempos) esta solo para
+que el recurso sea valido.
+
+Comun a todas (`src/levels/traps/trap.gd` y `trap_authority.gd`, constantes):
+
+| Constante | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `Trap.MAX_HITSTUN_TICKS` | 36 (0.3 s) | tope del aturdimiento de un golpe de trampa. La formula daria 0.54 s al 0 % y hasta 1.2 s | con el de la formula, quien cae aturdido sobre la misma trampa encadena golpes sin poder salir |
+| `Trap.BODY_REACH` | 90 px | lo que el host da por "un cuerpo" al mirar si la cadera esta cerca de la trampa | |
+| `TrapAuthority.REACH_MARGIN` | 250 px | holgura de esa comprobacion (el host ve a los demas con retraso); la misma que en los golpes | |
+| `MAX_AGE_MS` / `MAX_FUTURE_MS` | 400 / 100 ms | lo vieja o adelantada que puede ser la hora de un aviso | iguales que en las habilidades |
+| `COOLDOWN_TOLERANCE_MS` | 50 ms | lo que el host perdona al cooldown | |
+| `ACTIVE_TOLERANCE_MS` | 100 ms | lo que se perdona al "estaba encendida" (trampas que se apagan) | |
+
+Como se detecta: cuenta el **centro** de cada uno de los 11 cuerpos del stickman, no su grosor. De pie sobre
+unos pinchos tocan las pantorrillas (su centro queda a 16 px del suelo); pasar saltando por encima, con los
+pies a mas altura que la zona, no toca.
+
+### Pinchos (nivel 4, "El puente") - `data/traps/spikes.tres`, id 40
+
+Tres filas fijas, siempre activas: una de 96 x 48 px sobre el escalon central y dos de 140 x 48 px en el suelo
+del puente, bajo las plataformas. Clase `Trap` (la base).
+
+| Campo | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `damage` | 15 % | el del plan (5.7) | |
+| `base_knockback` | 60 | casi todo el salto al 0 % (KB 81.5 = 317.9 px/s) | por debajo de ~10 el golpe al 0 % seria un flinch (KB < 30) y no sacaria a nadie |
+| `knockback_growth` | 60 | al 100 % el KB es 153 (596 px/s) | |
+| `angle_degrees` | 60 | sobre todo hacia arriba, y algo hacia su lado para sacarlo de la fila | con 90 cae otra vez dentro |
+| `cooldown_ticks` | 60 (0.5 s) | quien se queda dentro recibe un golpe cada 0.5 s | es el "cooldown 500 ms por trampa" del plan |
+
+Medido (`trap_spikes`, 2 semillas): de pie dentro, a 20 px del centro, +15.0 % exactos y sale a
+(158.9, -275.3) px/s; la cadera sube 37-38 px y cae fuera de la fila. Sujeto dentro 1.3 s: tres golpes, uno
+cada 500 ms exactos (45.0 %). Aturdimiento de cada golpe: 36 ticks.
+
 ## Matriz del spike A/B (Fase 1d)
 
 Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.

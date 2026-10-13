@@ -698,6 +698,72 @@ Gancho para los proyectiles (aun sin usar): `AbilityAuthority.find_shockwave_at(
 jugador cuya onda cubre ese punto (mismo cono, durante 150 ms desde la hora del uso), o -1; vale en cualquier
 proceso, porque sale de los eventos `ABILITY`.
 
+### Trampas de los niveles (Fase 8; copia `traps`, pendiente de integrar)
+
+**Hay que subir `Protocol.VERSION` al integrar** (en la copia sigue en 12): hay una peticion nueva y una regla
+que debe coincidir en todos (las trampas hacen dano en `PLAYING`). Numeros reservados: del 120 en adelante.
+Ids de los golpes de las trampas (`AttackData.id`, en `TrapAuthority.ATTACKS`, **no** en `ContentDB`): del 40 en
+adelante; 40 pinchos.
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| `Request.TRAP_HIT` = 120 | jugador u8, su vida u8, numero de trampa u8 (1-255), marcas u8 (b0 = sale lanzado hacia la izquierda), hora de red del toque u32 (ms), de donde le viene el golpe f32 x, f32 y = 16 B | PC que simula a la victima -> host | "mi jugador toca esta trampa". El host lo valida; si no vale lo descarta en silencio |
+
+No hay evento propio: el dano de una trampa es un golpe mas de la cadena de 4d, **sin cambios de formato**.
+El host abre un `Event.HIT` con atacante 255 (nadie; el formato ya lo tenia previsto), el id de ataque de la
+trampa (40+) y el **numero de la trampa en el campo `attack_seq`**; el dueno de la victima decide y responde
+(`HIT_RESULT`) y el host confirma el % absoluto (`HIT_COMMIT`), como siempre.
+
+Numero de trampa: su posicion (desde 1) entre los `HazardAnchor` de la escena del nivel, en orden. Es el mismo
+en todos los procesos porque todos cargan la misma escena.
+
+**Nada del estado de una trampa viaja.** Donde esta su zona de dano y si esta activa es funcion pura de la
+hora de la ronda, `NetManager.now_ms() - MatchState.start_time_ms` (`Trap.get_elapsed_ms()`): cada proceso
+la calcula con su reloj de red y sale lo mismo. Los pinchos son fijos y estan siempre activos.
+
+Reparto (plan 5.6, "Trampa"):
+
+1. **Detecta el PC que simula a la victima** (`TrapAuthority._watch_own_players`, en cada tick de fisica y solo
+   en `PLAYING`): si el centro de alguno de los 11 cuerpos de un stickman suyo esta dentro de la zona de dano de
+   una trampa activa, envia `TRAP_HIT` con su hora de red. No avisa de un jugador invencible (todos lo saben,
+   `MatchState`), y despues de avisar no repite esa trampa para ese jugador hasta que pasa el cooldown de la
+   trampa (500 ms los pinchos).
+2. **Valida el host**, en este orden; al primer fallo descarta **en silencio** y cuenta el motivo
+   (`TrapAuthority.Discard`, `describe_discards`):
+
+   | Motivo | Cuando |
+   |---|---|
+   | `MALFORMED` | los bytes no son un aviso (tamano, jugador imposible, trampa 0, marca desconocida, punto no finito) |
+   | `PHASE` | la partida no esta en `PLAYING` (en el lobby y en fin de ronda las trampas no hacen dano) |
+   | `NOT_OWNER` | el jugador no es de quien envia |
+   | `LIFE` | el jugador no esta en juego o esta en otra vida |
+   | `UNKNOWN_TRAP` | ese numero de trampa no existe en el nivel cargado, o es una trampa que no hace dano |
+   | `INACTIVE` | a la hora del aviso (y 100 ms antes y despues) la trampa estaba apagada |
+   | `COOLDOWN` | desde el ultimo aviso aceptado de esa trampa para ese jugador y esa vida ha pasado menos que su cooldown menos 50 ms |
+   | `INVINCIBLE` | el jugador es invencible ahora |
+   | `DISTANCE` | el host ve la cadera del jugador (stickman o titere) a mas de 90 px (un cuerpo) + 250 px de la zona de dano |
+
+   La hora del aviso la dice el dueno, como en las habilidades: el host solo la acota a
+   `[su hora - 400 ms, su hora + 100 ms]`. Asi el cooldown se mide entre dos toques del mismo reloj y quien
+   se queda dentro de una trampa recibe un golpe cada cooldown exacto, con o sin latencia.
+3. Si vale, apunta la hora (para el cooldown) y **abre el golpe** con
+   `CombatAuthority.host_open_trap_hit(victima, vida, AttackData, trampa, lado, punto, tope de aturdimiento)`:
+   dano y lanzamiento con la formula de siempre (el KB usa el % de la victima con este golpe), angulo del
+   `AttackData` hacia el lado que dijo el aviso (el lado de la trampa en el que esta la victima), y el
+   aturdimiento recortado a `Trap.MAX_HITSTUN_TICKS` (36 ticks, 0.3 s). `CombatAuthority` vuelve a mirar fase,
+   vida e invencibilidad.
+4. Pasos 3 y 4 del golpe, sin cambios: aplica quien simula a la victima; **el escudo lo para** (`PARRIED`) si
+   mira hacia el punto de donde viene el golpe (`Trap.get_source_point`: bajo la cadera en un suelo de
+   pinchos); el plazo de 400 ms tambien vale. `MatchReferee` no acredita el KO a nadie (atacante 255).
+
+Lo que no se puede hacer: pedir un golpe (`Request.HIT`) con el ataque de una trampa. Esos ids no estan en
+`ContentDB`, asi que el host lo descarta como `UNKNOWN_ATTACK`.
+
+Mejora anotada para despues de integrar las armas: `host_open_trap_hit` puede pasar a ser
+`host_open_hit(HitSpec)` con un `Protocol.HitSource.TRAP` nuevo (hoy no usa los 3 bits de origen de las
+marcas). Con eso un golpe de trampa bloqueado dejaria de apuntar un castigo al "atacante" 255 (no hace nada,
+pero sobra) y `HitFeel` podria distinguirlo.
+
 ## 5.6 - Transporte, canales y los 6 RPC (sustituye a 'Transporte' y 'Estado/Eventos' en 5.6)
 
 ```gdscript

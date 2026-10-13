@@ -90,6 +90,10 @@ enum Request {
 	## (Lobby) Poner nombre a un jugador propio: player_id (u8) y el nombre en UTF-8 (hasta
 	## PlayerNames.MAX_BYTES bytes). El host lo limpia y lo recorta; vacio = el nombre por defecto.
 	SET_NAME = 71,
+	## (Trampas, del 120 en adelante; los bytes estan en TrapAuthority.) Un jugador propio toca una
+	## trampa del nivel: jugador, vida, numero de trampa, lado, hora y de donde le viene. El host lo
+	## valida y abre un golpe sin atacante (evento HIT); si no vale lo descarta en silencio.
+	TRAP_HIT = 120,
 	## Habilidad del color: un jugador propio acaba de usarla (o, en las que tienen dos tiempos, de
 	## llegar al segundo). Ver AbilityMessage. El dueno ya se ha movido: el host valida y difunde el
 	## evento ABILITY, o responde ABILITY_DENIED solo a quien la pidio.

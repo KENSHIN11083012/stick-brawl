@@ -32,6 +32,7 @@ extends Node
 ## hijo que crea este nodo: solo observa (cadenas de Markov de las acciones y de las vidas, cruces del
 ## juego de suma cero). Lo que calcula se ve en el panel de analisis (AnalysisPanel), apagado por
 ## defecto, que se abre y pasa de pagina con F2 en cualquier pantalla.
+## Las trampas de los niveles las lleva TrapAuthority (otro hijo que crea este nodo al arrancar).
 ##
 ## El menu de la partida es de cada proceso y no para nada: mientras esta abierto, los jugadores de
 ## este PC se quedan sin entrada (InputRouter.suspended) y las teclas de prueba no hacen nada (F3
@@ -79,6 +80,7 @@ var _abilities: AbilityAuthority = null
 var _music: MusicPlayer = null
 var _connection_marks: ConnectionMarks = null
 var _decision: DecisionTracker = null
+var _traps: TrapAuthority = null
 var _overlay: DebugOverlay = null
 var _net_overlay: NetDebugOverlay = null
 var _analysis: AnalysisPanel = null
@@ -132,6 +134,8 @@ func _ready() -> void:
 	add_child(_abilities)
 	_decision = DecisionTracker.create(_spawn_manager)
 	add_child(_decision)
+	_traps = TrapAuthority.create(_spawn_manager, _level_loader)
+	add_child(_traps)
 	Settings.events.changed.connect(_on_setting_changed)
 	_on_setting_changed(&"")
 	# Los ids del contenido viajan por la red: si hay alguno repetido o roto, que se vea al arrancar.
@@ -370,6 +374,11 @@ func get_analysis() -> AnalysisPanel:
 ## La musica, o null si esta corrida no la lleva (los escenarios, salvo con --music).
 func get_music() -> MusicPlayer:
 	return _music
+
+
+## Las trampas de los niveles: las crea al cargar el nivel, avisa al host y valida los avisos.
+func get_traps() -> TrapAuthority:
+	return _traps
 
 
 ## Menu principal, o null si aun no se ha abierto nada.

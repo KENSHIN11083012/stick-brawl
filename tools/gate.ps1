@@ -155,6 +155,10 @@ $scenarios = @(
     # panel de F2: cerrado no trabaja, abierto cabe entero. Semillas 101 a 105: capturas (las cuatro paginas
     # del panel y los resultados).
     @{ Name = 'decision'; Seconds = 70; Seeds = @(1, 101, 102, 103, 104, 105) }
+    # Trampas de los niveles (Fase 8). Pinchos (nivel 4) y marco: al lado no pasa nada; dentro, +15.0 % y
+    # lanzado; un golpe cada 0.5 s; invencible, no; escudo hacia los pinchos; avisos falsos descartados.
+    # Semilla par: espejado (los pinchos de la izquierda).
+    @{ Name = 'trap_spikes'; Seconds = 40; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -248,6 +252,10 @@ $netPairs = @(
     # calcula en cada proceso, no viaja), mismo ganador y mismos golpes; nada rechazado. Y con mala red.
     @{ Scenario = 'decision'; Case = 'basic' },
     @{ Scenario = 'decision'; Case = 'lag' }
+    # Trampas en red. Pinchos: la victima en el host y en el cliente; mismo %, mismos golpes confirmados
+    # y misma lista de golpes de trampa en los dos procesos.
+    @{ Scenario = 'trap_spikes'; Case = 'victim_host' },
+    @{ Scenario = 'trap_spikes'; Case = 'victim_client' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

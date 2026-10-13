@@ -64,6 +64,10 @@ $hudShow = @('names', 'lobby_slots', 'timer_shown_s', 'timer_expected_s', 'timer
 #   mas esto.
 $hitCompare = @('percent_after_jabs', 'percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
 $hitShow = @('launches', 'reaction_ms', 'discards', 'commit_delays_ms', 'forged_sent')
+# Medidas que comparan y ensenan los casos de las trampas (Fase 8).
+$trapCompare = @('percents', 'commit_log', 'trap_log', 'level', 'trap_count', 'registry', 'last_event_seq')
+$trapShow = @('launch', 'launch_speed', 'hitstun_ticks', 'touches_sent', 'touch_times_ms', 'trap_hit_times_ms',
+    'trap_discards', 'touches_accepted', 'discards', 'peak_separation_px')
 $cases = @{
     # Golpes validados por el host. Atacante en el cliente y victima en el host: 5 jabs = 25.0 % en los
     # dos procesos, mismos golpes confirmados en el mismo orden, y las peticiones falsas descartadas.
@@ -474,6 +478,16 @@ $cases = @{
         Compare = @('win_log', 'winners', 'percents_at_first_ko', 'hit_totals', 'phase_log', 'registry', 'names')
         Show = @('accuracy', 'transitions', 'crossings', 'payoff_matrix', 'game_value', 'results_line',
             'tracker_usec_per_tick', 'panel_page_ms_max', 'rejected_requests', 'rejected_snapshots_bad') }
+    # Trampas de los niveles (Fase 8). Pinchos (nivel 4): la victima es del host y el otro jugador del
+    # cliente. Quien simula a la victima detecta el toque y avisa; el host valida (cooldown, vida,
+    # invencible, distancia) y abre un golpe sin atacante por la cadena de siempre: +15.0 % exactos, el
+    # mismo % y los mismos registros en los dos procesos.
+    'trap_spikes/victim_host'    = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = $trapCompare; Show = $trapShow }
+    # Al reves: la victima es del cliente y el host solo valida.
+    'trap_spikes/victim_client'  = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $trapCompare; Show = $trapShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

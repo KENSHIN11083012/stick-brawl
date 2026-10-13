@@ -84,6 +84,41 @@ func test_each_new_level_reserves_its_own_hazard_kind() -> void:
 			assert_gte(minf(anchor.size.x, anchor.size.y), Level.MIN_HAZARD_SIZE)
 
 
+func test_no_spawn_point_is_inside_or_near_a_trap() -> void:
+	# Las trampas de verdad (Fase 8), no solo el rectangulo que declara su HazardAnchor: todo lo que
+	# cada una llega a ocupar a lo largo del tiempo, y donde esta en cada instante de 20 s de ronda.
+	for level_id: int in LevelLoader.get_level_count():
+		var level: Level = _make(level_id)
+		var view: Rect2 = level.get_camera_rect()
+		var traps: Array[Trap] = TrapAuthority.build_traps(level)
+		assert_eq(traps.size(), level.get_hazard_anchors().size(), "nivel %d" % level_id)
+		for trap: Trap in traps:
+			autofree(trap)
+			var label: String = "nivel %d, trampa %d" % [level_id, trap.trap_id]
+			var reach: Rect2 = trap.get_reach_rect()
+			assert_true(view.encloses(reach), "%s: a la vista" % label)
+			assert_true(level.blast_rect.encloses(reach), "%s: dentro de la zona de muerte" % label)
+			for point: SpawnPoint in level.get_spawn_points():
+				var hip: Vector2 = point.global_position
+				var where: String = "%s, aparicion %d" % [label, point.index]
+				assert_gte(
+					Level.get_point_gap(hip, reach),
+					Level.MIN_HAZARD_SPAWN_DISTANCE,
+					"%s: lejos de todo lo que la trampa llega a ocupar" % where,
+				)
+				var pose: PackedFloat32Array = StickmanPuppet.make_standing_pose(
+					SpawnManager.CONFIG,
+					hip,
+				)
+				var nearest: float = INF
+				var touched: bool = false
+				for elapsed_ms: int in range(-3000, 20000, 25):
+					nearest = minf(nearest, trap.get_gap_at(hip, elapsed_ms))
+					touched = touched or trap.find_touch(pose, elapsed_ms) != Trap.NO_TOUCH
+				assert_gte(nearest, Level.MIN_HAZARD_SPAWN_DISTANCE, "%s: en cada instante" % where)
+				assert_false(touched, "%s: quien aparece no toca la trampa" % where)
+
+
 func test_hazard_anchor_rect_and_names() -> void:
 	var anchor: HazardAnchor = (_make(LevelLoader.LEVEL_02).get_node("HazardSaw") as HazardAnchor)
 	assert_eq(anchor.get_rect(), Rect2(-48.0, -8.0, 96.0, 96.0))
