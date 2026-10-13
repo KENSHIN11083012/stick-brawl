@@ -304,6 +304,24 @@ func test_the_open_panel_refreshes_by_itself_but_not_every_frame() -> void:
 	assert_lte(_panel.refresh_count - before, 2, "como mucho cada REFRESH_MS")
 
 
+func test_four_players_fit_inside_the_box_on_every_page() -> void:
+	_play_match(4)
+	var screen: Rect2 = Rect2(Vector2.ZERO, _panel.get_viewport_rect().size)
+	for page: int in ReportText.PAGE_COUNT:
+		_panel.open_page(page)
+		await wait_process_frames(2)
+		var box: Rect2 = _panel.get_box_rect()
+		assert_true(
+			screen.encloses(box),
+			"pagina %d: el recuadro %s se sale de %s" % [page, box, screen],
+		)
+		for rect: Rect2 in _panel.get_text_rects():
+			assert_true(
+				box.grow(1.0).encloses(rect),
+				"pagina %d: el texto %s se sale del recuadro %s" % [page, rect, box],
+			)
+
+
 func test_the_panel_never_takes_mouse_or_focus() -> void:
 	_panel.open_page(0)
 	assert_eq(_panel.mouse_filter, Control.MOUSE_FILTER_IGNORE)

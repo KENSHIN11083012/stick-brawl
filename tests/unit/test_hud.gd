@@ -336,6 +336,42 @@ func test_results_of_a_match_closed_by_hand() -> void:
 	assert_eq(_results.get_text(), "FIN DE LA PARTIDA", "nadie la decidio: no es un empate")
 	assert_false(_results.is_crown_shown())
 
+
+func test_results_have_no_odds_line_unless_someone_gives_it() -> void:
+	_start_round(2, 3)
+	MatchState.host_announce(MatchState.Phase.MATCH_END, 1, 0, 0, 1)
+	assert_eq(_results.get_odds_text(), "")
+	assert_eq(_results.get_text_rects().size(), 3, "corona, titulo y nombre")
+
+
+func test_results_show_the_odds_line_under_the_winner() -> void:
+	_start_round(2, 3)
+	PlayerRegistry.host_set_name(1, "Ana")
+	_results.odds_source = func() -> String:
+		return "antes del ultimo KO:  Ana 82 %"
+	assert_eq(_results.get_odds_text(), "", "fuera de la pantalla de resultados no hay linea")
+	MatchState.host_announce(MatchState.Phase.MATCH_END, 1, 0, 0, 1)
+	assert_eq(_results.get_odds_text(), "antes del ultimo KO:  Ana 82 %")
+	assert_eq(_results.get_text(), "GANADOR | Ana", "el texto principal no cambia")
+	assert_eq(_results.get_text_rects().size(), 4, "la linea cuenta como texto que debe caber")
+	MatchState.host_announce(MatchState.Phase.LOBBY, 0, MatchState.NO_LEVEL)
+	assert_eq(_results.get_odds_text(), "")
+
+
+func test_results_show_no_odds_line_without_a_winner_or_without_text() -> void:
+	_start_round(2, 3)
+	_results.odds_source = func() -> String:
+		return "antes del ultimo KO:  Ana 82 %"
+	MatchState.host_announce(MatchState.Phase.MATCH_END, 1, 0, 0, MatchState.NO_WINNER)
+	assert_eq(_results.get_odds_text(), "", "sin ganador no se dice nada")
+	MatchState.host_announce(MatchState.Phase.LOBBY, 0, MatchState.NO_LEVEL)
+	_start_round(2, 3)
+	_results.odds_source = func() -> String:
+		return ""
+	MatchState.host_announce(MatchState.Phase.MATCH_END, 1, 0, 0, 1)
+	assert_eq(_results.get_odds_text(), "", "una linea vacia no se ensena")
+	assert_eq(_results.get_text_rects().size(), 3)
+
 # --- Corona ---
 
 

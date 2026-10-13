@@ -457,6 +457,23 @@ $cases = @{
             'window_wall_ms', 'window_tick_ratio', 'window_clock_step_max_ms', 'window_wall_vs_net_ms',
             'window_snapshots', 'window_rejected_snapshots', 'window_rejected_requests',
             'window_separation_max_px', 'scale_outside_bad_ticks') }
+    # Teoria de decisiones (docs/DECISIONES.md). Una partida guionizada a 3 vidas: A es del host y B del
+    # cliente; siete cruces (golpes, escudo y castigos) y cuatro KO. En los dos procesos: el mismo historial
+    # de probabilidad de victoria KO a KO (cada uno lo calcula con lo que ya lleva MatchState: no viaja),
+    # el mismo ganador, los mismos % al primer KO y los mismos golpes repartidos en cruces; ninguna peticion
+    # rechazada, ningun snapshot mal formado y ningun golpe ni aviso de KO descartado por el host.
+    'decision/basic'             = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150
+        Compare = @('win_log', 'winners', 'percents_at_first_ko', 'hit_totals', 'phase_log', 'registry', 'names')
+        Show = @('accuracy', 'transitions', 'crossings', 'payoff_matrix', 'game_value', 'results_line',
+            'tracker_usec_per_tick', 'panel_page_ms_max', 'rejected_requests', 'rejected_snapshots_bad') }
+    # Lo mismo con mala red: los titeres van con mas retraso (las cadenas de acciones y los cruces pueden
+    # diferir de un proceso a otro), pero lo que debe ser igual lo sigue siendo.
+    'decision/lag'               = @{ Clients = 1; HostArgs = @($lagSim); ClientArgs = @($lagSim); HostExit = 0
+        ClientExit = 0; TimeoutSec = 150
+        Compare = @('win_log', 'winners', 'percents_at_first_ko', 'hit_totals', 'phase_log', 'registry', 'names')
+        Show = @('accuracy', 'transitions', 'crossings', 'payoff_matrix', 'game_value', 'results_line',
+            'tracker_usec_per_tick', 'panel_page_ms_max', 'rejected_requests', 'rejected_snapshots_bad') }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

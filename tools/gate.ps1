@@ -148,7 +148,13 @@ $scenarios = @(
     # Cuerpo vivo sin que nadie le pegue: en reposo respira y no se va del sitio (tambien su titere),
     # corriendo se inclina segun la velocidad, al frenar se echa atras, y en el salto se estira, se
     # recoge y cede al aterrizar. Semillas pares: mirando a la izquierda.
-    @{ Name = 'motion'; Seconds = 25; Seeds = @(1, 2, 3) }
+    @{ Name = 'motion'; Seconds = 25; Seeds = @(1, 2, 3) },
+    # Teoria de decisiones (docs/DECISIONES.md): una partida guionizada a 3 vidas con siete cruces y cuatro KO.
+    # Filas de las matrices de transicion que suman 1, probabilidad de victoria en [0, 1] y con el valor hecho
+    # a mano en cada KO (1 en el KO final), matriz de pagos y solucion del juego, linea de resultados, y el
+    # panel de F2: cerrado no trabaja, abierto cabe entero. Semillas 101 a 105: capturas (las cuatro paginas
+    # del panel y los resultados).
+    @{ Name = 'decision'; Seconds = 70; Seeds = @(1, 101, 102, 103, 104, 105) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -237,7 +243,11 @@ $netPairs = @(
     # Camara lenta del KO final en red: la victima en el cliente, en el host y con mala red.
     @{ Scenario = 'final_slowmo'; Case = 'client_victim' },
     @{ Scenario = 'final_slowmo'; Case = 'host_victim' },
-    @{ Scenario = 'final_slowmo'; Case = 'lag' }
+    @{ Scenario = 'final_slowmo'; Case = 'lag' },
+    # Teoria de decisiones en red: host y cliente llegan al mismo historial de probabilidad de victoria (se
+    # calcula en cada proceso, no viaja), mismo ganador y mismos golpes; nada rechazado. Y con mala red.
+    @{ Scenario = 'decision'; Case = 'basic' },
+    @{ Scenario = 'decision'; Case = 'lag' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

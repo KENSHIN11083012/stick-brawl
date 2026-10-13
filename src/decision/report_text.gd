@@ -371,8 +371,10 @@ static func build_advice_block(
 			note = "  (arrepentimiento)"
 		elif criterion == PayoffMatrix.Criterion.MAXIMUM_LIKELIHOOD:
 			note = "  (rival: %s)" % names[choice.state]
-		var value: String = number(choice.value, 2) if note.begins_with("  (arr") else signed(
-			choice.value
+		var value: String = (
+			number(choice.value, 2)
+			if note.begins_with("  (arr")
+			else signed(choice.value)
 		)
 		lines.append(name.rpad(22) + names[choice.best].rpad(11) + value + note)
 	lines.append("")

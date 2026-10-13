@@ -27,12 +27,18 @@ const TITLE_SIZE: int = 46
 const NOTE_SIZE: int = 24
 const MAX_BLOCKS: int = 4
 const COLUMNS: int = 2
-const EDGE: Vector2 = Vector2(44.0, 30.0)
+## Hueco hasta los bordes de la pantalla: a los lados, arriba y abajo (abajo queda libre el HUD).
+const EDGE_SIDE: float = 44.0
+const EDGE_TOP: float = 24.0
+const EDGE_BOTTOM: float = 92.0
 const PADDING: float = 28.0
 const COLUMN_GAP: int = 44
 const ROW_GAP: int = 22
-## Mas opaco que los demas paneles: detras esta la partida, y esto hay que poder leerlo.
-const COLOR_BACK: Color = Color(0.02, 0.03, 0.07, 0.9)
+## Opaco: detras esta la partida, y esto hay que poder leerlo. (Las mezclas se hacen en lineal: con
+## un 3 % de transparencia, un texto blanco de detras aun se veia gris.)
+const COLOR_BACK: Color = Color(0.02, 0.03, 0.07, 1.0)
+## Texto de las tablas: algo por debajo del blanco de la interfaz, para que el glow no lo emborrone.
+const COLOR_BODY: Color = Color(0.84, 0.85, 0.88)
 const HINT: String = "F2  pagina siguiente (%d de %d); la ultima cierra el panel"
 
 static var _mono_font: SystemFont = null
@@ -77,10 +83,10 @@ func _init() -> void:
 	_box.name = "Box"
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_box.offset_left = EDGE.x
-	_box.offset_top = EDGE.y
-	_box.offset_right = -EDGE.x
-	_box.offset_bottom = -EDGE.y
+	_box.offset_left = EDGE_SIDE
+	_box.offset_top = EDGE_TOP
+	_box.offset_right = -EDGE_SIDE
+	_box.offset_bottom = -EDGE_BOTTOM
 	var back: StyleBoxFlat = StyleBoxFlat.new()
 	back.bg_color = COLOR_BACK
 	back.border_color = UiTheme.COLOR_PANEL_EDGE
@@ -94,7 +100,7 @@ func _init() -> void:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", 10)
 	_box.add_child(column)
-	_title = _make_label("Title", UiTheme.get_title_font(), TITLE_SIZE, UiTheme.COLOR_TITLE)
+	_title = _make_label("Title", UiTheme.get_title_font(), TITLE_SIZE, UiTheme.COLOR_TEXT)
 	column.add_child(_title)
 	_note = _make_label("Note", get_mono_font(), NOTE_SIZE, UiTheme.COLOR_TEXT_DIM)
 	column.add_child(_note)
@@ -107,13 +113,10 @@ func _init() -> void:
 	grid.add_theme_constant_override("v_separation", ROW_GAP)
 	column.add_child(grid)
 	for index: int in MAX_BLOCKS:
-		var block: Label = _make_label(
-			"Block%d" % index,
-			get_mono_font(),
-			TEXT_SIZE,
-			UiTheme.COLOR_TEXT,
-		)
+		var block: Label = _make_label("Block%d" % index, get_mono_font(), TEXT_SIZE, COLOR_BODY)
 		block.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# Arriba de su celda (una etiqueta, por defecto, se centra en vertical).
+		block.size_flags_vertical = Control.SIZE_FILL
 		block.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		grid.add_child(block)
 		_blocks.append(block)

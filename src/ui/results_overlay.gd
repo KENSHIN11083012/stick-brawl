@@ -5,6 +5,10 @@ extends Control
 ## si nadie gano, "EMPATE" (o "FIN DE LA PARTIDA" si se cerro a mano, sin que la decidieran las
 ## reglas). Despues se vuelve al lobby (RoundFlow).
 ##
+## Debajo del nombre puede ir UNA linea pequena y apagada con lo que estimaba la cadena de Markov de
+## la partida antes del ultimo KO (DecisionTracker.get_results_line, ver docs/DECISIONES.md): la da
+## `odds_source`, y solo se ve si hay ganador y hay algo que decir. Con SHOW_ODDS a false no sale nunca.
+##
 ## Solo escucha a MatchState y a PlayerRegistry: no decide nada, no recibe raton ni foco.
 
 const TEXT_WINNER: String = "GANADOR"
@@ -19,11 +23,20 @@ const BAND_HEIGHT: float = 410.0
 const CENTER_HEIGHT: float = 0.38
 const COLOR_BAND: Color = Color(0.0, 0.01, 0.03, 0.62)
 const COLOR_TITLE: Color = Color(0.92, 0.91, 0.88)
+## La linea de la probabilidad de victoria: pequena y apagada. Con ella la banda crece lo justo.
+const SHOW_ODDS: bool = true
+const ODDS_SIZE: int = 30
+const ODDS_BAND_EXTRA: float = 44.0
 
 var _band: ColorRect = null
 var _crown: Control = null
 var _title: Label = null
 var _name: Label = null
+var _odds: Label = null
+
+## Si es valido, `odds_source.call()` da el texto de la linea de la probabilidad de victoria ("" =
+## nada que decir). Lo pone Main.
+var odds_source: Callable = Callable()
 
 
 func _init() -> void:
@@ -61,6 +74,9 @@ func _init() -> void:
 	column.add_child(_title)
 	_name = _make_label("Winner", NAME_SIZE, COLOR_TITLE)
 	column.add_child(_name)
+	_odds = _make_label("Odds", ODDS_SIZE, UiTheme.COLOR_TEXT_DIM)
+	_odds.visible = false
+	column.add_child(_odds)
 
 
 func _ready() -> void:
@@ -79,6 +95,11 @@ func refresh() -> void:
 	var has_winner: bool = winner != MatchState.NO_WINNER and PlayerRegistry.is_joined(winner)
 	_crown.visible = has_winner
 	_name.visible = has_winner
+	_odds.text = _read_odds() if has_winner else ""
+	_odds.visible = not _odds.text.is_empty()
+	var band_height: float = BAND_HEIGHT + (ODDS_BAND_EXTRA if _odds.visible else 0.0)
+	_band.offset_top = -band_height * 0.5
+	_band.offset_bottom = band_height * 0.5
 	if has_winner:
 		_title.text = TEXT_WINNER
 		_title.add_theme_font_size_override("font_size", TITLE_SIZE)
@@ -102,6 +123,11 @@ func get_text() -> String:
 	return _title.text
 
 
+## La linea de la probabilidad de victoria que se esta viendo, o "".
+func get_odds_text() -> String:
+	return _odds.text if visible and _odds.visible else ""
+
+
 ## Verdadero si se esta viendo la corona (hay ganador).
 func is_crown_shown() -> bool:
 	return visible and _crown.visible
@@ -115,10 +141,17 @@ func get_name_color() -> Color:
 ## Rectangulos en pantalla de lo que se ve (para comprobar que nada se sale).
 func get_text_rects() -> Array[Rect2]:
 	var rects: Array[Rect2] = []
-	for control: Control in [_crown, _title, _name]:
+	for control: Control in [_crown, _title, _name, _odds]:
 		if control.visible:
 			rects.append(control.get_global_rect())
 	return rects
+
+
+func _read_odds() -> String:
+	if not SHOW_ODDS or not odds_source.is_valid():
+		return ""
+	var text: String = odds_source.call()
+	return text
 
 
 func _make_label(node_name: String, size: int, color: Color) -> Label:

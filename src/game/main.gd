@@ -447,6 +447,7 @@ func _begin() -> void:
 	_ui.add_child(_hud)
 	_abilities.attach_hud(_hud)
 	_results = ResultsOverlay.new()
+	_results.odds_source = _decision.get_results_line
 	_ui.add_child(_results)
 	_overlay = DebugOverlay.new()
 	_overlay.name = "DebugOverlay"

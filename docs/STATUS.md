@@ -2605,6 +2605,65 @@ editor reescribe el archivo; revisar el diff**).
   editor tolera puede aparecer solo en la build.
 - `Settings`/`user://` de la build usan la misma carpeta de usuario que el proyecto (`stick-brawl`).
 
+## Teoría de decisiones (copia `decision`, 2026-10-12; sobre `2f3b5d9`, pendiente de integrar)
+
+El juego aplica los métodos de la asignatura "Teoría de Decisiones" (proyecto de aula) a la partida que se está
+jugando. **Sin bots**: solo observa y calcula. **Nada nuevo viaja por la red y `Protocol.VERSION` no cambia.** La
+guía para la sustentación (tema → qué hace el juego → archivo y función → cómo verlo) es **`docs/DECISIONES.md`**.
+
+- **Cómo verlo:** en cualquier partida, **F2** abre el panel de análisis y pasa sus cuatro páginas (la quinta
+  pulsación lo cierra); vale en la partida, en los resultados y en la sala después. En los resultados sale además
+  una línea pequeña: "probabilidad de victoria antes del ultimo KO: Ana 82 %  Luis 18 %".
+- **Biblioteca** (`src/decision/`, funciones puras): `MatrixMath`, `PayoffMatrix` (Wald, Maximax, Hurwicz, Savage,
+  Laplace, pago maximin, máxima posibilidad, Bayes, VEIP, valor de un experimento), `BayesPosterior`,
+  `DecisionTree`, `UtilityFunction`, `ZeroSumGame` (dominadas, punto de silla, 2 × 2 y m × n por submatrices de
+  Shapley-Snow con certificado minimax) y `MarkovChain` (estimación, n pasos, estacionaria, clasificación,
+  absorción).
+- **En partida:** `DecisionTracker` (hijo de `Main`) lleva un `ActionPredictor` por jugador (cadena de Markov de sus
+  acciones, con su acierto), la probabilidad de victoria con `MatchChain` (la partida por vidas como cadena
+  absorbente, recalculada en cada KO) y los cruces atacar / cubrirse / esperar de cada pareja (`EncounterLog`), con
+  los que `GameReport` y `DecisionAdvice` montan el informe de los dos finalistas. `ReportText` lo pasa a texto y
+  `AnalysisPanel` lo enseña.
+- **Lo medido (escenario `decision`, semilla 1; local, dos jugadores por guion, 3 vidas, 7 cruces y 4 KO):**
+  - probabilidad de victoria de A tras el reparto y cada KO: 0.5, 0.8208, 0.5, 0.8163 y 1 (las calculadas a mano);
+  - acierto del predictor: 30 de 54 y 28 de 50, **55.8 %** en total (al azar, 20 %);
+  - matriz de pagos `[[0, -5, 9], [5*, 0*, -5], [-5, 5*, 0]]` (`*` nominal), sin dominadas ni punto de silla;
+    mezcla óptima (15, 23, 19)/57 y (19, 23, 15)/57, **valor 20/57 = +0.35** (lo calculado a mano);
+  - observar la partida cuesta **13 µs por tick** (un tick son 8333); el panel cerrado no rehace ningún texto ni
+    corre su `_process`; abierto, rehacer una página tarda 0.3 ms (y se rehace cada 250 ms).
+- **En red (`decision/basic` y `decision/lag`, host + cliente):** el mismo historial de probabilidades, el mismo
+  ganador, los mismos % al primer KO (20.0 y 23.0) y los mismos golpes (7 confirmados y 1 bloqueado) en los dos
+  procesos; 0 peticiones rechazadas, 0 snapshots mal formados y ningún golpe ni aviso de KO descartado. El acierto
+  del predictor cambia un poco de un proceso a otro (58.5 % en el host y 55.1 % en el cliente): al jugador del otro
+  PC se le ve con el retraso de su títere.
+- **Gate (2026-10-13, en esta copia, con el candado `_heavy`):**
+  `Gate (sin M2): import OK | lint OK | fmt OK | gut 1376/1376 | M1 137/137 | M2 OMITIDO` y
+  `Gate (parcial: decision): import OK | lint OK | fmt OK | gut OMITIDO | M1 6/6 | M2 2/2`. **El gate completo no se
+  ha corrido aquí.**
+- **Pruebas:** 13 archivos nuevos en `tests\unit\` (270 casos, más 3 en `test_hud.gd`; GUT pasa de 1103 a 1376),
+  con un ejemplo resuelto a mano por método; escenario `decision` (M1 semilla 1; semillas 101 a 105, capturas) y casos de red
+  `decision/basic` y `decision/lag`. Capturas (sin nadie delante): `.out\shots\scene_decision_s101_visual.png` a
+  `s104` (las cuatro páginas del panel) y `s105` (resultados con la línea).
+- **Archivos compartidos tocados:** `src/game/main.gd` (crea `DecisionTracker` y `AnalysisPanel`, lee F2, pasa la
+  línea a resultados), `src/input/debug_input.gd` (`KEY_ANALYSIS = F2`), `src/ui/results_overlay.gd` (la línea,
+  `odds_source`), `tests/unit/test_hud.gd` (3 casos), `tools/gate.ps1` y `tools/run_net_pair.ps1` (añadidos al
+  final). `project.godot` no se toca.
+- **Sin hacer (a propósito):** el **director de armas** (el anfitrión decide qué arma cae y dónde con un criterio de
+  las unidades 1 y 2). Depende del tramo de armas; la especificación para engancharlo está en
+  `docs/DECISIONES.md`, sección 8.
+- **Flojo, dicho claro:** las unidades 1 y 2 son hoy *análisis* en el panel, no decisiones del juego (eso será el
+  director); la curva de indiferencia monetaria es un punto en una línea; los árboles se calculan pero no se
+  dibujan. Detalle en `docs/DECISIONES.md`, sección 9.
+- **Decisiones de gusto, para Erick:**
+  - La línea de la pantalla de resultados (pequeña y apagada, bajo el nombre). Se quita con
+    `ResultsOverlay.SHOW_ODDS = false`.
+  - El panel es **opaco** y tapa la partida (deja libre el HUD): translúcido, lo blanco de detrás se seguía viendo.
+  - Tecla **F2**; el panel no sale en la ayuda en pantalla (no cabía otra tecla en esa línea).
+  - Textos del panel **sin tildes**, como el resto de la interfaz.
+  - "Atacar" incluye el golpe de una habilidad; el valor nominal de una casilla sin datos es el jab (5 %).
+  - Con más de dos jugadores el informe de juegos es el de los dos finalistas.
+- **Sin probar:** nadie lo ha visto jugando a mano; todo sale de entrada simulada y de 127.0.0.1.
+
 ## Tests en cuarentena
 
 Ninguno.
