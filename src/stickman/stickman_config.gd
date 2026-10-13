@@ -308,9 +308,9 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 @export var attack_blend_ticks: int = 24
 ## Blandura de base (0..1, ver "Blandura"): la que tiene el cuerpo en cada modo aunque nadie le haya
 ## pegado. La de un golpe, un aterrizaje o un ataque propio se queda con la mayor de las dos.
-@export var idle_softness: float = 0.0
-@export var run_softness: float = 0.0
-@export var air_softness: float = 0.0
+@export var idle_softness: float = 0.3
+@export var run_softness: float = 0.3
+@export var air_softness: float = 0.4
 
 @export_group("Cuerpo")
 ## Cuanto baja el hombro respecto al extremo superior del pecho (px).

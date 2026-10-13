@@ -63,7 +63,7 @@ const ARM_SEGMENTS: Array[int] = [
 ## Cuerpos que un flinch lanza hacia el lado contrario: las manos se quedan atras respecto al pecho.
 const FLING_SEGMENTS: Array[int] = [Segment.Id.FOREARM_NEAR, Segment.Id.FOREARM_FAR]
 ## Ticks que separan las ondas de reposo (PoseMotion) de un jugador y las del siguiente.
-const MOTION_PLAYER_OFFSET_TICKS: int = 67
+const MOTION_PLAYER_OFFSET_TICKS: int = 73
 
 var player_id: int = -1
 ## Vida del jugador a la que pertenece este nodo (la pone SpawnManager). Sus hurtbox la llevan.
@@ -242,6 +242,10 @@ func _physics_process(delta: float) -> void:
 	_limits.apply(facing)
 	# Flojo por un lanzamiento, la blandura no cuenta: el cuerpo ya esta suelto. Vuelve al levantarse.
 	_muscles.softness = 0.0 if stunned and _stun_limp else _softness
+	# La de base (la que tienen siempre el pecho y la cabeza, y en el aire los brazos) la da la
+	# animacion; aturdido, 0.
+	_muscles.base_softness = _motion.get_base_softness(_config)
+	_muscles.base_segments = _motion.get_soft_segments()
 	_muscles.upright_strength = upright
 	_muscles.max_error = get_recover_max_error()
 	_muscles.firm_segments = _update_firm_segments()

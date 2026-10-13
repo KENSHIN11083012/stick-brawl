@@ -55,7 +55,8 @@ const HEAD_RADIUS: float = 10.0
 const TICK_MS: float = 1000.0 / 120.0
 
 # --- Umbrales (fijados antes de afinar; docs/TUNING.md tiene la tabla de antes y despues) ---
-# Reposo. Antes: la cadera se movia 0.0 px, el antebrazo 0.00 rad y las rodillas iban a 0.16 rad.
+# Reposo. Antes: la cadera subia y bajaba 0.75 px (aun asentandose), el antebrazo se movia 0.03 rad,
+# las rodillas iban a 0.35 rad y el cuerpo se iba 10 px del sitio en los 5 s (resbalaba a 2 px/s).
 const MIN_IDLE_HIP_TRAVEL: float = 1.5
 const MIN_IDLE_ARM_TRAVEL: float = 0.1
 const MIN_IDLE_KNEE_FLEX: float = 0.5
@@ -65,7 +66,9 @@ const MAX_CHEST_TILT: float = 0.15
 const MAX_FOOT_GAP: float = 4.0
 const MAX_IDLE_SPEED: float = 20.0
 const MIN_MIRROR_RATIO: float = 0.8
-# Carrera. Antes: inclinacion media 0.19 rad a fondo y lo mismo a medias.
+# Carrera. Antes: inclinacion media 0.19 rad a fondo y lo mismo a medias (x1.00); al frenar el pecho
+# se echaba atras 0.04 rad; correlacion brazo-pierna -0.85. Control (no debe cambiar): 660 px en
+# 1.7 s, frena en 21 ticks y la cadera recorre 32 px desde que se suelta el mando.
 const MIN_RUN_LEAN: float = 0.3
 const MAX_RUN_CHEST_TILT: float = 0.6
 const MIN_HALF_LEAN_RATIO: float = 0.3
@@ -75,7 +78,8 @@ const MAX_ARM_LEG_CORRELATION: float = -0.3
 const MIN_DISTANCE: float = 600.0
 const BRAKE_SPEED: float = 30.0
 const BRAKE_LIMIT_TICKS: int = 36
-# Salto. Antes: el cuerpo media lo mismo subiendo que cayendo.
+# Salto. Antes: el cuerpo media 110.4 px subiendo y 109.4 en su momento mas corto (1 px). Control (no
+# debe cambiar): apice 200.5 px (207.2 el centro de masas) y 156 ticks de vuelo.
 const MIN_STRETCH: float = 6.0
 const APEX_TARGET: float = 200.0
 const APEX_TOLERANCE: float = 20.0

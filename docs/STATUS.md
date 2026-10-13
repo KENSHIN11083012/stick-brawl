@@ -2549,3 +2549,97 @@ Ninguno.
 ## Pendiente de Erick
 
 Ver la sección del mismo nombre al principio de este archivo.
+
+## Pase de animación: cuerpo vivo (copia `motion`, 2026-10-12; pendiente de integrar)
+
+Pedido de Erick (2026-10-12): que los stickmen se vean "tan bonitos, bien animados y gelatinosos como en el
+original" también de pie y corriendo, no solo cuando les pegan. Hecho en la copia `motion` sobre `main`
+`1ae7521`, en tres commits `wip(feel)` (hay que reescribirlos como `feat` al integrar). Todos los números, en
+`docs/TUNING.md`, sección "Cuerpo vivo".
+
+- **Qué se ve ahora.** De pie: rodillas flexionadas, la cadera sube y baja 2 px cada 1.8 s (respira), los brazos
+  y la cabeza se mecen despacio y cada jugador va a su ritmo. Corriendo: el torso se inclina hacia delante
+  según la velocidad (24° a fondo, antes 10° fijos; a medio mando, el 63 %). Al soltar el mando: se echa atrás
+  18° mientras derrapa y vuelve despacio. Saltando: sale estirado, se recoge al pasar por lo más alto, vuelve
+  a bajar las piernas para caer y al aterrizar se aplasta un momento (la cadera cede 18 px, antes 14).
+  Tiras para comparar: `.out\shots\motion\before_s1.png` y `after_s1.png` (y `_s101`, `_s102`, `_s103` de cerca).
+- **Qué no cambia.** Velocidad de carrera, frenada, altura y tiempo de salto: medidos antes y después (tabla
+  "Sensación de control" de `docs/TUNING.md`). Diferencias: la cadera recorre lo mismo corriendo (660 px en
+  1.7 s) y se para 0.7-0.9 px más lejos; el salto dura los mismos 156 ticks y el centro de masas sube los mismos
+  207.2 px, pero la cadera sube 1.3 px más (201.9 en vez de 200.6) porque el cuerpo va menos encogido arriba.
+  Combate, dibujo y red, sin tocar: no viaja nada nuevo y `Protocol.VERSION` sigue en 12.
+- **De paso se arregló que el stickman resbalara parado**: sin tocar el mando se iba 10 px cada 5 s (el freno
+  solo controla velocidad). Ahora 0.8 px, con un "ancla de reposo" floja en `Balance`.
+- **Blandura de base**: el pecho y la cabeza van siempre un poco blandos (0.3; 0.4 en el aire, donde también
+  los brazos). Es poca: lo que más se nota del pase son las poses, no esto.
+
+### Código
+
+- Nuevo `src/stickman/pose_motion.gd` (`PoseMotion`): recibe la pose de `Locomotion` y devuelve la pose
+  objetivo del tick y lo que baja la cadera. Sin fuerzas, sin azar (las ondas salen del número de tick).
+- `src/stickman/stickman.gd`: llama a `PoseMotion` después de `Locomotion`, le avisa del aterrizaje (junto a
+  `land_softness`), pasa la altura a `Balance` y la blandura de base a `Muscles`, y suelta el ancla al
+  teletransportarse y mientras ataca. **No se tocó `attack_controller.gd` ni el código de ataque**; lo único
+  junto a esa zona son 8 líneas en `_physics_process`, alrededor de la llamada a `_update_attack` (guardar la
+  pose de antes y, si el ataque la cambió estando de pie, decírselo a `PoseMotion`).
+- `src/stickman/balance.gd`: `height_offset` (la altura de la cadera de este tick), ancla de reposo
+  (`_update_anchor`, `release_anchor`, `compute_anchor`) y un parámetro opcional más en `compute_lift`.
+- `src/stickman/muscles.gd`: `base_softness` y `base_segments` (cada segmento usa la mayor de las dos blanduras).
+- `src/stickman/stickman_config.gd` y `data/stickman_config.tres`: grupo "Cuerpo vivo" (5 poses y 25 valores)
+  y 4 valores del ancla en "Equilibrio"; `validate()` los comprueba.
+- Escenario M1 `motion` (3 semillas en `tools/gate.ps1`; las 101-103 son solo para capturas) y
+  `tests/unit/test_pose_motion.gd` (26 tests).
+- `PoseLibrary.STAND`, `JUMP_RISE` y `FALL` siguen existiendo: `STAND` es la pose de quien no lleva jugador y
+  del aturdido; las otras dos ya solo las usan `Locomotion` (como base que `PoseMotion` sustituye), el
+  pisotón (`FALL`) y las pruebas.
+
+### Comprobación (2026-10-12, sobre el árbol de `235ebfa`)
+
+- `gate.ps1 -SkipM2 -Jobs 2`: `Gate (sin M2): import OK | lint OK | fmt OK | gut 1074/1074 | M1 129/129 | M2 OMITIDO`
+  (1048 tests de antes + 26; 126 corridas M1 de antes + 3 de `motion`). **No es un gate completo.**
+- Pares de red que comparan poses o movimiento (cada uno con el candado `_heavy`):
+  `Gate (parcial: net_sync): import OK | lint OK | fmt OK | gut OMITIDO | M1 1/1 | M2 4/4`,
+  `Gate (parcial: knockback_net): … | M1 1/1 | M2 2/2`, `Gate (parcial: attack_smoke): … | M1 3/3 | M2 1/1`,
+  `Gate (parcial: ability_blink): … | M1 3/3 | M2 2/2` y `Gate (parcial: net_play): … | M1 1/1 | M2 3/3`.
+- El gate completo (los 61 pares de M2) lo corre quien integra.
+
+### Lo que Erick tiene que juzgar jugando (nadie lo ha visto en movimiento: solo tiras de siluetas)
+
+- **¿Se nota lo bastante en reposo?** La respiración son 2.5 px y los brazos ±8°. Se puede subir hasta que la
+  cadera baje 4 px (el límite de "de pie" de las pruebas son 5). El torso, en cambio, casi no se mueve de pie:
+  dos umbrales lo impiden (ver abajo).
+- **La inclinación al correr (24°) y al frenar (16° de objetivo, 18° medidos).** Son a ojo; el tope de las
+  pruebas son 34°.
+- **La pose de reposo**: los dos pies quedan algo por detrás de la cadera (donde los pone la pose de ataque,
+  para que atacar de pie no los mueva). Con las piernas más abiertas se ve mejor, pero no se midió entero.
+- **Recogerse en el salto**: va después del ápice para no cambiar a qué plataformas se llega. Si se quiere el
+  recogido arriba del todo (más vistoso), la cadera sube 3.6 px más y los pies unos 10.
+- **Anticipación antes de saltar: no hay.** Agacharse antes de despegar retrasa el salto (lo que no se podía
+  tocar). Si Erick acepta 3-4 ticks de retraso (0.03 s), se añade.
+- **Los brazos al correr** ya braceaban mucho (1.5 rad de recorrido; ahora 1.7): no se han ablandado más.
+
+### Umbrales que limitaron el aspecto (no se tocó ninguno; decide Erick)
+
+- `jelly`, "quien golpea echa el pecho atrás ≥ 0.066 rad", medido respecto a la vertical: impide que el torso
+  se incline o respire de pie (con 3° de inclinación en reposo daba 0.014). Hoy 0.073-0.074. Propuesta: medirlo
+  respecto a la pose de reposo.
+- `knockback_sweep` y `jelly`, "pecho ≤ 0.15 rad en un flinch" (hoy 0.112-0.118): lo mismo.
+- `jelly`, "el flinch mueve el antebrazo ≥ 0.25 rad": con los brazos también blandos de base daba 0.20-0.34
+  (la blandura los tensa). Por eso en el suelo los brazos no llevan blandura de base.
+- `run`, "el muslo va ≥ 0.33 rad hacia delante" y la frenada de 21 ticks: con los brazos blandos de base al
+  correr, 0.34-0.35 rad y 23-25 ticks. Por eso tampoco corriendo.
+- `jump`/`jelly`/`stand`, "cadera a ≤ 5 px de su altura": limita la respiración y el aplastamiento sostenido.
+
+### Sin resolver o sin probar
+
+- Nadie lo ha jugado. En red solo está comprobado que el títere reproduce el movimiento de reposo (escenario
+  `motion`: la pose pasada por el códec se mueve lo mismo, x1.04 la cadera y x1.00 el brazo) y los pares de red
+  de la lista de abajo; no se ha mirado un títere con latencia real.
+- El escenario `motion` solo mide un salto entero desde el suelo. Un salto corto o una caída desde una
+  plataforma baja aterriza con las piernas a medio recoger; no se ha medido.
+- **`fx_showcase` (semilla 1) pasa o falla por suerte** con cualquier cambio de movimiento: el golpe de prueba
+  del tick 2000 puede pillar al jugador 0 junto al borde y sacarlo del nivel (detalle en `docs/TUNING.md`,
+  "Conflictos"). Aquí pasa; al integrar con otros tramos puede volver a salir.
+- El ancla de reposo no se ha probado sobre algo que se mueva (hoy no hay plataformas móviles).
+- En `jelly`, quien se levanta de un golpe al 60 % acaba a 16 px de donde estaba al pasársele el aturdimiento
+  (antes 6-7; límite 60). No se ha buscado la causa.

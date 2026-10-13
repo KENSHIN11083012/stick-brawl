@@ -350,6 +350,59 @@ func test_base_softness_is_small_and_inside_its_range() -> void:
 	assert_gt(wild.validate().size(), 0, "y la configuracion lo da por malo")
 
 
+func test_base_softness_reaches_spine_and_head_and_never_hip_or_legs() -> void:
+	var base: PackedFloat32Array = PoseLibrary.stand()
+	assert_eq(_motion.get_soft_segments().size(), 0, "sin animar no hay blandura de base")
+	_motion.update(CONFIG, base, true, false, STILL, RIGHT)
+	var idle: Array[int] = _motion.get_soft_segments()
+	_motion.update(CONFIG, PoseLibrary.run(1.0), true, true, Vector2(300.0, 0.0), RIGHT)
+	var running: Array[int] = _motion.get_soft_segments()
+	_motion.update(CONFIG, base, false, false, Vector2(0.0, -300.0), RIGHT)
+	var flying: Array[int] = _motion.get_soft_segments()
+	for segments: Array[int] in [idle, running, flying]:
+		assert_true(segments.has(Segment.Id.CHEST) and segments.has(Segment.Id.HEAD))
+		assert_false(segments.has(Segment.Id.HIP), "la cadera sigue firme")
+		for id: int in PoseLibrary.LEG_SEGMENTS:
+			assert_false(segments.has(id), "%s sigue firme" % Segment.NAMES[id])
+	assert_false(idle.has(Segment.Id.FOREARM_NEAR), "en el suelo los brazos se quedan como estan")
+	assert_false(running.has(Segment.Id.UPPER_ARM_FAR))
+	assert_true(flying.has(Segment.Id.FOREARM_NEAR), "en el aire tambien los brazos")
+	assert_true(flying.has(Segment.Id.UPPER_ARM_FAR))
+
+
+func test_muscles_take_the_larger_of_hit_softness_and_base_softness() -> void:
+	var stickman: Stickman = Stickman.create(CONFIG, 0, Vector2.ZERO, Color.WHITE)
+	add_child_autofree(stickman)
+	var muscles: Muscles = Muscles.new()
+	muscles.setup(CONFIG, stickman.segments)
+	var chest: int = Segment.Id.CHEST
+	var arm: int = Segment.Id.FOREARM_NEAR
+	var thigh: int = Segment.Id.THIGH_NEAR
+	muscles.base_softness = 0.3
+	muscles.base_segments = PoseMotion.SPINE_SEGMENTS
+	assert_almost_eq(muscles.get_segment_softness(chest), 0.3, 0.0001)
+	assert_eq(muscles.get_segment_softness(arm), 0.0, "el brazo no esta en la lista")
+	assert_eq(muscles.get_segment_softness(thigh), 0.0)
+	assert_almost_eq(
+		muscles.get_segment_damping(chest, 1.0),
+		CONFIG.muscle_zetas[chest] * lerpf(1.0, CONFIG.soft_zeta_scales[chest], 0.3),
+		0.0001,
+		"el pecho se amortigua menos",
+	)
+	assert_eq(muscles.get_segment_strength(arm, 1.0), 1.0)
+	assert_eq(muscles.get_segment_strength(thigh, 1.0), 1.0, "las piernas, enteras")
+	# Un golpe (blandura 0.9) manda sobre la de base en todo el cuerpo.
+	muscles.softness = 0.9
+	assert_almost_eq(muscles.get_segment_softness(chest), 0.9, 0.0001)
+	assert_almost_eq(muscles.get_segment_softness(arm), 0.9, 0.0001)
+	# Y un brazo que golpea no usa ninguna.
+	muscles.softness = 0.0
+	muscles.base_segments = PoseMotion.SOFT_SEGMENTS
+	assert_lt(muscles.get_segment_damping(arm, 1.0), CONFIG.muscle_zetas[arm])
+	assert_eq(muscles.get_segment_damping(arm, 1.0, true), CONFIG.attack_muscle_zeta)
+	assert_eq(muscles.get_segment_strength(arm, 1.0, true), 1.0)
+
+
 func test_config_rejects_values_that_break_the_standing_tolerance() -> void:
 	var deep: StickmanConfig = CONFIG.duplicate() as StickmanConfig
 	deep.idle_breath_px = StickmanConfig.MAX_HIP_DROP

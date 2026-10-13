@@ -27,6 +27,15 @@ enum Mode {
 }
 
 const TORSO_SEGMENTS: Array[int] = [Segment.Id.HEAD, Segment.Id.CHEST]
+const SPINE_SEGMENTS: Array[int] = [Segment.Id.HEAD, Segment.Id.CHEST]
+const SOFT_SEGMENTS: Array[int] = [
+	Segment.Id.HEAD,
+	Segment.Id.CHEST,
+	Segment.Id.UPPER_ARM_NEAR,
+	Segment.Id.FOREARM_NEAR,
+	Segment.Id.UPPER_ARM_FAR,
+	Segment.Id.FOREARM_FAR,
+]
 
 ## Cuanto sube (+) o baja (-) en este tick la altura a la que Balance sostiene la cadera (px).
 var hip_offset: float = 0.0
@@ -154,6 +163,16 @@ func get_base_softness(config: StickmanConfig) -> float:
 	if _resting:
 		return 0.0
 	return base_softness(config, _mode)
+
+
+## Segmentos que llevan la blandura de base ahora: columna y cabeza siempre; los brazos, solo en el
+## aire. En el suelo los brazos ya van sueltos (zeta 0.3) y la blandura ademas los tensa: corriendo
+## braceaban 120 grados y le quitaban zancada a las piernas (medido en `run`), y en reposo un golpe
+## flojo los movia la mitad (medido en `jelly`: el brazo ya estaba tenso antes del golpe).
+func get_soft_segments() -> Array[int]:
+	if _resting:
+		return PoseLibrary.NO_SEGMENTS
+	return SOFT_SEGMENTS if _mode == Mode.AIR else SPINE_SEGMENTS
 
 
 ## Blandura de base de cada modo, recortada a [0, 1].

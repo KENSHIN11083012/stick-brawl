@@ -855,3 +855,192 @@ lineas por jugador; queda por debajo de un tercio del limite.
 escribir `_limb_glow[LimbPath.Limb.ARM_NEAR]` (o `ARM_FAR`, segun el brazo que golpea) y llamar a `_apply_colors()`.
 Un valor > 0 pasa el color de 1.0 y entra en el glow global, que es lo que se busca (por eso el cuerpo va a 0.94
 y no al maximo). La cabeza lleva el color del torso, asi que no se ilumina con un brazo.
+## Cuerpo vivo (pase de animacion, 2026-10-12)
+
+> Seccion nueva. Lo que pidio Erick: que el stickman se vea vivo, blando y "de gelatina" tambien en reposo y
+> en movimiento, no solo cuando le pegan. Se mide con el escenario `motion` (M1, 3 semillas) y se sigue
+> midiendo con `stand`, `run`, `jump` y `jelly`, que no se han tocado. Codigo: `src/stickman/pose_motion.gd`
+> (`PoseMotion`), mas un desplazamiento de altura y un ancla de reposo en `Balance` y una blandura de base en
+> `Muscles`. Nada viaja por la red: los titeres reproducen la pose de los cuerpos, que ya lo lleva todo.
+
+### Que cambia, en una frase cada cosa
+
+- **Reposo**: la pose ya no es `PoseLibrary.STAND` (piernas casi rectas) sino `pose_idle`, con las rodillas
+  flexionadas (0.35 -> 0.75 rad de media) y la cadera 1 px mas baja. Encima van dos ondas que son funcion del
+  numero de tick (sin azar; cada jugador empieza 73 ticks despues que el anterior): la **respiracion** (cada
+  1.8 s la cadera baja 2.5 px mas y vuelve, y las rodillas ceden) y el **balanceo** (cada 2.8 s, con un armonico,
+  los brazos se mecen +-8 grados, uno con retraso respecto al otro, y la cabeza +-5).
+- **Carrera**: el pecho se inclina de 6 grados (arrancando) a 24 (a 420 px/s), en proporcion a la velocidad
+  real; antes eran 10 fijos. La cabeza deshace el 40 % para seguir mirando al frente y el codo se cierra 20
+  grados cuando su brazo va delante. **Cadera y piernas, igual que antes** (la cadera sigue en los 6 grados
+  de `PoseLibrary.run`: con menos, el muslo de atras se salia del limite de la articulacion).
+- **Frenada**: mientras el cuerpo resbala sin que el jugador pida moverse, el pecho se echa atras hasta 16
+  grados, en proporcion a la velocidad. Sube en el acto y vuelve despacio (constante de 20 ticks): si volvia
+  de golpe, el torso movia el centro de masas justo al final y la frenada medida subia de 21 a 23 ticks.
+- **Aire**: la pose depende solo de la velocidad vertical, asi que ya no hay salto de pose en el apice.
+  Subiendo a mas de 100 px/s, estirado (`pose_air_rise`); de ahi hasta caer a 300 px/s se recoge
+  (`pose_air_tuck`, rodillas arriba); y de 300 a 560 px/s vuelve a bajar las piernas para aterrizar
+  (`pose_air_land`). Un salto entero aterriza a ~620 px/s: llega con las piernas abajo.
+- **Aterrizaje**: con la misma medida de impacto que `land_softness` (0 a 200 px/s, 1 a 600), la cadera se
+  sostiene hasta 5 px mas abajo y la pose va hacia `pose_land_squash`; se deshace en 28 ticks (cuadratico).
+- **Encadenado**: al cambiar de modo (reposo, carrera, aire) la pose y la altura de la cadera se mezclan en 8
+  ticks. Un ataque dado de pie pone la pose entera (piernas incluidas): al acabar, brazos, piernas y cadera
+  vuelven mezclandose en 24 ticks; el pecho y la cabeza vuelven de golpe, como antes (ver "Conflictos").
+- **Ancla de reposo** (`Balance`): el freno horizontal es un control de velocidad y, parado, dejaba al
+  stickman resbalando a 2 px/s (10 px en 5 s; medido antes de tocar nada). Parado y sin pedir moverse, un
+  resorte flojo (1.5 Hz, solo ve 4 px, 355 px/s2 como mucho frente a los 2800 del freno) devuelve el
+  **centro de masas** a donde se paro. Solo se echa por debajo de 25 px/s y se suelta al moverse, al saltar,
+  al quedar flojo, al teletransportarse y mientras se ataca (y 30 ticks mas).
+- **Blandura de base**: `Muscles` da a cada segmento la mayor de dos blanduras, la de un golpe (la de antes)
+  y la de base (0.3 en reposo y corriendo, 0.4 en el aire). La de base llega al **pecho y la cabeza** siempre
+  y a los **brazos solo en el aire**. Con 0.3 el pecho queda con rigidez x0.88 y amortiguamiento x0.71, y la
+  cabeza con zeta 0.24 (era 0.3). Cadera y piernas, nunca. Aturdido o atacando de pie, 0.
+
+### Valores (`data/stickman_config.tres`, grupo "Cuerpo vivo" de `StickmanConfig`)
+
+Poses en grados hacia delante, en el orden de siempre: cabeza, pecho, cadera, brazo y antebrazo cercanos,
+brazo y antebrazo lejanos, muslo y pantorrilla cercanos, muslo y pantorrilla lejanos.
+
+| Valor | Ahora | Que es (antes) |
+|---|---|---|
+| `pose_idle` | 2, 0, 0, 14, 24, -10, 20, 22, -42, -8, -28 | reposo (antes `STAND`: 0, 0, 0, 15, 25, -10, 25, 8, -10, -8, -10) |
+| `idle_crouch` | 1.0 px | lo que baja la cadera en reposo |
+| `idle_breath_px` / `idle_breath_ticks` | 2.5 px / 216 | respiracion: recorrido de la cadera y periodo |
+| `idle_knee_breath` / `idle_chest_breath` | 5 / 0.5 grados | lo que ceden las rodillas y lo que se mueve el pecho al respirar |
+| `idle_sway_ticks` / `idle_arm_sway` / `idle_head_sway` | 340 / 8 / 5 grados | balanceo de brazos y cabeza |
+| `run_lean_min` / `run_lean_max` | 6 / 24 grados | inclinacion del pecho parado y a `run_speed` (antes 10 fijos) |
+| `run_head_level` / `run_elbow_pump` | 0.4 / 20 grados | lo que compensa la cabeza y lo que bombea el codo |
+| `brake_lean` / `brake_hip_lean` / `brake_lean_release_ticks` | 16 grados / 0.3 / 20 | frenada |
+| `pose_air_rise` | -6, -4, 0, 150, 15, 140, 15, 8, -8, -10, -14 | estirado (antes `JUMP_RISE`: rodillas a -35) |
+| `pose_air_tuck` | 6, 10, 0, 70, 60, 50, 60, 50, -90, 32, -80 | recogido |
+| `pose_air_land` | 0, 4, 0, 95, 35, 80, 35, 26, -48, -6, -40 | para aterrizar (antes `FALL`: 20, -40, -20, -40) |
+| `air_rise_speed` / `air_tuck_speed` / `air_land_speed` | 100 / 300 / 560 px/s | velocidades verticales de cada pose |
+| `pose_land_squash` | 8, 12, 3, 40, 45, 25, 45, 36, -72, 8, -58 | aplastamiento |
+| `land_squash_px` / `land_squash_ticks` | 5 px / 28 | |
+| `pose_blend_ticks` / `attack_blend_ticks` | 8 / 24 | mezcla al cambiar de modo y al volver de un ataque dado de pie |
+| `idle_softness` / `run_softness` / `air_softness` | 0.3 / 0.3 / 0.4 | blandura de base (tope 0.6) |
+| `idle_anchor_freq_hz` / `_slack` / `_speed` / `_delay_ticks` | 1.5 Hz / 4 px / 25 px/s / 30 | ancla de reposo (grupo "Equilibrio") |
+
+`StickmanConfig.validate()` rechaza: una pose con angulos de mas o de menos, bajar la cadera mas de 12 px en
+total, inclinaciones de mas de 30 grados, blandura de base fuera de [0, 0.6] y velocidades del aire fuera de
+orden.
+
+### Sensacion de control: no debe cambiar (medido antes y despues, 3 semillas)
+
+| Medida | Antes | Despues |
+|---|---|---|
+| `run`: distancia en 1.7 s, derecha / izquierda (px) | 659.9-660.0 / 657.9-658.0 | 660.1-660.2 / 658.8 |
+| `run`: velocidad maxima del centro de masas (px/s) | 419.6-419.8 | 423.0-423.1 (+0.8 %) |
+| `run`: ticks hasta ir a menos de 30 px/s (centro de masas) | 21 | 22 |
+| `motion`: lo mismo, medido en la cadera | 24 | 24 |
+| `motion`: lo que recorre la cadera desde que se suelta el mando (px) | 32.0-32.2 | 32.9 |
+| `motion`, mando a medias: distancia en 1.7 s / velocidad maxima / frenada / recorrido | 325.9 / 208.0 / 15 ticks / 13.0 px | 326.0-326.1 / 209.4 / 17 ticks / 14.2 px |
+| `run`: giro del muslo hacia delante / hacia atras (rad; minimo 0.33) | 0.383-0.392 / 0.569-0.577 | 0.386-0.387 / 0.564-0.573 |
+| `jump`: apice medido en la cadera (px) | 200.6 | 201.9 |
+| `motion`: apice de la cadera / del centro de masas (px) | 200.5 / 207.2 | 201.3 / 207.2 |
+| `motion`: ticks de vuelo (del salto a tocar suelo con los pies) | 156 | 156 |
+| `jump`: ticks en volver a estar de pie tras aterrizar (max 120) | 34 | 34 |
+| `jump`: coyote, buffer y salto aereo | igual | igual |
+
+Lectura: la trayectoria del centro de masas en el salto es identica (207.2 px, 156 ticks) y la cadera, que es
+lo que mide `jump`, sube 1.3 px mas porque el cuerpo va menos encogido en el apice que con `JUMP_RISE`. Al
+correr, la cadera (que es lo que controla `Balance`) recorre lo mismo; el pico de velocidad del centro de
+masas sube un 0.8 % porque el torso se esta inclinando mientras acelera. La frenada sube 1 tick medida en el
+centro de masas (el torso echandose atras) y 0 medida en la cadera, que se para 0.7-0.9 px mas lejos (1.2 px
+con el mando a medias, donde la frenada sube 2 ticks en el centro de masas y 1 en la cadera).
+
+### Lo que se ve: escenario `motion` (umbrales fijados antes de afinar)
+
+| Medida | Umbral | Antes | Despues |
+|---|---|---|---|
+| Reposo: lo que sube y baja la cadera en 5 s (px) | >= 1.5 | 0.75 (aun asentandose) | 2.15 |
+| Reposo: recorrido del antebrazo (rad) | >= 0.10 | 0.032 | 0.210 |
+| Reposo: recorrido de la cabeza (rad), dato | - | 0.009 | 0.143 |
+| Reposo: rodillas, flexion media (rad) | >= 0.5 | 0.352 | 0.748 |
+| Reposo: lo que se va del sitio en 5 s (px) | <= 3 | 9.99 | 0.76 |
+| Reposo: cadera a su altura / pecho / pies (limites de `stand`) | <= 5 px / 0.15 rad / 4 px | 1.44 / 0.006 / 0.08 | 2.96 / 0.008 / 0.03 |
+| Reposo: lo que se mueve el titere respecto al original (cadera / brazo) | >= x0.8 | - | x1.04 / x1.00 |
+| Carrera a fondo: inclinacion media del pecho (rad) | >= 0.30 | 0.186 | 0.414 |
+| Carrera: pico de inclinacion (rad; limite de `run`) | <= 0.6 | 0.253 | 0.486-0.489 |
+| Mando a medias: inclinacion respecto a la de a fondo | x0.3 a x0.8 | x1.00 | x0.63 |
+| Frenada: lo que se echa atras el pecho (rad) | >= 0.08 | 0.038 | 0.317 |
+| Carrera: correlacion entre el brazo y la pierna del mismo lado | <= -0.3 | -0.85 | -0.74 a -0.75 |
+| Carrera: recorrido del brazo respecto al pecho (rad), dato | - | 1.54 | 1.72 |
+| Salto: alto del cuerpo subiendo menos el mas corto cayendo (px) | >= 6 | 1.0 | 9.9 |
+| Salto: lo que cede la cadera al aterrizar (px) | >= 8 | 13.9 | 18.0 |
+| Salto: ticks en volver a su altura / de rebote | <= 60 / 0 | 21 / 0 | 26 / 0 |
+| Separacion de articulaciones, pico (px) | <= 6 | 0.21 | 0.16 |
+
+Los umbrales de reposo se apretaron una vez, al ver la medida de antes y sin haber afinado nada todavia (la
+cadera ya se movia 0.75 px y las rodillas ya iban a 0.35 rad): de 1.0 a 1.5 px, de 0.06 a 0.10 rad, de 0.4 a
+0.5 rad y de 0.05 a 0.08 rad en la frenada. Despues no se ha tocado ninguno. La medida del salto ("el mas
+corto cayendo" en vez de la media cayendo) se cambio al decidir que las piernas vuelven a bajar para aterrizar.
+
+La captura final de `motion` con `-Visual` es una tira de cuatro filas (reposo cada 48 ticks, carrera cada 8,
+frenada cada 4 y salto cada 17, con la altura del salto al 30 %). Las semillas 101, 102 y 103 son la misma
+tira con la camara mas cerca. Guardadas en `.out\shots\motion\before_s*.png` y `after_s*.png` (y la de
+`jelly`, en `.out\shots\jelly\`).
+
+### `jelly`, `stand` y `punch` despues del pase (no se toco ningun umbral)
+
+| Medida | Umbral | Antes | Despues |
+|---|---|---|---|
+| Flinch: vaivenes del antebrazo / de la cabeza en 0.6 s | >= 3 / >= 3 | 3 / 4 | 3 / 4 |
+| Flinch: recorrido del antebrazo / de la cabeza (rad) | >= 0.25 | 0.47-0.52 / 0.50-0.51 | 0.47-0.49 / 0.59-0.61 |
+| Flinch: lo que se mueve la cadera (px) | <= 20 | 5.0 | 2.9-3.0 |
+| Flinch: inclinacion maxima del pecho (rad) | (0.15) | 0.115-0.116 | 0.112-0.118 |
+| Correr: RMS del codo (rad) | >= 0.39 | 0.439-0.440 | 0.453-0.455 |
+| Parar en seco: vaivenes del antebrazo en 0.8 s | >= 3 | 3 (el tercero, en el tick 79 de 96) | 3 (en el 81) |
+| Salto: lo que cede la cadera / ticks en volver / error despues (px) | >= 8 / <= 60 / <= 5 | 13.9 / 21 / 3.1 | 18.9-19.6 / 29-30 / 4.0-4.2 |
+| Vuelo: cambio medio de las articulaciones al 20 / 60 / 100 % (rad) | >= 0.25 | 0.47 / 0.56 / 0.62-0.63 | 0.42 / 0.48 / 0.52-0.55 |
+| Aterriza aturdido: vuelve a separarse del suelo (px) | <= 20 | 0.1-0.2 / 0.4 / 4.1-5.1 | 0.1-0.3 / 0.3-0.5 / 2.9-3.3 |
+| Fin del aturdimiento: lo que acelera un cuerpo en 30 ticks (px/s) | <= 150 | 75-89 / 21-23 / 38-50 | 40-42 / 56-67 / 10-38 |
+| Acaba a (px) de donde estaba al acabar el aturdimiento | <= 60 | 3.5-5.8 / 6.1-6.9 / 27-31 | 8.8-9.0 / 15.7-15.8 / 28.6-29.8 |
+| Ticks en levantarse | <= 360 | 75-76 / 76 / 83 | 72-73 / 75-76 / 79-81 |
+| Quien golpea: vaivenes de la cabeza / lo que se echa atras el pecho (rad) | >= 3 / >= 0.066 | 3 / 0.082-0.084 | 3 / 0.073-0.074 |
+| `jelly`: separacion de articulaciones, pico (px) | <= 6 | 0.45 | 0.43 |
+| `stand`: cadera a su altura (px) / pecho al final (rad) / velocidad final (px/s) | <= 5 / 0.15 / 20 | 1.64-1.68 / 0.006 / 2.5 | 1.76-2.10 / 0.001-0.006 / 0.5-0.8 |
+| `punch`: lo que se mueve el atacante entre colocar al rival y pulsar (px) | <= 1.5 | 1.08 (semilla 1) | 0.93-1.08 |
+| `punch`: lo mismo con el titere (px) | <= 2.5 | 1.79 (semilla 1) | 1.33-1.81 |
+| `punch`: distancia entre los dos al golpear en la fase de cableado (px; el jab llega a 68) | - | 60.25 | 61.55 |
+
+### Conflictos con umbrales que ya existian (ninguno se ha tocado)
+
+- **`jelly`: quien golpea debe echar el pecho atras 0.066 rad.** Es lo que impide que el torso se incline o
+  respire en reposo: con el pecho de `pose_idle` 3 grados hacia delante el retroceso se quedaba en 0.014 rad, y
+  mezclando tambien el pecho al volver del ataque, en 0.061-0.064. Por eso el pecho de reposo es 0, respira
+  solo +-0.5 grados y vuelve de golpe tras un ataque. Queda en 0.073-0.074 (11 % de margen; antes 27 %). Para
+  un torso que respire de verdad (+-2 grados) habria que medir ese retroceso respecto a la pose y no a la
+  vertical.
+- **`knockback_sweep` y `jelly`: pecho <= 0.15 rad en un flinch.** Mismo motivo: cualquier inclinacion del
+  pecho en reposo se suma. Sigue en 0.112-0.118.
+- **`jelly`: el flinch debe mover el antebrazo 0.25 rad.** Con la blandura de base tambien en los brazos en el
+  suelo se quedaba en 0.20-0.34 (la blandura los tensa, x3 con blandura 1, y el brazo ya estaba tenso antes del
+  golpe). Por eso en el suelo la blandura de base no llega a los brazos.
+- **`run`: el muslo debe ir 0.33 rad hacia delante, y la frenada.** Con la blandura de base en los brazos al
+  correr braceaban 2.1-2.2 rad (120 grados), el muslo bajaba a 0.34-0.35 rad y la frenada subia de 21 a 23-25
+  ticks. Por eso tampoco corriendo.
+- **`punch`: el que golpea no puede moverse mas de 1.5 px antes del golpe siguiente.** Con el ancla de reposo
+  en la cadera, 1.7-1.8 px (fallaba); con el ancla en el centro de masas y el pecho volviendo de golpe,
+  1.47-1.51; soltando el ancla mientras se ataca y mezclando brazos y piernas en 24 ticks, 0.93-1.08.
+- **`fx_showcase` (semilla 1) depende de la suerte.** Cuatro pilotos se mueven al azar un minuto y en el tick
+  2000 el guion le da un golpe de prueba de 700 px/s hacia la derecha al jugador 0, este donde este. Cualquier
+  cambio en el movimiento cambia donde esta: con las ondas de reposo de cada jugador separadas 67 ticks, el
+  golpe lo pillaba en el aire a 120 px del borde derecho, salia del nivel y la rafaga de su KO descuadraba la
+  cuenta de particulas (1405 por 1375). Con 59, 73 u 89 ticks pasa. Se quedo en 73
+  (`Stickman.MOTION_PLAYER_OFFSET_TICKS`), que no cambia nada que se vea. Volvera a pasar al integrar con
+  cualquier otro cambio de fisicas: es fragilidad del escenario, no del stickman.
+- **`jump` y `jelly`: la cadera a menos de 5 px de su altura.** Limita lo que puede bajar en reposo: 1 px
+  fijo mas 2.5 de respiracion dejan el error en 2.96 px (antes 1.44); tras aterrizar, 4.0-4.2 (antes 3.1).
+
+### Lo que se probo y no se quedo
+
+- Recogerse ya en el apice (`air_rise_speed` 350, `air_tuck_speed` 150): la cadera subia 204.1 px (3.6 mas)
+  y los pies unos 10 px mas que antes (estimado por la pose, no medido). Cambiaba a que plataformas se llega:
+  se retraso el recogido.
+- Piernas de reposo mas abiertas (muslos a 28 y -12): se ven mejor, pero al atacar de pie las piernas pasan
+  a las de la pose de ataque y los pies tienen que cambiar de sitio. Se dejaron con los pies donde los pone el
+  ataque (+1 y -17 px de la cadera). No se midio que eso solo cambiara `punch`: lo que lo arreglo fue el ancla.
+- Anticipacion antes de saltar: no se ha hecho. Agacharse antes de despegar retrasa el salto, y el tiempo de
+  salto no se puede tocar. El salto sale de las rodillas ya flexionadas del reposo y se estira al despegar.
+- Blandura de base 0.15 al correr con brazos: mismos problemas que con 0.3 (braceo de 2.1 rad).

@@ -24,6 +24,11 @@ const MAX_STABILITY_WITH_LIMIT: float = 3.0
 ## Blandura de este tick (0 = normal, 1 = recien golpeado): baja la rigidez y el amortiguamiento de
 ## cada musculo segun `soft_strengths` y `soft_zeta_scales` de la configuracion.
 var softness: float = 0.0
+## Blandura de base de este tick (0..1): la que tienen siempre los segmentos de `base_segments`
+## (columna, cabeza y, salvo corriendo, brazos) aunque nadie haya pegado al stickman. Cada uno se
+## queda con la mayor de las dos.
+var base_softness: float = 0.0
+var base_segments: Array[int] = []
 ## Fuerza de los musculos en espacio mundo (los que mantienen derecho al stickman) en este tick.
 ## Negativa = la misma que el resto (`strength` de apply).
 var upright_strength: float = -1.0
@@ -102,7 +107,7 @@ func get_segment_strength(segment: int, strength: float, striking: bool = false)
 		power = upright_strength
 	if striking:
 		return power
-	return power * lerpf(1.0, _config.soft_strengths[segment], clampf(softness, 0.0, 1.0))
+	return power * lerpf(1.0, _config.soft_strengths[segment], get_segment_softness(segment))
 
 
 ## Amortiguamiento relativo (zeta) de un musculo en este tick: el suyo con la fuerza entera y, con la
@@ -119,9 +124,22 @@ func get_segment_damping(segment: int, strength: float, striking: bool = false) 
 			power = upright_strength
 	var zeta: float = _config.attack_muscle_zeta
 	if not striking:
-		var soft: float = lerpf(1.0, _config.soft_zeta_scales[segment], clampf(softness, 0.0, 1.0))
+		var soft: float = lerpf(
+			1.0,
+			_config.soft_zeta_scales[segment],
+			get_segment_softness(segment),
+		)
 		zeta = _config.muscle_zetas[segment] * soft
 	return lerpf(base, zeta, clampf(power, 0.0, 1.0))
+
+
+## Blandura de un segmento en este tick (0..1): la del cuerpo o, si es de los de `base_segments`,
+## la de base cuando es mayor.
+func get_segment_softness(segment: int) -> float:
+	var value: float = softness
+	if base_softness > value and base_segments.has(segment):
+		value = base_softness
+	return clampf(value, 0.0, 1.0)
 
 
 ## Error angular medio (rad, sin saturar) entre la pose actual y la objetivo.
