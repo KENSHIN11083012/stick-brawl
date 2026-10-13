@@ -24,10 +24,14 @@ extends Node
 ## el no; durante la carga y la cuenta atras la entrada esta bloqueada (InputRouter.frozen); al
 ## cargar un nivel se encuadra la camara. Las reglas de la partida (zona de muerte, vidas,
 ## reaparicion, quien gana) las lleva MatchReferee, otro hijo que crea este nodo. Y las teclas de
-## prueba: K golpe, R reaparecer, F3 datos de red y, en el anfitrion, F6 cerrar la ronda y F7 cerrar
-## la partida.
+## prueba: K golpe, R reaparecer, F3 datos de red, F2 panel de analisis y, en el anfitrion, F6
+## cerrar la ronda y F7 cerrar la partida.
 ## Las habilidades de color las lleva AbilityAuthority (otro hijo que crea este nodo al arrancar);
 ## la opcion "sin habilidades" del lobby va en LobbyOptions.
+## La teoria de decisiones aplicada a la partida (docs/DECISIONES.md) la lleva DecisionTracker, otro
+## hijo que crea este nodo: solo observa (cadenas de Markov de las acciones y de las vidas, cruces del
+## juego de suma cero). Lo que calcula se ve en el panel de analisis (AnalysisPanel), apagado por
+## defecto, que se abre y pasa de pagina con F2 en cualquier pantalla.
 ##
 ## El menu de la partida es de cada proceso y no para nada: mientras esta abierto, los jugadores de
 ## este PC se quedan sin entrada (InputRouter.suspended) y las teclas de prueba no hacen nada (F3
@@ -74,8 +78,10 @@ var _referee: MatchReferee = null
 var _abilities: AbilityAuthority = null
 var _music: MusicPlayer = null
 var _connection_marks: ConnectionMarks = null
+var _decision: DecisionTracker = null
 var _overlay: DebugOverlay = null
 var _net_overlay: NetDebugOverlay = null
+var _analysis: AnalysisPanel = null
 var _match_menu: MatchMenu = null
 var _hud: Hud = null
 var _results: ResultsOverlay = null
@@ -124,6 +130,8 @@ func _ready() -> void:
 	add_child(_connection_marks)
 	_abilities = AbilityAuthority.create(_spawn_manager, _level_loader, _lobby_options)
 	add_child(_abilities)
+	_decision = DecisionTracker.create(_spawn_manager)
+	add_child(_decision)
 	Settings.events.changed.connect(_on_setting_changed)
 	_on_setting_changed(&"")
 	# Los ids del contenido viajan por la red: si hay alguno repetido o roto, que se vea al arrancar.
@@ -148,6 +156,9 @@ func _physics_process(_delta: float) -> void:
 	# Los datos de red se pueden mirar en cualquier pantalla.
 	if _net_overlay != null and _debug_input.just_pressed(DebugInput.KEY_NET_OVERLAY):
 		_net_overlay.toggle()
+	# El panel de analisis, igual: en partida, en los resultados y en el lobby.
+	if _analysis != null and _debug_input.just_pressed(DebugInput.KEY_ANALYSIS):
+		_analysis.advance()
 	if not _started:
 		return
 	if _quick_armed:
@@ -346,6 +357,16 @@ func get_connection_marks() -> ConnectionMarks:
 	return _connection_marks
 
 
+## La teoria de decisiones aplicada a la partida: predictores, probabilidad de victoria e informe.
+func get_decision() -> DecisionTracker:
+	return _decision
+
+
+## El panel de analisis (F2), o null si aun no se ha abierto nada.
+func get_analysis() -> AnalysisPanel:
+	return _analysis
+
+
 ## La musica, o null si esta corrida no la lleva (los escenarios, salvo con --music).
 func get_music() -> MusicPlayer:
 	return _music
@@ -433,6 +454,8 @@ func _begin() -> void:
 	_ui.add_child(_overlay)
 	_net_overlay = NetDebugOverlay.create(_relay)
 	_ui.add_child(_net_overlay)
+	_analysis = AnalysisPanel.create(_decision)
+	_ui.add_child(_analysis)
 	# El ultimo: se dibuja encima de todo lo demas.
 	_match_menu = MatchMenu.new()
 	_ui.add_child(_match_menu)

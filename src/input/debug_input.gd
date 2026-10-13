@@ -1,7 +1,8 @@
 class_name DebugInput
 extends RefCounted
-## Teclas de prueba de la escena jugable (no son parte del juego): golpe de prueba, reaparecer y
-## mostrar los datos de red. Vive en src/input/ porque es el unico sitio donde se puede consultar el teclado.
+## Teclas de prueba de la escena jugable (no son parte del juego): golpe de prueba, reaparecer,
+## mostrar los datos de red y abrir el panel de analisis. Vive en src/input/ porque es el unico sitio
+## donde se puede consultar el teclado.
 ##
 ## Tambien fabrica eventos de teclado, de mando y de raton para las pruebas: entran por
 ## Input.parse_input_event, asi que recorren el mismo camino que los de un dispositivo de verdad
@@ -20,6 +21,8 @@ extends RefCounted
 const KEY_KNOCKBACK: Key = KEY_K
 const KEY_RESPAWN: Key = KEY_R
 const KEY_NET_OVERLAY: Key = KEY_F3
+## Panel de analisis (teoria de decisiones): abre y pasa de pagina; tras la ultima, cierra.
+const KEY_ANALYSIS: Key = KEY_F2
 ## (Anfitrion) Cerrar la ronda y cerrar la partida. Empezarla es un boton del lobby (DeviceJoin).
 const KEY_END_ROUND: Key = KEY_F6
 const KEY_END_MATCH: Key = KEY_F7
