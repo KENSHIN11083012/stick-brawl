@@ -74,6 +74,10 @@ $trackCompare = @('track', 'track_marks')
 $trackShow = @('track_worst_late_ms', 'track_show_error_px', 'track_show_age_ms')
 $sawShow = @('a_hits', 'a_first_pure_ms', 'a_last_pure_ms', 'a_touch_times_ms', 'a_first_touch_late_ms')
 $laserShow = @('b_hits', 'b_touch_times_ms', 'b_first_touch_late_ms', 'c_hits', 'c_end_x')
+# Las cajas no hacen dano: no hay golpes que cruzar (una medida vacia no se puede comparar).
+$crateCompare = @('percents', 'level', 'trap_count', 'registry', 'last_event_seq', 'crate_log', 'crates')
+$crateShow = @('run_into_px', 'b_end_x', 'strikes_sent', 'strikes_accepted', 'crate_discards', 'trap_discards',
+    'peak_separation_px')
 $cases = @{
     # Golpes validados por el host. Atacante en el cliente y victima en el host: 5 jabs = 25.0 % en los
     # dos procesos, mismos golpes confirmados en el mismo orden, y las peticiones falsas descartadas.
@@ -523,6 +527,15 @@ $cases = @{
     'trap_laser/victim_client'   = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
         ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $trapCompare + $trackCompare; Show = $trapShow + $trackShow + $laserShow }
+    # Cajas rompibles (nivel 1): quien pega es del host. Las cajas son solidas en cada proceso y su
+    # aguante lo decide el host: cuatro jabs = 15, 10, 5 y 0, la misma lista de cambios ('crate_log') y
+    # las mismas cajas ('crates') en los dos procesos. No hacen dano: 0 % y ningun golpe.
+    'trap_crates/puncher_host'   = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = $crateCompare; Show = $crateShow }
+    # Al reves: pega el jugador del cliente, que avisa; el host decide y lo difunde.
+    'trap_crates/puncher_client' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $crateCompare; Show = $crateShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

@@ -2670,6 +2670,11 @@ Hecha en una copia de trabajo aparte, sobre `main` `1ae7521` (habilidades integr
 12): hay que subirlo al integrar. Detalle del cable en `docs/PROTOCOL.md` ("Trampas de los niveles") y los
 numeros en `docs/TUNING.md` ("Trampas por nivel").
 
+Comprobado en la copia (2026-10-12, con las cinco trampas): `Gate (sin M2): import OK | lint OK | fmt OK |
+gut 1108/1108 | M1 136/136 | M2 OMITIDO` y `Gate (parcial: trap): import OK | lint OK | fmt OK | gut OMITIDO |
+M1 10/10 | M2 10/10`. **El gate completo (los 61 pares de red de antes con las trampas ya vivas) no se ha
+corrido aqui**: toca al integrar.
+
 - **El marco (8.1).** Cada nivel ya declaraba donde iban sus trampas (`HazardAnchor`). Ahora `TrapAuthority`
   (nodo `Main/TrapAuthority`, creado por `Main` como el de las habilidades) crea una `Trap` por cada ancla al
   cargar el nivel. Una trampa es **dano + empujon, nunca muerte instantanea**: un golpe sin atacante que va por
@@ -2690,12 +2695,17 @@ numeros en `docs/TUNING.md` ("Trampas por nivel").
   apagada, 0.8 s avisando (una linea fina que parpadea) y 1 s encendida. Encendida: 10 % cada 0.25 s a quien
   siga dentro, y un empujon casi horizontal que lo saca. El primer rayo llega a los 3 s de empezar la ronda.
   Los dos emisores (arriba y abajo) se ven siempre.
+- **Cajas rompibles (8.5, nivel 1 "Clasico").** Tres cajas solidas: una sobre la plataforma de arriba y dos
+  en el suelo, junto a cada borde (hacen de tope). **No hacen dano.** Se rompen a golpes: cuatro jabs o dos
+  golpes fuertes (cada golpe le quita a la caja el dano del ataque, de 20). Rotas, dejan de ser solidas hasta
+  la ronda siguiente. Son las unicas con estado: lo decide y lo anuncia el anfitrion (`TRAP_STRIKE` = 121 y
+  `TRAP_STATE` = 120), y las lleva `CrateAuthority`.
 
 ### Lo medido (trampas)
 
 - `trap_spikes` (local, 2 semillas): al lado de los pinchos (40 px) no pasa nada; dentro, +15.0 % exactos y
   sale a 317.9 px/s a 60 grados (sube 37-38 px); sujeto dentro, un golpe cada 500 ms exactos; recien
-  reaparecido (invencible) no recibe nada y su PC ni avisa, y a los 8 ms de dejar de serlo llega el golpe; con
+  reaparecido (invencible) no recibe nada y su PC ni avisa, y a los 58 ms de dejar de serlo llega el golpe (espera 50 a proposito); con
   el escudo hacia los pinchos, bloqueado; los avisos falsos (trampa que no existe, otra vida, jugador ajeno,
   desde lejos, repetido) se descartan.
 - `trap_lava` (local, 2 semillas): de pie en un islote, 186 px por encima, no pasa nada; al caer, +12.0 %
@@ -2711,6 +2721,22 @@ numeros en `docs/TUNING.md` ("Trampas por nivel").
   las corridas; a 46 px de la columna no hace nada; dentro, ni un aviso al anfitrion mientras esta apagado o
   avisando y, al encenderse, cuatro golpes de +10.0 % exactos, uno cada 250 ms; de pie dentro sin sujetar, un
   golpe y sale a 227.0 px/s (acaba a 75-96 px del eje); un aviso con el laser apagado se descarta.
+- `trap_crates` (local, 2 semillas): corriendo contra una caja la cadera se para 6 px antes de su borde; un
+  jab desde lejos no la toca; cuatro jabs = 15, 10, 5 y 0 de aguante, y rota se pasa por donde estaba; los
+  avisos falsos (caja rota, trampa o ataque que no existen, repetido, antes del cooldown, jugador ajeno, desde
+  lejos) se descartan; 0 % de dano para todos.
+
+- **En red** (dos procesos en 127.0.0.1, la victima en el anfitrion y en el cliente; `tools\gate.ps1 -Only
+  trap`): los mismos numeros que en local, y **el mismo %, la misma lista de golpes confirmados y la misma
+  lista de golpes de trampa en los dos procesos** en las cuatro trampas que hacen dano. Pinchos: los tres
+  golpes de quien se queda dentro, a 500 y 500 ms; el primero tras la invencibilidad, a los 58-62 ms. Lava:
+  rebotes a 631.4, 649.8 y 668.1 px/s tambien con la victima en el cliente. Sierra: las 49 marcas de posicion y
+  giro identicas en anfitrion y cliente, cada proceso pasa por cada marca con 8-13 ms de retraso como mucho
+  (un tick) y su nodo ensena lo que dice su reloj (error 0.000 px); la sierra llega abajo a los 1616 ms del
+  vaiven en el anfitrion y a los 1620 en el cliente. Laser: las 136 marcas identicas; el primer golpe sale 8-12
+  ms despues de encenderse y los cuatro van a 250 ms exactos. Cajas: la misma lista de cambios (15, 10, 5, 0) y
+  las mismas cajas rotas en los dos procesos, pegue el jugador del anfitrion o el del cliente. Descartes del
+  anfitrion: solo los avisos falsos de cada guion.
 
 ### Decisiones tomadas sin ti en las trampas, por si quieres otras
 
@@ -2729,11 +2755,19 @@ numeros en `docs/TUNING.md` ("Trampas por nivel").
 - **La zona de dano es el rectangulo del ancla tal cual**, y cuenta el centro de cada hueso, no su grosor.
 - La deteccion es por cuentas (un punto dentro de una zona), no por areas del motor de fisicas: asi la zona
   puede ser funcion pura del reloj y se prueba sin simular.
+- **Las cajas son obstaculos, no trampas que hagan dano** (el plan solo dice "cajas rompibles"). Solo las
+  rompen los golpes cuerpo a cuerpo (el hitbox del stickman): ni las habilidades ni lanzar a alguien contra
+  ellas. Una caja rota no vuelve en esa ronda. El aguante va por dano del ataque, no por numero de golpes.
+- **Las del suelo estan a 40 px del borde y paran a quien va lanzado a ras de suelo**: en el nivel 1 hay que
+  romperlas (o lanzar por encima) para sacar a alguien por los lados. Si eso alarga demasiado las partidas en
+  "Clasico", se quitan las dos anclas del suelo de `level_01.tscn` y se deja la de arriba.
 
 ### Para los otros frentes (trampas)
 
 - `CombatAuthority.host_open_trap_hit(...)` abre un golpe sin atacante desde el anfitrion. Cuando entren las
-  armas, que traen `host_open_hit(HitSpec)`, se puede rehacer encima con un `HitSource.TRAP` nuevo.
+  armas, que traen `host_open_hit(HitSpec)`, se puede rehacer encima con un `HitSource.TRAP` nuevo. Cuenta en
+  `CombatAuthority.hits_accepted` (un golpe de trampa suena y echa chispas como cualquier otro, por `HitFeel`,
+  y `fx_showcase` cruza esas chispas con ese contador).
 - `AbilityScenario.get_level_id()` (nuevo, por defecto el nivel de prueba) deja jugar un escenario de dos
   jugadores en cualquier nivel; `TrapScenario` lo usa.
 - Los escenarios que juegan en los niveles 1-5 (`level_select`, `fx_showcase`, `ui_style`, la segunda ronda
@@ -2748,6 +2782,9 @@ numeros en `docs/TUNING.md` ("Trampas por nivel").
   trap_saw`, `-ShotTick 726`). Del laser: `.out\shots\scene_trap_laser_s1_visual.png` (`-Scenario
   trap_laser`, `-ShotTick 770`; el rayo lleva brillo y es lo mas llamativo de las cinco: si deslumbra, se
   bajan `COLOR_CORE` y `COLOR_HALO`).
+- De las cajas: `.out\shots\scene_trap_crates_s1_visual.png` (`-Scenario trap_crates`, `-ShotTick 716`).
+- `Level.GROUP_NOT_GEOMETRY`: un `StaticBody2D` con ese grupo cuelga del nivel sin ser una de sus piezas (no
+  se dibuja con el ni entra en `validate()`). Lo llevan los cuerpos de las cajas.
 - El laser sigue su ciclo tambien durante la cuenta atras (sin hacer dano): hay un rayo justo en el segundo
   anterior a empezar.
 - El anfitrion no puede comprobar con precision que la sierra estaba donde dice el aviso: su holgura (un

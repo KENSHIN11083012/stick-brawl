@@ -541,6 +541,7 @@ Comun a todas (`src/levels/traps/trap.gd` y `trap_authority.gd`, constantes):
 | `MAX_AGE_MS` / `MAX_FUTURE_MS` | 400 / 100 ms | lo vieja o adelantada que puede ser la hora de un aviso | iguales que en las habilidades |
 | `COOLDOWN_TOLERANCE_MS` | 50 ms | lo que el host perdona al cooldown | |
 | `ACTIVE_TOLERANCE_MS` | 100 ms | lo que se perdona al "estaba encendida" (trampas que se apagan) | |
+| `INVINCIBLE_GUARD_MS` | 50 ms | lo que espera el PC del jugador, al acabarse su invencibilidad, antes de avisar de un toque | sin ello, si el reloj del host va unos ms por detras descarta el aviso y el jugador se queda un cooldown entero sin golpe (en la lava, sin rebote) |
 
 Como se detecta: cuenta el **centro** de cada uno de los 11 cuerpos del stickman, no su grosor. De pie sobre
 unos pinchos tocan las pantorrillas (su centro queda a 16 px del suelo); pasar saltando por encima, con los
@@ -642,6 +643,27 @@ dentro desde 2 s antes: ni un aviso mientras esta apagado o avisando; al encende
 tick y uno cada 250 ms exactos: cuatro, +10.0 % cada uno (40.0 %). De pie dentro, sin sujetar: un golpe
 (+10.0 %), sale a (205.7, -95.9) px/s y acaba a 75-96 px del eje, fuera de la columna. Un aviso con el laser
 apagado: descartado (`INACTIVE`).
+
+### Cajas rompibles (nivel 1, "Clasico") - sin datos propios; constantes de `src/levels/traps/trap_crate.gd`
+
+Tres cajas solidas de 64 x 64 px: una sobre la plataforma de arriba y dos en el suelo, a 40 px de cada borde
+(hacen de tope: quien sale lanzado a ras de suelo choca con ellas en vez de caer). Clase `TrapCrate`. **No
+hacen dano.** Se rompen a golpes cuerpo a cuerpo y entonces dejan de ser solidas hasta la ronda siguiente.
+
+| Constante | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `MAX_TOUGHNESS` | 20 | aguante de una caja entera. Cada golpe le quita el dano del ataque: 5 el jab, 13 el golpe fuerte | cuatro jabs, dos golpes fuertes, o un fuerte y dos jabs. Viaja en un byte |
+| `STRIKE_MARGIN` | 16 px | lo que se agranda la caja para decidir si un golpe la toca | sin margen, un punetazo de pie (a la altura del pecho, y = -77) roza la caja de 64 px por 1 px |
+| `SHAKE_SECONDS` / `SHAKE_PX` | 0.18 s / 4 px | el temblor al recibir un golpe | solo se ve |
+
+Se oyen los dos toques de las cajas del vestibulo: `ui_move` (-8 dB) en cada golpe y `ui_back` (-3 dB) al
+romperse. Ningun sonido nuevo y ninguna particula: los sonidos y las chispas de golpe y el polvo son solo de
+los golpes a jugadores, los saltos y los aterrizajes (`fx_showcase` los cuenta uno a uno, y con ellos
+fallaba). Lo que se ve lo pone la caja: tiembla, se agrieta y, rota, deja unos restos en el suelo.
+
+Medido (`trap_crates`, 2 semillas): corriendo contra la caja, la cadera se para 6 px antes de su borde; un
+jab desde 116 px no la toca; cuatro jabs junto a ella la dejan en 15, 10, 5 y 0; rota, se pasa por donde
+estaba. Nadie recibe dano.
 
 ## Matriz del spike A/B (Fase 1d)
 

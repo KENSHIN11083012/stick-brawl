@@ -14,6 +14,9 @@ extends Node
 ##     absoluto. No hay evento propio de las trampas;
 ##   - (todos) apunta en `hit_log` los golpes de trampa que el host acepto.
 ##
+## Las cajas rompibles (TrapCrate) no hacen dano y tienen estado: las lleva CrateAuthority, un hijo
+## de este nodo (get_crates).
+##
 ## Donde esta cada trampa y si esta activa es funcion pura de la hora de la ronda (Trap): no viaja
 ## nada. El host comprueba el aviso contra SU cuenta de esa misma funcion.
 ##
@@ -112,6 +115,7 @@ var _loader: LevelLoader = null
 var _combat: CombatAuthority = null
 var _traps: Array[Trap] = []
 var _discards: PackedInt32Array = PackedInt32Array()
+var _crates: CrateAuthority = null
 ## Hora de red del ultimo aviso enviado por este proceso: clave (jugador, vida, trampa).
 var _sent_at: Dictionary[int, int] = { }
 ## (Host) Hora de red del ultimo aviso aceptado: misma clave.
@@ -136,6 +140,8 @@ static func make_trap(kind: int) -> Trap:
 			return TrapSaw.new()
 		HazardAnchor.Kind.LASER:
 			return TrapLaser.new()
+		HazardAnchor.Kind.CRATES:
+			return TrapCrate.new()
 	return Trap.new()
 
 
@@ -190,6 +196,8 @@ func _ready() -> void:
 	NetManager.session_started.connect(_on_session_changed)
 	NetManager.session_ended.connect(_on_session_changed)
 	MatchState.phase_changed.connect(_on_phase_changed)
+	_crates = CrateAuthority.create(self, _spawner)
+	add_child(_crates)
 
 
 func _physics_process(_delta: float) -> void:
@@ -210,6 +218,11 @@ func get_trap(trap_id: int) -> Trap:
 	if trap_id < 1 or trap_id > _traps.size():
 		return null
 	return _traps[trap_id - 1]
+
+
+## Las cajas rompibles: avisos de golpe, validacion del host y su estado.
+func get_crates() -> CrateAuthority:
+	return _crates
 
 
 ## Verdadero si ese id de ataque es el del golpe de alguna trampa.

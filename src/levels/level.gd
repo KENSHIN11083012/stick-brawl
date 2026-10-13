@@ -54,6 +54,9 @@ const EDGE_HEIGHT: float = 4.0
 const ONEWAY_SLAB_HEIGHT: float = 14.0
 const ONEWAY_BODY_ALPHA: float = 0.07
 const MARKER_FONT_SIZE: int = 22
+## Un StaticBody2D con este grupo cuelga del nivel pero no es parte de su geometria (las cajas
+## rompibles, que aparecen y desaparecen): no se dibuja con el nivel ni entra en validate().
+const GROUP_NOT_GEOMETRY: StringName = &"not_level_geometry"
 
 ## Nombre que se ensena al jugador.
 @export var display_name: String = ""
@@ -469,7 +472,8 @@ func _validate_hazards(points: Array[SpawnPoint]) -> PackedStringArray:
 func _get_bodies() -> Array[StaticBody2D]:
 	var bodies: Array[StaticBody2D] = []
 	for node: Node in find_children("*", "StaticBody2D", true, false):
-		bodies.append(node as StaticBody2D)
+		if not node.is_in_group(GROUP_NOT_GEOMETRY):
+			bodies.append(node as StaticBody2D)
 	return bodies
 
 

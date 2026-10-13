@@ -698,10 +698,11 @@ Gancho para los proyectiles (aun sin usar): `AbilityAuthority.find_shockwave_at(
 jugador cuya onda cubre ese punto (mismo cono, durante 150 ms desde la hora del uso), o -1; vale en cualquier
 proceso, porque sale de los eventos `ABILITY`.
 
-### Trampas de los niveles (Fase 8; copia `traps`, pendiente de integrar)
+### Trampas de los niveles (Fase 8; `Protocol.VERSION` = 13)
 
 **Hay que subir `Protocol.VERSION` al integrar** (en la copia sigue en 12): hay una peticion nueva y una regla
-que debe coincidir en todos (las trampas hacen dano en `PLAYING`). Numeros reservados: del 120 en adelante.
+que debe coincidir en todos (las trampas hacen dano en `PLAYING`). Con las cajas son dos peticiones y un
+evento. Numeros reservados: del 120 en adelante (peticiones 120 y 121, evento 120).
 Ids de los golpes de las trampas (`AttackData.id`, en `TrapAuthority.ATTACKS`, **no** en `ContentDB`): del 40 en
 adelante; 40 pinchos, 41 lava, 42 sierra, 43 laser.
 
@@ -709,7 +710,10 @@ adelante; 40 pinchos, 41 lava, 42 sierra, 43 laser.
 |---|---|---|---|
 | `Request.TRAP_HIT` = 120 | jugador u8, su vida u8, numero de trampa u8 (1-255), marcas u8 (b0 = sale lanzado hacia la izquierda), hora de red del toque u32 (ms), de donde le viene el golpe f32 x, f32 y = 16 B | PC que simula a la victima -> host | "mi jugador toca esta trampa". El host lo valida; si no vale lo descarta en silencio |
 
-No hay evento propio: el dano de una trampa es un golpe mas de la cadena de 4d, **sin cambios de formato**.
+| `Request.TRAP_STRIKE` = 121 | jugador u8, su vida u8, numero de trampa u8, id de ataque u8, numero de ataque u16 = 6 B | PC que maneja al que pega -> host | "el ataque de mi jugador toca esta caja rompible". El host lo valida; si no vale lo descarta en silencio |
+| `Event.TRAP_STATE` = 120 | numero de trampa u8, aguante **absoluto** que le queda u8 (0-20; 0 = rota), quien le dio u8 (255 = nadie) = 3 B | host -> todos, numerado | estado de una caja tras un golpe aceptado. Cada proceso lo aplica: la caja tiembla o se rompe (deja de ser solida) |
+
+Para el dano no hay evento propio: el de una trampa es un golpe mas de la cadena de 4d, **sin cambios de formato**.
 El host abre un `Event.HIT` con atacante 255 (nadie; el formato ya lo tenia previsto), el id de ataque de la
 trampa (40+) y el **numero de la trampa en el campo `attack_seq`**; el dueno de la victima decide y responde
 (`HIT_RESULT`) y el host confirma el % absoluto (`HIT_COMMIT`), como siempre.
@@ -732,7 +736,8 @@ Reparto (plan 5.6, "Trampa"):
 1. **Detecta el PC que simula a la victima** (`TrapAuthority._watch_own_players`, en cada tick de fisica y solo
    en `PLAYING`): si el centro de alguno de los 11 cuerpos de un stickman suyo esta dentro de la zona de dano de
    una trampa activa, envia `TRAP_HIT` con su hora de red. No avisa de un jugador invencible (todos lo saben,
-   `MatchState`), y despues de avisar no repite esa trampa para ese jugador hasta que pasa el cooldown de la
+   `MatchState`) ni en los 50 ms siguientes a dejar de serlo (por si el reloj del host va algo por detras:
+   un aviso descartado costaria un cooldown entero), y despues de avisar no repite esa trampa para ese jugador hasta que pasa el cooldown de la
    trampa (500 ms los pinchos).
 2. **Valida el host**, en este orden; al primer fallo descarta **en silencio** y cuenta el motivo
    (`TrapAuthority.Discard`, `describe_discards`):
@@ -764,6 +769,32 @@ Reparto (plan 5.6, "Trampa"):
 
 Lo que no se puede hacer: pedir un golpe (`Request.HIT`) con el ataque de una trampa. Esos ids no estan en
 `ContentDB`, asi que el host lo descarta como `UNKNOWN_ATTACK`.
+
+**Cajas rompibles** (`TrapCrate`, nivel 1; las lleva `CrateAuthority`, hijo de `TrapAuthority`). Son las
+unicas trampas con estado, y el estado es del host. No hacen dano (un `TRAP_HIT` que hable de una caja se
+descarta como `UNKNOWN_TRAP`).
+
+1. **Detecta el PC que maneja al que pega** (`CrateAuthority.watch_own_attacks`, cada tick en `PLAYING`): si
+   el hitbox activo de un stickman suyo toca una caja entera (agrandada 16 px), envia `TRAP_STRIKE`. Un ataque
+   avisa de una sola caja y una sola vez.
+2. **Valida el host**, en este orden, y descarta en silencio contando el motivo (`CrateAuthority.Discard`):
+   `MALFORMED`, `PHASE` (no esta en `PLAYING`), `NOT_OWNER`, `LIFE`, `UNKNOWN_ATTACK` (el id no esta en
+   `ContentDB`), `UNKNOWN_TRAP` (no existe o no es una caja), `BROKEN` (ya esta rota), `DUPLICATE` (ese numero
+   de ataque de ese jugador ya conto, o es anterior al ultimo que conto), `COOLDOWN` (desde el aviso anterior
+   aceptado de ese jugador ha pasado menos que el cooldown de aquel ataque menos 100 ms) y `DISTANCE` (el host
+   ve su cadera a mas del alcance del ataque + 250 px de la caja).
+3. Si vale, le quita a la caja tanto aguante como dano hace el ataque (`AttackData.damage` redondeado, minimo
+   1; una caja entera tiene 20) y difunde `TRAP_STATE` con el aguante absoluto. **Todos, el host incluido,
+   cambian la caja solo al aplicar el evento.**
+
+Una caja rota sigue rota hasta que el nivel se carga otra vez (la ronda siguiente): cada proceso crea las suyas
+enteras al cargar, sin mensajes. Como nadie entra a mitad de partida, no hay que enviar el estado a quien llega.
+
+Diferencias con el bloque "TRAMPAS" de la especificacion de abajo: `REQ_HAZARD` es `TRAP_HIT` y lleva ademas
+el lado, la hora del toque y de donde viene el golpe; el cooldown por (jugador, trampa) sale de los datos de
+cada trampa (500 ms; 250 el laser) y se mide con la hora que dice el dueno; `EV_HAZARD_STATE` es `TRAP_STATE`.
+La capa de colision `hazard` y el sensor del jugador del plan 5.2 no se usan: el toque se decide con cuentas
+sobre la pose (un punto dentro de una zona), que es lo que deja que la zona sea funcion pura del reloj.
 
 Mejora anotada para despues de integrar las armas: `host_open_trap_hit` puede pasar a ser
 `host_open_hit(HitSpec)` con un `Protocol.HitSource.TRAP` nuevo (hoy no usa los 3 bits de origen de las

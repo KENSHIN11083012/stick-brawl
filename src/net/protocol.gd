@@ -7,7 +7,7 @@ extends RefCounted
 ## va dentro de los bytes y sube VERSION.
 
 ## Subir en cada cambio de formato de mensajes, de snapshot o de reglas que deban coincidir.
-const VERSION: int = 12
+const VERSION: int = 13
 const DEFAULT_PORT: int = 24565
 ## Un host y hasta 3 peers remotos (4 jugadores en total).
 const MAX_REMOTE_PEERS: int = 3
@@ -94,6 +94,10 @@ enum Request {
 	## trampa del nivel: jugador, vida, numero de trampa, lado, hora y de donde le viene. El host lo
 	## valida y abre un golpe sin atacante (evento HIT); si no vale lo descarta en silencio.
 	TRAP_HIT = 120,
+	## El ataque de un jugador propio toca una caja rompible (los bytes estan en CrateAuthority):
+	## jugador, vida, numero de trampa, id y numero de ataque. El host le quita aguante a la caja y
+	## difunde el evento TRAP_STATE; si no vale lo descarta en silencio.
+	TRAP_STRIKE = 121,
 	## Habilidad del color: un jugador propio acaba de usarla (o, en las que tienen dos tiempos, de
 	## llegar al segundo). Ver AbilityMessage. El dueno ya se ha movido: el host valida y difunde el
 	## evento ABILITY, o responde ABILITY_DENIED solo a quien la pidio.
@@ -142,6 +146,10 @@ enum Event {
 	## (estallido y sonido en todos); el jugador desaparece con DESPAWN_PLAYER y la partida empieza
 	## con MATCH_PHASE, como siempre. Ver ArenaLobby.
 	LOBBY_KO = 100,
+	## (Trampas, del 120 en adelante.) Estado de una caja rompible tras un golpe aceptado: numero de
+	## trampa (u8), aguante ABSOLUTO que le queda (u8; 0 = rota) y quien le dio (u8; 255 = nadie).
+	## Ver CrateAuthority.
+	TRAP_STATE = 120,
 	## Habilidad del color: el host acepto un uso (ver AbilityMessage, con la hora de red que cuenta
 	## para el cooldown). Todos ensenan el efecto; el dueno ajusta su cooldown a esa hora.
 	ABILITY = 90,

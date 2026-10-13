@@ -154,7 +154,7 @@ $scenarios = @(
     # a mano en cada KO (1 en el KO final), matriz de pagos y solucion del juego, linea de resultados, y el
     # panel de F2: cerrado no trabaja, abierto cabe entero. Semillas 101 a 105: capturas (las cuatro paginas
     # del panel y los resultados).
-    @{ Name = 'decision'; Seconds = 70; Seeds = @(1, 101, 102, 103, 104, 105) }
+    @{ Name = 'decision'; Seconds = 70; Seeds = @(1, 101, 102, 103, 104, 105) },
     # Trampas de los niveles (Fase 8). Pinchos (nivel 4) y marco: al lado no pasa nada; dentro, +15.0 % y
     # lanzado; un golpe cada 0.5 s; invencible, no; escudo hacia los pinchos; avisos falsos descartados.
     # Semilla par: espejado (los pinchos de la izquierda).
@@ -170,7 +170,11 @@ $scenarios = @(
     # Laser (nivel 3): apagado, aviso y encendido en cada marca de 100 ms segun el reloj de la ronda; al
     # lado no da; dentro, nada hasta que se enciende y luego +10.0 % cada 0.25 s (cuatro por rayo); de pie
     # dentro, un golpe y fuera; un aviso con el laser apagado se descarta. Semilla par: espejado.
-    @{ Name = 'trap_laser'; Seconds = 40; Seeds = @(1, 2) }
+    @{ Name = 'trap_laser'; Seconds = 40; Seeds = @(1, 2) },
+    # Cajas rompibles (nivel 1): solidas (correr contra una no la atraviesa); cuatro jabs la rompen (15,
+    # 10, 5, 0 de aguante, decidido por el host) y entonces se pasa; avisos falsos descartados; nadie
+    # recibe dano. Semilla par: espejado (la caja de la izquierda).
+    @{ Name = 'trap_crates'; Seconds = 30; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -263,7 +267,7 @@ $netPairs = @(
     # Teoria de decisiones en red: host y cliente llegan al mismo historial de probabilidad de victoria (se
     # calcula en cada proceso, no viaja), mismo ganador y mismos golpes; nada rechazado. Y con mala red.
     @{ Scenario = 'decision'; Case = 'basic' },
-    @{ Scenario = 'decision'; Case = 'lag' }
+    @{ Scenario = 'decision'; Case = 'lag' },
     # Trampas en red. Pinchos: la victima en el host y en el cliente; mismo %, mismos golpes confirmados
     # y misma lista de golpes de trampa en los dos procesos.
     @{ Scenario = 'trap_spikes'; Case = 'victim_host' },
@@ -278,7 +282,11 @@ $netPairs = @(
     # Laser: la victima en el host y en el cliente; el mismo ciclo a la misma hora de red en los dos
     # procesos, mismos golpes y mismo %.
     @{ Scenario = 'trap_laser'; Case = 'victim_host' },
-    @{ Scenario = 'trap_laser'; Case = 'victim_client' }
+    @{ Scenario = 'trap_laser'; Case = 'victim_client' },
+    # Cajas rompibles: quien pega en el host y en el cliente; el aguante lo decide el host y los dos
+    # procesos acaban con la misma lista de cambios y las mismas cajas rotas.
+    @{ Scenario = 'trap_crates'; Case = 'puncher_host' },
+    @{ Scenario = 'trap_crates'; Case = 'puncher_client' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el
