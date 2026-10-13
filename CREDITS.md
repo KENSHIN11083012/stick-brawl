@@ -32,4 +32,7 @@ referencia visual las capturas de un juego comercial que aportó Erick; no se ha
 Haettenschweiler o Arial Black (vienen con Windows; no se redistribuyen con el juego). Si no hay ninguna, y para
 el resto de textos, se usa la fuente por defecto de Godot (Open Sans, incluida en el motor; SIL OFL 1.1).
 
-Música: nada todavía.
+**Música:** los dos bucles (sala de entrada y resultados; ronda) los genera el propio juego por código, en un hilo
+al arrancar, con `src/fx/music_synth.gd` (acordes, bajo, notas sueltas y un latido hechos solo con senos y nada de
+azar; los reproduce `src/fx/music_player.gd` por el bus Music). No hay archivos de música ni composiciones de
+terceros, no se ha usado ninguna herramienta externa y no hay IA generativa de audio.

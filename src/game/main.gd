@@ -72,6 +72,7 @@ var _lobby: Lobby = null
 var _lobby_options: LobbyOptions = null
 var _referee: MatchReferee = null
 var _abilities: AbilityAuthority = null
+var _music: MusicPlayer = null
 var _overlay: DebugOverlay = null
 var _net_overlay: NetDebugOverlay = null
 var _match_menu: MatchMenu = null
@@ -113,6 +114,9 @@ func _ready() -> void:
 	_referee = MatchReferee.new()
 	add_child(_referee)
 	add_child(SfxPlayer.create(_spawn_manager))
+	if MusicPlayer.is_wanted_by_args():
+		_music = MusicPlayer.create()
+		add_child(_music)
 	add_child(FxRig.create(_spawn_manager, _level_loader))
 	add_child(HitFeel.new())
 	_abilities = AbilityAuthority.create(_spawn_manager, _level_loader, _lobby_options)
@@ -332,6 +336,11 @@ func get_referee() -> MatchReferee:
 ## Las habilidades de color: validacion, cooldown de cada jugador y efectos.
 func get_abilities() -> AbilityAuthority:
 	return _abilities
+
+
+## La musica, o null si esta corrida no la lleva (los escenarios, salvo con --music).
+func get_music() -> MusicPlayer:
+	return _music
 
 
 ## Menu principal, o null si aun no se ha abierto nada.
