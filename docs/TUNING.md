@@ -757,3 +757,49 @@ la cadera se mueve 1-2 px (antes 8) y el pecho se inclina lo mismo (0.11 rad): y
 - Retroceso de quien golpea al soltar la pose (6 ticks despues): el pecho se echa atras mas (0.084-0.094 rad)
   pero el vaiven dura hasta el golpe siguiente y `punch` falla por la tolerancia de 1.5 px.
 - `LAUNCH_FACTOR` 3.85: umbral de KO en 120 % tambien, pero con solo 22 px de margen por fuera en una semilla.
+
+
+## Camara lenta del KO final (5d)
+
+Valores en `data/slow_motion.tres` (`SlowMotionData`, `src/fx/slow_motion_data.gd`); el mecanismo, en el autoload
+`GameFeel` (`src/autoload/game_feel.gd`), el unico sitio donde se toca `Engine.time_scale`.
+
+| Valor | Hoy | Que hace |
+|---|---|---|
+| `min_scale` | 0.30 | velocidad del juego en lo mas lento (1.0 = normal; nunca por debajo de 0.05) |
+| `ramp_in_seconds` | 0.08 | segundos REALES que tarda en bajar de 1.0 a `min_scale` (suave) |
+| `hold_seconds` | 0.55 | segundos reales en `min_scale` |
+| `ramp_out_seconds` | 0.45 | segundos reales que tarda en volver a 1.0 (suave) |
+
+Total 1.08 s reales (el juego avanza unos 0.4 s). Empieza al llegar el KO que decide la partida (queda uno con
+vidas, o ninguno, con 2 o mas jugadores en la ronda): nunca en un KO normal, nunca en un golpe, nunca por tiempo
+agotado ni al cerrar la partida a mano; una vez por ronda. Cada proceso la empieza al aplicar el evento KO del
+host. Bajo `--scenario` esta apagada por defecto (`GameFeel.slowmo_enabled`), como la camara de grupo.
+
+**Por que `Engine.time_scale` y no solo "visual" (decision, medida el 2026-10-12).** El plan lo prohibe en
+COUNTDOWN y PLAYING porque desincronizaria el juego; pero (1) el KO final deja la ronda decidida: el ganador es
+el unico que queda, ya no hay golpes que validar ni vidas que perder, solo dibujo; y (2) Godot reparte los 120
+ticks de fisica por segundo igual con cualquier `time_scale` y solo recorta el paso de cada uno
+(`physics_step * time_scale`), asi que los ticks, la cadencia de snapshots (1 cada 4 ticks), el reloj de red (se
+mide con el reloj de la maquina, no con delta) y las fases (en ms de red) no se mueven. Una version "solo visual"
+no podria frenar los ragdolls, que se dibujan desde los cuerpos de fisica. Medido con `final_slowmo`:
+
+| Medida durante la camara lenta (1.08 s reales) | Local (M1) | Host / cliente (M2, 127.0.0.1, tiempo real) | Limite |
+|---|---|---|---|
+| Ticks de fisica | 129 de 130 (0.992) | 129 en los dos procesos (0.992), con 1074-1075 ms de pared | 0.88-1.12 |
+| Escala mas baja vista | 0.300 | 0.300 | = datos (+0.02) |
+| Salto del reloj de red entre ticks | 8-9 ms | 8-9 ms | <= 60 ms |
+| Reloj de red - reloj de la maquina | (reloj de ticks) | 0 ms | <= 40 ms |
+| Snapshots aplicados por el titere del superviviente (desde 0.25 s) | - | 25 de 25 esperados, en los dos casos | >= 50 % |
+| Snapshots y peticiones rechazados | 0 | 0 y 0, tambien con `--net-sim=50,10,3` | 0 |
+| Separacion maxima de articulaciones del superviviente | 0.02 px | 0.00-0.03 px | <= 6 px |
+
+**Efectos secundarios que se saben, y por que no importan aqui.** Lo que cuenta ticks (ataques, aturdimiento,
+habilidades) va a su ritmo real y lo que integra delta (movimiento de los cuerpos, camara, particulas, tweens y
+`create_timer` sin `ignore_time_scale`) va a 0.3: durante esos ~1.1 s el superviviente se mueve a 0.3 pero un
+golpe suyo dura lo de siempre. No afecta a nada: la ronda ya esta decidida. El audio no se frena (Godot no escala
+el audio con `time_scale`) y no se toca `AudioServer.playback_speed_scale`. La duracion se cuenta en segundos
+reales (`delta / time_scale`), no con el reloj de pared, para que en las corridas `--fixed-fps` dure los mismos
+129 ticks que con ventana. El nodo trabaja en `PROCESS_MODE_ALWAYS`, asi que ni el menu de pausa de una partida
+local puede dejar el motor lento. Con varias rondas por partida (`RoundFlow.rounds_per_match` > 1, fuera de v1)
+se activaria en el KO que decide cada ronda, no el de la partida: GameFeel no conoce ese numero.

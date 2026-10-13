@@ -2441,6 +2441,40 @@ música ni visto el aviso con una caída de verdad en pantalla**: solo números,
 - **Icono:** rojo con corona en vez de amarillo (el amarillo no se distingue de la corona), un solo stickman
   (con dos se pierde a 32 px) y esquinas redondeadas.
 - **Aviso:** blanco con barra salmón, que respira despacio; a los 2 s (la mitad del plazo de caída).
+## Sensacion y cierre de menus (copia `feel`, 2026-10-12; pendiente de integrar)
+
+Dos sub-fases hechas en una copia de trabajo sobre `main` `1ae7521`. **No cambia nada de lo que viaja por red**
+(`Protocol.VERSION` sigue como esta; no hay ids de mensaje nuevos).
+
+### 5d: camara lenta del KO final (`wip(feel)`)
+
+- **Que hace.** Solo con el KO que decide la partida (queda uno con vidas o ninguno, 2 o mas jugadores en la
+  ronda), el juego baja a 0.3 de velocidad 0.08 s, se queda 0.55 s y vuelve a 1.0 en 0.45 s (1.08 s reales en
+  total). Nunca en un KO normal, golpe, tiempo agotado ni "salir al lobby"; una vez por ronda. Los numeros
+  estan en `data/slow_motion.tres` y en `docs/TUNING.md` ("Camara lenta del KO final").
+- **Como.** Autoload nuevo `GameFeel` (`src/autoload/game_feel.gd`, lo unico que toca `Engine.time_scale`; el
+  lint R7 ya lo exigia y el archivo no existia) con la curva en `SlowMotionData`
+  (`src/fx/slow_motion_data.gd`). Cada proceso la empieza al aplicar el evento KO del host y la mide en
+  segundos reales (`delta / time_scale`). Se corta en cuanto cambia la fase a LOBBY, LOADING o COUNTDOWN o
+  cambia la sesion, y nunca deja el motor lento al cerrar.
+- **Por que `time_scale` real y no solo visual.** Tras el KO final ya no queda nada que decidir (es solo
+  dibujo), y Godot sigue dando los 120 ticks por segundo a cualquier escala: los ticks, los snapshots, el reloj
+  de red y las fases no se mueven. Un efecto solo visual no podia frenar los ragdolls. Medido en host y cliente
+  (127.0.0.1, tiempo real, tambien con `--net-sim=50,10,3`): 129 ticks en 1.08 s reales, escala minima 0.300,
+  reloj de red sin saltos (maximo 9 ms por tick), snapshots del superviviente 25 de 25, 0 rechazos, separacion de
+  articulaciones <= 0.03 px. Tabla en `docs/TUNING.md`.
+- **Apagada bajo `--scenario`** (`GameFeel.slowmo_enabled`, como `auto_group` de la camara): los demas
+  escenarios siguen midiendo la partida a velocidad normal. Solo `final_slowmo` la enciende.
+- **Pruebas.** `tests/unit/test_slow_motion.gd` (12 casos: curva, datos, regla de cuando toca, GameFeel con
+  MatchState). Escenario `final_slowmo` (M1 semilla 1; M2 `client_victim`, `host_victim` y `lag`): tres partidas
+  (KO normal y KO final; por tiempo; cerrada a mano) con exactamente 1 camara lenta en total, `time_scale` 1.0
+  fuera de la ventana y en el lobby, y las medidas de la tabla. Captura:
+  `.out\shots\scene_final_slowmo_s1_visual.png` (`tools\run_scene.ps1 -Scenario final_slowmo -Seconds 120
+  -Visual -ShotTick 900`): el superviviente en pie, el estallido del KO a medio apagarse abajo a la derecha y
+  "ELIMINADO" en el HUD del otro.
+- **Para Erick.** Duracion y escala a ojo (0.3 y 1.08 s; `data/slow_motion.tres`); sin cambio de tono del audio
+  ni zoom de camara (ESTILO: poco ruido): si quiere mas teatro, es lo siguiente que se puede anadir.
+  Pendiente de jugarla a mano: nadie la ha visto en movimiento.
 
 ## Tests en cuarentena
 

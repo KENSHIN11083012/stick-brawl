@@ -432,6 +432,31 @@ $cases = @{
         Show = @('center_push_end_px', 'center_push_far_px', 'center_end_upright', 'edge_off_platform',
             'launch_speed', 'launch_angle_error_deg', 'cooldown_gap_ms', 'commits_after', 'fx_late_ms',
             'fx_delay_ms', 'denials', 'discards', 'peak_separation_px') }
+    # Camara lenta del KO final (5d). Tres partidas: el KO que decide (una sola vez, y el KO normal de
+    # antes no), por tiempo y cerrada a mano (ninguna de las dos). La victima en el cliente, en el host
+    # y con mala red; en los dos procesos mismas cuentas, mismo ganador, sin snapshots ni peticiones
+    # rechazados, los ticks a su ritmo, el reloj de red al de la maquina y el motor a 1.0 en el lobby.
+    'final_slowmo/client_victim' = @{ Clients = 1; HostArgs = @('--victim=1'); ClientArgs = @('--victim=1')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 120
+        Compare = @('slowmo_counts', 'slowmo_log', 'winners', 'phase_log', 'registry')
+        Show = @('slowmo_counts', 'window_real_seconds', 'window_scale_min', 'window_physics_ticks',
+            'window_wall_ms', 'window_tick_ratio', 'window_clock_step_max_ms', 'window_wall_vs_net_ms',
+            'window_snapshots', 'window_rejected_snapshots', 'window_rejected_requests',
+            'window_separation_max_px', 'scale_outside_bad_ticks') }
+    'final_slowmo/host_victim'   = @{ Clients = 1; HostArgs = @('--victim=0'); ClientArgs = @('--victim=0')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 120
+        Compare = @('slowmo_counts', 'slowmo_log', 'winners', 'phase_log', 'registry')
+        Show = @('slowmo_counts', 'window_real_seconds', 'window_scale_min', 'window_physics_ticks',
+            'window_wall_ms', 'window_tick_ratio', 'window_clock_step_max_ms', 'window_wall_vs_net_ms',
+            'window_snapshots', 'window_rejected_snapshots', 'window_rejected_requests',
+            'window_separation_max_px', 'scale_outside_bad_ticks') }
+    'final_slowmo/lag'           = @{ Clients = 1; HostArgs = @('--victim=1', $lagSim)
+        ClientArgs = @('--victim=1', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 120
+        Compare = @('slowmo_counts', 'slowmo_log', 'winners', 'phase_log', 'registry')
+        Show = @('slowmo_counts', 'window_real_seconds', 'window_scale_min', 'window_physics_ticks',
+            'window_wall_ms', 'window_tick_ratio', 'window_clock_step_max_ms', 'window_wall_vs_net_ms',
+            'window_snapshots', 'window_rejected_snapshots', 'window_rejected_requests',
+            'window_separation_max_px', 'scale_outside_bad_ticks') }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

@@ -137,7 +137,10 @@ $scenarios = @(
     # Onda de choque: +5.0 % y empujon a lo largo del apuntado (250-350 px desde el centro; fuera de la
     # plataforma desde 150 px del borde), dentro y fuera del cono, escudo, hacia abajo y cooldown.
     # Semilla par: espejado.
-    @{ Name = 'ability_shockwave'; Seconds = 50; Seeds = @(1, 2, 3) }
+    @{ Name = 'ability_shockwave'; Seconds = 50; Seeds = @(1, 2, 3) },
+    # Camara lenta del KO final (5d): solo en el KO que decide la partida, una vez, y el motor vuelve a 1.0
+    # al terminar y en el lobby; no hay camara lenta en un KO normal, por tiempo ni cerrando a mano.
+    @{ Name = 'final_slowmo'; Seconds = 120; Seeds = @(1) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -222,7 +225,11 @@ $netPairs = @(
     @{ Scenario = 'ability_stomp'; Case = 'user_client' },
     # Onda de choque: el que empuja en el host y en el cliente; mismos golpes y mismo % en los dos.
     @{ Scenario = 'ability_shockwave'; Case = 'user_host' },
-    @{ Scenario = 'ability_shockwave'; Case = 'user_client' }
+    @{ Scenario = 'ability_shockwave'; Case = 'user_client' },
+    # Camara lenta del KO final en red: la victima en el cliente, en el host y con mala red.
+    @{ Scenario = 'final_slowmo'; Case = 'client_victim' },
+    @{ Scenario = 'final_slowmo'; Case = 'host_victim' },
+    @{ Scenario = 'final_slowmo'; Case = 'lag' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

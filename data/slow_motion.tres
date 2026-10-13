@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SlowMotionData" format=3]
+
+[ext_resource type="Script" path="res://src/fx/slow_motion_data.gd" id="1_slowmo"]
+
+[resource]
+script = ExtResource("1_slowmo")
+min_scale = 0.3
+ramp_in_seconds = 0.08
+hold_seconds = 0.55
+ramp_out_seconds = 0.45
