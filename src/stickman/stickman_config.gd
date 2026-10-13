@@ -22,6 +22,13 @@ enum Joint {
 const JOINT_COUNT: int = 10
 const MAX_ATTACK_MUSCLE_SPEED: float = 4.0
 const MAX_SOFT_STRENGTH: float = 4.0
+## Lo mas que PoseMotion puede bajar la cadera (px): por debajo, la deteccion de suelo y los umbrales
+## de "de pie" (cadera a 5 px de su altura en reposo) dejan de tener sentido.
+const MAX_HIP_DROP: float = 12.0
+## Tope de las inclinaciones del torso al correr y al frenar (grados; el escenario `run` admite 34).
+const MAX_LEAN_DEG: float = 30.0
+## Tope de la blandura de base: es "pequena"; la entera (1) es la de un golpe.
+const MAX_BASE_SOFTNESS: float = 0.6
 const JOINT_NAMES: Array[StringName] = [
 	&"Waist",
 	&"Neck",
@@ -189,6 +196,16 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 @export var move_accel_ground: float = 2800.0
 ## En el aire se dirige con menos fuerza, y solo mientras el jugador empuja el mando.
 @export var move_accel_air: float = 1400.0
+## Ancla de reposo (Balance._update_anchor): parado y sin pedir moverse, un resorte de esta frecuencia
+## (Hz) devuelve el centro de masas a donde se paro. Solo ve `idle_anchor_slack` px (mas lejos, el
+## ancla va detras) y solo se echa con el cuerpo por debajo de `idle_anchor_speed` px/s: no cambia la
+## frenada.
+## Con 1.5 Hz y 4 px tira como mucho 355 px/s^2 (el freno llega a 2800).
+@export var idle_anchor_freq_hz: float = 1.5
+@export var idle_anchor_slack: float = 4.0
+@export var idle_anchor_speed: float = 25.0
+## Ticks de reposo que pasan, tras un ataque o un teletransporte, antes de volver a echar el ancla.
+@export var idle_anchor_delay_ticks: int = 30
 
 @export_group("Salto")
 ## Velocidad vertical al saltar (px/s). En el vacio, 626 daria un apice de 200 px con gravedad 980;
@@ -222,6 +239,78 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 ## ...limitada entre estos valores (zancadas por segundo).
 @export var run_cadence_min: float = 0.8
 @export var run_cadence_max: float = 2.4
+
+@export_group("Cuerpo vivo (PoseMotion)")
+## Pose de reposo (grados hacia delante, orden de Segment.Id, como las de PoseLibrary): rodillas
+## flexionadas, un pie algo adelantado y los brazos colgando. PoseLibrary.STAND (piernas casi
+## rectas) queda para quien no lleva jugador y para el aturdido.
+@export var pose_idle: PackedFloat32Array = PackedFloat32Array(
+	[2.0, 0.0, 0.0, 14.0, 24.0, -10.0, 20.0, 22.0, -42.0, -8.0, -28.0]
+)
+## En reposo la cadera se sostiene esto (px) por debajo de `stand_height`: es lo que dobla las
+## rodillas. Con las piernas de `pose_idle` caben justo.
+@export var idle_crouch: float = 1.0
+## Respiracion: cada `idle_breath_ticks` la cadera baja `idle_breath_px` mas y vuelve, las rodillas
+## ceden `idle_knee_breath` grados (el muslo; la pantorrilla, el doble) y el pecho se inclina
+## +-`idle_chest_breath` grados.
+@export var idle_breath_px: float = 2.5
+@export var idle_breath_ticks: int = 216
+@export var idle_knee_breath: float = 5.0
+@export var idle_chest_breath: float = 0.5
+## Balanceo: cada `idle_sway_ticks` (no multiplo de la respiracion, para que tarde en repetirse) los
+## brazos se mecen +-`idle_arm_sway` grados, uno con retraso respecto al otro, y la cabeza
+## +-`idle_head_sway`.
+@export var idle_sway_ticks: int = 340
+@export var idle_arm_sway: float = 8.0
+@export var idle_head_sway: float = 5.0
+## Inclinacion del pecho al correr (grados hacia delante): `run_lean_min` al arrancar y
+## `run_lean_max` a `run_speed`, en proporcion a la velocidad. PoseLibrary.run pedia 10 fijos. La
+## cadera sigue con los 6 de PoseLibrary.run: de ella cuelgan las piernas.
+@export var run_lean_min: float = 6.0
+@export var run_lean_max: float = 24.0
+## Parte de la inclinacion del pecho que la cabeza deshace para seguir mirando al frente.
+@export var run_head_level: float = 0.4
+## Grados que se cierra el codo cuando su brazo va delante (y se abre cuando va detras).
+@export var run_elbow_pump: float = 20.0
+## Grados que el pecho se echa atras al frenar, resbalando a `run_speed`; menos en proporcion.
+@export var brake_lean: float = 16.0
+## Parte de esa inclinacion que se da tambien a la cadera.
+@export var brake_hip_lean: float = 0.3
+## Ticks que tarda el torso en volver (constante de tiempo) cuando el cuerpo ya no resbala.
+@export var brake_lean_release_ticks: int = 20
+## Poses en el aire: estirado (subiendo a `air_rise_speed` px/s o mas), recogido (cayendo a
+## `air_tuck_speed`) y con las piernas abajo para aterrizar (cayendo a `air_land_speed` o mas).
+## Entre medias se mezclan segun la velocidad vertical.
+@export var pose_air_rise: PackedFloat32Array = PackedFloat32Array(
+	[-6.0, -4.0, 0.0, 150.0, 15.0, 140.0, 15.0, 8.0, -8.0, -10.0, -14.0]
+)
+@export var pose_air_tuck: PackedFloat32Array = PackedFloat32Array(
+	[6.0, 10.0, 0.0, 70.0, 60.0, 50.0, 60.0, 50.0, -90.0, 32.0, -80.0]
+)
+@export var pose_air_land: PackedFloat32Array = PackedFloat32Array(
+	[0.0, 4.0, 0.0, 95.0, 35.0, 80.0, 35.0, 26.0, -48.0, -6.0, -40.0]
+)
+@export var air_rise_speed: float = 100.0
+@export var air_tuck_speed: float = 300.0
+@export var air_land_speed: float = 560.0
+## Aplastamiento al aterrizar: con la misma medida de impacto que `land_softness` (0 cayendo a
+## `land_soft_min_speed`, 1 a `land_soft_full_speed`), la cadera se sostiene hasta `land_squash_px`
+## mas abajo y la pose va hacia `pose_land_squash`; se deshace en `land_squash_ticks`.
+@export var pose_land_squash: PackedFloat32Array = PackedFloat32Array(
+	[8.0, 12.0, 3.0, 40.0, 45.0, 25.0, 45.0, 36.0, -72.0, 8.0, -58.0]
+)
+@export var land_squash_px: float = 5.0
+@export var land_squash_ticks: int = 28
+## Ticks que tarda en mezclarse la pose al cambiar de modo (reposo, carrera, aire).
+@export var pose_blend_ticks: int = 8
+## Lo mismo al volver de un ataque dado de pie (que pone la pose entera): mas despacio, para que
+## brazos y piernas no muevan al que acaba de golpear justo antes del golpe siguiente.
+@export var attack_blend_ticks: int = 24
+## Blandura de base (0..1, ver "Blandura"): la que tiene el cuerpo en cada modo aunque nadie le haya
+## pegado. La de un golpe, un aterrizaje o un ataque propio se queda con la mayor de las dos.
+@export var idle_softness: float = 0.0
+@export var run_softness: float = 0.0
+@export var air_softness: float = 0.0
 
 @export_group("Cuerpo")
 ## Cuanto baja el hombro respecto al extremo superior del pecho (px).
@@ -417,6 +506,11 @@ func validate() -> PackedStringArray:
 		"muscle_zetas": muscle_zetas,
 		"soft_strengths": soft_strengths,
 		"soft_zeta_scales": soft_zeta_scales,
+		"pose_idle": pose_idle,
+		"pose_air_rise": pose_air_rise,
+		"pose_air_tuck": pose_air_tuck,
+		"pose_air_land": pose_air_land,
+		"pose_land_squash": pose_land_squash,
 	}
 	for key: String in arrays:
 		if arrays[key].size() != Segment.COUNT:
@@ -461,6 +555,29 @@ func validate() -> PackedStringArray:
 		problems.append("dibujo: far_side_darken fuera de [0, 1] o draw_peak fuera de (0, 1]")
 	if recover_max_error <= 0.0 or stand_max_rise_error <= 0.0:
 		problems.append("recover_max_error y stand_max_rise_error deben ser positivos")
+	if idle_anchor_freq_hz < 0.0 or idle_anchor_slack < 0.0 or idle_anchor_speed < 0.0:
+		problems.append("los valores del ancla de reposo no pueden ser negativos")
+	if idle_breath_ticks <= 0 or idle_sway_ticks <= 0:
+		problems.append("idle_breath_ticks e idle_sway_ticks deben ser positivos")
+	if idle_crouch < 0.0 or idle_breath_px < 0.0 or land_squash_px < 0.0:
+		problems.append("idle_crouch, idle_breath_px y land_squash_px no pueden ser negativos")
+	if idle_crouch + idle_breath_px + land_squash_px > MAX_HIP_DROP:
+		problems.append(
+			"idle_crouch + idle_breath_px + land_squash_px pasan de %s px" % MAX_HIP_DROP
+		)
+	if run_lean_min > run_lean_max or run_lean_max > MAX_LEAN_DEG or brake_lean > MAX_LEAN_DEG:
+		problems.append(
+			"run_lean_min <= run_lean_max y ninguna inclinacion mayor de %s" % MAX_LEAN_DEG
+		)
+	if run_lean_min < 0.0 or brake_lean < 0.0:
+		problems.append("run_lean_min y brake_lean no pueden ser negativos")
+	if not (-air_rise_speed < air_tuck_speed and air_tuck_speed < air_land_speed):
+		problems.append("hace falta -air_rise_speed < air_tuck_speed < air_land_speed")
+	if land_squash_ticks < 0 or pose_blend_ticks < 0 or attack_blend_ticks < 0:
+		problems.append("land_squash_ticks y los ticks de mezcla no pueden ser negativos")
+	for value: float in PackedFloat32Array([idle_softness, run_softness, air_softness]):
+		if value < 0.0 or value > MAX_BASE_SOFTNESS:
+			problems.append("blandura de base %s fuera de [0, %s]" % [value, MAX_BASE_SOFTNESS])
 	if attack_muscle_freq_hz <= 0.0 or attack_muscle_zeta <= 0.0:
 		problems.append("attack_muscle_freq_hz y attack_muscle_zeta deben ser positivos")
 	if not (attack_muscle_speed >= 1.0 and attack_muscle_speed <= MAX_ATTACK_MUSCLE_SPEED):

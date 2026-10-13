@@ -145,6 +145,10 @@ $scenarios = @(
     # ciclos sala > partida > resultados > sala sin que crezcan los nodos, los huerfanos ni los objetos.
     # Semillas 101 a 103: capturas (resultados; opciones con el mando; controles con el mando).
     @{ Name = 'ui_cycle'; Seconds = 120; Seeds = @(1, 101, 102, 103) }
+    # Cuerpo vivo sin que nadie le pegue: en reposo respira y no se va del sitio (tambien su titere),
+    # corriendo se inclina segun la velocidad, al frenar se echa atras, y en el salto se estira, se
+    # recoge y cede al aterrizar. Semillas pares: mirando a la izquierda.
+    @{ Name = 'motion'; Seconds = 25; Seeds = @(1, 2, 3) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.

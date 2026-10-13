@@ -62,6 +62,8 @@ const ARM_SEGMENTS: Array[int] = [
 ]
 ## Cuerpos que un flinch lanza hacia el lado contrario: las manos se quedan atras respecto al pecho.
 const FLING_SEGMENTS: Array[int] = [Segment.Id.FOREARM_NEAR, Segment.Id.FOREARM_FAR]
+## Ticks que separan las ondas de reposo (PoseMotion) de un jugador y las del siguiente.
+const MOTION_PLAYER_OFFSET_TICKS: int = 67
 
 var player_id: int = -1
 ## Vida del jugador a la que pertenece este nodo (la pone SpawnManager). Sus hurtbox la llevan.
@@ -89,6 +91,8 @@ var _muscles: Muscles = null
 var _limits: JointLimits = null
 var _balance: Balance = null
 var _locomotion: Locomotion = Locomotion.new()
+## Capa de animacion sobre la pose de la locomocion (respiracion, inclinacion, aire, aterrizaje).
+var _motion: PoseMotion = PoseMotion.new()
 var _jump: Jump = Jump.new()
 var _attack: AttackController = AttackController.new()
 var _hitbox: Hitbox = null
@@ -165,6 +169,8 @@ static func create(
 	stickman._limits.setup(config, stickman.segments, stickman._muscles)
 	stickman._balance = Balance.new()
 	stickman._balance.setup(config, stickman.segments)
+	# Cada jugador empieza en un punto distinto de la respiracion: no se mueven al unisono.
+	stickman._motion.set_tick_offset(maxi(p_player_id, 0) * MOTION_PLAYER_OFFSET_TICKS)
 
 	stickman._view = StickmanView.new()
 	stickman._view.name = "View"
@@ -206,13 +212,28 @@ func _physics_process(delta: float) -> void:
 		_locomotion.update(_config, input, is_grounded(), get_velocity(), delta)
 		move_target_speed = _locomotion.target_speed
 		facing = _locomotion.facing
-		_target_pose = _locomotion.pose
+		_target_pose = _motion.update(
+			_config,
+			_locomotion.pose,
+			is_grounded(),
+			move_target_speed != 0.0,
+			get_velocity(),
+			facing,
+		)
 		standing_still = is_grounded() and move_target_speed == 0.0
+	if stunned or input == null:
+		_motion.rest(_target_pose)
 	# La habilidad va despues de leer la entrada y antes del escudo y del ataque: en el tick en que
 	# se dispara, y mientras dure si asi lo pide, no se puede ni bloquear ni atacar.
 	var ability_busy: bool = ability != null and ability.physics_update(stunned)
 	_update_shield(stunned or ability_busy)
+	var animated_pose: PackedFloat32Array = _target_pose
 	_update_attack(stunned or ability_busy, standing_still)
+	if standing_still and _target_pose != animated_pose:
+		# De pie, un ataque (o su carga) pone la pose entera, piernas incluidas: la animacion espera
+		# y al acabar brazos y piernas se mezclan desde esa pose en vez de saltar a la de reposo. El
+		# torso no: vuelve de golpe, como antes, y de ese latigazo sale el retroceso de quien golpea.
+		_motion.hold(PoseMotion.with_torso(_target_pose, animated_pose), _config.attack_blend_ticks)
 	_update_oneway()
 	_update_softness(stunned)
 	# Orden fijo: limites, musculos y equilibrio.
@@ -229,6 +250,10 @@ func _physics_process(delta: float) -> void:
 	_balance.softness = minf(_sway, _softness) if _recover_ticks_left <= 0 else 0.0
 	_balance.brake_strength = get_brake_strength()
 	_balance.drive_limit = get_drive_limit()
+	# Con un ataque en marcha o cargandose no hay ancla de reposo: el golpe adelanta el cuerpo.
+	if _attack.is_attacking() or _attack.is_charging():
+		_balance.release_anchor()
+	_balance.height_offset = _motion.hip_offset
 	_balance.apply(upright, move_target_speed)
 	if not stunned:
 		_drive_striking_arm()
@@ -718,6 +743,7 @@ func _update_softness(stunned: bool) -> void:
 		var span: float = _config.land_soft_full_speed - _config.land_soft_min_speed
 		var impact: float = (_soft_fall_speed - _config.land_soft_min_speed) / maxf(span, 1.0)
 		add_softness(_config.land_softness * clampf(impact, 0.0, 1.0))
+		_motion.notify_landing(_config, impact)
 	_soft_was_grounded = grounded
 	_soft_fall_speed = get_velocity().y
 	var hitting: bool = _attack.is_hitbox_active()
@@ -1093,6 +1119,7 @@ func teleport(offset: Vector2) -> void:
 		_teleports_in_frame = 0
 	_teleports_in_frame += 1
 	teleport_seq += 1
+	_balance.release_anchor()
 	for segment: Segment in segments:
 		var moved: Transform2D = segment.global_transform.translated(offset)
 		PhysicsServer2D.body_set_state(
