@@ -2679,6 +2679,9 @@ numeros en `docs/TUNING.md` ("Trampas por nivel").
   ronda** (el reloj de red menos la hora de inicio, igual en todos): no viaja ningun estado.
 - **Pinchos (8.1, nivel 4 "El puente").** Tres filas fijas (una sobre el escalon central, dos en el suelo
   bajo las plataformas): 15 %, hacia arriba y hacia el lado, y otro golpe cada 0.5 s a quien se quede dentro.
+- **Lava (8.2, nivel 5 "Islotes").** Una franja bajo los islotes: 12 % y **recto hacia arriba**, con la fuerza
+  de un salto (sube 200 px). Caer al hueco ya no es perder la vida sin mas: se rebota y, moviendose, se vuelve
+  a un islote. Por los lados (fuera de la franja) se sigue cayendo al vacio.
 
 ### Lo medido (trampas)
 
@@ -2687,8 +2690,17 @@ numeros en `docs/TUNING.md` ("Trampas por nivel").
   reaparecido (invencible) no recibe nada y su PC ni avisa, y a los 8 ms de dejar de serlo llega el golpe; con
   el escudo hacia los pinchos, bloqueado; los avisos falsos (trampa que no existe, otra vida, jugador ajeno,
   desde lejos, repetido) se descartan.
+- `trap_lava` (local, 2 semillas): de pie en un islote, 186 px por encima, no pasa nada; al caer, +12.0 %
+  exactos y sale recta hacia arriba a 631.4 px/s (la cadera no baja de y = 157.6 y sube hasta 200 px sobre la
+  superficie); sin tocar nada rebota tres veces (12.0, 24.0, 36.0 %; 631, 650 y 668 px/s) y no pierde la
+  vida; moviendose al recuperar el control acaba de pie en el islote con un solo golpe.
 
 ### Decisiones tomadas sin ti en las trampas, por si quieres otras
+
+- **Con el escudo hacia abajo la lava no quema, pero tampoco lanza: quien lo hace se hunde y pierde la vida.**
+  Sale de la regla siguiente (el escudo para cualquier golpe) y esta medido en `trap_lava`. Si no gusta, lo
+  limpio es que la lava no se pueda bloquear (necesita distinguir el golpe de trampa al decidir el escudo:
+  mejor con el `HitSource.TRAP` de despues de las armas).
 
 - **El escudo para las trampas** si mira hacia ellas (hacia abajo, en un suelo de pinchos). Es lo que hace la
   cadena de golpes con cualquier golpe; no se ha anadido ninguna excepcion.
@@ -2714,7 +2726,8 @@ numeros en `docs/TUNING.md` ("Trampas por nivel").
 
 - Nadie las ha jugado: capturas y numeros. Captura de los pinchos:
   `.out\shots\scene_trap_spikes_s1_visual.png` (`tools\run_scene.ps1 -Scenario trap_spikes -Visual
-  -ShotTick 716 -Extra 'plan=shot'`).
+  -ShotTick 716 -Extra 'plan=shot'`). De la lava: `.out\shots\scene_trap_lava_s1_visual.png` (`-Scenario
+  trap_lava`, `-ShotTick 748`).
 - Las armas (cuando existan en `main`) no interactuan con las trampas: una bala no las activa ni las rompe.
 
 ## Tests en cuarentena

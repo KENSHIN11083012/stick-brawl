@@ -69,10 +69,12 @@ const NO_DISCARD: int = -1
 ## Ids de los golpes de las trampas (AttackData.id): del 40 en adelante. No estan en ContentDB a
 ## proposito: nadie puede pedir un golpe (peticion HIT) con el ataque de una trampa.
 const ATTACK_SPIKES: int = 40
+const ATTACK_LAVA: int = 41
 ## Numeros del golpe de cada tipo de trampa (HazardAnchor.Kind). Un tipo que no esta aqui no hace
 ## dano.
 const ATTACKS: Dictionary[int, AttackData] = {
 	HazardAnchor.Kind.SPIKES: preload("res://data/traps/spikes.tres"),
+	HazardAnchor.Kind.LAVA: preload("res://data/traps/lava.tres"),
 }
 ## Bytes del aviso (peticion TRAP_HIT).
 const TOUCH_BYTES: int = 16
@@ -122,7 +124,10 @@ static func create(spawn_manager: SpawnManager, level_loader: LevelLoader) -> Tr
 
 
 ## Trampa (aun sin colocar) de ese tipo. Los tipos sin clase propia son la zona fija de Trap.
-static func make_trap(_kind: int) -> Trap:
+static func make_trap(kind: int) -> Trap:
+	match kind:
+		HazardAnchor.Kind.LAVA:
+			return TrapLava.new()
 	return Trap.new()
 
 

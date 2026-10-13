@@ -563,6 +563,27 @@ Medido (`trap_spikes`, 2 semillas): de pie dentro, a 20 px del centro, +15.0 % e
 (158.9, -275.3) px/s; la cadera sube 37-38 px y cae fuera de la fila. Sujeto dentro 1.3 s: tres golpes, uno
 cada 500 ms exactos (45.0 %). Aturdimiento de cada golpe: 36 ticks.
 
+### Lava (nivel 5, "Islotes") - `data/traps/lava.tres`, id 41
+
+Una franja fija de 1640 x 80 px bajo los islotes (de x = -850 a 790, superficie en y = 190; la zona de muerte
+empieza en y = 700). Clase `TrapLava`: la misma zona que `Trap`, con otro dibujo (banda naranja con el borde
+de arriba claro y un vaiven lento de brillo, `PULSE_PERIOD_MS` 3200, `PULSE_DEPTH` 0.12; sin particulas).
+
+| Campo | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `damage` | 12 % | el del plan (5.7) | |
+| `base_knockback` | 150 | el rebote al 0 %: KB 161.9 = 631.4 px/s, que sube 203 px (lo que un salto) | con 100 (436 px/s, 97 px) no se llega a ningun islote sin el salto aereo |
+| `knockback_growth` | 40 | crece poco: 649.8 px/s al 24 %, 668.1 al 36 %, 784 al 100 % | hasta el 590 % el rebote no llega a la zona de muerte de arriba (1170 px por encima) |
+| `angle_degrees` | 90 | recto hacia arriba ("lava 12 % hacia arriba") | |
+| `cooldown_ticks` | 60 (0.5 s) | el vuelo de un rebote dura ~1.1-1.3 s: en la practica, un golpe por caida | |
+
+Medido (`trap_lava`, 2 semillas): al caer desde 90 px sobre la superficie, la cadera baja hasta y = 157.6 (la
+lava la toca primero con las piernas), +12.0 % y sale a (0, -631.4) px/s; sube hasta 200 px por encima de la
+superficie. Sin tocar nada rebota tres veces (12.0, 24.0, 36.0 %; un golpe cada 1.1-1.2 s) y no pierde la
+vida. Moviendose hacia el islote al recuperar el control (0.3 s) acaba de pie en el, a 210 px de donde cayo.
+**Con el escudo hacia abajo el golpe queda bloqueado: no quema, pero tampoco lanza, y quien lo hace se hunde
+y pierde la vida** (pasa la franja antes de que acabe el cooldown).
+
 ## Matriz del spike A/B (Fase 1d)
 
 Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.

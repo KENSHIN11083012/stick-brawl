@@ -68,6 +68,7 @@ $hitShow = @('launches', 'reaction_ms', 'discards', 'commit_delays_ms', 'forged_
 $trapCompare = @('percents', 'commit_log', 'trap_log', 'level', 'trap_count', 'registry', 'last_event_seq')
 $trapShow = @('launch', 'launch_speed', 'hitstun_ticks', 'touches_sent', 'touch_times_ms', 'trap_hit_times_ms',
     'trap_discards', 'touches_accepted', 'discards', 'peak_separation_px')
+$lavaShow = @('launch_speeds', 'a_rise_px', 'a_lowest_y', 'b_end', 'victim_stocks_lost')
 $cases = @{
     # Golpes validados por el host. Atacante en el cliente y victima en el host: 5 jabs = 25.0 % en los
     # dos procesos, mismos golpes confirmados en el mismo orden, y las peticiones falsas descartadas.
@@ -488,6 +489,15 @@ $cases = @{
     'trap_spikes/victim_client'  = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
         ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $trapCompare; Show = $trapShow }
+    # Lava (nivel 5): la victima es del host. Cae a la lava y rebota recta hacia arriba tres veces
+    # (+12.0 % cada una, exactos en los dos procesos) sin perder la vida; rebota y vuelve al islote; con
+    # el escudo hacia abajo el golpe queda bloqueado.
+    'trap_lava/victim_host'      = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = $trapCompare; Show = $trapShow + $lavaShow }
+    # Al reves: la victima es del cliente.
+    'trap_lava/victim_client'    = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $trapCompare; Show = $trapShow + $lavaShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

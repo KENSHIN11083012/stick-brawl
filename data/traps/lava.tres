@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/attack_data.gd" id="1_attack"]
+
+[resource]
+script = ExtResource("1_attack")
+id = 41
+display_name = "Lava"
+damage = 12.0
+base_knockback = 150.0
+knockback_growth = 40.0
+angle_degrees = 90.0
+reach = 80.0
+hitbox_radius = 40.0
+charge_ticks = 0
+startup_ticks = 0
+active_ticks = 1
+recovery_ticks = 0
+cooldown_ticks = 60
+pose = 0
+strike_pose_ticks = 1

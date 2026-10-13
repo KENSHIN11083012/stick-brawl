@@ -158,7 +158,11 @@ $scenarios = @(
     # Trampas de los niveles (Fase 8). Pinchos (nivel 4) y marco: al lado no pasa nada; dentro, +15.0 % y
     # lanzado; un golpe cada 0.5 s; invencible, no; escudo hacia los pinchos; avisos falsos descartados.
     # Semilla par: espejado (los pinchos de la izquierda).
-    @{ Name = 'trap_spikes'; Seconds = 40; Seeds = @(1, 2) }
+    @{ Name = 'trap_spikes'; Seconds = 40; Seeds = @(1, 2) },
+    # Lava (nivel 5): sobre el islote no pasa nada; al caer, +12.0 % y recto hacia arriba; tres rebotes
+    # sin hundirse ni perder la vida; rebotar y volver al islote; con el escudo hacia abajo, bloqueado (y
+    # se hunde). Semilla par: cae por el otro lado del islote.
+    @{ Name = 'trap_lava'; Seconds = 45; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -255,7 +259,10 @@ $netPairs = @(
     # Trampas en red. Pinchos: la victima en el host y en el cliente; mismo %, mismos golpes confirmados
     # y misma lista de golpes de trampa en los dos procesos.
     @{ Scenario = 'trap_spikes'; Case = 'victim_host' },
-    @{ Scenario = 'trap_spikes'; Case = 'victim_client' }
+    @{ Scenario = 'trap_spikes'; Case = 'victim_client' },
+    # Lava: la victima en el host y en el cliente; mismos rebotes (12.0, 24.0, 36.0 %) en los dos.
+    @{ Scenario = 'trap_lava'; Case = 'victim_host' },
+    @{ Scenario = 'trap_lava'; Case = 'victim_client' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

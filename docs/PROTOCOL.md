@@ -703,7 +703,7 @@ proceso, porque sale de los eventos `ABILITY`.
 **Hay que subir `Protocol.VERSION` al integrar** (en la copia sigue en 12): hay una peticion nueva y una regla
 que debe coincidir en todos (las trampas hacen dano en `PLAYING`). Numeros reservados: del 120 en adelante.
 Ids de los golpes de las trampas (`AttackData.id`, en `TrapAuthority.ATTACKS`, **no** en `ContentDB`): del 40 en
-adelante; 40 pinchos.
+adelante; 40 pinchos, 41 lava.
 
 | Mensaje | Bytes | Quien | Para que |
 |---|---|---|---|
