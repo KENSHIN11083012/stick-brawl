@@ -13,6 +13,7 @@ config_version=5
 config/name="Stick Brawl"
 config/version="0.0.1"
 run/main_scene="res://src/game/main.tscn"
+config/icon="res://icon.png"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="stick-brawl"
 config/features=PackedStringArray("4.7", "Forward Plus")

@@ -23,7 +23,7 @@ externa ni IA generativa de audio para crearlos.
 de terceros y sin IA generativa de imagen: los stickmen (`src/stickman/stickman_view.gd`), las plataformas
 (`src/levels/level.gd`), el fondo de cada nivel —una viñeta oscura con un matiz por nivel—
 (`src/fx/backdrop_design.gd`, `src/fx/backdrop.gd`), las partículas, cuya única "textura" es un disco degradado
-creado al arrancar (`src/fx/fx_particles.gd`), y el resplandor, que es el glow del motor (`src/fx/fx_rig.gd`).
+creado al arrancar (`src/fx/fx_particles.gd`), y el resplandor, que es el glow del motor (`src/fx/fx_rig.gd`); el icono de la aplicación (`icon.png`) lo dibuja `src/debug/icon_maker.gd` (se regenera con el escenario `app_icon`).
 El estilo (fondo azul marino con viñeta, figuras finas y planas, rótulos en mayúsculas condensadas) sigue como
 referencia visual las capturas de un juego comercial que aportó Erick; no se ha copiado ningún recurso suyo.
 
