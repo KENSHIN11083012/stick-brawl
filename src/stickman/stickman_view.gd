@@ -4,10 +4,16 @@ extends Node2D
 ## de Segment.Id). El ragdoll propio y el titere remoto usan este mismo metodo, por eso la vista no
 ## cuelga de los cuerpos fisicos.
 ##
-## Como se ve: una figura fina y plana en el color del jugador, sin contorno ni cara: los 11 huesos
-## con el mismo grosor y los extremos redondos, y una cabeza redonda y pequena. Las extremidades del
-## lado lejano van por detras y apenas mas oscuras. El color se lleva a su tono mas vivo (su canal
-## mas fuerte, a 1.0), que es lo que el glow recoge para darle un resplandor suave.
+## Como se ve (docs/ESTILO.md): una figura de palo fina y plana, de un solo color en todo el cuerpo,
+## sin contorno ni cara. Cada brazo y cada pierna es UNA linea de grosor constante que se dobla en el
+## codo o la rodilla (ver LimbPath), el torso es otra del cuello a la cadera y la cabeza, un circulo
+## pequeno. Los extremos son redondos y todo va suavizado. El color se lleva a su tono mas vivo pero
+## sin pasarse (StickmanConfig.draw_peak): el glow global solo recoge un halo suave. Todas las medidas
+## (grosor, cabeza, suavizado, halo, oscurecer el lado lejano) estan en StickmanConfig.
+##
+## Las lineas se rehacen en _process, una vez por frame, no en cada tick de fisica: set_pose solo
+## apunta la pose. Cada miembro tiene su propio nodo y su propio color base: dar mas brillo a UNO (el
+## brazo que carga un golpe) es escribir _limb_glow y llamar a _apply_colors.
 ##
 ## Pausa de golpe (hit-stop), solo dibujo: hold_for(segundos) deja la figura clavada en la pose que
 ## se ve en ese momento; set_pose sigue recibiendo la pose real (fisica o snapshots) y la guarda sin
@@ -23,71 +29,56 @@ const MAX_HOLD_SECONDS: float = 0.2
 ## Destello: hacia que color se aclara la figura y cuanto en su primer instante (0..1).
 const FLASH_COLOR: Color = Color(1.0, 1.0, 1.0)
 const FLASH_STRENGTH: float = 0.65
-const HEAD_POINTS: int = 24
-## Cuanto se oscurecen las extremidades del lado lejano (casi nada: la figura es plana).
-const FAR_SIDE_DARKEN: float = 0.08
-## Valor al que se sube el canal mas fuerte del color del jugador.
+const HEAD_POINTS: int = 28
+## Valor al que se sube el canal mas fuerte del color de un jugador en la interfaz (HUD, resultados,
+## habilidades). La figura usa StickmanConfig.draw_peak, algo menos.
 const COLOR_PEAK: float = 1.0
-## Grosor de los huesos y radio de la cabeza al dibujar, respecto a los del cuerpo fisico: la
-## figura dibujada es mas fina que lo que choca.
-const WIDTH_SCALE: float = 0.72
-const HEAD_SCALE: float = 0.92
-## De atras hacia delante: las extremidades del lado lejano quedan detras del torso.
-const DRAW_ORDER: Array[int] = [
-	Segment.Id.UPPER_ARM_FAR,
-	Segment.Id.FOREARM_FAR,
-	Segment.Id.THIGH_FAR,
-	Segment.Id.SHIN_FAR,
-	Segment.Id.HIP,
-	Segment.Id.CHEST,
-	Segment.Id.HEAD,
-	Segment.Id.THIGH_NEAR,
-	Segment.Id.SHIN_NEAR,
-	Segment.Id.UPPER_ARM_NEAR,
-	Segment.Id.FOREARM_NEAR,
-]
-const FAR_SEGMENTS: Array[int] = [
-	Segment.Id.UPPER_ARM_FAR,
-	Segment.Id.FOREARM_FAR,
-	Segment.Id.THIGH_FAR,
-	Segment.Id.SHIN_FAR,
-]
 
-var _parts: Array[Node2D] = []
-## Color de cada pieza sin destello, en orden de Segment.Id.
-var _part_colors: PackedColorArray = PackedColorArray()
+var _config: StickmanConfig = null
+## Una linea por miembro, en orden de LimbPath.Limb, y la cabeza.
+var _lines: Array[Line2D] = []
+var _head: Polygon2D = null
+## Color de cada miembro sin destello ni brillo propio, en orden de LimbPath.Limb.
+var _base_colors: PackedColorArray = PackedColorArray()
+## Brillo extra de cada miembro (0 = ninguno): sube su color por encima del base. Es el enganche del
+## brillo del brazo que carga un golpe; se aplica con _apply_colors.
+var _limb_glow: PackedFloat32Array = PackedFloat32Array()
 ## Ultima pose pedida con set_pose (la real) y la que esta dibujada ahora.
 var _pose: PackedFloat32Array = PackedFloat32Array()
 var _drawn: PackedFloat32Array = PackedFloat32Array()
+## Hay una pose dibujada cuyas lineas aun no se han rehecho.
+var _dirty: bool = false
 ## Pausa: la pose clavada, lo que le queda y lo que queda de la mezcla de despues.
 var _held: PackedFloat32Array = PackedFloat32Array()
 var _hold_left: float = 0.0
 var _blend_left: float = 0.0
 var _flash_left: float = 0.0
+## Cuanto se aclara ahora la figura hacia FLASH_COLOR (0..1).
+var _flash_amount: float = 0.0
 var _flash_span: float = 0.0
 
 
 ## Crea las piezas dibujables. La vista trabaja en coordenadas globales (top_level).
 func setup(config: StickmanConfig, color: Color) -> void:
 	top_level = true
-	_parts.resize(Segment.COUNT)
-	_part_colors.resize(Segment.COUNT)
-	var bright: Color = boost(color)
-	for id: int in DRAW_ORDER:
-		var part_color: Color = bright.darkened(FAR_SIDE_DARKEN) if FAR_SEGMENTS.has(id) else bright
-		var part: Node2D = null
-		if id == Segment.Id.HEAD:
-			part = _make_head(config, part_color)
-		else:
-			part = _make_bone(config, id, part_color)
-		part.name = Segment.NAMES[id]
-		add_child(part)
-		_parts[id] = part
-		_part_colors[id] = part_color
+	_config = config
+	var body: Color = body_color(color, config.draw_peak)
+	_base_colors.resize(LimbPath.COUNT)
+	_limb_glow.resize(LimbPath.COUNT)
+	_lines.resize(LimbPath.COUNT)
+	for limb: int in LimbPath.COUNT:
+		var limb_color: Color = body
+		if LimbPath.FAR_LIMBS.has(limb):
+			limb_color = body.darkened(config.far_side_darken)
+		_base_colors[limb] = limb_color
+		_lines[limb] = _make_limb(config, limb, limb_color)
+		add_child(_lines[limb])
+	_head = _make_head(config, body)
+	add_child(_head)
 
 
 func _ready() -> void:
-	# Solo hay algo que hacer en cada frame durante una pausa o un destello.
+	# Solo hay algo que hacer en cada frame con una pose por dibujar, una pausa o un destello.
 	set_process(_is_animating())
 
 
@@ -106,14 +97,17 @@ func _process(delta: float) -> void:
 		_apply_flash(FLASH_STRENGTH * _flash_left / _flash_span)
 		if _flash_left <= 0.0:
 			_flash_span = 0.0
+	_rebuild_lines()
 	set_process(_is_animating())
 
 
 func set_pose(pose: PackedFloat32Array) -> void:
-	if pose.size() != POSE_FLOATS or _parts.size() != Segment.COUNT:
+	if pose.size() != POSE_FLOATS or _lines.size() != LimbPath.COUNT:
 		return
 	_pose = pose
 	_redraw()
+	# Las lineas se rehacen en el siguiente _process.
+	set_process(true)
 
 
 ## Pausa de golpe: la figura se queda `seconds` en la pose que se ve ahora y despues alcanza la real
@@ -151,7 +145,7 @@ func get_drawn_pose() -> PackedFloat32Array:
 
 ## Destello: la figura se aclara hacia FLASH_COLOR y vuelve a su color en `seconds`.
 func flash_for(seconds: float) -> void:
-	if seconds <= 0.0 or _parts.size() != Segment.COUNT:
+	if seconds <= 0.0 or _lines.size() != LimbPath.COUNT:
 		return
 	_flash_span = seconds
 	_flash_left = seconds
@@ -164,7 +158,7 @@ func is_flashing() -> bool:
 
 
 func _is_animating() -> bool:
-	return _hold_left > 0.0 or _blend_left > 0.0 or _flash_span > 0.0
+	return _hold_left > 0.0 or _blend_left > 0.0 or _flash_span > 0.0 or _dirty
 
 
 ## Dibuja lo que toca ahora: la pose clavada, la mezcla hacia la real o la real.
@@ -181,10 +175,19 @@ func _redraw() -> void:
 
 func _draw_pose(pose: PackedFloat32Array) -> void:
 	_drawn = pose
-	for id: int in Segment.COUNT:
-		var part: Node2D = _parts[id]
-		part.position = Vector2(pose[id * 3], pose[id * 3 + 1])
-		part.rotation = pose[id * 3 + 2]
+	_dirty = true
+
+
+## Rehace las lineas de los miembros y coloca la cabeza segun la pose dibujada.
+func _rebuild_lines() -> void:
+	if not _dirty or _drawn.size() != POSE_FLOATS:
+		return
+	_dirty = false
+	for limb: int in LimbPath.COUNT:
+		_lines[limb].points = LimbPath.get_line(_drawn, _config, limb)
+	var head_at: int = Segment.Id.HEAD * 3
+	_head.position = Vector2(_drawn[head_at], _drawn[head_at + 1])
+	_head.rotation = _drawn[head_at + 2]
 
 
 ## Pose entre dos (0 = `from`, 1 = `to`); los giros, por el camino corto.
@@ -203,44 +206,57 @@ static func _mix(
 	return pose
 
 
-## Aclara todas las piezas hacia FLASH_COLOR (`amount` 0 = su color, 1 = FLASH_COLOR).
+## Aclara todo el cuerpo hacia FLASH_COLOR (`amount` 0 = su color, 1 = FLASH_COLOR).
 func _apply_flash(amount: float) -> void:
-	for id: int in Segment.COUNT:
-		var color: Color = _part_colors[id].lerp(FLASH_COLOR, clampf(amount, 0.0, 1.0))
-		var bone: Line2D = _parts[id] as Line2D
-		if bone != null:
-			bone.default_color = color
-		else:
-			(_parts[id] as Polygon2D).color = color
+	_flash_amount = clampf(amount, 0.0, 1.0)
+	_apply_colors()
+
+
+## Pone a cada miembro (y a la cabeza, con el color del torso) su color base, aclarado por el destello
+## y con el brillo propio de ese miembro (_limb_glow) por encima.
+func _apply_colors() -> void:
+	for limb: int in LimbPath.COUNT:
+		var color: Color = _base_colors[limb].lerp(FLASH_COLOR, _flash_amount)
+		var glow: float = 1.0 + _limb_glow[limb]
+		color = Color(color.r * glow, color.g * glow, color.b * glow, color.a)
+		_lines[limb].default_color = color
+		if limb == LimbPath.Limb.TORSO:
+			_head.color = color
 
 
 ## Color de un jugador tal como se dibuja: el mismo tono, llevado a que su canal mas fuerte valga
 ## COLOR_PEAK. Asi los cuatro colores quedan igual de vivos y resplandecen parecido (el verde, que
 ## de por si no llega a 1.0, no se queda sin halo), y ninguno se recorta ni cambia de tono.
 static func boost(color: Color) -> Color:
+	return body_color(color, COLOR_PEAK)
+
+
+## El mismo tono llevado a que su canal mas fuerte valga `peak`: el color con que se dibuja el cuerpo.
+static func body_color(color: Color, peak: float) -> Color:
 	var strongest: float = maxf(maxf(color.r, color.g), maxf(color.b, 0.05))
-	var factor: float = COLOR_PEAK / strongest
+	var factor: float = peak / strongest
 	return Color(color.r * factor, color.g * factor, color.b * factor, color.a)
 
 
-func _make_bone(config: StickmanConfig, id: int, color: Color) -> Line2D:
-	var half: float = config.bone_lengths[id] * 0.5
+func _make_limb(config: StickmanConfig, limb: int, color: Color) -> Line2D:
 	var line: Line2D = Line2D.new()
-	line.points = PackedVector2Array([Vector2(0.0, -half), Vector2(0.0, half)])
-	line.width = config.line_width * WIDTH_SCALE
+	line.name = LimbPath.NAMES[limb]
+	line.width = config.line_width
 	line.default_color = color
 	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
 	line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	line.joint_mode = Line2D.LINE_JOINT_ROUND
 	line.antialiased = true
 	return line
 
 
 func _make_head(config: StickmanConfig, color: Color) -> Polygon2D:
-	var radius: float = config.radii[Segment.Id.HEAD] * HEAD_SCALE
+	var radius: float = config.head_draw_radius
 	var points: PackedVector2Array = PackedVector2Array()
 	for index: int in HEAD_POINTS:
 		points.append(Vector2.from_angle(TAU * index / HEAD_POINTS) * radius)
 	var head: Polygon2D = Polygon2D.new()
+	head.name = "Head"
 	head.polygon = points
 	head.color = color
 	head.antialiased = true

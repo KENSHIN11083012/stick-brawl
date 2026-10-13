@@ -185,9 +185,7 @@ func _process(_delta: float) -> void:
 	var pose: PackedFloat32Array = (node.get_node("View") as StickmanView).get_drawn_pose()
 	var at: int = Segment.Id.HEAD * 3
 	var head: Vector2 = Vector2(pose[at], pose[at + 1])
-	var lift: float = (
-		SpawnManager.CONFIG.radii[Segment.Id.HEAD] * StickmanView.HEAD_SCALE + Crown.HEAD_GAP
-	)
+	var lift: float = SpawnManager.CONFIG.head_draw_radius + Crown.HEAD_GAP
 	var expected: Vector2 = head + Vector2.UP.rotated(pose[at + 2]) * lift
 	_crown_samples += 1
 	_crown_max_error = maxf(_crown_max_error, crown.global_position.distance_to(expected))

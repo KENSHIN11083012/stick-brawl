@@ -45,7 +45,8 @@ El nombre del juego sigue sin poder contener "Stick Fight" ni "Smash".
 
 Le gusta el resultado en general. En concreto:
 
-- **Stickmen (aspecto nuevo): bien, le gustó.** **La corona: "quedó súper".** No tocar.
+- **Stickmen (aspecto nuevo): bien, le gustó.** **La corona: "quedó súper".** No tocar. *(Lo de los stickmen
+  queda sustituido por la decisión del 2026-10-12, más abajo; la corona sigue sin tocarse.)*
 - **Escudo:** vale mientras no dure mucho. Hoy: 1 s como máximo y 1 s de espera. Se queda así. La cobertura es
   amplia (200°); lo que le importa es el tiempo, no el ángulo.
 - **HUD: demasiado grande** (nombre, color y porcentaje). Hay que reducirlo: paneles claramente más pequeños y
@@ -100,6 +101,24 @@ Erick volvió a jugar *Stick Fight* y comparó. Pendiente de hacer:
 - **Armas:** el original tiene muchas; es lo que más echa en falta. Prioridad alta.
 
 Su criterio de fondo: que el juego sea **cómodo y no aburrido**.
+
+## Decisión del 2026-10-12: rehacer el dibujo del stickman
+
+Erick pidió cambiar también el dibujo del stickman "para que sea lo más similar al original, se vea bien y
+guste visualmente". Esto **sustituye** el "No tocar" del aspecto de los stickmen del 2026-10-08. **La corona
+sigue sin tocarse** ("quedó súper"; solo se asienta sobre la cabeza nueva). Sigue valiendo la regla de fondo:
+parecerse en estilo, no copiar; ningún asset ajeno. Cómo es el original, según lo vio Erick:
+
+- Figura de palo **fina**, de grosor constante y extremos redondeados: el trazo es de 1/4 a 1/3 del diámetro
+  de la cabeza.
+- **Cabeza redonda pequeña**: su diámetro es ~1/6 de la altura del cuerpo de pie.
+- **Color plano y saturado**, igual en todo el cuerpo: sin sombreado, sin un brazo o pierna más oscuro que el
+  otro, sin que se note el solape de segmentos en codos y rodillas.
+- Brazos y piernas son **una sola línea continua que se dobla** en codo y rodilla.
+- **Poco brillo**: un halo muy suave como mucho. Se lee nítido incluso pequeño, sobre fondo oscuro y plano.
+
+Es un cambio solo de dibujo: ni cuerpos, ni colisiones, ni articulaciones, ni red. Los valores están en
+`data/stickman_config.tres` (grupo "Dibujo"); el detalle, en `docs/TUNING.md` ("Dibujo del stickman").
 
 ## Cuerpos de gelatina
 

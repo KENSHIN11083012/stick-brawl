@@ -79,28 +79,30 @@ func test_overlay_ignores_mouse_and_focus_and_shows_banners() -> void:
 # --- Stickman ---
 
 
-func test_view_is_eleven_thin_bones_and_a_small_head_without_details() -> void:
+func test_view_is_five_thin_lines_and_a_small_head_without_details() -> void:
 	var view: StickmanView = StickmanView.new()
 	add_child_autofree(view)
 	view.setup(CONFIG, Color(0.3, 0.6, 1.0))
-	assert_eq(view.get_child_count(), Segment.COUNT, "los 11 segmentos y nada mas")
-	for id: int in Segment.COUNT:
-		var part: Node = view.get_node_or_null(NodePath(String(Segment.NAMES[id])))
-		assert_not_null(part)
-		assert_eq(part.get_child_count(), 0, "sin contorno, ojo ni otros detalles")
-	var arm: Line2D = view.get_node("ForearmNear") as Line2D
-	assert_lt(arm.width, CONFIG.line_width, "la figura dibujada es mas fina que el cuerpo")
-	assert_almost_eq(arm.width, CONFIG.line_width * StickmanView.WIDTH_SCALE, 0.001)
-	assert_eq(arm.begin_cap_mode, Line2D.LINE_CAP_ROUND)
-	assert_eq(arm.end_cap_mode, Line2D.LINE_CAP_ROUND)
+	assert_eq(view.get_child_count(), LimbPath.COUNT + 1, "torso, 4 miembros y la cabeza")
+	for limb: int in LimbPath.COUNT:
+		var line: Line2D = view.get_node_or_null(NodePath(String(LimbPath.NAMES[limb]))) as Line2D
+		assert_not_null(line)
+		assert_eq(line.get_child_count(), 0, "sin contorno, ojo ni otros detalles")
+		assert_almost_eq(line.width, CONFIG.line_width, 0.001, "todos con el grosor de los datos")
+		assert_eq(line.begin_cap_mode, Line2D.LINE_CAP_ROUND)
+		assert_eq(line.end_cap_mode, Line2D.LINE_CAP_ROUND)
+		assert_eq(line.joint_mode, Line2D.LINE_JOINT_ROUND)
+		assert_true(line.antialiased)
+	var arm: Line2D = view.get_node("ArmNear") as Line2D
 	var head: Polygon2D = view.get_node("Head") as Polygon2D
+	assert_eq(head.get_child_count(), 0)
 	var radius: float = head.polygon[0].length()
-	assert_lte(radius, CONFIG.radii[Segment.Id.HEAD], "cabeza pequena")
-	assert_almost_eq(radius, CONFIG.radii[Segment.Id.HEAD] * StickmanView.HEAD_SCALE, 0.001)
-	# Plano: el lado lejano apenas cambia de color.
-	var far_arm: Line2D = view.get_node("ForearmFar") as Line2D
-	assert_lt(BackdropDesign.contrast_ratio(arm.default_color, far_arm.default_color), 1.25)
-	assert_lte(StickmanView.FAR_SIDE_DARKEN, 0.1)
+	assert_lte(radius, CONFIG.radii[Segment.Id.HEAD], "cabeza mas pequena que la que choca")
+	assert_almost_eq(radius, CONFIG.head_draw_radius, 0.001)
+	# Plano: ni el lado lejano se oscurece.
+	var far_arm: Line2D = view.get_node("ArmFar") as Line2D
+	assert_lt(BackdropDesign.contrast_ratio(arm.default_color, far_arm.default_color), 1.05)
+	assert_lte(CONFIG.far_side_darken, 0.1)
 
 
 func test_player_colors_are_drawn_vivid_without_changing_hue() -> void:
@@ -116,21 +118,22 @@ func test_player_colors_are_drawn_vivid_without_changing_hue() -> void:
 	assert_eq(StickmanView.boost(Color(0.0, 0.0, 0.0)), Color(0.0, 0.0, 0.0), "el negro no rompe")
 
 
-func test_set_pose_moves_every_bone() -> void:
+func test_set_pose_moves_the_head_and_every_line() -> void:
 	var view: StickmanView = StickmanView.new()
 	add_child_autofree(view)
 	view.setup(CONFIG, Color.WHITE)
 	var pose: PackedFloat32Array = StickmanPuppet.make_standing_pose(CONFIG, Vector2(300.0, -80.0))
 	pose[Segment.Id.SHIN_FAR * 3 + 2] = 0.7
 	view.set_pose(pose)
-	for id: int in Segment.COUNT:
-		var part: Node2D = view.get_node(NodePath(String(Segment.NAMES[id]))) as Node2D
-		var expected: Vector2 = Vector2(pose[id * 3], pose[id * 3 + 1])
-		assert_almost_eq(part.position, expected, Vector2(0.001, 0.001))
-		assert_almost_eq(part.rotation, pose[id * 3 + 2], 0.0001)
+	view._process(0.0)
+	var head: Node2D = view.get_node("Head") as Node2D
+	assert_almost_eq(head.position, LimbPath.head_center(pose), Vector2(0.001, 0.001))
+	for limb: int in LimbPath.COUNT:
+		var line: Line2D = view.get_node(NodePath(String(LimbPath.NAMES[limb]))) as Line2D
+		assert_eq(line.points, LimbPath.get_line(pose, CONFIG, limb), LimbPath.NAMES[limb])
 	# Una pose de otro tamano no se aplica.
 	view.set_pose(PackedFloat32Array([1.0, 2.0, 3.0]))
-	var head: Node2D = view.get_node("Head") as Node2D
+	view._process(0.0)
 	assert_almost_eq(head.position.x, pose[0], 0.001)
 
 # --- FxRig ---

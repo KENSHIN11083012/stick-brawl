@@ -2510,6 +2510,37 @@ errores ni nodos huerfanos; las opciones persisten". **Auditoria (lo que habia, 
   - Tipografia: sigue siendo Impact del sistema (cambiar a Anton exige descargar).
 - **Sin probar:** nada de esto lo ha manejado una persona con un mando de verdad (el de Erick tiene desvio;
   `ui_cycle` simula el desvio con un eje a -0.88). `Protocol.VERSION` no cambia en toda la copia.
+## Dibujo del stickman (copia `look`, 2026-10-12; pendiente de integrar)
+
+**Hecho: el stickman se dibuja como el de *Stick Fight*: figura de palo fina, de un solo color y con un halo suave.**
+Solo dibujo (decision de Erick del 2026-10-12, en `docs/ESTILO.md`): ni cuerpos, ni colisiones, ni articulaciones,
+ni red. La corona no se toca; solo se asienta en la cabeza nueva (`Crown.get_lift` lee `head_draw_radius`).
+
+- **Como se ve ahora:** cada brazo y pierna es UNA linea que se dobla en el codo o la rodilla (antes, dos
+  capsulas); el torso es otra, de la cabeza a la cadera; la cabeza, un circulo pequeno. Trazo de 4.4 px (antes
+  5.76), cabeza de radio 8.6 (antes 9.2), sin oscurecer el lado lejano (antes 8 %), color a 0.94 del maximo
+  (antes 1.0) para que el halo del glow sea suave. Los bordes salen suaves porque se activo MSAA 2D 4x.
+- **Archivos nuevos:** `src/stickman/limb_path.gd` (geometria pura: articulaciones de la pose, linea de cada
+  miembro, suavizado de dobleces) y `tests/unit/test_limb_path.gd` (con sus `.uid`).
+- **Archivos tocados:** `src/stickman/stickman_view.gd` (reescrito el dibujo; hit-stop, mezcla y destello
+  iguales), `src/stickman/stickman_config.gd` y `data/stickman_config.tres` (grupo "Dibujo"), `src/fx/crown.gd`
+  y `src/debug/scenarios/sc_hud_crown.gd` (una linea cada uno: radio de la cabeza dibujada), `project.godot`
+  (MSAA 2D), `tests/unit/test_stickman_view.gd` y `tests/unit/test_fx_look.gd` (la vista ya no son once piezas),
+  `docs/ESTILO.md`, `docs/TUNING.md` ("Dibujo del stickman") y este archivo.
+- **Valores, halo, antialiasing, rendimiento y enganche del brillo por brazo:** `docs/TUNING.md`.
+- **Capturas antes/despues** (mismo escenario, semilla y tick): `.out\cmp\before\` y `.out\cmp\after\`:
+  `punch_a.png` (golpe, `punch` semilla 1, tick 650), `jelly.png` (lanzado y levantandose, `jelly` semilla 1),
+  `fx4.png` (cuatro colores con la camara de juego, `fx_showcase` semilla 21), `lobby_crown.png` (sala de entrada
+  con corona, `arena_lobby` semilla 1 tras la segunda partida) y `hud\partida2_corona.png`.
+- **Dimensiones frente a la colision:** la cabeza dibujada (radio 8.6) es mas pequena que su colision (10), asi
+  que la cabeza se ve 1.4 px por dentro de donde choca; el trazo (4.4) frente al radio de colision de los
+  miembros (4, ancho 8): se ve la mitad de fino de lo que choca. Se queda asi (no se toca la fisica).
+- **Decisiones de gusto para Erick:** el trazo (4.4) y la cabeza (8.6) salen de sus cifras (1/4 del diametro de
+  la cabeza, 1/6 del cuerpo); el halo (`draw_peak` 0.94) esta a medio camino entre el de antes y ninguno;
+  MSAA 2D afecta tambien a la interfaz (bordes mas suaves, algo mas de GPU); no se hizo el estiramiento con la
+  velocidad.
+- **Sin probar:** nadie lo ha visto jugando ni en movimiento (solo capturas); no se probo en red (los titeres
+  comparten la vista y no cambia nada que viaje).
 
 ## Tests en cuarentena
 

@@ -803,3 +803,55 @@ reales (`delta / time_scale`), no con el reloj de pared, para que en las corrida
 129 ticks que con ventana. El nodo trabaja en `PROCESS_MODE_ALWAYS`, asi que ni el menu de pausa de una partida
 local puede dejar el motor lento. Con varias rondas por partida (`RoundFlow.rounds_per_match` > 1, fuera de v1)
 se activaria en el KO que decide cada ronda, no el de la partida: GameFeel no conoce ese numero.
+## Dibujo del stickman (2026-10-12): trazo fino continuo
+
+> Solo dibujo (`StickmanView` + `LimbPath`, valores en `data/stickman_config.tres`, grupo "Dibujo"). Ningun cuerpo,
+> colision, articulacion, hitbox ni dato de red cambia. Lo que pidio Erick esta en `docs/ESTILO.md` ("Decision del
+> 2026-10-12"). Se mira con las capturas de `.out\cmp\before` y `.out\cmp\after` (escenarios `punch`, `jelly`,
+> `fx_showcase` semilla 21, `arena_lobby` semilla 1 y `hud_crown`).
+
+| Valor | Antes | Ahora | Notas |
+|---|---|---|---|
+| `line_width` (trazo, px) | 8.0 x `WIDTH_SCALE` 0.72 = 5.76 | **4.4** | ahora es directamente el grosor dibujado; ~1/4 del diametro de la cabeza |
+| `head_draw_radius` (px) | `radii[HEAD]` 10 x `HEAD_SCALE` 0.92 = 9.2 | **8.6** | diametro 17.2 = 1/6.4 de la altura de pie (110 px de huesos); la colision sigue en 10 |
+| `limb_corner_px` | (no existia: dos capsulas por miembro) | **5.0** | redondeo de codo, rodilla y cintura; la curva roza la articulacion a menos de la mitad |
+| `limb_corner_steps` | - | **4** | puntos por doblez |
+| `far_side_darken` | 0.08 (`FAR_SIDE_DARKEN`) | **0.0** | color plano: ningun miembro mas oscuro |
+| `draw_peak` | 1.0 (`COLOR_PEAK`) | **0.94** | canal mas fuerte del color con que se dibuja el cuerpo |
+
+- **Un miembro = una linea.** Cada brazo y pierna es una sola `Line2D` hombro-codo-mano o cadera-rodilla-pie; el
+  torso, una de la cabeza (entra 0.85 de su radio) al cuello, la cintura y la cadera. Donde dos huesos fisicos
+  no casan del todo en una articulacion (hasta unos px) la linea pasa por el punto medio: no hay solape ni
+  escalon. Las dos piernas nacen del mismo punto (el extremo de abajo de la cadera). Cinco lineas + la cabeza
+  en vez de once piezas.
+- **Halo.** El glow es global (`FxRig`: umbral 0.5 en lineal, intensidad 0.7; lo comparten la interfaz, los
+  textos y los efectos, y a Erick le gusta). Solo recoge lo que pasa del umbral, asi que el halo del stickman se
+  regula con el brillo del propio cuerpo: `draw_peak` 1.0 era el halo fuerte de antes, 0.94 es un halo suave que
+  no emborrona la silueta, 0.88 casi no lo deja ver y el amarillo queda mostaza. Por debajo de ~0.8 no hay halo.
+  El HUD y los resultados siguen usando `StickmanView.boost` (pico 1.0).
+- **Antialiasing.** `Line2D.antialiased` y `Polygon2D.antialiased` no suavizaban nada en este motor (medido en la
+  captura: los bordes pasan de golpe del fondo al color). Se activa MSAA 2D 4x (`project.godot`,
+  `rendering/anti_aliasing/quality/msaa_2d=2`): bordes suaves en todo el 2D. Cuesta algo de GPU (tabla de abajo).
+- **Se rehace una vez por frame**, no por tick de fisica: `set_pose` solo apunta la pose (`get_drawn_pose` sigue
+  al instante) y `_process` rehace las lineas. Sin esto, con 4 jugadores serian 480 reconstrucciones por segundo.
+- **Sin deformacion con la velocidad** (era opcional): no estaba claro que mejorase el aspecto y toca la pausa de
+  golpe y los titeres. Se puede anadir despues leyendo la velocidad de la cadera en `_rebuild_lines`.
+
+### Rendimiento (ventana, sin vsync, RTX 5070 Ti; hay otros Godot corriendo a la vez en este PC: son cifras ruidosas)
+
+| Medida (p95 por frame, ms) | Antes | Ahora | Limite |
+|---|---|---|---|
+| `fx_showcase` semilla 30 (4 jugadores, el nivel mas grande, rafagas) | 1.563 (media 0.876) | 1.914 (media 1.223) | 8.3 |
+| `ui_style` semilla 2, menu cerrado con glow | 1.978 | 2.459 | 8.3 |
+| `ui_style` semilla 2, menu abierto con desenfoque y glow (la que cuenta en el gate) | 1.487 | 2.525 | 8.3 |
+
+El aumento viene sobre todo del MSAA 2D (cada frame se dibuja con 4 muestras) y, algo, de reconstruir cinco
+lineas por jugador; queda por debajo de un tercio del limite.
+
+### Enganche del brillo por brazo (para `set_charge_glow`, copia `strike`)
+
+`StickmanView._limb_glow` (un valor por `LimbPath.Limb`; 0 = nada) multiplica el color de ese miembro en
+`_apply_colors()`, que ya combina el color base de cada miembro con el destello. `set_charge_glow(arm, amount)` es:
+escribir `_limb_glow[LimbPath.Limb.ARM_NEAR]` (o `ARM_FAR`, segun el brazo que golpea) y llamar a `_apply_colors()`.
+Un valor > 0 pasa el color de 1.0 y entra en el glow global, que es lo que se busca (por eso el cuerpo va a 0.94
+y no al maximo). La cabeza lleva el color del torso, asi que no se ilumina con un brazo.

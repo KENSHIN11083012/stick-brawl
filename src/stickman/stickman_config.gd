@@ -293,7 +293,23 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 @export var attack_firm_ticks: int = 40
 
 @export_group("Dibujo")
-@export var line_width: float = 8.0
+## Solo afecta a como se ve (StickmanView/LimbPath): ni cuerpos, ni colisiones, ni articulaciones.
+## Grosor del trazo de brazos, piernas y torso (px). Un cuarto de la cabeza dibujada, mas o menos.
+@export var line_width: float = 4.4
+## Radio de la cabeza dibujada (px). La fisica sigue usando `radii`: la cabeza dibujada es mas
+## pequena que la que choca (10 px).
+@export var head_draw_radius: float = 8.6
+## Suavizado de los dobleces (codo, rodilla, cintura): px de cada lado de la articulacion en los que
+## la linea se redondea (0 = esquina viva) y puntos con que se traza cada doblez. La curva pasa a
+## menos de la mitad de `limb_corner_px` de la articulacion.
+@export var limb_corner_px: float = 5.0
+@export var limb_corner_steps: int = 4
+## Cuanto mas oscuros van los miembros del lado lejano (0 = igual que el resto: color plano).
+@export var far_side_darken: float = 0.0
+## Valor del canal mas fuerte del color con que se dibuja el cuerpo (0..1). Define el halo del glow
+## global, que solo recoge lo que pasa de FxRig.GLOW_THRESHOLD: a 1.0 el halo era fuerte; cerca de
+## 0.8 casi desaparece.
+@export var draw_peak: float = 0.88
 
 
 ## Centro de cada segmento de pie, relativo al centro de la cadera.
@@ -437,6 +453,12 @@ func validate() -> PackedStringArray:
 			problems.append("%s: frecuencia o amortiguamiento no positivo" % Segment.NAMES[segment])
 	if soft_recover_ticks <= 0 or soft_hold_ticks < 0:
 		problems.append("soft_recover_ticks debe ser positivo y soft_hold_ticks no negativo")
+	if line_width <= 0.0 or head_draw_radius <= 0.0 or limb_corner_px < 0.0 or limb_corner_steps < 1:
+		problems.append(
+			"dibujo: grosor y radio positivos, esquina no negativa y 1 punto como minimo"
+		)
+	if far_side_darken < 0.0 or far_side_darken > 1.0 or draw_peak <= 0.0 or draw_peak > 1.0:
+		problems.append("dibujo: far_side_darken fuera de [0, 1] o draw_peak fuera de (0, 1]")
 	if recover_max_error <= 0.0 or stand_max_rise_error <= 0.0:
 		problems.append("recover_max_error y stand_max_rise_error deben ser positivos")
 	if attack_muscle_freq_hz <= 0.0 or attack_muscle_zeta <= 0.0:

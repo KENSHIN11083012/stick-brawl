@@ -58,7 +58,7 @@ static func get_anchor(pose: PackedFloat32Array, lift: float) -> Vector2:
 
 ## Del centro de la cabeza a la base de la corona, con las medidas de un stickman.
 static func get_lift(config: StickmanConfig) -> float:
-	return config.radii[Segment.Id.HEAD] * StickmanView.HEAD_SCALE + HEAD_GAP
+	return config.head_draw_radius + HEAD_GAP
 
 
 ## Pone o quita la corona de un nodo de jugador (Stickman o StickmanPuppet). Devuelve la corona

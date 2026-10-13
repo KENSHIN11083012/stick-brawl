@@ -5,6 +5,8 @@ extends GutTest
 
 const CONFIG: StickmanConfig = preload("res://data/stickman_config.tres")
 const FRAME: float = 1.0 / 120.0
+## Del centro de la cadera a su extremo de abajo, de pie.
+const HIP_HALF: float = 7.0
 
 var _view: StickmanView = null
 
@@ -27,8 +29,13 @@ func _hip_of(pose: PackedFloat32Array) -> Vector2:
 	return Vector2(pose[Segment.Id.HIP * 3], pose[Segment.Id.HIP * 3 + 1])
 
 
-func _part(id: int) -> Node2D:
-	return _view.get_node(NodePath(Segment.NAMES[id])) as Node2D
+func _line(limb: int) -> Line2D:
+	return _view.get_node(NodePath(LimbPath.NAMES[limb])) as Line2D
+
+
+## El punto de la linea del torso que cae en la cadera (el ultimo: el extremo de abajo del hueso).
+func _crotch() -> Vector2:
+	return _line(LimbPath.Limb.TORSO).points[-1]
 
 
 func test_set_pose_draws_it_at_once() -> void:
@@ -36,8 +43,11 @@ func test_set_pose_draws_it_at_once() -> void:
 	var pose: PackedFloat32Array = _pose_at(Vector2(100.0, -50.0), 0.3)
 	_view.set_pose(pose)
 	assert_eq(_view.get_drawn_pose(), pose)
-	assert_almost_eq(_part(Segment.Id.HIP).position, Vector2(100.0, -50.0), Vector2(0.001, 0.001))
-	assert_almost_eq(_part(Segment.Id.HEAD).rotation, 0.3, 0.0001)
+	assert_true(_view.is_processing(), "las lineas se rehacen en el siguiente frame")
+	_view._process(0.0)
+	var hip_bottom: Vector2 = Vector2(100.0, -50.0) + Vector2(0.0, HIP_HALF).rotated(0.3)
+	assert_almost_eq(_crotch(), hip_bottom, Vector2(0.001, 0.001))
+	assert_almost_eq((_view.get_node("Head") as Node2D).rotation, 0.3, 0.0001)
 	assert_false(_view.is_holding())
 	assert_false(_view.is_catching_up())
 	assert_false(_view.is_processing(), "sin pausa ni destello no gasta frames")
@@ -61,7 +71,11 @@ func test_hold_keeps_the_drawn_pose_while_the_real_one_moves() -> void:
 			break
 		held_frames += 1
 		assert_eq(_view.get_drawn_pose(), start, "frame %d: sigue clavada" % frame)
-		assert_eq(_part(Segment.Id.HIP).position, Vector2.ZERO)
+		assert_eq(
+			_crotch(),
+			Vector2(0.0, HIP_HALF),
+			"frame %d: y las lineas, donde estaban" % frame,
+		)
 	assert_eq(held_frames, 10, "85 ms a 120 frames por segundo")
 	assert_almost_eq(_view.get_hold_left(), 0.0, 0.0001)
 
@@ -171,19 +185,19 @@ func test_a_huge_frame_ends_hold_and_blend_at_once() -> void:
 
 func test_flash_goes_towards_white_and_comes_back() -> void:
 	_view.set_pose(_pose_at(Vector2.ZERO))
-	var chest: Line2D = _part(Segment.Id.CHEST) as Line2D
-	var head: Polygon2D = _part(Segment.Id.HEAD) as Polygon2D
-	var chest_color: Color = chest.default_color
+	var torso: Line2D = _line(LimbPath.Limb.TORSO)
+	var head: Polygon2D = _view.get_node("Head") as Polygon2D
+	var torso_color: Color = torso.default_color
 	var head_color: Color = head.color
 	_view.flash_for(0.05)
 	assert_true(_view.is_flashing())
-	assert_gt(chest.default_color.r, chest_color.r + 0.3, "el pecho se aclara")
+	assert_gt(torso.default_color.r, torso_color.r + 0.3, "el torso se aclara")
 	assert_gt(head.color.g, head_color.g + 0.2, "y la cabeza")
 	_view._process(0.025)
-	assert_between(chest.default_color.r, chest_color.r + 0.05, 0.9)
+	assert_between(torso.default_color.r, torso_color.r + 0.05, 0.9)
 	_view._process(0.03)
 	assert_false(_view.is_flashing())
-	assert_eq(chest.default_color, chest_color, "vuelve a su color exacto")
+	assert_eq(torso.default_color, torso_color, "vuelve a su color exacto")
 	assert_eq(head.color, head_color)
 	assert_false(_view.is_processing())
 	# El destello no mueve nada ni clava la figura.
