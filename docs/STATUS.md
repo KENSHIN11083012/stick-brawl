@@ -1026,7 +1026,7 @@ sé si con uno de verdad sí). Elige "Jugar en este PC" y, en el lobby:
 - `Main` ya no tiene `LOCAL_PLAYER_ID = 0`: el jugador de cada proceso es "el de índice local 0 de mi peer"
   (`get_local_player_id()`), que en el cliente es el 1.
 - No hecho de lo que dice la especificación de desconexiones: icono de conexión sobre un jugador que lleva 2 s
-  sin enviar estado (hoy se queda quieto hasta que el host lo quita a los 4 s).
+  sin enviar estado (hoy se queda quieto hasta que el host lo quita a los 4 s). (Hecho despues: ver "Pulido: musica, icono y aviso de conexion".)
 - `host.cmd` y `join.cmd` no se han lanzado (abren ventanas): se probó su manejo de argumentos con una copia que
   imprime la línea en vez de lanzarla (IP opcional, `--net-sim=50,10,3` y `--port` pasan intactos).
 - cmd parte los argumentos por `=` y `,`: en un `.cmd`, `%1` de `--net-sim=50,10,3` es solo `--net-sim`. Por eso
@@ -2355,6 +2355,92 @@ Diez ondas por corrida; antes de casi todas reaparecen los dos jugadores (0 % y 
   comprueba el anfitrión (`docs/PROTOCOL.md`).
 - Lo que pasa después de aterrizar depende de lo blando que sea el ragdoll (lo cambia la copia de
   "sensación"): habrá que volver a medir al integrar.
+
+## Pulido: música, icono y aviso de conexión (copia `polish`, 2026-10-12; sobre `main` 1ae7521, pendiente de integrar)
+
+Tres sub-fases pequeñas e independientes, un commit `wip` cada una (`wip(audio)`, `wip(art)`, `wip(ui)`). **Nada de
+red nuevo: `Protocol.VERSION` no se toca** (el aviso solo lee lo que `SilenceWatch` ya medía). **Nadie ha oído la
+música ni visto el aviso con una caída de verdad en pantalla**: solo números, un análisis de espectro y capturas.
+
+### Música (`src/fx/music_synth.gd`, `src/fx/music_player.gd`)
+
+- **Qué es.** Dos bucles hechos por código, sin archivos, sin azar y sin ruido (dos generaciones dan los mismos bytes).
+  `lobby`: La menor, 60 ppm, 4 compases, **16.0 s** (sala de entrada y resultados). `play`: Re menor, 90 ppm, 8
+  compases, **21.33 s** (la ronda). Todo son senos puros a 11 025 Hz (nada por encima de 2 kHz: medido, la energía
+  por encima de 2 kHz es del orden de 1e-8; los golpes y saltos de los efectos viven por encima de eso).
+- **Qué suena** (análisis de espectro por compás sobre los WAV; el oído no lo he probado):
+  - `lobby`: un colchón de tres notas con la segunda copia desafinada un 0.3 % (cada nota "respira" a ~0.7 Hz),
+    acordes Am, F, C, G (un compás cada uno, cada nota se mueve como mucho un tono al siguiente), un bajo largo en
+    la fundamental (A2, F2, C3, G2) y 11 notas sueltas, agudas y suaves (de Sol4 a Sol5) que caen sobre el acorde.
+  - `play`: el mismo colchón (Dm, Bb, F, C, dos compases cada uno), un bajo corto de tres golpes por compás
+    (3 + 3 + 2 corcheas), un latido grave en los pulsos 1 y 3 y un arpegio lento, una nota por pulso, una octava
+    por encima del colchón.
+- **Picos y volumen.** Pico 0.26 (`lobby`) y 0.30 (`play`), RMS 0.083 y 0.062: muy por debajo de los efectos
+  (0.3-0.9). Con el ajuste de Opciones a 70 (por defecto) y el general a 80, queda otros -3 y -2 dB por debajo.
+- **Unión sin clic.** El bucle es periódico: la cola de la última nota se escribe de nuevo desde el principio.
+  Salto entre la última y la primera muestra 0.0029 / 0.0046 (el paso medio es 0.011); curvatura en la unión
+  0.0019 / 0.0017 frente a un máximo de 0.016 / 0.011 en el resto de la pista.
+- **Cuánto tarda.** Generar las dos pistas son **~420 ms** (lobby ~215 ms, play ~195 ms). Pasa de los ~100 ms, así que
+  se hace **en un hilo** (`WorkerThreadPool`): crear el nodo cuesta 0.1 ms y la música entra con un fundido en cuanto
+  el hilo acaba (~0.5 s después de arrancar). Con `--scenario` no hay música (salvo `--music`): las corridas son
+  mudas y la generación les quitaría CPU.
+- **Qué suena cuándo** (`MusicPlayer.track_for_phase`): sala de entrada, lobby y resultados (`LOBBY`, `MATCH_END`) =
+  `lobby`; `PLAYING` = `play`; carga, cuenta atrás y cierre de ronda = nada (se oyen los pitidos, el "ya" y el fin de
+  ronda). Los cambios son fundidos: sale la pista actual en 0.8 s y entra la nueva en 1.5 s.
+- **Bus y volumen.** Un solo `AudioStreamPlayer` por el bus `Music` (sale por Master); no toca el volumen de ningún
+  bus, solo el suyo para los fundidos, así que el ajuste "música" de Opciones manda sobre todo (probado: 100 = 0 dB,
+  50 = -6 dB, 0 = silenciado).
+- **Para oírla fuera del juego:** `.out\tests\music\lobby.wav` y `play.wav` (los escribe `test_music_synth.gd`).
+  Dentro del juego suena sola con `play.cmd` (sala de entrada) y al empezar una ronda.
+- Tests: `test_music_synth.gd` (longitud exacta, pico, RMS, unión, determinismo, curvatura, que la prueba de unión
+  sí detecta un bucle cortado) y `test_music_player.gd` (bus, volumen de Opciones, fase -> pista, fundidos sin saltos,
+  hilo sin bloquear). Anotado en `CREDITS.md`.
+
+### Icono (`icon.png`, `src/debug/icon_maker.gd`)
+
+- `icon.png` (256 x 256, en la raíz del proyecto), declarado en `project.godot` (`config/icon`). Lo dibuja
+  `IconMaker` (distancias a segmentos y círculos con borde suave, sin imagen de partida): azulejo de esquinas
+  redondeadas con el fondo azul marino y la viñeta de `BackdropDesign`, un stickman fino, plano y rojo lanzando un
+  puñetazo, con resplandor suave, la corona dorada, tres rayitas de impacto y una plataforma debajo. Tarda ~245 ms.
+- Se regenera con `tools\run_scene.ps1 -Scenario app_icon -Extra 'save-to-project'` (sin la bandera solo deja
+  `.out\icon\icon.png` y `.out\icon\sheet.png`, el icono a 128/64/48/32/16 sobre fondo oscuro y claro). El
+  escenario no está en `gate.ps1` (es una herramienta); `test_app_icon.gd` comprueba que el PNG versionado es lo que
+  dibuja `IconMaker` (diferencia media < 0.004) y su aspecto (esquinas transparentes, fondo azulado, figura roja,
+  corona dorada). A 16 px se lee la silueta roja con la corona.
+
+### Aviso de conexión perdida (`src/fx/connection_marks.gd`)
+
+- Cierra el pendiente de la Fase 2 ("icono de conexión sobre un jugador que lleva 2 s sin enviar estado"). Sobre la
+  cabeza del jugador remoto aparece un símbolo pequeño de "sin señal" (tres arcos con una barra cruzada, ~22 px,
+  opacidad entre 0.5 y 0.85) cuando `SilenceWatch` mide `WARN_MS = 2000` ms sin recibir nada de su peer; se quita
+  en cuanto llega algo o cuando el host da al peer por caído (4 s) y su jugador desaparece. Solo se dibuja.
+- **Fuente:** `NetManager.get_peer_silence_ms(peer_id)` (nuevo, solo lectura, delega en `SilenceWatch`). El host
+  mide el peer dueño de cada jugador remoto; **un cliente mide al host** (de él le llega todo), así que si el host
+  calla se marcan todos los remotos. **Límite:** un cliente no ve el silencio de OTRO cliente (el host sigue
+  enviando); se entera cuando el host lo quita, a los 4 s. Hacerlo mejor exigiría medir por jugador en
+  `PuppetDriver`; no se ha hecho.
+- Lo medido en red (`net_drop`, ahora comprueba la marca): `client_killed` marca al cliente caído con 2000 ms de
+  silencio y lo quita a los 3992 ms; `host_killed` marca con 2008 ms y el cliente cierra la sesión a los 4000 ms. El
+  cliente que sigue vivo no marca a nadie, nadie marca a quien no cae y no queda ninguna marca después. En partida
+  local nunca hay.
+- `test_connection_marks.gd` (quién se marca, dónde, cuándo se quita, host/cliente/local) y dos pruebas nuevas en
+  `test_silence_watch.gd`. Captura hecha sin nadie delante: `.out\shots\connection_mark_demo.png`.
+
+### Archivos compartidos tocados
+
+`project.godot` (+ `config/icon`), `CREDITS.md`, `src/game/main.gd` (crea `MusicPlayer` y `ConnectionMarks`, y
+`get_music()` / `get_connection_marks()`), `src/autoload/net_manager.gd` (+ `get_peer_silence_ms`),
+`src/net/silence_watch.gd` (+ `WARN_MS`, `is_warning`), `src/debug/scenarios/sc_net_drop.gd` y `tools/run_net_pair.ps1`
+(solo se añade `mark_silence_ms` a los `Show` de `net_drop`).
+
+### Decisiones de gusto tomadas sin ti
+
+- **Música:** el carácter (Am y Dm, pausada y con colchón), los volúmenes (picos 0.26 / 0.30: si la quieres más o
+  menos presente es un número, `PEAK_LOBBY` y `PEAK_PLAY`) y que en la cuenta atrás y entre rondas no suene nada.
+  Si el latido grave del `play` se hace pesado o la quieres sin él, son dos líneas (`PLAY_THUMP_BEATS`).
+- **Icono:** rojo con corona en vez de amarillo (el amarillo no se distingue de la corona), un solo stickman
+  (con dos se pierde a 32 px) y esquinas redondeadas.
+- **Aviso:** blanco con barra salmón, que respira despacio; a los 2 s (la mitad del plazo de caída).
 
 ## Tests en cuarentena
 
