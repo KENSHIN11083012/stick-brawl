@@ -122,6 +122,24 @@ func test_inverse_of_a_2x2() -> void:
 	)
 
 
+func test_inverse_of_a_3x3_that_needs_row_swaps() -> void:
+	# A = [[0, 2, 1], [1, 1, 0], [2, 0, 3]] ; det = 0*(3) - 2*(3) + 1*(-2) = -8
+	# adjunta / det -> A^-1 = [[-3, 6, 1], [3, 2, -1], [2, -4, 2]] / 8
+	var a: Array[PackedFloat64Array] = MatrixMath.from_rows([[0, 2, 1], [1, 1, 0], [2, 0, 3]])
+	var expected: Array[PackedFloat64Array] = MatrixMath.from_rows(
+		[[-0.375, 0.75, 0.125], [0.375, 0.25, -0.125], [0.25, -0.5, 0.25]]
+	)
+	assert_true(MatrixMath.is_equal_approx_matrix(MatrixMath.inverse(a), expected, TOLERANCE))
+	assert_true(
+		MatrixMath.is_equal_approx_matrix(
+			MatrixMath.multiply(MatrixMath.inverse(a), a),
+			MatrixMath.identity(3),
+			TOLERANCE,
+		),
+	)
+	assert_true(MatrixMath.inverse(MatrixMath.from_rows([[1, 2, 3]])).is_empty(), "no es cuadrada")
+
+
 func test_shape_error_explains_what_is_wrong() -> void:
 	assert_eq(MatrixMath.shape_error(MatrixMath.from_rows([[1, 2], [3, 4]])), "")
 	assert_string_contains(MatrixMath.shape_error([]), "vacia")

@@ -236,22 +236,41 @@ static func solve(
 	return result
 
 
-## Inversa de A (Gauss-Jordan, columna a columna). Vacia si A no es cuadrada o es singular.
+## Inversa de A por Gauss-Jordan con pivote parcial (se reduce [A | I] hasta dejar [I | A^-1]).
+## Vacia si A no es cuadrada o es singular.
 static func inverse(matrix: Array[PackedFloat64Array]) -> Array[PackedFloat64Array]:
 	var size: int = row_count(matrix)
 	if not shape_error(matrix).is_empty() or col_count(matrix) != size:
 		return []
-	var result: Array[PackedFloat64Array] = make(size, size)
+	var work: Array[PackedFloat64Array] = copy(matrix)
+	var result: Array[PackedFloat64Array] = identity(size)
 	for col: int in size:
-		var unit: PackedFloat64Array = PackedFloat64Array()
-		unit.resize(size)
-		unit.fill(0.0)
-		unit[col] = 1.0
-		var column: PackedFloat64Array = solve(matrix, unit)
-		if column.is_empty():
+		var pivot: int = col
+		for row: int in range(col + 1, size):
+			if absf(work[row][col]) > absf(work[pivot][col]):
+				pivot = row
+		if absf(work[pivot][col]) < SINGULAR_EPSILON:
 			return []
+		if pivot != col:
+			var swap_work: PackedFloat64Array = work[col]
+			work[col] = work[pivot]
+			work[pivot] = swap_work
+			var swap_result: PackedFloat64Array = result[col]
+			result[col] = result[pivot]
+			result[pivot] = swap_result
+		var scale: float = 1.0 / work[col][col]
+		for inner: int in size:
+			work[col][inner] *= scale
+			result[col][inner] *= scale
 		for row: int in size:
-			result[row][col] = column[row]
+			if row == col:
+				continue
+			var factor: float = work[row][col]
+			if factor == 0.0:
+				continue
+			for inner: int in size:
+				work[row][inner] -= factor * work[col][inner]
+				result[row][inner] -= factor * result[col][inner]
 	return result
 
 
