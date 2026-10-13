@@ -73,6 +73,7 @@ var _lobby_options: LobbyOptions = null
 var _referee: MatchReferee = null
 var _abilities: AbilityAuthority = null
 var _music: MusicPlayer = null
+var _connection_marks: ConnectionMarks = null
 var _overlay: DebugOverlay = null
 var _net_overlay: NetDebugOverlay = null
 var _match_menu: MatchMenu = null
@@ -119,6 +120,8 @@ func _ready() -> void:
 		add_child(_music)
 	add_child(FxRig.create(_spawn_manager, _level_loader))
 	add_child(HitFeel.new())
+	_connection_marks = ConnectionMarks.create(_spawn_manager)
+	add_child(_connection_marks)
 	_abilities = AbilityAuthority.create(_spawn_manager, _level_loader, _lobby_options)
 	add_child(_abilities)
 	Settings.events.changed.connect(_on_setting_changed)
@@ -336,6 +339,11 @@ func get_referee() -> MatchReferee:
 ## Las habilidades de color: validacion, cooldown de cada jugador y efectos.
 func get_abilities() -> AbilityAuthority:
 	return _abilities
+
+
+## Los avisos de conexion perdida sobre los jugadores remotos.
+func get_connection_marks() -> ConnectionMarks:
+	return _connection_marks
 
 
 ## La musica, o null si esta corrida no la lleva (los escenarios, salvo con --music).

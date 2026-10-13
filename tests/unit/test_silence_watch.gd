@@ -112,3 +112,38 @@ func test_forget_and_clear_stop_watching() -> void:
 	for _frame: int in 1000:
 		dropped += _watch.advance(FRAME_MS).size()
 	assert_eq(dropped, 0)
+
+
+func test_warning_comes_before_the_drop_and_is_not_one() -> void:
+	assert_eq(SilenceWatch.WARN_MS, 2000, "el aviso es a los 2 s")
+	assert_lt(SilenceWatch.WARN_MS, SilenceWatch.TIMEOUT_MS)
+	assert_gte(SilenceWatch.WARN_MS, 1000, "un par de pings perdidos no es un aviso")
+	assert_false(SilenceWatch.is_warning(-1), "un peer que no se vigila no avisa")
+	assert_false(SilenceWatch.is_warning(0))
+	assert_false(SilenceWatch.is_warning(SilenceWatch.WARN_MS - 1))
+	assert_true(SilenceWatch.is_warning(SilenceWatch.WARN_MS))
+	assert_true(SilenceWatch.is_warning(SilenceWatch.TIMEOUT_MS))
+
+
+func test_silence_crosses_the_warning_then_the_drop_and_resets_when_heard() -> void:
+	_watch.track(PEER)
+	var step: int = SilenceWatch.MAX_STEP_MS
+	@warning_ignore("integer_division")
+	var warn_steps: int = SilenceWatch.WARN_MS / step
+	@warning_ignore("integer_division")
+	var drop_steps: int = SilenceWatch.TIMEOUT_MS / step
+	for frame: int in warn_steps - 1:
+		_watch.advance(step)
+	assert_false(SilenceWatch.is_warning(_watch.get_silence_ms(PEER)), "a falta de un paso")
+	_watch.advance(step)
+	assert_true(SilenceWatch.is_warning(_watch.get_silence_ms(PEER)), "en el plazo")
+	assert_true(_watch.is_tracking(PEER), "avisar no es dar por caido")
+	# Si vuelve a hablar, el aviso se va en el acto.
+	_watch.heard(PEER)
+	assert_false(SilenceWatch.is_warning(_watch.get_silence_ms(PEER)))
+	# Y si no, a los 4 s se le da por caido y deja de vigilarse (y de avisar).
+	var dropped: PackedInt32Array = PackedInt32Array()
+	for frame: int in drop_steps:
+		dropped.append_array(_watch.advance(step))
+	assert_eq(dropped, PackedInt32Array([PEER]))
+	assert_false(SilenceWatch.is_warning(_watch.get_silence_ms(PEER)), "caido: -1, ya no avisa")

@@ -207,6 +207,12 @@ func get_peers() -> PackedInt32Array:
 	return _accepted_peers.duplicate()
 
 
+## Ms que lleva sin enviar nada un peer del que se espera trafico (los clientes aceptados, si este proceso
+## es el host; el host, si es un cliente), o -1 si no se le vigila. Solo lectura: lo usa ConnectionMarks.
+func get_peer_silence_ms(peer_id: int) -> int:
+	return _silence.get_silence_ms(peer_id)
+
+
 ## Hora comun de la partida (ms). Ver NetClock.
 func now_ms() -> int:
 	if clock.is_reference():

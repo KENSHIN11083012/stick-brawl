@@ -140,13 +140,13 @@ $cases = @{
     'net_drop/client_killed'     = @{ Clients = 2; HostArgs = @('--expect-drops=1')
         ClientArgs = @('--expect-drops=1', '--players=3'); HostExit = 0; ClientExit = 0
         Kill = 'client1'; KillAfterSec = $killAfterSec
-        Compare = @('registry', 'player_nodes', 'last_event_seq'); Show = @('drop_detect_ms') }
+        Compare = @('registry', 'player_nodes', 'last_event_seq'); Show = @('drop_detect_ms', 'mark_silence_ms') }
     # Muere el host: el cliente termina la sesion con host_closed en <= 10 s (lo comprueba el
     # escenario), se queda sin jugadores, vuelve al modo local y puede seguir jugando solo.
     'net_drop/host_killed'       = @{ Clients = 1; HostArgs = @()
         ClientArgs = @('--expect-end=host_closed', '--players=2'); HostExit = 0; ClientExit = 0
         Kill = 'host'; KillAfterSec = $killAfterSec
-        Show = @('end_reason', 'host_loss_detect_ms', 'registry_after_loss', 'player_nodes_after_loss') }
+        Show = @('end_reason', 'host_loss_detect_ms', 'registry_after_loss', 'player_nodes_after_loss', 'mark_silence_ms') }
     # Partida manual (el camino de host.cmd y join.cmd, arrancado por Main): cada proceso maneja a su
     # jugador con teclas simuladas; el del cliente se sale del nivel y reaparece pidiendoselo al host.
     'net_play/basic'             = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0

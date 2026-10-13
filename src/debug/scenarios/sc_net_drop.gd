@@ -14,6 +14,10 @@ extends Scenario
 ##                           se comprueba que en local se puede seguir jugando
 ##   --players=<n>           (cliente) jugadores que tiene que haber antes de que caiga nadie
 ## El tiempo se mide desde el ultimo paquete de estado recibido del que cae (envia 30 por segundo).
+## Ademas se comprueba el aviso de conexion perdida (ConnectionMarks): antes de caer, el jugador del que
+## calla se marca con entre 2.0 y 2.4 s de silencio (SilenceWatch.WARN_MS); el host solo marca a quien cae
+## y un cliente que sigue vivo no marca a nadie (solo ve el silencio del host); tras la caida no queda
+## ninguna marca; en partida local nunca la hay.
 
 enum Phase {
 	GATHER,
@@ -41,9 +45,13 @@ const FLOOR: Rect2 = Rect2(-600.0, 0.0, 1200.0, 48.0)
 const VIEW: Rect2 = Rect2(-640.0, -400.0, 1280.0, 720.0)
 const SPAWN_Y: float = -70.0
 const NEVER_MS: int = -1
+## Con cuanto silencio medido puede aparecer una marca: desde el plazo, y hasta un margen para frames lentos.
+const MARK_MIN_MS: int = SilenceWatch.WARN_MS
+const MARK_MAX_MS: int = SilenceWatch.WARN_MS + 400
 
 var _spawner: SpawnManager = null
 var _relay: RagdollRelay = null
+var _marks: ConnectionMarks = null
 var _role: String = "local"
 var _wait_kill: bool = false
 var _expect_peers: int = 0
@@ -64,6 +72,10 @@ var _fallback_started: bool = false
 var _packets_sent_at_end: int = 0
 ## Reloj local (ms) del ultimo paquete de estado recibido de cada peer.
 var _last_state_ms: Dictionary[int, int] = { }
+## Peer dueno de cada jugador al que se vio con marca de conexion perdida -> silencio (ms) que se medio
+## en el primer instante en que se vio. Y los peers que cayeron (host).
+var _marked_owners: Dictionary[int, int] = { }
+var _dropped_peers: PackedInt32Array = PackedInt32Array()
 var _problems: PackedStringArray = PackedStringArray()
 
 
@@ -75,6 +87,7 @@ func setup() -> void:
 	var main: Node = get_tree().current_scene
 	_spawner = main.get_node("SpawnManager") as SpawnManager
 	_relay = main.get_node("RagdollRelay") as RagdollRelay
+	_marks = (main as Main).get_connection_marks()
 	add_static_box(FLOOR)
 	frame_camera(VIEW)
 	NetManager.state_received.connect(
@@ -107,6 +120,7 @@ func step(tick: int) -> void:
 	_tick = tick
 	if is_done():
 		return
+	_poll_marks()
 	match _phase:
 		Phase.GATHER:
 			_step_gather(tick)
@@ -208,6 +222,8 @@ func _on_peer_left(peer_id: int) -> void:
 	var last_ms: int = _last_state_ms.get(peer_id, NEVER_MS)
 	var elapsed: int = Time.get_ticks_msec() - last_ms if last_ms != NEVER_MS else NEVER_MS
 	_drop_detect_ms.append(elapsed)
+	_dropped_peers.append(peer_id)
+	_check_mark_of(peer_id, "el cliente caido")
 	if elapsed == NEVER_MS:
 		_problems.append("el cliente que cayo no habia enviado ningun snapshot")
 	elif elapsed > MAX_CLIENT_DROP_MS:
@@ -243,6 +259,7 @@ func _on_session_ended(reason: StringName) -> void:
 		_problems.append(
 			"la sesion termino con '%s' (se esperaba '%s')" % [_end_reason, _expect_end]
 		)
+	_check_mark_of(NetManager.HOST_PEER_ID, "el host caido")
 	var last_ms: int = _last_state_ms.get(NetManager.HOST_PEER_ID, NEVER_MS)
 	if last_ms == NEVER_MS:
 		_problems.append("el host no habia enviado ningun snapshot")
@@ -271,6 +288,8 @@ func _check_fallback() -> void:
 	metrics["registry"] = PlayerRegistry.describe()
 	metrics["player_nodes"] = _spawner.describe()
 	metrics["local_after_loss"] = stickman != null and stickman.is_grounded()
+	if not _marks.get_marked_ids().is_empty():
+		_problems.append("sin sesion quedan marcas de conexion perdida")
 	if stickman == null or not PlayerRegistry.is_local(0):
 		_problems.append("en local no aparecio el jugador propio: '%s'" % _spawner.describe())
 	elif not stickman.is_grounded():
@@ -309,6 +328,7 @@ func _record_final() -> void:
 	metrics["last_event_seq"] = NetManager.get_last_event_seq()
 	metrics["drop_detect_ms"] = _drop_detect_ms
 	metrics["peers_connected"] = NetManager.get_peers().size()
+	_check_marks_final()
 	var expected: int = _expect_players - _expect_drops
 	if _role == "local":
 		expected = OFFLINE_PLAYERS - 1
@@ -347,6 +367,46 @@ func _record_after_leave() -> void:
 	metrics["player_nodes_after_leave"] = _spawner.describe()
 	if PlayerRegistry.get_player_count() != 1 or _spawner.get_spawned_ids().size() != 1:
 		_problems.append("al irse todos quedan los nodos '%s'" % _spawner.describe())
+
+
+## Mira las marcas de conexion perdida y guarda, por peer dueno, el silencio del primer instante en que
+## se vio la de alguno de sus jugadores. Solo con la partida en marcha: durante la entrada de los
+## procesos o su salida un silencio largo no es lo que se prueba.
+func _poll_marks() -> void:
+	if _marks == null or (_phase != Phase.STEADY and _phase != Phase.AFTER_DROP):
+		return
+	for player_id: int in _marks.get_marked_ids():
+		var owner_peer: int = PlayerRegistry.get_owner_peer(player_id)
+		if _marked_owners.has(owner_peer):
+			continue
+		_marked_owners[owner_peer] = ConnectionMarks.get_player_silence_ms(player_id)
+		metrics["mark_silence_ms"] = _marked_owners.values()
+
+
+## Antes de caer, `peer_id` tuvo que verse con marca, y no antes del plazo ni mucho despues.
+func _check_mark_of(peer_id: int, who: String) -> void:
+	if not _marked_owners.has(peer_id):
+		_problems.append("%s no tuvo marca de conexion perdida antes de caer" % who)
+		return
+	var silence: int = _marked_owners[peer_id]
+	if silence < MARK_MIN_MS or silence > MARK_MAX_MS:
+		_problems.append(
+			"la marca de %s salio con %d ms de silencio (entre %d y %d)"
+			% [who, silence, MARK_MIN_MS, MARK_MAX_MS],
+		)
+
+
+## Al final: sin marcas pendientes, y ninguna que no fuera de quien cayo. Un cliente que sigue vivo solo
+## mide el silencio del host, que no ha callado: no ve ninguna.
+func _check_marks_final() -> void:
+	if not _marks.get_marked_ids().is_empty():
+		_problems.append("al final quedan marcas de conexion perdida")
+	for owner_peer: int in _marked_owners:
+		if _role != "host" or not _dropped_peers.has(owner_peer):
+			_problems.append(
+				"marca falsa en el peer %d (%d ms de silencio)"
+				% [owner_peer, _marked_owners[owner_peer]],
+			)
 
 
 func _all_puppets_have_data() -> bool:

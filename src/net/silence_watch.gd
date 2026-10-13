@@ -15,6 +15,9 @@ extends RefCounted
 ## tiempo ha pasado.
 
 const TIMEOUT_MS: int = 4000
+## Desde aqui se avisa en pantalla (ConnectionMarks) de que un peer lleva callado un rato, dos ticks de
+## ping de margen despues del primero perdido y bastante antes de darlo por caido.
+const WARN_MS: int = 2000
 const MAX_STEP_MS: int = 100
 
 ## peer_id -> ms acumulados sin oir nada de el.
@@ -47,6 +50,11 @@ func heard(peer_id: int) -> void:
 ## Ms que lleva callado un peer vigilado, o -1 si no se le vigila.
 func get_silence_ms(peer_id: int) -> int:
 	return _silence_ms.get(peer_id, -1)
+
+
+## Un silencio de `silence_ms` es ya motivo de aviso (pero aun no una caida). -1 (no vigilado) no lo es.
+static func is_warning(silence_ms: int) -> bool:
+	return silence_ms >= WARN_MS
 
 
 ## Han pasado `elapsed_ms` desde la llamada anterior. Devuelve los peers que acaban de superar el
