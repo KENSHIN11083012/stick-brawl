@@ -140,7 +140,11 @@ $scenarios = @(
     @{ Name = 'ability_shockwave'; Seconds = 50; Seeds = @(1, 2, 3) },
     # Camara lenta del KO final (5d): solo en el KO que decide la partida, una vez, y el motor vuelve a 1.0
     # al terminar y en el lobby; no hay camara lenta en un KO normal, por tiempo ni cerrando a mano.
-    @{ Name = 'final_slowmo'; Seconds = 120; Seeds = @(1) }
+    @{ Name = 'final_slowmo'; Seconds = 120; Seeds = @(1) },
+    # Cierre de la Fase 9. Semilla 1: menu, opciones y controles solo con el mando, opciones guardadas, y tres
+    # ciclos sala > partida > resultados > sala sin que crezcan los nodos, los huerfanos ni los objetos.
+    # Semillas 101 a 103: capturas (resultados; opciones con el mando; controles con el mando).
+    @{ Name = 'ui_cycle'; Seconds = 120; Seeds = @(1, 101, 102, 103) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.

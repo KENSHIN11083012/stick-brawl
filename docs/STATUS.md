@@ -2476,6 +2476,41 @@ Dos sub-fases hechas en una copia de trabajo sobre `main` `1ae7521`. **No cambia
   ni zoom de camara (ESTILO: poco ruido): si quiere mas teatro, es lo siguiente que se puede anadir.
   Pendiente de jugarla a mano: nadie la ha visto en movimiento.
 
+### Cierre de la Fase 9: resultados y menus (`wip(ui)`)
+
+Criterio de la fila 9: "menu, resultados con corona, opciones, navegacion por mando; ciclo completo x 3 sin
+errores ni nodos huerfanos; las opciones persisten". **Auditoria (lo que habia, lo que se anadio, lo que queda):**
+
+| Pide la fila 9 | Habia | Que se hizo |
+|---|---|---|
+| Menu | La sala de entrada jugable (sustituye al menu de paneles; a Erick le gusta, no se toco), el menu de la sala (Esc o Start) y el de la partida; el de paneles solo con `--classic-menu` | Nada |
+| Resultados con corona | `ResultsOverlay` (banda, corona dibujada, "GANADOR" y el nombre en su color; "EMPATE" / "FIN DE LA PARTIDA"), `hud_crown` lo comprueba en 3 tamanos de partida y en red | **La ayuda de prueba (el texto de arriba) se colaba por detras de la banda**: ahora no se ve durante MATCH_END (`Main._update_view`). Mas tests: `ui_cycle` comprueba texto, corona, color del nombre y que nada se sale de la pantalla, en cada uno de los 3 ciclos |
+| Opciones | `Options` (9 ajustes + nombre + calibrar + controles), `Settings`, los tests de `test_settings` y `test_options` y `options` M1 (cambiar, guardar y que otro proceso lo encuentre) | Nada nuevo en la pantalla. Persistencia probada ademas por el camino real del juego (menu de la sala con el mando) |
+| Navegacion por mando | Cruceta, A y B en opciones, controles y menu de la partida (tests y `match_menu`); Start abre el menu de la sala; stick con desvio ignorado en las opciones. **No habia** una prueba del menu de la sala ni de Opciones > Controles solo con mando, ni del recuadro "unirse por IP" | `ui_cycle` recorre con un mando (cruceta, A, B, Start, y un stick con desvio de -0.88) el menu de la sala, Opciones, el cambio de un volumen, Controles y la vuelta, con 0 ticks sin una entrada con el foco. `test_pad_menus.gd`: el recuadro de IP se cancela con B y acepta la IP escrita con cruceta + A; un stick con desvio no lo mueve |
+| Ciclo x 3 sin errores ni nodos huerfanos | Escenarios de 2 vueltas con nodos de `World` iguales (`arena_lobby`, `match_flow`) | `ui_cycle`: 3 ciclos sala > partida (se elimina a un amigo; los otros dos pierden la unica vida: KO final con camara lenta) > resultados > sala, contando tras cada uno los nodos de TODO el arbol, de `World`, de la interfaz, los de Godot (`OBJECT_NODE_COUNT`), los **objetos** (`OBJECT_COUNT`) y los huerfanos (`OBJECT_ORPHAN_NODE_COUNT`). |
+| Las opciones persisten | Si (ver arriba) | `ui_cycle`: el volumen cambiado con la cruceta esta en el archivo al salir, y tras cambiarlo en memoria y "reiniciar" (`Settings.reread`) vuelve el guardado |
+
+- **Lo medido (`ui_cycle`, semilla 1):** tras los tres ciclos, **614 nodos en el arbol entero, 207 bajo World, 364 en la
+  interfaz, 3305 objetos y 6 huerfanos, exactamente los mismos tras el ciclo 1, el 2 y el 3**; los 6 huerfanos ya
+  estaban al abrir la sala (no crecen: son del arranque, no se ha buscado cuales son). El motor vuelve a 1.0 en la
+  sala todas las veces (la camara lenta del KO final salta en los tres ciclos). La suma de lo que cuenta cada ciclo
+  son ~11 s de partida y 420 ticks de espera tras la vuelta para que se apaguen las particulas.
+- **Pruebas.** `tests/unit/test_pad_menus.gd` (3 casos), escenario `ui_cycle` (M1 semilla 1; semillas 101-103,
+  capturas; sin caso de red). Capturas (sin nadie delante): `.out\shots\scene_ui_cycle_s101_visual.png`
+  (resultados), `scene_ui_cycle_s102_visual.png` (Opciones abierto con el mando, foco en la musica, a 80) y
+  `scene_ui_cycle_s103_visual.png` (Opciones > Controles abierto con el mando).
+- **Cosas de gusto, para Erick (no se tocaron):**
+  - La pantalla de resultados solo dice quien gana (y dura 3 s sin que se pueda pasar). Podria llevar una linea
+    por jugador (KO, % final) y un "pulsa para volver a la sala"; hoy es limpia y a el le gusta.
+  - "Ayuda en pantalla" viene en **Si** por defecto, asi que en cada partida sale el texto de teclas arriba. Antes
+    de publicar (Fase 11) probablemente deba venir en No.
+  - "Unirse por IP" con mando: se puede cancelar (B) o aceptar la IP que ya trae (abajo + A), pero escribir otra
+    exige teclado. Un selector de digitos con la cruceta seria un rediseno: no se hizo.
+  - La pantalla de Controles es de solo lectura (sin remapeo).
+  - Tipografia: sigue siendo Impact del sistema (cambiar a Anton exige descargar).
+- **Sin probar:** nada de esto lo ha manejado una persona con un mando de verdad (el de Erick tiene desvio;
+  `ui_cycle` simula el desvio con un eje a -0.88). `Protocol.VERSION` no cambia en toda la copia.
+
 ## Tests en cuarentena
 
 Ninguno.

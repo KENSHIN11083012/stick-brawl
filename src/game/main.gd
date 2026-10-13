@@ -464,8 +464,12 @@ func _update_view() -> void:
 		_menu.close()
 	# Con el vestibulo jugable, el lobby es la sala: la pantalla de paneles no se ve nunca.
 	_lobby.visible = in_lobby and _arena == null
-	# La ayuda de prueba se puede quitar en Opciones ("Ayuda en pantalla").
-	_overlay.visible = _in_session and not in_lobby and Settings.is_help_shown()
+	# La ayuda de prueba se puede quitar en Opciones ("Ayuda en pantalla"), y no se ve mientras dura la
+	# pantalla de resultados: el texto se colaba por detras de la banda del ganador.
+	_overlay.visible = (
+		_in_session and not in_lobby and phase != MatchState.Phase.MATCH_END
+		and Settings.is_help_shown()
+	)
 	_match_menu.available = (
 		_in_session
 		and (
