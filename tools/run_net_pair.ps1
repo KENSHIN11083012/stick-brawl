@@ -69,6 +69,10 @@ $trapCompare = @('percents', 'commit_log', 'trap_log', 'level', 'trap_count', 'r
 $trapShow = @('launch', 'launch_speed', 'hitstun_ticks', 'touches_sent', 'touch_times_ms', 'trap_hit_times_ms',
     'trap_discards', 'touches_accepted', 'discards', 'peak_separation_px')
 $lavaShow = @('launch_speeds', 'a_rise_px', 'a_lowest_y', 'b_end', 'victim_stocks_lost')
+# Trampas que cambian con el reloj: lo que dice su funcion en cada marca debe salir igual en todos.
+$trackCompare = @('track', 'track_marks')
+$trackShow = @('track_worst_late_ms', 'track_show_error_px', 'track_show_age_ms')
+$sawShow = @('a_hits', 'a_first_pure_ms', 'a_last_pure_ms', 'a_touch_times_ms', 'a_first_touch_late_ms')
 $cases = @{
     # Golpes validados por el host. Atacante en el cliente y victima en el host: 5 jabs = 25.0 % en los
     # dos procesos, mismos golpes confirmados en el mismo orden, y las peticiones falsas descartadas.
@@ -498,6 +502,16 @@ $cases = @{
     'trap_lava/victim_client'    = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
         ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $trapCompare; Show = $trapShow + $lavaShow }
+    # Sierra (nivel 2): la victima es del host. La sierra se mueve y gira con el reloj de la ronda: en
+    # cada marca de 250 ms los dos procesos calculan la misma posicion y el mismo giro ('track'), y el
+    # nodo de cada uno ensena lo que dice su reloj. Junto a ella, +14.0 % exactos; abajo en el hueco,
+    # golpes solo mientras pasa.
+    'trap_saw/victim_host'       = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = $trapCompare + $trackCompare; Show = $trapShow + $trackShow + $sawShow }
+    # Al reves: la victima es del cliente, que detecta con su reloj; el host valida con el suyo.
+    'trap_saw/victim_client'     = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $trapCompare + $trackCompare; Show = $trapShow + $trackShow + $sawShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

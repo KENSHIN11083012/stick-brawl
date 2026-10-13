@@ -2682,6 +2682,10 @@ numeros en `docs/TUNING.md` ("Trampas por nivel").
 - **Lava (8.2, nivel 5 "Islotes").** Una franja bajo los islotes: 12 % y **recto hacia arriba**, con la fuerza
   de un salto (sube 200 px). Caer al hueco ya no es perder la vida sin mas: se rebota y, moviendose, se vuelve
   a un islote. Por los lados (fuera de la franja) se sigue cayendo al vacio.
+- **Sierra (8.3, nivel 2 "Dos islas").** Un disco que sube y baja por el hueco entre las islas (una ida y
+  vuelta cada 4 s; arriba asoma 68 px sobre las islas, abajo queda por debajo de ellas) y gira: 14 % y fuera a
+  45 grados. Cruzar el hueco por abajo hay que medirlo; por el puente no llega. Es la primera trampa que se
+  mueve: posicion y giro salen solo del reloj de la ronda.
 
 ### Lo medido (trampas)
 
@@ -2694,6 +2698,11 @@ numeros en `docs/TUNING.md` ("Trampas por nivel").
   exactos y sale recta hacia arriba a 631.4 px/s (la cadera no baja de y = 157.6 y sube hasta 200 px sobre la
   superficie); sin tocar nada rebota tres veces (12.0, 24.0, 36.0 %; 631, 650 y 668 px/s) y no pierde la
   vida; moviendose al recuperar el control acaba de pie en el islote con un solo golpe.
+- `trap_saw` (local, 2 semillas): la posicion y el giro de la sierra en 49 marcas (cada 250 ms) salen igual
+  en todas las corridas y el nodo ensena exactamente lo que dice la funcion (error 0.000 px, con la hora de
+  hace un frame); junto a ella, +14.0 % exactos y sale a 378.1 px/s a 45 grados hacia su lado; abajo en el
+  hueco no recibe nada hasta que la sierra llega (a los 1.56-1.62 s de cada vaiven), dos golpes mientras esta
+  (uno cada 500 ms) y nada cuando se va.
 
 ### Decisiones tomadas sin ti en las trampas, por si quieres otras
 
@@ -2727,7 +2736,11 @@ numeros en `docs/TUNING.md` ("Trampas por nivel").
 - Nadie las ha jugado: capturas y numeros. Captura de los pinchos:
   `.out\shots\scene_trap_spikes_s1_visual.png` (`tools\run_scene.ps1 -Scenario trap_spikes -Visual
   -ShotTick 716 -Extra 'plan=shot'`). De la lava: `.out\shots\scene_trap_lava_s1_visual.png` (`-Scenario
-  trap_lava`, `-ShotTick 748`).
+  trap_lava`, `-ShotTick 748`). De la sierra: `.out\shots\scene_trap_saw_s1_visual.png` (`-Scenario
+  trap_saw`, `-ShotTick 726`).
+- El anfitrion no puede comprobar con precision que la sierra estaba donde dice el aviso: su holgura (un
+  cuerpo + 250 px, por el retraso con que ve a los demas) es mayor que el recorrido de la sierra (210 px). Un
+  cliente tramposo solo podria danar a sus propios jugadores.
 - Las armas (cuando existan en `main`) no interactuan con las trampas: una bala no las activa ni las rompe.
 
 ## Tests en cuarentena

@@ -162,7 +162,11 @@ $scenarios = @(
     # Lava (nivel 5): sobre el islote no pasa nada; al caer, +12.0 % y recto hacia arriba; tres rebotes
     # sin hundirse ni perder la vida; rebotar y volver al islote; con el escudo hacia abajo, bloqueado (y
     # se hunde). Semilla par: cae por el otro lado del islote.
-    @{ Name = 'trap_lava'; Seconds = 45; Seeds = @(1, 2) }
+    @{ Name = 'trap_lava'; Seconds = 45; Seeds = @(1, 2) },
+    # Sierra (nivel 2): su posicion y su giro en cada marca de 250 ms salen del reloj de la ronda y el nodo
+    # ensena justo eso; junto a ella, +14.0 % y lanzado a 45 grados; abajo en el hueco solo da mientras
+    # pasa por alli (un golpe cada 0.5 s). Semilla par: espejado.
+    @{ Name = 'trap_saw'; Seconds = 35; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -262,7 +266,11 @@ $netPairs = @(
     @{ Scenario = 'trap_spikes'; Case = 'victim_client' },
     # Lava: la victima en el host y en el cliente; mismos rebotes (12.0, 24.0, 36.0 %) en los dos.
     @{ Scenario = 'trap_lava'; Case = 'victim_host' },
-    @{ Scenario = 'trap_lava'; Case = 'victim_client' }
+    @{ Scenario = 'trap_lava'; Case = 'victim_client' },
+    # Sierra: la victima en el host y en el cliente; la misma posicion de la sierra a la misma hora de red
+    # en los dos procesos, mismos golpes y mismo %.
+    @{ Scenario = 'trap_saw'; Case = 'victim_host' },
+    @{ Scenario = 'trap_saw'; Case = 'victim_client' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

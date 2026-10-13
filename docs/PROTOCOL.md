@@ -703,7 +703,7 @@ proceso, porque sale de los eventos `ABILITY`.
 **Hay que subir `Protocol.VERSION` al integrar** (en la copia sigue en 12): hay una peticion nueva y una regla
 que debe coincidir en todos (las trampas hacen dano en `PLAYING`). Numeros reservados: del 120 en adelante.
 Ids de los golpes de las trampas (`AttackData.id`, en `TrapAuthority.ATTACKS`, **no** en `ContentDB`): del 40 en
-adelante; 40 pinchos, 41 lava.
+adelante; 40 pinchos, 41 lava, 42 sierra.
 
 | Mensaje | Bytes | Quien | Para que |
 |---|---|---|---|
@@ -719,7 +719,11 @@ en todos los procesos porque todos cargan la misma escena.
 
 **Nada del estado de una trampa viaja.** Donde esta su zona de dano y si esta activa es funcion pura de la
 hora de la ronda, `NetManager.now_ms() - MatchState.start_time_ms` (`Trap.get_elapsed_ms()`): cada proceso
-la calcula con su reloj de red y sale lo mismo. Los pinchos son fijos y estan siempre activos.
+la calcula con su reloj de red y sale lo mismo. Los pinchos y la lava son fijos y estan siempre activos. La
+sierra (`TrapSaw`) va y viene por un tramo recto con `0.5 - 0.5 * cos(TAU * t / 4000 ms)` y gira una vuelta
+cada 900 ms, con `t` = esa hora (las horas negativas de la cuenta atras siguen la misma funcion, con
+`posmod`). El nodo de cada trampa se pone al dia en cada frame (`Trap.sync_to`) y solo es lo que se ve: a
+quien toca lo deciden las funciones puras, con la hora del aviso.
 
 Reparto (plan 5.6, "Trampa"):
 

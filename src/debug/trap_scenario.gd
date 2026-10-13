@@ -18,6 +18,11 @@ extends AbilityScenario
 ## Ticks que se espera, como mucho, a que un toque acabe en golpe confirmado (ida y vuelta al host).
 const HIT_WAIT_TICKS: int = 90
 const TENTHS: float = 10.0
+## Seguimiento de una trampa movil: lo mas que puede apartarse el nodo de su funcion (px) y lo mas
+## vieja que puede ser la hora que ensena (ms): dos frames en local; en red, un tiron de la maquina.
+const MAX_SHOW_ERROR: float = 0.01
+const MAX_SHOW_AGE_MS: int = 20
+const MAX_NET_SHOW_AGE_MS: int = 120
 
 var traps: TrapAuthority = null
 ## (Quien simula a la victima) Hora de red de cada aviso que salio de este proceso.
@@ -25,7 +30,20 @@ var touch_times_ms: PackedInt32Array = PackedInt32Array()
 ## Hora de red (de este proceso) a la que llego cada golpe de trampa aceptado.
 var trap_hit_times_ms: PackedInt32Array = PackedInt32Array()
 
+## Seguimiento de una trampa que cambia con el reloj (track): lo que dice su funcion pura en cada
+## marca de la hora de la ronda ("ms:descripcion"; debe salir igual en todos los procesos) y, de
+## este proceso, cuanto mas tarde de cada marca paso su reloj por ella, lo mas que se aparto el
+## nodo de lo que tocaba ensenar y lo mas vieja que llego a ser la hora ensenada.
+var track_points: PackedStringArray = PackedStringArray()
+var track_late_ms: PackedInt32Array = PackedInt32Array()
+var track_show_error: float = 0.0
+var track_show_age_ms: int = 0
+
 var _touches_seen: int = 0
+var _tracked: Trap = null
+var _track_every_ms: int = 0
+var _track_next_ms: int = 0
+var _track_end_ms: int = 0
 
 
 func setup() -> void:
@@ -39,7 +57,30 @@ func step(p_tick: int) -> void:
 	while _touches_seen < traps.touches_sent:
 		_touches_seen += 1
 		touch_times_ms.append(NetManager.now_ms() - start_ms)
+	if _tracked != null and start_ms != 0 and is_instance_valid(_tracked):
+		_track_step()
 	super.step(p_tick)
+
+
+## Empieza a seguir una trampa: una marca cada `every_ms` desde `from_ms` hasta `until_ms` (ms de
+## la ronda).
+func track(trap: Trap, every_ms: int, from_ms: int, until_ms: int) -> void:
+	_tracked = trap
+	_track_every_ms = maxi(every_ms, 1)
+	_track_next_ms = from_ms
+	_track_end_ms = until_ms
+
+
+func _track_step() -> void:
+	var elapsed_ms: int = now_ms()
+	while _track_next_ms <= _track_end_ms and _track_next_ms <= elapsed_ms:
+		track_points.append("%d:%s" % [_track_next_ms, _tracked.describe_at(_track_next_ms)])
+		track_late_ms.append(elapsed_ms - _track_next_ms)
+		_track_next_ms += _track_every_ms
+	if elapsed_ms < 0:
+		return
+	track_show_error = maxf(track_show_error, _tracked.get_show_error())
+	track_show_age_ms = maxi(track_show_age_ms, elapsed_ms - _tracked.shown_ms)
 
 # --- Herramientas del guion ---
 
@@ -125,6 +166,25 @@ func record_traps() -> void:
 	metrics["touches_sent"] = traps.touches_sent
 	metrics["touch_times_ms"] = touch_times_ms
 	metrics["trap_hit_times_ms"] = trap_hit_times_ms
+	if _tracked != null:
+		metrics["track"] = " ".join(track_points)
+		metrics["track_marks"] = track_points.size()
+		var worst_late: int = 0
+		for late: int in track_late_ms:
+			worst_late = maxi(worst_late, late)
+		metrics["track_worst_late_ms"] = worst_late
+		metrics["track_show_error_px"] = snappedf(track_show_error, 0.001)
+		metrics["track_show_age_ms"] = track_show_age_ms
+		# Lo que se ve es lo que dice la funcion del reloj, y de hace un frame o dos como mucho.
+		expect(
+			track_show_error <= MAX_SHOW_ERROR,
+			"el nodo de la trampa se aparta %.3f px de su funcion" % track_show_error,
+		)
+		var max_age: int = MAX_SHOW_AGE_MS if role == "local" else MAX_NET_SHOW_AGE_MS
+		expect(
+			track_show_age_ms <= max_age,
+			"la trampa llego a ensenar una hora de hace %d ms" % track_show_age_ms,
+		)
 	if NetManager.is_host():
 		metrics["trap_discards"] = traps.describe_discards()
 		metrics["touches_accepted"] = traps.touches_accepted

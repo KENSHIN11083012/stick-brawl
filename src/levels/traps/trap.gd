@@ -45,6 +45,9 @@ var kind: int = HazardAnchor.Kind.NONE
 var zone: Rect2 = Rect2()
 ## Numeros de su golpe, o null si esta trampa no hace dano.
 var attack: AttackData = null
+## (Trampas que cambian con el reloj) Hora de la ronda a la que corresponde lo que ensena el nodo
+## ahora mismo: la del ultimo sync_to.
+var shown_ms: int = 0
 
 
 ## Hora de la ronda en este proceso: ms de red desde que empezo (negativa durante la cuenta atras).
@@ -65,11 +68,16 @@ func _ready() -> void:
 	global_position = zone.get_center()
 	set_process(is_clock_driven())
 	if is_clock_driven():
-		sync_to(get_elapsed_ms())
+		_show(get_elapsed_ms())
 
 
 func _process(_delta: float) -> void:
-	sync_to(get_elapsed_ms())
+	_show(get_elapsed_ms())
+
+
+func _show(elapsed_ms: int) -> void:
+	shown_ms = elapsed_ms
+	sync_to(elapsed_ms)
 
 
 func _draw() -> void:
@@ -117,6 +125,18 @@ func get_reach_rect() -> Rect2:
 ## cadera en una columna).
 func get_source_point(hip: Vector2, _elapsed_ms: int) -> Vector2:
 	return get_axis_point(zone, hip)
+
+
+## Como esta la trampa a esa hora de la ronda, en texto (donde, cuanto ha girado, encendida o no):
+## lo que debe salir igual en todos los procesos. Las fijas no tienen nada que contar.
+func describe_at(_elapsed_ms: int) -> String:
+	return ""
+
+
+## Lo que se aparta el nodo (px) de lo que tocaria ensenar a la hora `shown_ms`. 0 = lo que se ve es
+## exactamente lo que dice la funcion del reloj.
+func get_show_error() -> float:
+	return 0.0
 
 
 ## Dibuja la trampa dentro de `rect` (coordenadas del nodo, centrado en el). Aqui, los pinchos: una

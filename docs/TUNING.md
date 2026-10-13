@@ -584,6 +584,38 @@ vida. Moviendose hacia el islote al recuperar el control (0.3 s) acaba de pie en
 **Con el escudo hacia abajo el golpe queda bloqueado: no quema, pero tampoco lanza, y quien lo hace se hunde
 y pierde la vida** (pasa la franja antes de que acabe el cooldown).
 
+### Sierra (nivel 2, "Dos islas") - `data/traps/saw.tres`, id 42
+
+Un disco de radio 48 px (lo que cabe en su ancla de 96 x 96) en el hueco entre las dos islas, bajo el puente.
+Clase `TrapSaw`. **Su posicion y su giro son funcion pura de la hora de la ronda** (`get_center_at`,
+`get_angle_at`; constantes de `src/levels/traps/trap_saw.gd`):
+
+| Constante | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `TRAVEL_FROM` | (0, -60) | donde esta a la hora 0, desde el centro del ancla: centro en y = -20, asomando 68 px sobre las islas | mas arriba toca el puente (su parte de abajo esta en y = -72) |
+| `TRAVEL_TO` | (0, 150) | el otro extremo: centro en y = 190, por debajo de las islas | mas abajo se sale del encuadre del nivel (lo comprueba `test_levels`) |
+| `TRAVEL_PERIOD_MS` | 4000 | ida y vuelta. El vaiven es un coseno: frena en los extremos; 165 px/s como mucho | |
+| `SPIN_PERIOD_MS` | 900 | una vuelta | solo se ve |
+
+| Campo | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `damage` | 14 % | el del plan (5.7) | |
+| `base_knockback` | 70 | KB 96.9 al 0 % = 378.1 px/s | |
+| `knockback_growth` | 80 | KB 186.5 al 100 % (727 px/s) | |
+| `angle_degrees` | 45 | hacia fuera del disco (el lado en el que esta la cadera) y hacia arriba | |
+| `cooldown_ticks` | 60 (0.5 s) | | |
+
+La zona de dano es el disco (un circulo), no el cuadrado del ancla. Lo que llega a ocupar a lo largo del
+tiempo (`get_reach_rect`, x de -48 a 48, y de -68 a 238) queda a 222 px de los puntos de aparicion mas
+cercanos. Desde el puente (cadera en y = -176) no se llega a tocarla.
+
+Medido (`trap_saw`, 2 semillas): en cada marca de 250 ms de 12 s de ronda la funcion da lo mismo en todas
+las corridas (-20.00 a la hora 0, 85.00 a 1 s, 190.00 a 2 s...) y el nodo ensena exactamente eso (error 0.000
+px) con la hora de hace un frame (9 ms). Sujeto junto a la sierra cuando esta arriba: +14.0 % exactos y sale a
+(267.3, -267.3) px/s. Sujeto abajo en el hueco (cadera en y = 250): la sierra llega a los 1559-1617 ms del
+vaiven y se va a los 2367-2442 (centrado en los 2000, su punto mas bajo); el primer aviso sale en el tick en
+que llega y hay otro a los 500 ms: dos golpes (28.0 %) y ninguno mas hasta el vaiven siguiente.
+
 ## Matriz del spike A/B (Fase 1d)
 
 Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.
