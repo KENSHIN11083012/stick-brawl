@@ -25,8 +25,14 @@ const MAX_SHOW_AGE_MS: int = 20
 const MAX_NET_SHOW_AGE_MS: int = 120
 
 var traps: TrapAuthority = null
-## (Quien simula a la victima) Hora de red de cada aviso que salio de este proceso.
+## (Quien simula a la victima) Hora de red de cada aviso de verdad que salio de este proceso, en ms
+## de la ronda: la que lleva el aviso (TrapAuthority.touch_sent), que es con la que se cuenta el
+## cooldown. No la del tick en que el guion se entera: esa llega a ir 12-15 ms tarde con frames
+## cargados, y dos avisos a 500 ms justos parecian estar a 491.
 var touch_times_ms: PackedInt32Array = PackedInt32Array()
+## (Solo se anota) Lo que tardo el guion en enterarse de cada aviso: hora de red de su step
+## siguiente menos la del aviso. Es lo que antes se sumaba, desigual, a cada hora de touch_times_ms.
+var touch_seen_late_ms: PackedInt32Array = PackedInt32Array()
 ## Hora de red (de este proceso) a la que llego cada golpe de trampa aceptado.
 var trap_hit_times_ms: PackedInt32Array = PackedInt32Array()
 ## % (decimas) que ESTE proceso llevaba para la victima de cada golpe confirmado, mirado en el
@@ -42,7 +48,10 @@ var track_late_ms: PackedInt32Array = PackedInt32Array()
 var track_show_error: float = 0.0
 var track_show_age_ms: int = 0
 
-var _touches_seen: int = 0
+## Horas de red de los avisos de verdad que el guion aun no ha visto en un step.
+var _touches_unseen: PackedInt64Array = PackedInt64Array()
+## forge_touch esta enviando un aviso falso: no cuenta como aviso de verdad.
+var _forging: bool = false
 var _tracked: Trap = null
 var _track_every_ms: int = 0
 var _track_next_ms: int = 0
@@ -52,6 +61,7 @@ var _track_end_ms: int = 0
 func setup() -> void:
 	traps = (get_tree().current_scene as Main).get_traps()
 	traps.trap_hit.connect(_on_trap_hit)
+	traps.touch_sent.connect(_on_touch_sent)
 	super.setup()
 	# Despues del de AbilityScenario (que apunta `commit_log`): las dos listas van a la par.
 	if combat != null:
@@ -59,10 +69,10 @@ func setup() -> void:
 
 
 func step(p_tick: int) -> void:
-	# Antes del guion: los avisos que salieron en el tick anterior.
-	while _touches_seen < traps.touches_sent:
-		_touches_seen += 1
-		touch_times_ms.append(NetManager.now_ms() - start_ms)
+	# Antes del guion: lo que tardo en verse cada aviso que salio en el tick anterior (solo se anota).
+	for sent_ms: int in _touches_unseen:
+		touch_seen_late_ms.append(NetManager.now_ms() - sent_ms)
+	_touches_unseen.clear()
 	if _tracked != null and start_ms != 0 and is_instance_valid(_tracked):
 		_track_step()
 	super.step(p_tick)
@@ -154,9 +164,10 @@ func forge_touch(sender_id: int, player_id: int, trap_id: int, life_offset: int 
 	touch.side = side
 	touch.time_ms = NetManager.now_ms()
 	touch.source = get_center(player_id)
-	traps.send_touch(touch)
 	# Un aviso falso no cuenta como toque de verdad.
-	_touches_seen += 1
+	_forging = true
+	traps.send_touch(touch)
+	_forging = false
 
 
 ## % de un jugador en decimas, tal como lo lleva este proceso AHORA. Ojo en red: una reaparicion
@@ -184,6 +195,7 @@ func record_traps() -> void:
 	metrics["trap_log"] = " ".join(traps.hit_log)
 	metrics["touches_sent"] = traps.touches_sent
 	metrics["touch_times_ms"] = touch_times_ms
+	metrics["touch_seen_late_ms"] = touch_seen_late_ms
 	metrics["trap_hit_times_ms"] = trap_hit_times_ms
 	if _tracked != null:
 		metrics["track"] = " ".join(track_points)
@@ -208,6 +220,14 @@ func record_traps() -> void:
 		metrics["trap_discards"] = traps.describe_discards()
 		metrics["touches_accepted"] = traps.touches_accepted
 		metrics["trap_hits_refused"] = traps.hits_refused
+
+
+## Un aviso de verdad sale de este proceso: se apunta con la hora que lleva.
+func _on_touch_sent(touch: TrapAuthority.Touch) -> void:
+	if _forging:
+		return
+	touch_times_ms.append(touch.time_ms - start_ms)
+	_touches_unseen.append(touch.time_ms)
 
 
 func _on_trap_hit(_trap_id: int, _hit: Protocol.HitEvent) -> void:

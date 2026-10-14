@@ -200,7 +200,7 @@ func _record_victim(c_hits: int) -> void:
 	var slack_ms: int = NET_SLACK_MS if role != "local" else 0
 	var cooldown_ms: int = trap.get_cooldown_ms()
 	expect(cooldown_ms == 250, "cooldown del laser: %d ms" % cooldown_ms)
-	# Los avisos se apuntan un tick despues de salir. Los cuatro primeros son los del paso B.
+	# Los cuatro primeros avisos son los del paso B.
 	var times: PackedInt32Array = touch_times_ms.slice(0, B_HITS)
 	metrics["b_touch_times_ms"] = times
 	expect(times.size() == B_HITS, "B: salieron %d avisos (%d)" % [times.size(), B_HITS])

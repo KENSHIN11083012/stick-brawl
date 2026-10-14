@@ -55,6 +55,9 @@ enum Discard {
 
 ## El host acepto un golpe de trampa. En todos los procesos.
 signal trap_hit(trap_id: int, hit: Protocol.HitEvent)
+## Salio de este proceso un aviso de trampa. `touch.time_ms` es su hora de red: la misma con la que
+## este proceso cuenta el cooldown y la que el host acota y apunta.
+signal touch_sent(touch: Touch)
 ## (Host) Se descarto un aviso de trampa.
 signal touch_discarded(reason: Discard)
 
@@ -365,6 +368,7 @@ func _watch_own_players(now_ms: int) -> void:
 ## Envia un aviso al host. (Los escenarios lo usan tambien para enviar avisos falsos.)
 func send_touch(touch: Touch) -> void:
 	touches_sent += 1
+	touch_sent.emit(touch)
 	NetManager.send_request(Protocol.Request.TRAP_HIT, encode_touch(touch))
 
 # --- Host: validar y abrir el golpe ---

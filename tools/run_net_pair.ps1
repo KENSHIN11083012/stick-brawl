@@ -99,7 +99,8 @@ $hitCompare = @('percent_after_jabs', 'percents', 'commit_log', 'registry', 'pla
 $hitShow = @('launches', 'reaction_ms', 'discards', 'commit_delays_ms', 'forged_sent')
 # Medidas que comparan y ensenan los casos de las trampas (Fase 8).
 $trapCompare = @('percents', 'commit_log', 'trap_log', 'level', 'trap_count', 'registry', 'last_event_seq')
-$trapShow = @('launch', 'launch_speed', 'hitstun_ticks', 'touches_sent', 'touch_times_ms', 'trap_hit_times_ms',
+$trapShow = @('launch', 'launch_speed', 'hitstun_ticks', 'touches_sent', 'touch_times_ms', 'touch_seen_late_ms',
+    'b_gaps_ms', 'trap_hit_times_ms',
     'trap_discards', 'touches_accepted', 'discards', 'peak_separation_px')
 $lavaShow = @('launch_speeds', 'a_rise_px', 'a_lowest_y', 'a_life_changed', 'a_tenths', 'b_end', 'victim_stocks_lost',
     'a_commit_to_respawn_usec', 'a_commit_to_respawn_ticks')

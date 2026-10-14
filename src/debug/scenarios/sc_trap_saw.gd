@@ -229,7 +229,6 @@ func _record_victim() -> void:
 	if times.is_empty():
 		expect(false, "A: no salio ningun aviso")
 		return
-	# Los avisos se apuntan un tick despues de salir.
 	var first_late: int = times[0] - _a_first_pure_ms
 	metrics["a_first_touch_late_ms"] = first_late
 	expect(

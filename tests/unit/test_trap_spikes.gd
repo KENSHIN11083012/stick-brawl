@@ -413,6 +413,21 @@ func test_owner_reports_its_stickman_once_per_cooldown() -> void:
 	assert_eq(_traps.touches_sent, 2)
 
 
+func test_each_touch_is_announced_with_the_time_it_carries() -> void:
+	var now_ms: int = NetManager.now_ms()
+	watch_signals(_traps)
+	_traps._watch_own_players(now_ms + 3)
+	assert_signal_emit_count(_traps, "touch_sent", 1)
+	var touch: TrapAuthority.Touch = get_signal_parameters(_traps, "touch_sent")[0]
+	assert_eq(touch.time_ms, now_ms + 3, "la hora que lleva el aviso, la de su tick")
+	assert_eq(touch.player_id, P0)
+	assert_eq(touch.trap_id, SPIKES_RIGHT)
+	_traps._watch_own_players(now_ms + 503)
+	assert_signal_emit_count(_traps, "touch_sent", 2)
+	var again: TrapAuthority.Touch = get_signal_parameters(_traps, "touch_sent", 1)[0]
+	assert_eq(again.time_ms - touch.time_ms, 500, "uno por cooldown, medido con esas horas")
+
+
 func test_owner_does_not_report_an_invincible_player() -> void:
 	var now_ms: int = NetManager.now_ms()
 	MatchState.host_announce_invincible(P0, _spawner.get_life_id(P0), now_ms + 2000)
