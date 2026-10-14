@@ -399,6 +399,8 @@ $netPairs = @(
     @{ Scenario = 'weapon_pickup'; Case = 'client_throws' },
     # Y con el cliente llegando tarde a la hora en que el host quita el arma (regresion de una carrera del guion).
     @{ Scenario = 'weapon_pickup'; Case = 'client_throws_late' },
+    # Y con el host llegando tarde a medir el arma en la mano (regresion de una carrera del guion).
+    @{ Scenario = 'weapon_pickup'; Case = 'client_throws_host_late' },
     @{ Scenario = 'weapon_pickup'; Case = 'm3' },
     # La pistola en red: el tirador en el host, en el cliente, 2 + 1 (M3) y con mala red. Misma municion,
     # mismo % y mismos registros de disparos y golpes en todos los procesos.

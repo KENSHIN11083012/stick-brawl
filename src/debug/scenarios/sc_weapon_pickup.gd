@@ -9,6 +9,9 @@ extends Scenario
 ##   --local-players=<n>     (host) jugadores de este proceso: 1 por defecto, 2 para "2 + 1"
 ##   --thrower=<id> --victim=<id>   quien lanza y quien recibe (por defecto 0 y 1). Actua el proceso
 ##                           que simula a cada uno; los demas jugadores solo miran, apartados.
+##   --host-late=<ticks>     (prueba de regresion, en red) el host llega ese numero de ticks tarde a
+##                           la hora en que se mide el arma en la mano del paso E (su dueno ya la ha
+##                           lanzado).
 ##   --late=<ticks>          (prueba de regresion, en red) el proceso que NO es el host llega ese
 ##                           numero de ticks tarde a la hora en que el host quita el arma del paso A.
 ## En local, las semillas pares ponen al que lanza a la derecha (todo espejado).
@@ -98,6 +101,9 @@ var _direction_errors: Array[float] = []
 var _host_body_errors: Array[float] = []
 ## Paso E: lo que se desvia el arma en la mano de donde se apunta, justo antes de cada lanzamiento.
 var _aim_errors: Array[float] = []
+## (Solo se anota) Paso E: cuantos ms antes de la hora de medir dejo este proceso de ver el arma en la
+## mano porque ya le habia llegado el lanzamiento (0 si la vio hasta esa hora).
+var _aim_sample_early_ms: Array[int] = []
 ## Lo que tarda la marca "con arma" en verse en un titere tras recogerla, por recogida (ms).
 var _armed_flag_ms: Array[int] = []
 var _armed_since_unix: int = -1
@@ -488,13 +494,8 @@ func _step_directions(from_ms: int) -> int:
 		)
 		_wanted_direction = Vector2.from_angle(-index * TAU / DIRECTIONS)
 		_aim(_thrower_id, _wanted_direction)
-		await _until_ms(at_ms + 1450)
 		# El arma en la mano apunta ya hacia ahi, en el PC de su dueno y en los titeres.
-		var held: HeldWeapon = _weapons.get_held_view(_thrower_id)
-		if held != null:
-			_aim_errors.append(
-				snappedf(rad_to_deg(absf(held.get_direction().angle_to(_wanted_direction))), 0.1),
-			)
+		await _measure_held_aim(at_ms + 1450)
 		_press(_thrower_id, WeaponAuthority.BUTTON_THROW, 2)
 		await _until_ms(at_ms + 1750)
 		_expect(
@@ -532,6 +533,36 @@ func _step_directions(from_ms: int) -> int:
 	_host_remove_all()
 	_aim(_thrower_id, Vector2.ZERO)
 	return at_end + 300
+
+
+## (Corrutina) Paso E: hacia donde apunta el arma en la mano del que lanza, tal como la ve este
+## proceso, a la hora `until_ms` de la ronda. Se mira en cada tick hasta esa hora y vale la ultima
+## vista. Si antes de esa hora el arma ya no esta en la mano, vale la de su ultimo tick en ella: el
+## dueno la lanza a esa misma hora por su reloj, y si va unos ms por delante del de este proceso el
+## lanzamiento llega antes de mirar (antes, el host no la media y salia "se midio 7 veces").
+func _measure_held_aim(until_ms: int) -> void:
+	var error: float = -1.0
+	var late_left: int = _host_late_ticks()
+	while true:
+		var held: HeldWeapon = _weapons.get_held_view(_thrower_id)
+		if held == null:
+			_aim_sample_early_ms.append(maxi(until_ms - (NetManager.now_ms() - _start_ms), 0))
+			break
+		error = snappedf(rad_to_deg(absf(held.get_direction().angle_to(_wanted_direction))), 0.1)
+		if NetManager.now_ms() - _start_ms >= until_ms:
+			if late_left <= 0:
+				_aim_sample_early_ms.append(0)
+				break
+			late_left -= 1
+		await stepped
+	if error >= 0.0:
+		_aim_errors.append(error)
+
+
+## Con --host-late, ticks que el host se queda atras al medir el arma en la mano (paso E); 0 en
+## los demas procesos.
+func _host_late_ticks() -> int:
+	return CmdArgs.get_int("host-late", 0) if _role == "host" else 0
 
 
 ## F: corre y salta con el arma en la mano.
@@ -1020,6 +1051,7 @@ func _record_final() -> void:
 	metrics["last_event_seq"] = NetManager.get_last_event_seq()
 	metrics["direction_error_deg"] = _direction_errors
 	metrics["held_aim_error_deg"] = _aim_errors
+	metrics["held_aim_sample_early_ms"] = _aim_sample_early_ms
 	metrics["armed_flag_ms"] = _armed_flag_ms
 	metrics["grip_worst_px"] = snappedf(_grip_worst, 0.01)
 	metrics["grip_frames"] = _grip_frames

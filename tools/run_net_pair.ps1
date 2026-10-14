@@ -33,7 +33,7 @@ $weaponLagLimits = @{ MaxMean = 4.0; MaxP95 = 12.0; MaxDelay = 250.0; MinSamples
 # Armas en la mano: lo que decide el host (quien lleva cada arma, el %, los golpes) igual en todos.
 $weaponCompare = @('percents', 'commit_log', 'holder_log', 'drop_log', 'safe_log', 'weapons', 'registry',
     'player_nodes', 'last_event_seq')
-$weaponShow = @('contest_holder', 'held_aim_error_deg', 'armed_flag_ms', 'grip_worst_px', 'grip_frames',
+$weaponShow = @('contest_holder', 'held_aim_error_deg', 'held_aim_sample_early_ms', 'armed_flag_ms', 'grip_worst_px', 'grip_frames',
     'thrown_hit_move_px', 'orphan_distance_px', 'discards', 'pickups_requested', 'throws_requested',
     'weapons_after_peers_left')
 # La pistola: municion, % y registros de disparos y golpes, iguales en todos.
@@ -693,6 +693,12 @@ $cases = @{
     # Regresion de una carrera del guion: el cliente llega 6 ticks tarde a la hora en que el host quita el
     # arma del paso A (el WEAPON_GONE ya le ha llegado). Quien se la quedo se mira en cuanto se ve y la
     # tabla en cuanto el arma deja de estar, asi que sale lo mismo.
+    # Regresion de otra carrera del guion: el host llega 6 ticks tarde a la hora en que mide el arma en la
+    # mano del paso E, cuando el lanzamiento del cliente (que la lanza a esa misma hora por su reloj) ya le
+    # ha llegado. Se mide en cada tick hasta esa hora y vale la ultima vista en la mano.
+    'weapon_pickup/client_throws_host_late' = @{ Clients = 1; HostArgs = @('--thrower=1', '--victim=0', '--host-late=6')
+        ClientArgs = @('--thrower=1', '--victim=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $weaponCompare; Show = $weaponShow }
     'weapon_pickup/client_throws_late' = @{ Clients = 1; HostArgs = @('--thrower=1', '--victim=0')
         ClientArgs = @('--thrower=1', '--victim=0', '--late=6'); HostExit = 0; ClientExit = 0
         TimeoutSec = 120; Compare = $weaponCompare; Show = $weaponShow }

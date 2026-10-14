@@ -3399,7 +3399,22 @@ sin dueño) y el de `guns2` (el láser la empuja: `Event.WEAPON_WAKE` 95, `Loose
 **uno solo, el de `main`**: el empujón del láser es ahora un `WEAPON_DROPPED` sin dueño desde donde está el arma, con
 su velocidad más el empujón (`_host_push_loose_weapon`). Fuera `WEAPON_WAKE`, `encode/decode_wake`, `_apply_wake`,
 `host_wake`, `reopen` y sus dos tests; test nuevo `test_a_pushed_weapon_wakes_the_same_way_and_rests_again`. Al
-pararse, un arma empujada vuelve a mirar su apoyo como cualquiera.
+pararse, un arma empujada vuelve a mirar su apoyo como cualquiera. Efecto visible: el empujón del láser a una pistola
+suelta en `weapon_mix` pasa de 135-140 px a unos 219 px (ahora sale con su velocidad más el empujón y sin la
+espera de `host_wake`); `guns2` semilla 1 sigue pidiendo ≥ 80 px y pasa.
+
+`weapon_drops` semilla 6 (nueva): la 5 (los 11 mapas del catálogo, ningún arma quieta flotando) soltando las 19
+armas por turno, cada una con su margen a los bordes. 132 armas, 15 despertadas por falta de apoyo, la más lenta
+quieta a los 266 ticks, ninguna flotando más de 12 ticks. La semilla 5 (solo pistolas) no cambia.
+
+- **Gate sobre `629691c`** (`-Jobs 2`, cada corrida con el candado `_heavy`):
+  `Gate (sin M2): import OK | lint OK | fmt OK | gut 1825/1825 | M1 229/229 | M2 OMITIDO`. Por `-Only` (M1 y M2):
+  `rocket` 3/3 y 3/3; `grenade` 3/3 y 3/3; `thruster` 3/3 y 3/3 (la primera vez FAIL en M2
+  `thruster/client_shoots`: en T4 el cuarto propulsor llegó tarde, la víctima ya iba fuera y se salió del nivel;
+  repetido con el candado, pasa); `explosive_levels` 5/5 y 1/1; `guns` 6/6 y 6/6; `pistol` 3/3 y 4/4; `weapon`
+  20/20 y 13/13; `melee` 3/3 y 4/4; `director` 18/18 y 2/2; `decision` 6/6 y 2/2; `trap` 10/10 y 11/11; `maps` 1/1
+  y 1/1; `mech` 17/17 y 17/17; `punch` 6/6 y 2/2. (Las líneas de gate de más abajo son del árbol anterior, sobre
+  `06f10e5`.)
 
 Los tres tramos se hicieron a la vez sobre `99ee906` y chocaban entre sí. Aquí se juntan sobre `06f10e5` (`main` con
 6a-6c y los arreglos de `trap_lava`/`ko_stocks`), en este orden: explosivas (`a642b25`), armas de fuego
