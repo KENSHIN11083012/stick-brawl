@@ -80,6 +80,9 @@ var _load_ms_max: float = 0.0
 var _refusal_ms: Array[int] = []
 ## Registro que habia al empezar la cuenta atras: no debe cambiar hasta volver al lobby.
 var _registry_in_round: String = ""
+## Desde la ultima ronda se vio, al menos una vez, el registro sin nadie listo. Se anota en el mismo
+## instante en que llega el cambio (como en sc_lobby_flow): sondearlo despues puede perderlo.
+var _saw_nobody_ready: bool = false
 var _peers_joined_in_match: int = 0
 var _problems: PackedStringArray = PackedStringArray()
 
@@ -99,6 +102,7 @@ func setup() -> void:
 	_plan = CmdArgs.get_string("plan", "basic")
 	_shared_path = CmdArgs.get_string("shared-file")
 	MatchState.phase_changed.connect(_on_phase_changed)
+	PlayerRegistry.changed.connect(_on_registry_changed)
 	NetManager.session_ended.connect(_on_session_ended)
 	NetManager.peer_joined.connect(_on_peer_joined)
 	if CmdArgs.has_flag("late"):
@@ -224,8 +228,12 @@ func _run_client() -> void:
 		for round_index: int in rounds:
 			await _play_round()
 		await _back_to_lobby()
-		# Al volver al lobby nadie queda listo: para otra partida hay que pedirlo otra vez.
-		await _wait_until(_nobody_is_ready, WAIT_TICKS, "que nadie quede listo en el lobby")
+		# (Prueba de regresion, --lobby-late=<ticks>) El cliente tarda esos ticks en mirar el lobby.
+		await _wait(CmdArgs.get_int("lobby-late", 0))
+		# Al volver al lobby nadie queda listo: para otra partida hay que pedirlo otra vez. Se mira
+		# lo anotado al llegar el cambio (_on_registry_changed), no el registro de ahora: el host
+		# vuelve a marcarse listo medio segundo despues y un tiron de este proceso se lo saltaria.
+		await _wait_until(_nobody_was_ready, WAIT_TICKS, "que nadie quede listo en el lobby")
 		_ready_own_players()
 	if _plan == "late":
 		await _wait_until(_players_are.bind(3), WAIT_TICKS, "el que llega tarde")
@@ -431,6 +439,7 @@ func _on_phase_changed(phase: int, previous: int) -> void:
 			# Hora de la maquina a la que empieza la ronda: el reloj del host es el de la partida.
 			_start_unix.append(_wrap(_unix_ms() + MatchState.start_time_ms - NetManager.now_ms()))
 	elif phase == MatchState.Phase.PLAYING:
+		_saw_nobody_ready = false
 		_playing_unix.append(_unix_ms())
 		_start_errors.append(MatchState.playing_since_ms - MatchState.start_time_ms)
 	if phase == MatchState.Phase.LOBBY:
@@ -543,6 +552,16 @@ func _nobody_is_ready() -> bool:
 		if PlayerRegistry.is_ready(player_id):
 			return false
 	return true
+
+
+func _nobody_was_ready() -> bool:
+	return _saw_nobody_ready
+
+
+## Cambio el registro: si no queda nadie listo, se anota en este mismo instante (ver _run_client).
+func _on_registry_changed() -> void:
+	if _nobody_is_ready():
+		_saw_nobody_ready = true
 
 
 func _own_players_are(count: int) -> bool:

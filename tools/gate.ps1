@@ -256,6 +256,8 @@ $netPairs = @(
     @{ Scenario = 'net_play'; Case = 'no_host' },
     @{ Scenario = 'device_join'; Case = 'basic' },
     @{ Scenario = 'match_flow'; Case = 'basic' },
+    # Y con el cliente tardando en mirar el lobby (regresion de una carrera del guion).
+    @{ Scenario = 'match_flow'; Case = 'basic_late' },
     @{ Scenario = 'match_flow'; Case = 'lag' },
     @{ Scenario = 'match_flow'; Case = 'late_join' },
     @{ Scenario = 'match_flow'; Case = 'load_timeout' },
@@ -326,6 +328,8 @@ $netPairs = @(
     # Camara lenta del KO final en red: la victima en el cliente, en el host y con mala red.
     @{ Scenario = 'final_slowmo'; Case = 'client_victim' },
     @{ Scenario = 'final_slowmo'; Case = 'host_victim' },
+    # Y con el cliente llegando tarde a cada KO (regresion de una carrera del guion).
+    @{ Scenario = 'final_slowmo'; Case = 'host_victim_late' },
     @{ Scenario = 'final_slowmo'; Case = 'lag' },
     # Teoria de decisiones en red: host y cliente llegan al mismo historial de probabilidad de victoria (se
     # calcula en cada proceso, no viaja), mismo ganador y mismos golpes; nada rechazado. Y con mala red.
@@ -360,6 +364,8 @@ $netPairs = @(
     # de cada arma, mismo % y mismos registros en todos los procesos.
     @{ Scenario = 'weapon_pickup'; Case = 'host_throws' },
     @{ Scenario = 'weapon_pickup'; Case = 'client_throws' },
+    # Y con el cliente llegando tarde a la hora en que el host quita el arma (regresion de una carrera del guion).
+    @{ Scenario = 'weapon_pickup'; Case = 'client_throws_late' },
     @{ Scenario = 'weapon_pickup'; Case = 'm3' },
     # La pistola en red: el tirador en el host, en el cliente, 2 + 1 (M3) y con mala red. Misma municion,
     # mismo % y mismos registros de disparos y golpes en todos los procesos.

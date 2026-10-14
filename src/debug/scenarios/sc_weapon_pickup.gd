@@ -9,6 +9,8 @@ extends Scenario
 ##   --local-players=<n>     (host) jugadores de este proceso: 1 por defecto, 2 para "2 + 1"
 ##   --thrower=<id> --victim=<id>   quien lanza y quien recibe (por defecto 0 y 1). Actua el proceso
 ##                           que simula a cada uno; los demas jugadores solo miran, apartados.
+##   --late=<ticks>          (prueba de regresion, en red) el proceso que NO es el host llega ese
+##                           numero de ticks tarde a la hora en que el host quita el arma del paso A.
 ## En local, las semillas pares ponen al que lanza a la derecha (todo espejado).
 ##
 ## Todo va por la hora de red desde el inicio de la ronda (la misma en todos los procesos). Las
@@ -242,13 +244,23 @@ func _step_contest(from_ms: int) -> int:
 	# Los dos tocan el arma desde antes: al abrir la recogida la piden en el mismo tick (en red, a
 	# la misma hora de red).
 	_weapons.auto_pickup_enabled = true
+	# Quien se la queda se mira en cuanto se ve (plazo: la hora +2700), no a esa hora justa: a esa
+	# misma hora el host quita el arma, y a un proceso cuyo reloj de red vaya unos ms por detras
+	# del del host el WEAPON_GONE le llega antes de mirar (tabla vacia, "ninguno de los dos").
+	var holder: int = await _wait_holder(weapon_id, from_ms + 2700)
 	await _until_ms(from_ms + 2700)
+	await _lag_behind()
 	_weapons.auto_pickup_enabled = false
-	var holder: int = _weapons.get_holder(weapon_id)
 	_expect(
 		holder == _thrower_id or holder == _victim_id,
 		"A: el arma no la lleva ninguno de los dos: '%s'" % _weapons.describe(),
 	)
+	if _weapons.get_weapon_ids().has(weapon_id):
+		# Mientras el arma siga aqui (en el host, siempre: aun no la ha quitado), la lleva el mismo.
+		_expect(
+			_weapons.get_holder(weapon_id) == holder,
+			"A: el arma cambio de dueno antes de quitarla: '%s'" % _weapons.describe(),
+		)
 	var loser: int = _victim_id if holder == _thrower_id else _thrower_id
 	_expect(
 		_weapons.get_held_weapon_id(loser) == WeaponMessages.NO_WEAPON,
@@ -263,10 +275,40 @@ func _step_contest(from_ms: int) -> int:
 		)
 		# Fuera: tambien se puede quitar un arma que alguien lleva en la mano.
 		_weapons.host_remove_weapon(weapon_id)
-	await _until_ms(from_ms + 3000)
+	# La tabla se mira en cuanto el arma quitada deja de estar (plazo: la hora +3000), no a esa hora
+	# justa: a esa misma hora el host anuncia el arma del paso B.
+	await _wait_removed(weapon_id, from_ms + 3000)
 	_expect(_weapons.get_weapon_ids().is_empty(), "A: el arma quitada sigue en la tabla")
 	_expect_unarmed(holder, "A: tras quitarle el arma")
+	await _until_ms(from_ms + 3000)
 	return from_ms + 3000
+
+
+## (Corrutina) Espera a que esa arma tenga dueno, como mucho hasta esa hora de la ronda (ms).
+## Devuelve quien la lleva, o NO_PLAYER si a esa hora no la lleva nadie.
+func _wait_holder(weapon_id: int, until_offset_ms: int) -> int:
+	while (
+		_weapons.get_holder(weapon_id) == WeaponAuthority.NO_PLAYER
+		and NetManager.now_ms() - _start_ms < until_offset_ms
+	):
+		await stepped
+	return _weapons.get_holder(weapon_id)
+
+
+## (Corrutina) Espera a que esa arma deje de estar en la tabla, como mucho hasta esa hora de la
+## ronda (ms).
+func _wait_removed(weapon_id: int, until_offset_ms: int) -> void:
+	while (
+		_weapons.get_weapon_ids().has(weapon_id)
+		and NetManager.now_ms() - _start_ms < until_offset_ms
+	):
+		await stepped
+
+
+## (Corrutina) Con --late, el proceso que no es el host se queda atras esos ticks.
+func _lag_behind() -> void:
+	if not NetManager.is_host():
+		await _wait(CmdArgs.get_int("late", 0))
 
 
 ## B: el que lanza recoge un arma que le cae encima y se la lanza a la victima.

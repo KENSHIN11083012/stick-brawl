@@ -189,6 +189,13 @@ $cases = @{
         HostExit = 0; ClientExit = 0; TimeoutSec = 90; StartSync = 25
         Compare = @('phase_log', 'registry', 'round_nodes', 'last_event_seq')
         Show = @('start_error_ms', 'frozen_move_px', 'run_move_px', 'load_ms_max', 'world_nodes_in_lobby') }
+    # Regresion de una carrera del guion: el cliente tarda 72 ticks (0.6 s) en mirar el lobby tras cada
+    # partida, cuando el host ya ha vuelto a marcarse listo. "Nadie queda listo" se anota al llegar el
+    # cambio del registro, no sondeando despues, asi que el cliente sigue y se juega la segunda partida.
+    'match_flow/basic_late'      = @{ Clients = 1; HostArgs = @('--plan=basic')
+        ClientArgs = @('--plan=basic', '--lobby-late=72'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        StartSync = 25; Compare = @('phase_log', 'registry', 'round_nodes', 'last_event_seq')
+        Show = @('start_error_ms', 'frozen_move_px', 'run_move_px', 'load_ms_max', 'world_nodes_in_lobby') }
     # Lo mismo con mala red simulada: los eventos llegan igual y en orden, y el inicio sigue a la vez.
     'match_flow/lag'             = @{ Clients = 1; HostArgs = @('--plan=basic', $lagSim); ClientArgs = @('--plan=basic', $lagSim)
         HostExit = 0; ClientExit = 0; TimeoutSec = 90; StartSync = 40
@@ -530,6 +537,14 @@ $cases = @{
             'window_wall_ms', 'window_tick_ratio', 'window_clock_step_max_ms', 'window_wall_vs_net_ms',
             'window_snapshots', 'window_rejected_snapshots', 'window_rejected_requests',
             'window_separation_max_px', 'scale_outside_bad_ticks') }
+    # Regresion de una carrera del guion: la victima es del host y el cliente llega 6 ticks tarde a cada
+    # KO, cuando el evento ya le ha llegado. Los KO que tocan los cuenta el guion (no los que el proceso
+    # llevaba vistos al llegar), asi que no espera uno de mas.
+    'final_slowmo/host_victim_late' = @{ Clients = 1; HostArgs = @('--victim=0')
+        ClientArgs = @('--victim=0', '--late=6'); HostExit = 0; ClientExit = 0; TimeoutSec = 120
+        Compare = @('slowmo_counts', 'slowmo_log', 'winners', 'phase_log', 'registry')
+        Show = @('slowmo_counts', 'window_real_seconds', 'window_scale_min', 'window_physics_ticks',
+            'window_wall_ms', 'window_tick_ratio') }
     'final_slowmo/lag'           = @{ Clients = 1; HostArgs = @('--victim=1', $lagSim)
         ClientArgs = @('--victim=1', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 120
         Compare = @('slowmo_counts', 'slowmo_log', 'winners', 'phase_log', 'registry')
@@ -643,6 +658,12 @@ $cases = @{
     # Al reves: lanza el jugador del cliente y recibe el del host.
     'weapon_pickup/client_throws' = @{ Clients = 1; HostArgs = @('--thrower=1', '--victim=0')
         ClientArgs = @('--thrower=1', '--victim=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $weaponCompare; Show = $weaponShow }
+    # Regresion de una carrera del guion: el cliente llega 6 ticks tarde a la hora en que el host quita el
+    # arma del paso A (el WEAPON_GONE ya le ha llegado). Quien se la quedo se mira en cuanto se ve y la
+    # tabla en cuanto el arma deja de estar, asi que sale lo mismo.
+    'weapon_pickup/client_throws_late' = @{ Clients = 1; HostArgs = @('--thrower=1', '--victim=0')
+        ClientArgs = @('--thrower=1', '--victim=0', '--late=6'); HostExit = 0; ClientExit = 0
         TimeoutSec = 120; Compare = $weaponCompare; Show = $weaponShow }
     # M3: el host con 2 jugadores y un cliente con 1. Lanza el segundo jugador del host al del cliente.
     'weapon_pickup/m3'           = @{ Clients = 1; HostArgs = @('--local-players=2', '--thrower=1', '--victim=2')

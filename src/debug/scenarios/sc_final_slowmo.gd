@@ -13,6 +13,9 @@ extends Scenario
 ##   sin argumentos de red   partida local: KB1 y KB2
 ##   --host / --join=...     lo mismo en red 1+1 (cada proceso aporta un jugador)
 ##   --victim=<id>           quien pierde las vidas (por defecto 1: el cliente en red)
+##   --late=<ticks>          (prueba de regresion, en red) el proceso que NO es el host llega ese
+##                           numero de ticks tarde a cada KO del guion: si la victima es del host,
+##                           el KO le llega antes de ponerse a esperarlo.
 ## Se enciende `GameFeel.slowmo_enabled` (bajo --scenario esta apagado por defecto).
 
 signal stepped
@@ -58,6 +61,10 @@ var _match_index: int = 0
 var _leaving: bool = false
 var _lobby_returns: int = 0
 var _kos_seen: int = 0
+## KO que el guion ha pedido hasta ahora (la misma cuenta en todos los procesos: no se lee de nada
+## que llegue por la red) y vida que perdio cada jugador en su ultimo KO.
+var _kos_expected: int = 0
+var _ko_life: Dictionary[int, int] = { }
 var _problems: PackedStringArray = PackedStringArray()
 var _phase_log: PackedStringArray = PackedStringArray()
 var _slowmo_log: PackedStringArray = PackedStringArray()
@@ -162,10 +169,10 @@ func _play_final_ko_match() -> void:
 	await _until_ms(PLACE_MS)
 	_place_all()
 	await _until_ms(FIRST_KO_MS)
-	var before: int = _kos_seen
+	await _lag_behind()
 	if _owns(_victim_id):
 		_throw_out(_victim_id)
-	await _wait_until(_kos_are.bind(before + 1), WAIT_TICKS, "el primer KO")
+	await _wait_next_ko("el primer KO")
 	# Tiempo de sobra para ver que no hace nada.
 	await _wait(60)
 	_expect(
@@ -177,15 +184,24 @@ func _play_final_ko_match() -> void:
 		"tras un KO normal el motor va a %f" % GameFeel.get_engine_scale(),
 	)
 	_slowmo_log.append("m%d:ko1:%d" % [_match_index, GameFeel.activations])
-	await _wait_until(_is_spawned.bind(_victim_id), WAIT_TICKS, "que reaparezca la victima")
+	# Las activaciones de antes del KO que decide se apuntan aqui, con la victima aun sin reaparecer:
+	# ningun KO puede estar en camino. Apuntadas justo antes de sacarla (cada proceso con sus
+	# ticks), el KO del otro proceso podia adelantarse a la lectura por un tick.
+	_activations_at_ko = GameFeel.activations
+	# En la vida siguiente a la que perdio: el nodo de la anterior puede seguir aqui si la
+	# desaparicion (otro evento) aun no ha llegado.
+	await _wait_until(
+		_is_in_new_life.bind(_victim_id, _ko_life.get(_victim_id, SpawnManager.NO_LIFE)),
+		WAIT_TICKS,
+		"que reaparezca la victima",
+	)
 	await _wait(RESPAWN_SETTLE_TICKS)
 	_place_all()
+	await _lag_behind()
 	# El KO que decide: empieza la camara lenta en este proceso.
-	before = _kos_seen
-	_activations_at_ko = GameFeel.activations
 	if _owns(_victim_id):
 		_throw_out(_victim_id)
-	await _wait_until(_kos_are.bind(before + 1), WAIT_TICKS, "el ultimo KO")
+	await _wait_next_ko("el ultimo KO")
 	await _wait_until(_slowmo_started, WAIT_TICKS, "la camara lenta")
 	_expect(GameFeel.activations == _activations_at_ko + 1, "la camara lenta no empezo")
 	await _wait_until(_slowmo_done, WAIT_TICKS, "que termine la camara lenta")
@@ -204,16 +220,22 @@ func _play_final_ko_match() -> void:
 	)
 
 
+## (Corrutina) Con --late, el proceso que no es el host se queda atras esos ticks.
+func _lag_behind() -> void:
+	if not NetManager.is_host():
+		await _wait(CmdArgs.get_int("late", 0))
+
+
 ## Partida 2: un KO normal y gana el tiempo.
 func _play_timed_match() -> void:
 	await _begin_match(STOCKS + 1, TIME_LIMIT_S)
 	await _until_ms(PLACE_MS)
 	_place_all()
 	await _until_ms(FIRST_KO_MS)
-	var before: int = _kos_seen
+	await _lag_behind()
 	if _owns(_victim_id):
 		_throw_out(_victim_id)
-	await _wait_until(_kos_are.bind(before + 1), WAIT_TICKS, "el KO de la partida por tiempo")
+	await _wait_next_ko("el KO de la partida por tiempo")
 	await _end_match(_survivor())
 	_slowmo_log.append(
 		"m%d:time:%d/%d" % [_match_index, GameFeel.activations, GameFeel.completions]
@@ -477,8 +499,9 @@ func _on_phase_changed(phase: int, _previous: int) -> void:
 		_lobby_returns += 1
 
 
-func _on_player_ko(_ko: Protocol.KoEvent) -> void:
+func _on_player_ko(ko: Protocol.KoEvent) -> void:
 	_kos_seen += 1
+	_ko_life[ko.victim_id] = ko.victim_life
 	_ko_tick = _tick
 	metrics["final_ko_tick"] = _tick
 
@@ -544,8 +567,19 @@ func _kos_are(count: int) -> bool:
 	return _kos_seen >= count
 
 
-func _is_spawned(player_id: int) -> bool:
-	return _spawner.get_player_node(player_id) != null
+## (Corrutina) Espera el siguiente KO del guion. Cuantos van lo cuenta el guion, no lo que este
+## proceso llevaba visto al llegar aqui: el dueno de la victima la saca en ese mismo instante y su
+## KO puede llegar antes de que este proceso mire (entonces esperaria uno de mas, para siempre).
+func _wait_next_ko(what: String) -> void:
+	_kos_expected += 1
+	await _wait_until(_kos_are.bind(_kos_expected), WAIT_TICKS, what)
+
+
+## Verdadero cuando el jugador esta en juego y en una vida que no es `life_id` (tras el KO de esa
+## vida: ya reaparecio).
+func _is_in_new_life(player_id: int, life_id: int) -> bool:
+	var current: int = _spawner.get_life_id(player_id)
+	return current != SpawnManager.NO_LIFE and current != life_id
 
 
 func _slowmo_started() -> bool:
