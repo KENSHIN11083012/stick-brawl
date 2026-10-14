@@ -1333,7 +1333,7 @@ ya son de las habilidades** (`Request.ABILITY`, `Event.ABILITY` y `Event.ABILITY
   golpes de un jugador a si mismo, y asi nadie se acredita su propio KO). El resultado `REFLECTED` no vale para
   este origen: un escudo que mira al centro responde `PARRIED` (sin castigo para nadie).
 - **Ids de arma nuevos** (`ContentDB`): 20 lanzacohetes, 21 lanzagranadas, 22 propulsor. Viajan en
-  `WEAPON_SPAWN` y en los mensajes de arriba. `WeaponData.Look` 20, 21 y 22 (no viajan).
+  `WEAPON_SPAWN` y en los mensajes de arriba. `WeaponData.Look` 30, 31 y 32 (no viajan; al juntarlo con la segunda tanda de armas de fuego, que usa 20-29, pasaron de 20-22 a 30-32).
 - **La trayectoria no viaja tick a tick.** Es una cadena de tramos (`ProjectilePath`): cada tramo es un origen,
   una velocidad, una gravedad y la hora de red a la que empieza, y la posicion a cualquier hora posterior sale
   de una formula (parabola; rodando, un frenado exponencial). Por red solo van el primer tramo
@@ -1388,10 +1388,13 @@ cambiar el tamano de ningun mensaje que ya existia:**
 - **Municion infinita (pistola dorada).** `WeaponData.infinite_ammo`: el host no resta (`WEAPON_SHOT.municion`
   es la misma) y no exige balas (`NO_AMMO` no aplica). El HUD escribe `INF`.
 - **Explosion de la bala (pistola dorada).** Sin mensaje propio: cuando un disparo con `blast_radius` acaba en algo
-  (mundo o jugador), el host abre un golpe de origen `SHOT` (`attack_id` = tipo de arma, `attack_seq` = numero de
-  disparo) a cada jugador a 70 px o menos del punto final (la cadera, tal como la ve el host), salvo a quien ya
-  recibio la bala. Al propio tirador se le abre **sin atacante** (`attacker_id` = -1, como las trampas). Los
-  procesos dibujan la chispa al llegar `WEAPON_SHOT` (marca b1, el arma tiene explosion).
+  (mundo o jugador), el host abre un golpe de origen **`EXPLOSION`** (4; `attack_id` = tipo de arma, `attack_seq` =
+  numero de disparo) a cada jugador a 70 px o menos del punto final (del punto de su cuerpo mas cercano: cabeza,
+  pecho o cadera, tal como lo ve el host) y sin pared de por medio, salvo a quien ya recibio la bala. Al propio
+  tirador se le abre **sin atacante** (`attacker_id` = -1, como las trampas). Es la misma cuenta que la explosion
+  de un proyectil (`Explosion.host_open_hits`), con el dano igual en todo el radio y el angulo de salida fijo del
+  arma. (Hasta la integracion con las explosivas era de origen `SHOT`, contaba solo la cadera y no miraba paredes.)
+  Los procesos dibujan la chispa al llegar `WEAPON_SHOT` (marca b1, el arma tiene explosion).
 - **Bala que rebota (Bouncer, `BulletPath`).** El tirador calcula el recorrido contra el mundo solido y los
   hurtbox (el primer tramo se salta los propios; los siguientes no), manda en `WEAPON_FIRE` el recorrido entero
   como `distancia` y a quien da. **El host recalcula el recorrido solo con el mundo solido** y: descarta con

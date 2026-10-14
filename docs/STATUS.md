@@ -3288,8 +3288,8 @@ integre). Seis commits `wip(weapons)` (hay que reescribirlos como `feat` al inte
     proyectiles), una en `_step_trigger` (el gatillo vale también para un lanzador) y tres en `_fire` (desvío a
     `_launch`); cuatro líneas en la cabecera y una variable. Sin motivos de descarte nuevos.
   - `weapon_data.gd`: campo `projectile` (grupo "Lanzador"), tres dibujos al final de `Look` **con número
-    puesto (20, 21, 22)** para no chocar con los que añada otro tramo, la validación del lanzador y
-    `Look.values().has(look)` en vez de `look < Look.size()`.
+    puesto** (20, 21, 22 en la copia; **30, 31, 32 desde la integración** con la segunda tanda de armas de fuego,
+    que usa 20-29), la validación del lanzador y `Look.values().has(look)` en vez de `look < Look.size()`.
   - `weapon_view.gd`: los tres dibujos, al final de `build_polygons`, y `_box()`.
   - `content_db.gd`: ids 20, 21 y 22 y sus tres `preload`, al final de las listas.
   - `combat_authority.gd`: tres líneas en `_get_attacker_point` (una explosión viene de su centro, para el escudo).
@@ -3388,6 +3388,74 @@ sin subir). Ids de arma 10 a 19; mensajes 95 a 99 (solo se uso el 95). Numeros y
   nuestro), el retroceso de punteria (solo se ve; imprecision fija como aproximacion), balas que siguen vivas en la ronda
   siguiente (Bouncer, no hecho), si la rafaga del M16 debe ser automatica al mantener, los pesos de aparicion y que la
   explosion de la dorada alcance al propio tirador. Detalle en `docs/TUNING.md`.
+
+## Integración de las armas: explosivas + armas de fuego (segunda tanda) + director (copia `merge2`, 2026-10-13; pendiente de integrar)
+
+Los tres tramos se hicieron a la vez sobre `99ee906` y chocaban entre sí. Aquí se juntan sobre `06f10e5` (`main` con
+6a-6c y los arreglos de `trap_lava`/`ko_stocks`), en este orden: explosivas (`a642b25`), armas de fuego
+(`f5da5d3`), director (`6f06776`), y encima cuatro arreglos. `Protocol.VERSION` sigue en 14, sin subir.
+
+- **Conflictos y cómo quedan:**
+  - `WeaponData.Look`: las diez armas de fuego conservan 20-29 (sus `.tres` no cambian); las tres explosivas pasan
+    de 20-22 a **30-32** (`look` de sus tres `.tres`). Los ids de arma no cambian (fuego 10-19, explosivas 20-22).
+    Los dos tramos habían cambiado la validación de `look` del mismo modo (`Look.values().has(look)`).
+  - `weapon_authority.gd`: en `_fire`, primero el empuje de retroceso de la segunda tanda (`recoil_thrust`) y
+    después el desvío a `_launch` de los lanzadores, antes del bucle de perdigones; `_ready` crea los dos nodos
+    (`ProjectileAuthority` y `WeaponDirectorNode`); las variables de los dos tramos.
+  - `weapon_view.gd`: las tres ramas de las explosivas van antes del comodín `_:` que delega en `GunLooks`.
+  - `weapon_data.gd`: los dos grupos de campos ("Lanzador" y "Mecánicas de la segunda tanda").
+  - `content_db.gd`, `protocol.gd`: las dos listas, en orden de id. Mensajes: 87-89 y 92 de las explosivas, 95 de
+    la segunda tanda (`WEAPON_WAKE`); `HitSource.EXPLOSION` = 4.
+  - `tools/gate.ps1`: faltaban las comas tras las últimas entradas de `explosive_levels` y `guns2` (git juntó las
+    listas sin ellas). `tools/run_net_pair.ps1` entró sin conflictos; los dos scripts se analizan sin errores.
+- **Peso de aparición:** ya era un solo campo y un solo mecanismo (`WeaponData.spawn_weight` y
+  `WeaponSpawner.pick_weapon`): los dos tramos lo usaron igual. En modo Azar el sorteo usa esos pesos (test
+  `test_random_mode_draws_by_spawn_weight_over_all_the_weapons`: 20 000 sorteos, cada arma dentro del 20 % de lo
+  que le toca) y la semilla 1 de `director` emula el sorteo antiguo con las 19 armas y coincide.
+- **Director con las 19 armas** (`weapon_profile.gd`): el alcance de un lanzador sale de su proyectil (lo que vuela
+  hasta su mecha o su tiro en arco más largo, lo menor), ya no el valor por defecto de 600 px; el golpe cuenta las
+  balas de una ráfaga (M16) y la explosión de la bala (pistola dorada); la fuerza cuenta el empuje de un proyectil
+  pegado (propulsor: 800 px/s² × 1.25 s / 1000 = +1). Las seis armas de antes dan el mismo perfil.
+  `sc_director`: la cuenta a mano (`EXPECTED`) se hizo con las seis armas de entonces; esas semillas (2-8, 101,
+  102) eligen ahora solo entre esas seis (`WeaponDirectorNode.weapon_pool`) y siguen dando lo calculado. Semillas
+  nuevas 12-18: los mismos siete modos con las 19 armas (sin cuenta a mano; sí todo lo demás). **Coste de una
+  decisión: 2.0-2.3 ms con 6 armas y 3.2-4.6 ms con 19** (límite 12 ms, sin tocar). Con las 19, en la situación del
+  escenario, Bayes y Laplace eligen el lanzagranadas, Wald/Hurwicz/Savage la escopeta y Maximax/Posibilidad la
+  Desert Eagle, siempre "lejos de todos" (no comprobado aparte).
+- **Pistola dorada:** su explosión diminuta usa ya `Explosion` (la de los proyectiles). Lo que mide `guns2` no
+  cambia (3.0 % junto a la víctima y al propio tirador, dos golpes). Cambia, sin que lo mida ningún escenario: origen
+  `EXPLOSION` en vez de `SHOT` (antes un escudo hacia el tirador respondía `REFLECTED` y no volvía ninguna bala;
+  ahora la para un escudo hacia el punto), la distancia al punto más cercano del cuerpo (antes, a la cadera) y una
+  pared la tapa.
+- **Lo que se cruza entre tramos** (escenario nuevo `weapon_mix`, semillas 1 y 2; nada nuevo implementado): el láser
+  empuja una pistola suelta (135-140 px) pero no una granada posada, que explota a su hora en su sitio (los
+  proyectiles no tienen cuerpo); las balas del Bouncer atraviesan un cohete en vuelo, que sigue; una explosión no
+  mueve un arma suelta; un dardo del propulsor atraviesa un arma suelta y se pega al suelo de detrás. Sin errores.
+  Queda igual que antes: un arma posada sobre una caja que una explosión rompe se queda flotando (no se despierta).
+
+| Id | Arma | `Look` | Peso | Tipo |
+|---|---|---|---|---|
+| 1 | Pistola | 0 | 1.0 | fuego |
+| 2 | Espada | 1 | 1.0 | cuerpo a cuerpo |
+| 3 | Lanza | 2 | 1.0 | cuerpo a cuerpo |
+| 4 | Uzi | 3 | 1.0 | fuego |
+| 5 | Escopeta | 4 | 1.0 | fuego |
+| 6 | Sniper | 5 | 1.0 | fuego |
+| 10 | Revólver | 20 | 0.8 | fuego |
+| 11 | Desert Eagle | 21 | 0.8 | fuego |
+| 12 | AK-47 | 22 | 1.0 | fuego |
+| 13 | M1 | 23 | 0.9 | fuego |
+| 14 | Escopeta militar | 25 | 0.9 | fuego |
+| 15 | M16 | 24 | 0.7 | fuego (ráfaga de 3) |
+| 16 | Pistola dorada | 26 | 0.25 | fuego (munición infinita, bala explosiva) |
+| 17 | Minigun | 27 | 0.5 | fuego |
+| 18 | Láser | 28 | 0.5 | fuego (empuja armas sueltas) |
+| 19 | Bouncer | 29 | 0.7 | fuego (la bala rebota) |
+| 20 | Lanzacohetes | 30 | 0.5 | lanzador |
+| 21 | Lanzagranadas | 31 | 0.7 | lanzador |
+| 22 | Propulsor | 32 | 0.7 | lanzador |
+
+- **Gate:** GATE_MERGE_PLACEHOLDER
 
 ## Tests en cuarentena
 
