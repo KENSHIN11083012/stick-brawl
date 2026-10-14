@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## Una receta (Recipe) es una mezcla de capas (Layer). Cada capa es un oscilador (seno, cuadrada,
 ## sierra, triangular o ruido) con un barrido de tono exponencial, vibrato opcional, un filtro paso
-## bajo opcional (tambien con barrido) y una envolvente: ataque, caida (potencia de lo que falta) y
-## un final corto. La mezcla se normaliza al pico de la receta y lleva un fundido de entrada y otro
+## bajo opcional y otro paso alto opcional (los dos con barrido; juntos dejan una banda) y una
+## envolvente: ataque, caida (potencia de lo que falta) y un final corto. La mezcla se normaliza al pico de la receta y lleva un fundido de entrada y otro
 ## de salida, para que no haga "clic" ni sature.
 ##
 ## Determinista: la misma receta con la misma semilla da exactamente las mismas muestras. La
@@ -120,6 +120,10 @@ static func _add_layer(mix: PackedFloat32Array, layer: Layer, seed_value: int) -
 	var cutoff: float = maxf(layer.cutoff_from, 1.0)
 	var cutoff_to: float = layer.cutoff_to if layer.cutoff_to > 0.0 else layer.cutoff_from
 	var cutoff_ratio: float = pow(maxf(cutoff_to, 1.0) / cutoff, 1.0 / float(count))
+	var high_passed: bool = layer.highpass_from > 0.0
+	var high_cutoff: float = maxf(layer.highpass_from, 1.0)
+	var high_to: float = layer.highpass_to if layer.highpass_to > 0.0 else layer.highpass_from
+	var high_ratio: float = pow(maxf(high_to, 1.0) / high_cutoff, 1.0 / float(count))
 	var attack: float = maxf(float(ms_to_samples(layer.attack_ms)), 1.0)
 	var release: float = maxf(float(ms_to_samples(layer.release_ms)), 1.0)
 	var vibrato: bool = layer.vibrato_hz > 0.0 and layer.vibrato_depth > 0.0
@@ -131,6 +135,7 @@ static func _add_layer(mix: PackedFloat32Array, layer: Layer, seed_value: int) -
 	var phase: float = 0.0
 	var held: float = rng.randf_range(-1.0, 1.0)
 	var low: float = 0.0
+	var high_low: float = 0.0
 	for index: int in count:
 		var step: float = freq * inv_rate
 		if vibrato:
@@ -159,6 +164,12 @@ static func _add_layer(mix: PackedFloat32Array, layer: Layer, seed_value: int) -
 			low += (value - low) * amount / (amount + 1.0)
 			value = low
 			cutoff *= cutoff_ratio
+		if high_passed:
+			# Paso alto de un polo: lo que el paso bajo de la misma frecuencia deja fuera.
+			var high_amount: float = TAU * high_cutoff * inv_rate
+			high_low += (value - high_low) * high_amount / (high_amount + 1.0)
+			value -= high_low
+			high_cutoff *= high_ratio
 		var left: float = 1.0 - float(index) * inv_count
 		var envelope: float = minf(float(index) / attack, 1.0) * minf(
 			float(count - index) / release,
@@ -220,6 +231,9 @@ class Layer:
 	## Paso bajo de `cutoff_from` a `cutoff_to` Hz; 0 = sin filtro.
 	var cutoff_from: float = 0.0
 	var cutoff_to: float = 0.0
+	## Paso alto de `highpass_from` a `highpass_to` Hz; 0 = sin filtro.
+	var highpass_from: float = 0.0
+	var highpass_to: float = 0.0
 	var vibrato_hz: float = 0.0
 	## Cuanto se desvia el tono con el vibrato (0.05 = 5 %).
 	var vibrato_depth: float = 0.0

@@ -4,7 +4,8 @@ extends Node
 ## deducir de lo que hay. Nodo `Main/SfxPlayer`. Al arrancar genera todos los sonidos.
 ##
 ## API: play(nombre, x del mundo). Hasta POOL_SIZE sonidos a la vez; si no queda voz libre, corta la
-## mas antigua. Cada sonido sale con un tono un poco distinto cada vez y, si se da la x, mas a la
+## mas antigua. Un mismo sonido ocupa como mucho MAX_SAME_SOUND voces: el siguiente corta al suyo
+## mas antiguo, asi que una minigun o un laser no se comen las voces de los golpes. Cada sonido sale con un tono un poco distinto cada vez y, si se da la x, mas a la
 ## izquierda o a la derecha segun donde caiga en pantalla. Todo va al bus SFX (los buses de
 ## panorama SFX_L2, SFX_L1, SFX_R1 y SFX_R2 se crean aqui y salen por SFX), asi que el volumen de
 ## efectos de Settings manda sobre todo.
@@ -24,12 +25,16 @@ extends Node
 ## reaparicion y KO.
 ## Con --sfx-demo reproduce todos los sonidos en bucle con su nombre en pantalla (para oirlos).
 ## Otras piezas del juego pueden traer sus propios sonidos con register_sound (las habilidades):
-## se reproducen y se cuentan igual, y entran en la demostracion detras de los de SfxLibrary.
+## se reproducen y se cuentan igual, y entran en la demostracion detras de los de SfxLibrary. Los de
+## las armas (SfxGuns) y los de las trampas y mecanicas (SfxTraps) se dan de alta aqui mismo al
+## arrancar, justo despues de los de SfxLibrary.
 
 ## Se pidio un sonido que existe (suene o no: sin salida de audio tambien cuenta).
 signal requested(sound: StringName)
 
 const POOL_SIZE: int = 12
+## Voces que ocupa como mucho un mismo sonido a la vez (una racha de disparos automaticos).
+const MAX_SAME_SOUND: int = 3
 ## Variacion de tono de cada reproduccion: +/- 4 %.
 const PITCH_SPREAD: float = 0.04
 ## Sonidos que siempre salen con el mismo tono.
@@ -70,12 +75,15 @@ var _streams: Dictionary[StringName, AudioStreamWAV] = { }
 var _voices: Array[AudioStreamPlayer] = []
 ## Orden en que empezo a sonar cada voz (0 = nunca).
 var _voice_serials: PackedInt64Array = PackedInt64Array()
+## Que sonido tiene cada voz.
+var _voice_sounds: Array[StringName] = []
 var _serial: int = 0
 var _last_bus: StringName = &""
 var _requests: Dictionary[StringName, int] = { }
 var _unknown_requests: int = 0
 var _stolen_voices: int = 0
 var _render_ms: float = 0.0
+var _extra_render_ms: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Stickmen simulados aqui, por jugador, y lo que hace falta para detectar su aterrizaje.
 var _stickmen: Dictionary[int, Stickman] = { }
@@ -111,11 +119,17 @@ func _ready() -> void:
 	var started_usec: int = Time.get_ticks_usec()
 	_streams = SfxLibrary.render_all()
 	_render_ms = float(Time.get_ticks_usec() - started_usec) / 1000.0
+	started_usec = Time.get_ticks_usec()
 	_rng.randomize()
 	for sound: StringName in SfxLibrary.NAMES:
 		_requests[sound] = 0
+	SfxGuns.register_all(self)
+	SfxTraps.register_all(self)
+	_extra_render_ms = float(Time.get_ticks_usec() - started_usec) / 1000.0
 	ensure_pan_buses()
 	_voice_serials.resize(POOL_SIZE)
+	_voice_sounds.resize(POOL_SIZE)
+	_voice_sounds.fill(&"")
 	for index: int in POOL_SIZE:
 		var voice: AudioStreamPlayer = AudioStreamPlayer.new()
 		voice.name = "Voice%d" % index
@@ -160,20 +174,42 @@ func _input(event: InputEvent) -> void:
 			return
 
 
-## Pide un sonido de SfxLibrary. `world_x`: donde ocurre en el mundo (NAN = en el centro).
-## `volume_db`: cuanto mas bajo que su volumen normal (0 = el suyo; negativo = mas flojo).
-## Un nombre desconocido se cuenta aparte y no suena.
-func play(sound: StringName, world_x: float = NAN, volume_db: float = 0.0) -> void:
+## Pide un sonido de SfxLibrary (o uno dado de alta). `world_x`: donde ocurre en el mundo (NAN = en
+## el centro). `volume_db`: cuanto mas bajo que su volumen normal (0 = el suyo; negativo = mas flojo).
+## `delay_s`: empieza a sonar pasado ese tiempo (la peticion se cuenta ya). Un nombre desconocido se
+## cuenta aparte y no suena.
+func play(
+	sound: StringName,
+	world_x: float = NAN,
+	volume_db: float = 0.0,
+	delay_s: float = 0.0,
+) -> void:
 	var stream: AudioStreamWAV = _streams.get(sound)
 	if stream == null:
 		_unknown_requests += 1
 		return
 	_requests[sound] += 1
 	requested.emit(sound)
-	var index: int = _pick_voice()
+	if delay_s > 0.0 and is_inside_tree():
+		get_tree().create_timer(delay_s).timeout.connect(
+			_start_voice.bind(sound, stream, world_x, volume_db),
+		)
+		return
+	_start_voice(sound, stream, world_x, volume_db)
+
+
+## Saca el sonido por una voz.
+func _start_voice(
+	sound: StringName,
+	stream: AudioStreamWAV,
+	world_x: float,
+	volume_db: float,
+) -> void:
+	var index: int = _pick_voice(sound)
 	var voice: AudioStreamPlayer = _voices[index]
 	_serial += 1
 	_voice_serials[index] = _serial
+	_voice_sounds[index] = sound
 	voice.stream = stream
 	voice.volume_db = minf(volume_db, 0.0)
 	voice.pitch_scale = 1.0
@@ -221,6 +257,14 @@ func get_request_count(sound: StringName) -> int:
 	return _requests.get(sound, 0)
 
 
+## Cuantas veces se han pedido, entre todos, los sonidos de esa lista.
+func count_requests(sounds: Array[StringName]) -> int:
+	var total: int = 0
+	for sound: StringName in sounds:
+		total += _requests.get(sound, 0)
+	return total
+
+
 func get_total_requests() -> int:
 	var total: int = 0
 	for sound: StringName in _requests:
@@ -250,6 +294,11 @@ func get_stolen_count() -> int:
 ## Lo que tardo en generarse la libreria entera al arrancar (ms).
 func get_render_ms() -> float:
 	return _render_ms
+
+
+## Lo que tardo, ademas, en generarse los sonidos de las armas y de las trampas (ms).
+func get_extra_render_ms() -> float:
+	return _extra_render_ms
 
 
 ## Bus por el que salio el ultimo sonido pedido ("" si aun no hubo ninguno).
@@ -351,14 +400,30 @@ func get_demo_text() -> String:
 	return _demo_label.text if _demo_label != null else ""
 
 
-## Voz libre o, si todas suenan, la que empezo antes (se corta).
-func _pick_voice() -> int:
-	var oldest: int = 0
+## Voz para `sound`: si ya ocupa MAX_SAME_SOUND, la mas antigua de las suyas (se corta); si no, una
+## libre o, si todas suenan, la que empezo antes (se corta).
+func _pick_voice(sound: StringName) -> int:
+	var free: int = -1
+	var oldest: int = -1
+	var oldest_same: int = -1
+	var same: int = 0
 	for index: int in POOL_SIZE:
 		if not _voices[index].playing:
-			return index
-		if _voice_serials[index] < _voice_serials[oldest]:
+			if free < 0:
+				free = index
+			continue
+		if oldest < 0 or _voice_serials[index] < _voice_serials[oldest]:
 			oldest = index
+		if _voice_sounds[index] == sound:
+			same += 1
+			if oldest_same < 0 or _voice_serials[index] < _voice_serials[oldest_same]:
+				oldest_same = index
+	if same >= MAX_SAME_SOUND:
+		_stolen_voices += 1
+		_voices[oldest_same].stop()
+		return oldest_same
+	if free >= 0:
+		return free
 	_stolen_voices += 1
 	_voices[oldest].stop()
 	return oldest

@@ -42,8 +42,13 @@ func test_every_library_sound_is_ready_at_startup() -> void:
 		assert_true(_sfx.has_sound(sound), "%s generado" % sound)
 		assert_not_null(_sfx.get_stream(sound))
 		assert_eq(_sfx.get_request_count(sound), 0)
+	for sound: StringName in SfxGuns.NAMES + SfxTraps.NAMES:
+		assert_true(_sfx.has_sound(sound), "%s generado" % sound)
+		assert_not_null(_sfx.get_stream(sound))
+		assert_eq(_sfx.get_request_count(sound), 0)
 	assert_false(_sfx.has_sound(&"no_existe"))
 	assert_gt(_sfx.get_render_ms(), 0.0, "se midio lo que tardo en generarlos")
+	assert_gt(_sfx.get_extra_render_ms(), 0.0, "y lo de armas y trampas")
 	assert_eq(_sfx.get_total_requests(), 0)
 	assert_eq(_sfx.get_playing_count(), 0)
 
@@ -84,6 +89,36 @@ func test_burst_never_plays_more_than_the_pool() -> void:
 		"las demas cortaron a la mas antigua",
 	)
 	assert_eq(_count_voice_nodes(), SfxPlayer.POOL_SIZE, "no se crean voces nuevas")
+
+
+func test_one_sound_never_takes_more_than_its_share_of_voices() -> void:
+	# Una racha de disparos automaticos no deja sin voz a los golpes.
+	_sfx.play(SfxLibrary.HIT_HEAVY)
+	_sfx.play(SfxLibrary.KO)
+	for index: int in 20:
+		_sfx.play(SfxGuns.SHOT_MINIGUN)
+	assert_eq(_sfx.get_request_count(SfxGuns.SHOT_MINIGUN), 20, "todas las peticiones cuentan")
+	assert_eq(_count_voices_of(SfxGuns.SHOT_MINIGUN), SfxPlayer.MAX_SAME_SOUND)
+	assert_eq(_sfx.get_playing_count(), 2 + SfxPlayer.MAX_SAME_SOUND, "y las demas voces siguen")
+	assert_eq(_sfx.get_stolen_count(), 20 - SfxPlayer.MAX_SAME_SOUND, "cortaron a su propio sonido")
+
+
+func test_a_delayed_request_counts_now_and_sounds_later() -> void:
+	_sfx.play(SfxGuns.BOUNCER_PING, NAN, 0.0, 0.05)
+	assert_eq(_sfx.get_request_count(SfxGuns.BOUNCER_PING), 1, "la peticion cuenta ya")
+	assert_eq(_sfx.get_playing_count(), 0, "pero aun no suena")
+	await wait_physics_frames(60)
+	assert_eq(_sfx.get_playing_count(), 1, "pasado el retraso, suena una vez")
+	assert_eq(_sfx.get_request_count(SfxGuns.BOUNCER_PING), 1)
+
+
+func test_count_requests_adds_up_a_list_of_sounds() -> void:
+	_sfx.play(SfxGuns.SHOT_UZI)
+	_sfx.play(SfxGuns.SHOT_UZI)
+	_sfx.play(SfxGuns.SHOT_AK)
+	_sfx.play(SfxLibrary.JUMP)
+	assert_eq(_sfx.count_requests(SfxGuns.SHOT_NAMES), 3)
+	assert_eq(_sfx.count_requests([]), 0)
 
 
 func test_voices_play_on_the_sfx_bus_or_on_a_pan_bus_that_feeds_it() -> void:
@@ -215,14 +250,24 @@ func test_lobby_registry_changes_sound_like_ui() -> void:
 func test_demo_plays_every_sound_in_order_with_its_name() -> void:
 	assert_eq(_sfx.get_demo_text(), "", "sin --sfx-demo no hay cartel")
 	_sfx.start_demo()
-	for index: int in SfxLibrary.NAMES.size():
+	# La demostracion pasa por todos: los de SfxLibrary, los de las armas y los de las trampas.
+	var names: Array[StringName] = _sfx.get_sound_names()
+	assert_eq(names.size(), 16 + SfxGuns.NAMES.size() + SfxTraps.NAMES.size())
+	for index: int in names.size():
 		_sfx.advance_demo()
-		var sound: StringName = SfxLibrary.NAMES[index]
-		assert_string_contains(_sfx.get_demo_text(), "SFX %d/16: %s " % [index + 1, sound])
+		var sound: StringName = names[index]
+		assert_string_contains(
+			_sfx.get_demo_text(),
+			"SFX %d/%d: %s " % [index + 1, names.size(), sound],
+		)
 		assert_eq(_sfx.get_request_count(sound), 1)
 	_sfx.advance_demo()
-	assert_string_contains(_sfx.get_demo_text(), "SFX 1/16: jump ", "al acabar vuelve a empezar")
-	assert_eq(_sfx.get_total_requests(), 17)
+	assert_string_contains(
+		_sfx.get_demo_text(),
+		"SFX 1/%d: jump " % names.size(),
+		"al acabar vuelve a empezar",
+	)
+	assert_eq(_sfx.get_total_requests(), names.size() + 1)
 
 
 ## Da de alta un jugador de este proceso y lo hace aparecer (SpawnManager avisa a SfxPlayer).
@@ -232,6 +277,15 @@ func _spawn_local_stickman() -> Stickman:
 	var stickman: Stickman = _spawner.get_stickman(0)
 	assert_not_null(stickman, "el jugador aparece como stickman simulado")
 	return stickman
+
+
+func _count_voices_of(sound: StringName) -> int:
+	var count: int = 0
+	for child: Node in _sfx.get_children():
+		var voice: AudioStreamPlayer = child as AudioStreamPlayer
+		if voice != null and voice.playing and voice.stream == _sfx.get_stream(sound):
+			count += 1
+	return count
 
 
 func _count_voice_nodes() -> int:

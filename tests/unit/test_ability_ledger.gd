@@ -301,7 +301,8 @@ func test_ability_sounds_register_in_the_player_and_are_counted() -> void:
 	var sfx: SfxPlayer = SfxPlayer.create(null)
 	add_child_autofree(sfx)
 	var before: int = sfx.get_sound_names().size()
-	assert_eq(before, SfxLibrary.NAMES.size())
+	# Los de las armas y los de las trampas ya vienen dados de alta con el propio reproductor.
+	assert_eq(before, SfxLibrary.NAMES.size() + SfxGuns.NAMES.size() + SfxTraps.NAMES.size())
 	assert_eq(AbilitySfx.register_all(sfx), AbilitySfx.NAMES.size())
 	assert_eq(AbilitySfx.register_all(sfx), 0, "dos veces no los repite")
 	assert_eq(sfx.get_sound_names().size(), before + AbilitySfx.NAMES.size())

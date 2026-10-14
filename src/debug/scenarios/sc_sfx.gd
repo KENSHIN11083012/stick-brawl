@@ -2,8 +2,9 @@ extends Scenario
 ## Efectos de sonido en una partida local de principio a fin, con teclas simuladas. Sin salida de
 ## audio (--headless) no se oye nada: se comprueba QUE se pide y CUANDO, con los contadores de
 ## SfxPlayer. Como suenan lo juzga una persona (play.cmd --sfx-demo).
-##   - los 16 sonidos existen, con su formato, su duracion, sin saturar y sin clic, y generarlos
-##     todos al arrancar tardo menos de 500 ms;
+##   - los 16 sonidos de SfxLibrary y los de las armas (SfxGuns) y de las trampas (SfxTraps) existen,
+##     con su formato, su duracion, sin saturar y sin clic, y generar los 16 de SfxLibrary al arrancar
+##     tardo menos de 500 ms (los de armas y trampas tienen su propio tope);
 ##   - menu y opciones: mover el foco, aceptar, cambiar un valor y volver suenan una vez cada uno;
 ##   - lobby: entrar, cambiar de color y marcarse listo;
 ##   - cuenta atras: 3 pitidos a -3 s, -2 s y -1 s de la hora de inicio comun y "ya" en ella;
@@ -28,6 +29,7 @@ const AIR_JUMP_AFTER_TICKS: int = 30
 const LAND_WAIT_TICKS: int = 300
 const BURST: int = 50
 const MAX_RENDER_MS: float = 500.0
+const MAX_EXTRA_RENDER_MS: float = 1500.0
 ## Un tick de fisica son 8.33 ms: +/- 2 ticks. Vale sin ventana, con el reloj por ticks.
 const TIMING_TOLERANCE_MS: int = 17
 ## Con ventana (-Visual) el reloj es el de la maquina y los ticks llegan de dos en dos, una vez por
@@ -101,9 +103,18 @@ func _check_library() -> void:
 		_sfx.get_render_ms() < MAX_RENDER_MS,
 		"generar los sonidos tardo %.0f ms (max %.0f)" % [_sfx.get_render_ms(), MAX_RENDER_MS],
 	)
+	metrics["extra_render_ms_at_startup"] = snappedf(_sfx.get_extra_render_ms(), 0.1)
+	_expect(
+		_sfx.get_extra_render_ms() < MAX_EXTRA_RENDER_MS,
+		"generar los sonidos de armas y trampas tardo %.0f ms (max %.0f)"
+		% [_sfx.get_extra_render_ms(), MAX_EXTRA_RENDER_MS],
+	)
 	var edge: int = SfxSynth.ms_to_samples(1.0)
 	var table: PackedStringArray = PackedStringArray()
-	for sound: StringName in SfxLibrary.NAMES:
+	var checked: Array[StringName] = SfxLibrary.NAMES.duplicate()
+	checked.append_array(SfxGuns.NAMES)
+	checked.append_array(SfxTraps.NAMES)
+	for sound: StringName in checked:
 		var stream: AudioStreamWAV = _sfx.get_stream(sound)
 		if stream == null:
 			_problems.append("falta el sonido %s" % sound)
@@ -128,7 +139,10 @@ func _check_library() -> void:
 		)
 	metrics["sounds"] = table.size()
 	metrics["sound_table"] = " | ".join(table)
-	_expect(table.size() == 16, "hay %d sonidos" % table.size())
+	_expect(
+		table.size() == 16 + SfxGuns.NAMES.size() + SfxTraps.NAMES.size(),
+		"hay %d sonidos" % table.size(),
+	)
 	for bus_name: StringName in SfxPlayer.PAN_BUSES:
 		_expect(AudioServer.get_bus_index(bus_name) >= 0, "no existe el bus %s" % bus_name)
 
