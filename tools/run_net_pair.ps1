@@ -61,7 +61,7 @@ $koCompare = @('stocks_log', 'ko_log', 'winners', 'phase_log', 'registry', 'last
 $koShow = @('respawn_delays_ms', 'spawn_margins_px', 'invincible_ms_from_spawn', 'invincible_flag_ms',
     'invincible_flag_tolerance_ms', 'invincible_min_alpha', 'invincible_discards', 'forced_ko_after_seen_ms',
     'forced_ko_after_throw_ms', 'silence_ko_ms', 'discards', 'leave_end_ms', 'stocks_after_leave',
-    'ko_sounds', 'ko_bursts', 'reports_sent')
+    'ko_sounds', 'ko_bursts', 'reports_sent', 'ko_to_despawn_usec', 'ko_to_despawn_ticks')
 # Y los de hud_crown (4g).
 $hudCompare = @('names_final', 'hud_log', 'hud_final', 'winners', 'results_log', 'crown_log', 'phase_log',
     'registry', 'last_event_seq')
@@ -101,7 +101,8 @@ $hitShow = @('launches', 'reaction_ms', 'discards', 'commit_delays_ms', 'forged_
 $trapCompare = @('percents', 'commit_log', 'trap_log', 'level', 'trap_count', 'registry', 'last_event_seq')
 $trapShow = @('launch', 'launch_speed', 'hitstun_ticks', 'touches_sent', 'touch_times_ms', 'trap_hit_times_ms',
     'trap_discards', 'touches_accepted', 'discards', 'peak_separation_px')
-$lavaShow = @('launch_speeds', 'a_rise_px', 'a_lowest_y', 'b_end', 'victim_stocks_lost')
+$lavaShow = @('launch_speeds', 'a_rise_px', 'a_lowest_y', 'a_life_changed', 'a_tenths', 'b_end', 'victim_stocks_lost',
+    'a_commit_to_respawn_usec', 'a_commit_to_respawn_ticks')
 # Trampas que cambian con el reloj: lo que dice su funcion en cada marca debe salir igual en todos.
 $trackCompare = @('track', 'track_marks')
 $trackShow = @('track_worst_late_ms', 'track_show_error_px', 'track_show_age_ms')
@@ -539,6 +540,22 @@ $cases = @{
     # Al reves: la victima es del cliente.
     'trap_lava/victim_client'    = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
         ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $trapCompare; Show = $trapShow + $lavaShow }
+    # Regresion de una carrera del guion: el cliente (que simula a la victima) llega 6 ticks tarde al
+    # cierre del paso A, cuando el host ya la ha hecho reaparecer (otra vida, 0 %). Lo medido en A se
+    # cierra en el instante en que se confirma el tercer golpe, asi que sale lo mismo: 36.0 %, sin
+    # perder la vida.
+    'trap_lava/victim_client_late' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0', '--late=6'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $trapCompare; Show = $trapShow + $lavaShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido), la victima en el cliente. NO esta en la
+    # lista de gate.ps1: sirve para medir. El lanzamiento llega una ida y vuelta mas tarde (unos 100 ms),
+    # la victima se hunde mas antes de salir (cadera en y = 216-231 en vez de 162) y el primer rebote sube
+    # 130-141 px sobre la lava en vez de 189: ya no cumple "sube 150 px" ni "vuelve al islote con un solo
+    # golpe" (necesita de 2 a 4). Con -SimSeed 1, 3 o 6 el HIT_COMMIT del tercer rebote y la reaparicion
+    # del guion llegan al cliente en el mismo frame (a_commit_to_respawn_ticks = 0).
+    'trap_lava/lag'              = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0', $lagSim)
+        ClientArgs = @('--user=1', '--rival=0', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $trapCompare; Show = $trapShow + $lavaShow }
     # Sierra (nivel 2): la victima es del host. La sierra se mueve y gira con el reloj de la ronda: en
     # cada marca de 250 ms los dos procesos calculan la misma posicion y el mismo giro ('track'), y el

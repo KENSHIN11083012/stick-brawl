@@ -29,6 +29,9 @@ var traps: TrapAuthority = null
 var touch_times_ms: PackedInt32Array = PackedInt32Array()
 ## Hora de red (de este proceso) a la que llego cada golpe de trampa aceptado.
 var trap_hit_times_ms: PackedInt32Array = PackedInt32Array()
+## % (decimas) que ESTE proceso llevaba para la victima de cada golpe confirmado, mirado en el
+## mismo instante en que se confirma (uno por entrada de `commit_log`). Ver tenths_at_commit.
+var commit_tenths: PackedInt32Array = PackedInt32Array()
 
 ## Seguimiento de una trampa que cambia con el reloj (track): lo que dice su funcion pura en cada
 ## marca de la hora de la ronda ("ms:descripcion"; debe salir igual en todos los procesos) y, de
@@ -50,6 +53,9 @@ func setup() -> void:
 	traps = (get_tree().current_scene as Main).get_traps()
 	traps.trap_hit.connect(_on_trap_hit)
 	super.setup()
+	# Despues del de AbilityScenario (que apunta `commit_log`): las dos listas van a la par.
+	if combat != null:
+		combat.hit_committed.connect(_on_commit_seen)
 
 
 func step(p_tick: int) -> void:
@@ -153,9 +159,22 @@ func forge_touch(sender_id: int, player_id: int, trap_id: int, life_offset: int 
 	_touches_seen += 1
 
 
-## % de un jugador en decimas, tal como lo lleva este proceso.
+## % de un jugador en decimas, tal como lo lleva este proceso AHORA. Ojo en red: una reaparicion
+## que pide el guion la hace el host a su hora, y pone el % a 0; si este proceso llega a esa misma
+## hora un frame mas tarde que el host, ya lee 0. Para "el % tras el golpe N" usar tenths_at_commit.
 func tenths_of(player_id: int) -> int:
 	return MatchState.get_percent_tenths(player_id)
+
+
+## % (decimas) que este proceso llevaba para la victima justo al confirmarse el golpe numero
+## `count` de `commit_log` (el primero es el 1), o -1 si ese golpe aun no ha llegado. Es el estado
+## de este proceso (MatchState), no lo que dice el mensaje; se apunta en el instante de la
+## confirmacion, asi que no depende de cuando se mire: lo que pase despues (una reaparicion) no lo
+## cambia.
+func tenths_at_commit(count: int) -> int:
+	if count < 1 or count > commit_tenths.size():
+		return -1
+	return commit_tenths[count - 1]
 
 
 ## Lo comun de las trampas al terminar: llamar desde record().
@@ -193,3 +212,8 @@ func record_traps() -> void:
 
 func _on_trap_hit(_trap_id: int, _hit: Protocol.HitEvent) -> void:
 	trap_hit_times_ms.append(NetManager.now_ms() - start_ms)
+
+
+## MatchState (autoload) ya aplico este mismo evento: el % que se lee es el de despues del golpe.
+func _on_commit_seen(commit: Protocol.HitCommit) -> void:
+	commit_tenths.append(MatchState.get_percent_tenths(commit.victim_id))

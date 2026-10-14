@@ -298,6 +298,8 @@ $netPairs = @(
     # Lava: la victima en el host y en el cliente; mismos rebotes (12.0, 24.0, 36.0 %) en los dos.
     @{ Scenario = 'trap_lava'; Case = 'victim_host' },
     @{ Scenario = 'trap_lava'; Case = 'victim_client' },
+    # Y con el cliente llegando tarde al cierre del paso A (regresion de una carrera del guion).
+    @{ Scenario = 'trap_lava'; Case = 'victim_client_late' },
     # Sierra: la victima en el host y en el cliente; la misma posicion de la sierra a la misma hora de red
     # en los dos procesos, mismos golpes y mismo %.
     @{ Scenario = 'trap_saw'; Case = 'victim_host' },

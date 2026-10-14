@@ -10,12 +10,17 @@ extends TrapScenario
 ##   0  la victima de pie en el islote C, 186 px por encima de la lava: no pasa nada.
 ##   A  se deja caer a la lava sin tocar nada: +12.0 % exactos y sale recta hacia arriba; cae otra
 ##      vez y otra: tres golpes (12.0, 24.0, 36.0 %), cada uno mas fuerte, y nunca se hunde: la lava
-##      sola no le quita la vida.
+##      sola no le quita la vida. La medida va del momento en que se deja caer al momento en que
+##      este proceso aplica el HIT_COMMIT del tercer golpe (ver _on_watch_commit).
 ##   B  cae y, al recuperar el control (0.3 s), se mueve hacia el islote: acaba de pie en el, con
 ##      un solo golpe.
 ##   C  cae con el escudo hacia abajo: bloqueado, no la lanza... y se hunde (pierde la vida). Es lo
 ##      que hace hoy la cadena de golpes; queda anotado para Erick.
 ## El otro jugador se queda en su islote y acaba en 0 %.
+##
+##   --late=<ticks>   (prueba de regresion, en red) el proceso que NO es el host llega ese numero de
+##                    ticks tarde al cierre del paso A, cuando el host ya ha hecho reaparecer a la
+##                    victima (otra vida, 0 %). Lo medido en A no puede depender de eso.
 
 const LEVEL: int = LevelLoader.LEVEL_05
 const TRAP_LAVA: int = 1
@@ -63,6 +68,13 @@ var _watch_top: float = INF
 var _watch_bottom: float = -INF
 var _life_at_watch: int = 0
 var _life_changed: bool = false
+## Lo que separa en este proceso el HIT_COMMIT del tercer rebote de la reaparicion que pide el guion
+## del host justo despues: reloj de la maquina (usec) y tick en que llego cada cosa. Solo se anota
+## (a_commit_to_respawn_*): con 0 ticks, los dos llegaron en el mismo frame.
+var _commit_usec: PackedInt64Array = PackedInt64Array()
+var _commit_ticks: PackedInt32Array = PackedInt32Array()
+var _respawn_usec: int = -1
+var _respawn_tick: int = -1
 
 
 func max_ticks() -> int:
@@ -78,6 +90,9 @@ func setup() -> void:
 	var left: bool = seed_value % 2 == 0
 	_drop = Vector2(DROP_LEFT_X if left else DROP_RIGHT_X, DROP_Y)
 	_steer = 1.0 if left else -1.0
+	# Despues de super.setup(): commit_log ya cuenta el golpe cuando corre _on_watch_commit.
+	combat.hit_committed.connect(_on_watch_commit)
+	spawner.player_spawned.connect(_note_spawn)
 
 
 ## Captura: la victima rebotando en la lava.
@@ -91,8 +106,13 @@ func run_shot() -> void:
 
 
 func on_tick() -> void:
-	if not _watching:
-		return
+	if _watching:
+		_sample_watch()
+
+
+## Una muestra de la medida de los rebotes: lo mas arriba y lo mas abajo que ha estado la cadera, y
+## si la victima sigue en la vida con la que se dejo caer.
+func _sample_watch() -> void:
 	var victim: Stickman = get_stickman(user_id)
 	if victim == null:
 		return
@@ -124,18 +144,18 @@ func run_plan() -> void:
 		_stat("a_rise_px", snappedf(trap.zone.position.y - _watch_top, 0.1))
 	await wait_trap_hits(A_HITS, "A", A_TIMEOUT_TICKS)
 	await wait_commits(A_HITS, "A")
-	_watching = false
-	_stat("a_tenths", tenths_of(user_id))
-	if owns(user_id):
-		_stat("a_lowest_y", snappedf(_watch_bottom, 0.1))
-		_stat("a_life_changed", _life_changed)
+	await _lag_behind()
+	# La medida se cerro al aplicar el tercer HIT_COMMIT (_on_watch_commit). Si sigue abierta es
+	# que ese golpe no llego en su plazo (wait_commits ya lo apunto): se cierra con lo que haya.
+	if _watching:
+		_close_watch()
 	await respawn(user_id, ISLAND_C_HIP + Vector2(0.0, -14.0))
 	# B: cae y vuelve al islote.
 	await until_ms(B_MS)
 	place(user_id, _drop)
 	await wait_commits(A_HITS + 1, "B", A_TIMEOUT_TICKS)
 	await _steer_to_island()
-	_stat("b_tenths", tenths_of(user_id))
+	_stat("b_tenths", tenths_at_commit(A_HITS + 1))
 	var victim: Stickman = get_stickman(user_id)
 	if victim != null:
 		_stat("b_end", victim.get_center().snappedf(0.1))
@@ -150,11 +170,17 @@ func run_plan() -> void:
 	await wait(SHIELD_RAISE_TICKS)
 	place(user_id, _drop)
 	await wait_commits(A_HITS + 2, "C", A_TIMEOUT_TICKS)
-	_stat("c_tenths", tenths_of(user_id))
+	_stat("c_tenths", tenths_at_commit(A_HITS + 2))
 	# Sin lanzamiento sigue cayendo y sale por abajo: el arbitro la hace reaparecer.
 	await wait_real_respawn(user_id)
 	set_held(user_id, BUTTON_BLOCK, false)
 	await until_ms(END_MS)
+
+
+## (Corrutina) Con --late, el proceso que no es el host se queda atras esos ticks.
+func _lag_behind() -> void:
+	if not NetManager.is_host():
+		await wait(CmdArgs.get_int("late", 0))
 
 
 ## (Corrutina) Quien maneja a la victima la lleva hacia el centro del islote C y la para alli; los
@@ -175,6 +201,40 @@ func _start_watch() -> void:
 	_watch_bottom = -INF
 	_life_at_watch = spawner.get_life_id(user_id)
 	_life_changed = false
+
+
+## Llega un HIT_COMMIT. Con el del tercer rebote se cierra la medida de la fase A aqui mismo, dentro
+## del reparto del evento, y no en el tick siguiente del guion: el guion del host pide la
+## reaparicion de la victima en cuanto ve ese mismo golpe confirmado, y sus dos eventos
+## (DESPAWN_PLAYER y SPAWN_PLAYER) pueden llegar a este proceso en el mismo frame que el HIT_COMMIT.
+## Leidos un tick despues, el % seria ya 0 y la vida la nueva, y pareceria que la lava se la quito.
+## Los eventos se aplican en orden: lo que se lee aqui es lo que habia al confirmarse el golpe.
+func _on_watch_commit(_commit: Protocol.HitCommit) -> void:
+	_commit_usec.append(Time.get_ticks_usec())
+	_commit_ticks.append(tick)
+	if _watching and commit_log.size() >= A_HITS:
+		_close_watch()
+
+
+## Cierra la medida de los rebotes con una ultima muestra y anota lo que dio. El % es el que este
+## proceso llevaba al confirmarse el tercer golpe (TrapScenario.tenths_at_commit).
+func _close_watch() -> void:
+	_sample_watch()
+	_watching = false
+	_stat("a_tenths", tenths_at_commit(A_HITS))
+	if owns(user_id):
+		_stat("a_lowest_y", snappedf(_watch_bottom, 0.1))
+		_stat("a_life_changed", _life_changed)
+
+
+## La primera aparicion de la victima despues del tercer golpe confirmado: la reaparicion del guion.
+func _note_spawn(player_id: int, _node: Node2D) -> void:
+	if player_id != user_id or _commit_ticks.size() != A_HITS or _respawn_tick >= 0:
+		return
+	_respawn_usec = Time.get_ticks_usec()
+	_respawn_tick = tick
+	metrics["a_commit_to_respawn_usec"] = _respawn_usec - _commit_usec[A_HITS - 1]
+	metrics["a_commit_to_respawn_ticks"] = _respawn_tick - _commit_ticks[A_HITS - 1]
 
 
 func _set_move(direction: float) -> void:
