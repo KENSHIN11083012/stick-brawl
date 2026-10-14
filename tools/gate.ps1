@@ -197,7 +197,38 @@ $scenarios = @(
     # La uzi, la escopeta y el sniper con tres jugadores de este PC: uzi a 10 disparos por segundo o mas,
     # cartucho de escopeta = 6 perdigones y 18 %, empujon de la escopeta al tirador (80 px o mas), sniper
     # 18 % y su linea de mira cortada por una pared. Semilla par: todo espejado.
-    @{ Name = 'guns'; Seconds = 90; Seeds = @(1, 2, 3) }
+    @{ Name = 'guns'; Seconds = 90; Seeds = @(1, 2, 3) },
+    # Mecanicas de mapa. Sonda de Rapier: que manera de mover un cuerpo arrastra lo que lleva encima (un
+    # AnimatableBody2D con sync_to_physics, que es lo que usa el juego; y la cinta, constant_linear_velocity).
+    @{ Name = 'mech_probe'; Seconds = 30; Seeds = @(1) },
+    # Plataforma movil y ascensor: quieto encima viaja con ella (arrastre, altura, sin despegarse), corre y
+    # salta encima, y cada plataforma esta donde dice el reloj de la ronda. Semilla par: espejado.
+    @{ Name = 'mech_platform'; Seconds = 50; Seeds = @(1, 2) },
+    # Plataforma giratoria: con poca inclinacion sigue de pie girando con ella; al inclinarse mas resbala,
+    # cae y acaba de pie en el suelo; cerca de la punta el suelo se mueve bajo los pies; salta y vuelve a
+    # caer encima. Semilla par: en la otra punta.
+    @{ Name = 'mech_spin'; Seconds = 40; Seeds = @(1, 2) },
+    # Cinta transportadora: quieto encima, la cinta se lo lleva a su velocidad y lo deja caer por el extremo;
+    # corre en contra (carrera menos cinta) y a favor (carrera mas cinta).
+    @{ Name = 'mech_belt'; Seconds = 25; Seeds = @(1, 2) },
+    # Plataforma fantasma: el ciclo firme / aviso / fuera sale del reloj de la ronda y el choque va con el;
+    # aguanta el aviso, cae al desaparecer, no expulsa a quien esta dentro al volver y se atraviesa saltando.
+    @{ Name = 'mech_ghost'; Seconds = 30; Seeds = @(1, 2) },
+    # Paredes que aplastan: el hueco en cada marca de 50 ms sale del reloj de la ronda; fuera no pasa nada;
+    # en el centro, +30.0 % y lanzado hacia arriba, un golpe por cierre; junto a una pared, lo empuja y lo
+    # golpea sin romper el cuerpo; un aviso con las paredes abiertas se descarta.
+    @{ Name = 'mech_crusher'; Seconds = 45; Seeds = @(1, 2) },
+    # Pilar que se hunde: sin nadie no se mueve; con alguien encima el host anuncia que baja y baja con el
+    # hasta el fondo; al irse, sube; a medio subir vuelve a bajar sin saltos; acaba arriba (4 cambios).
+    @{ Name = 'mech_pillar'; Seconds = 30; Seeds = @(1, 2) },
+    # Laser de barrido: el angulo en cada marca de 100 ms sale del reloj de la ronda; fuera del barrido no
+    # da; a 120 px del eje, +10.0 % y empujado hacia donde barre (a la ida y a la vuelta); bajo el emisor,
+    # un golpe por pasada. Semilla par: al otro lado.
+    @{ Name = 'mech_sweep'; Seconds = 40; Seeds = @(1, 2) },
+    # Bola de pinchos en pendulo: donde esta la bola en cada marca de 100 ms sale del reloj de la ronda;
+    # fuera del vaiven no da; a 60 px del eje, +20.0 % y lanzado hacia donde va la bola; bajo el eje, un
+    # golpe por pasada (cuatro en dos oscilaciones). Semilla par: al otro lado.
+    @{ Name = 'mech_pendulum'; Seconds = 45; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -344,7 +375,40 @@ $netPairs = @(
     # municion, mismo % y mismos registros de disparos (un perdigon es un disparo) y golpes en todos.
     @{ Scenario = 'guns'; Case = 'host_shoots' },
     @{ Scenario = 'guns'; Case = 'client_shoots' },
-    @{ Scenario = 'guns'; Case = 'lag' }
+    @{ Scenario = 'guns'; Case = 'lag' },
+    # Mecanicas de mapa en red. Plataforma movil y ascensor: quien se sube en el host y en el cliente; la
+    # misma posicion de cada plataforma a la misma hora de red y el titere encima de ella en el otro proceso.
+    @{ Scenario = 'mech_platform'; Case = 'rider_host' },
+    @{ Scenario = 'mech_platform'; Case = 'rider_client' },
+    # Plataforma giratoria: quien se sube en el host y en el cliente; mismo centro y mismo giro a la misma
+    # hora de red, y el titere en el mismo punto de la plataforma.
+    @{ Scenario = 'mech_spin'; Case = 'rider_host' },
+    @{ Scenario = 'mech_spin'; Case = 'rider_client' },
+    # Cinta transportadora: quien se sube en el host y en el cliente; el titere viaja a la velocidad de la cinta.
+    @{ Scenario = 'mech_belt'; Case = 'rider_host' },
+    @{ Scenario = 'mech_belt'; Case = 'rider_client' },
+    # Plataforma fantasma: quien se sube en el host y en el cliente; el mismo ciclo a la misma hora de red.
+    @{ Scenario = 'mech_ghost'; Case = 'rider_host' },
+    @{ Scenario = 'mech_ghost'; Case = 'rider_client' },
+    # Paredes que aplastan: la victima en el host y en el cliente; el mismo hueco a la misma hora de red,
+    # mismos golpes y mismo %.
+    @{ Scenario = 'mech_crusher'; Case = 'victim_host' },
+    @{ Scenario = 'mech_crusher'; Case = 'victim_client' },
+    # Pilar que se hunde: quien se sube en el host y en el cliente; la misma lista de cambios y la misma
+    # posicion del pilar en los dos procesos.
+    @{ Scenario = 'mech_pillar'; Case = 'rider_host' },
+    @{ Scenario = 'mech_pillar'; Case = 'rider_client' },
+    # Laser de barrido: la victima en el host y en el cliente; el mismo angulo a la misma hora de red,
+    # mismos golpes y mismo %.
+    @{ Scenario = 'mech_sweep'; Case = 'victim_host' },
+    @{ Scenario = 'mech_sweep'; Case = 'victim_client' },
+    # Bola de pinchos en pendulo: la victima en el host y en el cliente; la misma posicion de la bola a la
+    # misma hora de red, mismos golpes y mismo %.
+    @{ Scenario = 'mech_pendulum'; Case = 'victim_host' },
+    @{ Scenario = 'mech_pendulum'; Case = 'victim_client' },
+    # Paredes con el cliente llegando tarde a cada cierre de paso (el host ya hizo reaparecer a la victima):
+    # las medidas de % no dependen de cuando se miren.
+    @{ Scenario = 'mech_crusher'; Case = 'victim_host_late' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

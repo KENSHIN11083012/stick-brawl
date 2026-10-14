@@ -3316,6 +3316,175 @@ original" también de pie y corriendo, no solo cuando les pegan. Hecho en la cop
 - **`fx_showcase` (semilla 1) pasa o falla por suerte** con cualquier cambio de movimiento: el golpe de prueba
   del tick 2000 puede pillar al jugador 0 junto al borde y sacarlo del nivel (detalle en `docs/TUNING.md`,
   "Conflictos"). Aquí pasa; al integrar con otros tramos puede volver a salir.
-- El ancla de reposo no se ha probado sobre algo que se mueva (hoy no hay plataformas móviles).
+- El ancla de reposo sobre algo que se mueve: ya hay plataformas móviles y el ancla viaja con ellas (ver
+  "Mecanicas de mapa, primera tanda", al final).
 - En `jelly`, quien se levanta de un golpe al 60 % acaba a 16 px de donde estaba al pasársele el aturdimiento
   (antes 6-7; límite 60). No se ha buscado la causa.
+
+## Mecanicas de mapa, primera tanda (copia `mech`, 2026-10-13; sobre `c52f1fe`, pendiente de integrar)
+
+Hecha en una copia de trabajo aparte, sobre `c52f1fe` (`main` + teoria de decisiones + trampas de la Fase 8,
+`Protocol.VERSION` 13). Son las mecanicas **cinematicas** de los mapas del original: piezas del nivel que se
+mueven solas, sin objetos fisicos sueltos (esos van en otra tanda, despues de las armas). **No hay mapas
+nuevos ni se ha tocado ninguno de los 5 niveles**: cada pieza es un componente que un nivel coloca las veces
+que quiera con sus parametros, y todas estan puestas en un nivel de prueba aparte. Un commit `wip(levels): ...`
+por mecanica (el primero trae el marco). **`Protocol.VERSION` no se ha tocado**: hay que subirlo al integrar
+(un evento nuevo, el 140). Los numeros estan en `docs/TUNING.md` ("Mecanicas de mapa") y el cable en
+`docs/PROTOCOL.md` ("Mecanicas de mapa, primera tanda").
+
+Comprobado en la copia (2026-10-13, con el codigo del commit `3298da8`): `Gate (sin M2): import OK | lint OK |
+fmt OK | gut 1527/1527 | M1 167/167 | M2 OMITIDO` y `Gate (parcial: mech): import OK | lint OK | fmt OK | gut
+OMITIDO | M1 17/17 | M2 16/16`. **El gate completo (todos los pares de red de antes con el cambio de
+`Balance` y de `PuppetDriver` dentro) no se ha corrido aqui**: toca al integrar.
+
+- **Como se coloca una pieza.** Igual que una trampa: un `HazardAnchor` en la escena del nivel con su tipo,
+  su rectangulo y, si se quiere, un recurso de datos en `params` (nuevo: recorrido, periodo, fase, velocidad,
+  tiempos...). `TrapAuthority` crea la pieza al cargar el nivel. Tipos nuevos: `PLATFORM`, `CONVEYOR`, `GHOST`,
+  `CRUSHER`, `PILLAR`, `SWEEP_LASER`, `PENDULUM`. El codigo esta en `src/levels/mechanics/`.
+- **Nivel de prueba.** `src/levels/level_mech.tscn` ("Mecanicas (prueba)", `LevelLoader.LEVEL_MECH` = 200): un
+  suelo largo con las nueve piezas una al lado de otra. No esta en la lista de niveles (ni selector ni
+  rotacion). Para probarlo a mano: `play.cmd --quick --level=200` (sin ejecutar: se deduce de como lee `Main`
+  ese argumento), o las capturas de abajo.
+- **El marco (lo dificil).** Un ragdoll de pie en una plataforma no viajaba con ella: se sostiene con fuerzas
+  que frenan contra el mundo, no por rozamiento. Ahora `Balance` trabaja en el sistema de referencia del suelo
+  que pisa (`MechSurface`: velocidad del suelo en cada punto), el salto suma la velocidad del suelo, la
+  animacion mira la velocidad relativa y, en cuesta, el cuerpo resbala. Sobre suelo fijo no cambia nada. Los
+  cuerpos que se mueven son `AnimatableBody2D` con `sync_to_physics` (lo unico que arrastra bien con Rapier:
+  sonda `mech_probe`), que siguen el reloj de la ronda tick a tick. Los titeres que van subidos se desplazan
+  lo que la pieza se ha movido desde la hora de su pose (si no, se verian flotando o hundidos).
+- **Plataforma movil y ascensor.** Van y vienen entre dos puntos (un coseno: frenan en los extremos).
+  Atravesables por defecto. Quien esta encima viaja con ellas, corre y salta.
+- **Plataforma giratoria.** La misma pieza con giro. Solida. Con poca inclinacion se va de pie girando con
+  ella; pasados 28 grados se empieza a resbalar y a 46 ya no se agarra nada: se cae.
+- **Cinta transportadora.** Arrastra a 140 px/s a quien esta encima. Correr en contra cuesta; a favor, se
+  vuela.
+- **Plataforma fantasma.** Color crema. 2.6 s firme, 0.9 s parpadeando (aun sostiene) y 1.5 s fuera: quien
+  estaba encima cae. Al volver no expulsa a quien este en su hueco.
+- **Paredes que aplastan.** Dos bloques con dientes que se cierran de golpe cada 4.55 s, tras 0.8 s de aviso
+  (los dientes parpadean en rojo). A quien pillan: 30 % y lanzado hacia arriba. No matan. Cerradas dejan un
+  hueco de 120 px (el dano es de la trampa, no del choque: dos cuerpos que se tocaran romperian el ragdoll).
+- **Pilar que se hunde.** Baja a 70 px/s mientras hay alguien encima (hasta 140 px) y sube a 50 px/s cuando
+  no. **Es la unica pieza que no sale solo del reloj**: lo decide el anfitrion y lo anuncia (evento
+  `MECH_STATE` = 140) con el punto y la hora desde los que baja o sube; entre anuncio y anuncio cada PC lo
+  mueve por su cuenta.
+- **Laser de barrido.** Un rayo siempre encendido que va y viene como un limpiaparabrisas: 10 % y empujon
+  hacia donde barre.
+- **Bola de pinchos en pendulo.** 20 % y lanzado hacia donde va la bola. No es solida.
+
+### Lo medido (mecanicas)
+
+En local (`tools\run_scene.ps1 -Scenario mech_...`, 2 semillas cada uno):
+
+| Escenario | Lo que da |
+|---|---|
+| `mech_probe` | caja suelta sobre una plataforma: 0.03 px de arrastre con `AnimatableBody2D` + `sync_to_physics`; 1.57 sin `sync`; 13.7 recolocando un `StaticBody2D` con velocidad; sin velocidad se cae. Cinta: 120 px/s con `StaticBody2D`, 0 con `AnimatableBody2D` |
+| `mech_platform` | quieto en la que va y viene (188 px/s): **2.5 px de arrastre**, cadera a 2.8 px de su altura, 0 ticks sin suelo. En el ascensor: 0.7 px y 2.7 px. Corre 65 px en 20 ticks y sigue encima; salta 201 px y vuelve a caer encima. Separacion de articulaciones 0.27 px. (Sin el marco: 242 px de arrastre y se cae) |
+| `mech_spin` | con +-22 grados sigue de pie: 2.9 px de deslizamiento en el centro, 4.1 px cerca de la punta. A 60 grados ya ha resbalado 65 px y caido; acaba de pie en el suelo. Separacion 1.07 px |
+| `mech_belt` | la cinta se lo lleva a 139.7 px/s (va a 140); en contra corre a -233 px/s, a favor a 518 |
+| `mech_ghost` | aguanta el aviso entero; cae 17 ms despues de desaparecer; reaparece con el jugador dentro y no lo expulsa (separacion 0.13 px); se atraviesa saltando |
+| `mech_crusher` | +30.0 % exactos, sale a 733.8 px/s a 80 grados; un golpe por cierre; la pared empuja 80 px a quien esta junto a ella; separacion 0.18 px |
+| `mech_pillar` | el anfitrion anuncia cada cambio 9 ms despues del retardo (150 ms al subirse, 400 al irse); baja con el jugador encima hasta 140.0 px; a medio subir vuelve a bajar; 4 cambios |
+| `mech_sweep` | +10.0 % a la ida (519.5 px/s hacia fuera) y +10.0 % a la vuelta (hacia dentro); bajo el emisor, un golpe por pasada |
+| `mech_pendulum` | +20.0 % exactos, sale a 619.3 px/s a 35 grados hacia donde iba la bola; bajo el eje, un golpe por pasada |
+
+En red (dos procesos en 127.0.0.1, el jugador que se sube o la victima en el anfitrion y en el cliente;
+`tools\gate.ps1 -Only mech`, 16 pares): **la misma posicion de cada pieza a la misma hora de red en los dos
+procesos** (la huella de las marcas, `mech_marks`, sale identica en los 16), y los cuerpos estan donde dice su
+funcion (0.0 px) con 9-10 ms de retraso sobre la hora de red (16 ms el peor).
+
+| Par | Lo que da |
+|---|---|
+| `mech_platform` | quien va subido: 2.5 px de arrastre y 0 ticks sin suelo tambien en el cliente. **Su titere, en el otro proceso, se ve encima**: baila 4.8 px de lado como mucho en la que va y viene (el de verdad, 3.4) y en el ascensor queda a 5.2 px de su altura como mucho (el de verdad, 2.5). Sin el ajuste de los titeres serian hasta 19 px |
+| `mech_spin` | el titere se ve en el mismo punto de la plataforma: 2.4-3.6 px de deslizamiento (el de verdad, 2.9-4.1) |
+| `mech_belt` | el titere viaja a 138.7-139.7 px/s (la cinta va a 140) |
+| `mech_ghost` | el choque va 0 ms por detras de la funcion en los dos procesos; cae 20-24 ms despues de desaparecer |
+| `mech_crusher` | mismo % (30.0 por golpe), mismos golpes confirmados y misma lista de golpes de trampa; con la victima en el cliente el aviso sale 9 ms despues de tocar y el golpe vuelve 8 ms despues |
+| `mech_pillar` | la misma lista de cambios en los dos procesos. Con el jugador en el anfitrion, cada cambio sale 8-25 ms despues del retardo; **con el jugador en el cliente, 150 ms despues** (el anfitrion lo ve por su titere): el pilar empieza a bajar 0.3 s despues de pisarlo en vez de 0.15. En el cliente el cuerpo se aparta 0.5 px de su funcion como mucho (el anuncio llega tarde y lo recorre) y su titere queda a 4.7 px de su altura como mucho |
+| `mech_sweep` | mismo % (10.0 por golpe) y mismas listas; mismos lanzamientos con la victima en el cliente |
+| `mech_pendulum` | mismo % (20.0 por golpe, 80.0 tras cuatro pasadas) y mismas listas |
+
+Ningun aviso descartado por el anfitrion salvo el falso del guion de las paredes (`INACTIVE:1`).
+
+### Decisiones tomadas sin ti en las mecanicas, por si quieres otras
+
+- **Todos los numeros son a ojo** (el original no documenta ninguno): velocidades, periodos, danos. Estan en
+  `docs/TUNING.md` con lo que pasa si se cambian.
+- **Las paredes, el pendulo y el laser de barrido no matan** (en el original si): 30 %, 20 % y 10 %, con
+  lanzamiento, como el resto de las trampas del juego.
+- **Las paredes no llegan a tocarse**: cerradas dejan 120 px y los dientes son solo dibujo. Si se quieren ver
+  cerrarse del todo, habria que hacer que dejen de ser solidas para quien esta dentro.
+- **Plataformas moviles y ascensores son atravesables por defecto** (como casi todas las plataformas del
+  juego): se sube saltando a traves y un ascensor que baja no aplasta a quien esta debajo. Se pueden poner
+  solidas (`MechPath.oneway = false`), pero entonces el nivel tiene que dejar sitio. La giratoria es solida.
+- **Al saltar se conserva la velocidad de la plataforma** (inercia). En la que va y viene, un salto entero no
+  cae donde se salto si no se dirige en el aire: en 1.3 s la plataforma ha frenado o dado la vuelta.
+- **En la giratoria se resbala entre 28 y 46 grados**; con una vuelta cada 8 s queda 1.1 s de suelo firme
+  cada 4 s. Si se quiere mas facil: girar mas despacio o subir los angulos (`Balance.SLIDE_*`).
+- **La fantasma es atravesable** (asi nunca expulsa a quien pilla dentro) y de color crema.
+- **El laser de barrido esta siempre encendido** (no parpadea como el fijo: se ve venir) **y atraviesa las
+  plataformas**: no hay donde esconderse de el salvo salir de su alcance.
+- **El pendulo no es solido**: no se puede subir a la bola ni a la cadena.
+- **El pilar lo decide el anfitrion mirando a los jugadores** (no hay peticion): al jugador de un cliente se
+  le empieza a hundir un rato despues de pisarlo.
+- **La cinta no se puede anclar** manteniendo "abajo" (en el original si; el encargo decia que no hacia
+  falta).
+- Colores: las piezas que se mueven son de un gris azulado mas claro que el suelo, con una linea fina donde
+  se mueven; no siguen el tema de color del nivel.
+
+### Para los otros frentes (mecanicas)
+
+- **Una pieza cinematica se coloca antes de entrar en el arbol** y con su nodo padre ya en su sitio (ver
+  `docs/TUNING.md`): si se mueve despues, barre el trayecto en un tick.
+- `Stickman.get_ground_velocity()` y `get_ground_surface()`: a que velocidad va y que pieza es el suelo que
+  pisa. Lo que se suelte desde un jugador (un arma lanzada) deberia sumar esa velocidad.
+- `Stickman.GROUP` (`"stickmen"`): grupo con los stickmen simulados por el proceso.
+  `Stickman.notice_oneway(cuerpo)`: una plataforma atravesable va a aparecer de golpe.
+- `HazardAnchor.params` y `Trap.configure(params)`: datos propios de cada trampa colocada. Las de la Fase 8
+  no los usan (sus numeros siguen en constantes).
+- `LevelLoader.get_scene(id)`, `TEST_LEVELS` y `get_round_level()`: niveles de prueba fuera de la lista.
+- Los cuerpos sueltos (armas, cajas fisicas) se dejan arrastrar por una plataforma (`mech_probe`) y por la
+  cinta **si estan despiertos**: uno dormido sobre una cinta no se entera (las cintas estan siempre
+  encendidas, asi que solo pasaria con algo que ya estaba dormido alli al cargar).
+- Las armas no interactuan con las piezas: una bala no las activa y el rayo del laser no las ve.
+- **Guiones de dano en red: el % tras un golpe se lee con `TrapScenario.tenths_at_commit(n)`**, no con
+  `tenths_of` en un instante fijo. `tenths_at_commit` apunta el % que lleva el proceso (MatchState) en el mismo
+  instante en que se confirma el golpe. Una reaparicion que pide el guion la hace el host a su hora y pone el %
+  a 0: el proceso que llega a esa hora un frame despues que el host ya leia 0 (fallo intermitente de
+  `mech_crusher/victim_host` en el gate de integracion, con la maquina cargada). El caso
+  `mech_crusher/victim_host_late` lo deja fijo: el cliente llega 6 ticks tarde a proposito.
+  Usado en `mech_crusher`, `mech_sweep` y `mech_pendulum`. **`trap_lava` (paso A) tiene la misma lectura
+  fragil y no se ha tocado aqui** (el host lee el % y hace reaparecer a la victima en el mismo tick suyo);
+  los demas `trap_*` leen con 0.4 s o mas de margen antes de la reaparicion.
+
+### Sin probar o pendiente (mecanicas)
+
+- **Nadie las ha jugado**: capturas y numeros. No se ha visto ninguna en movimiento.
+- **No se ha jugado una segunda ronda en el nivel de prueba** (el nivel se vuelve a cargar y las piezas se
+  crean de nuevo; no hay escenario que lo recorra).
+- `MechPath.swing_degrees` (plataforma que se balancea), `MechSweep.spin` (laser que da vueltas) y las
+  plataformas solidas que van y vienen: solo las cuentas (tests unitarios), sin escenario.
+- Con la camara lenta del KO final el reloj de las piezas sigue al de red: sus cuerpos van adelantando al
+  juego y, pasados 250 ms de diferencia, se ponen en hora de golpe.
+- Un cambio brusco del reloj de red (o el paso de `LOADING` a la cuenta atras) recoloca los cuerpos de golpe;
+  quien estuviera tocando uno en ese instante puede salir empujado.
+- El anfitrion no puede comprobar con precision que el pendulo o el rayo estaban donde dice un aviso (su
+  holgura, 340 px, es mayor que lo que se mueven en lo que tarda en ver a los demas). Como en la sierra: un
+  cliente tramposo solo podria danar a sus propios jugadores.
+- Un escudo hacia la pared, el rayo o la bola los bloquea (regla general de las trampas); no se ha medido en
+  estas tres.
+- El nivel de prueba mide 5700 px de ancho: no cabe en pantalla y `Level.validate()` solo le pone esa pega.
+
+### Capturas (mecanicas)
+
+`tools\run_scene.ps1 -Scenario <escenario> -Visual -ShotTick <n> -Extra 'plan=shot'`; quedan en `.out\shots\`:
+
+| Captura | Escenario | `-ShotTick` |
+|---|---|---|
+| `scene_mech_platform_s1_visual.png` (plataforma y ascensor, con un jugador en cada una) | `mech_platform` | 860 |
+| `scene_mech_spin_s1_visual.png` (giratoria inclinada, el jugador empezando a resbalar) | `mech_spin` | 935 |
+| `scene_mech_belt_s1_visual.png` (cinta, con la fantasma apagada al lado) | `mech_belt` | 800 |
+| `scene_mech_ghost_s1_visual.png` (fantasma firme) | `mech_ghost` | 770 |
+| `scene_mech_crusher_s1_visual.png` (paredes cerradas, el jugador saliendo lanzado con 30.0 %) | `mech_crusher` | 790 |
+| `scene_mech_pillar_s1_visual.png` (pilar a medio hundir con el jugador encima) | `mech_pillar` | 700 |
+| `scene_mech_sweep_s1_visual.png` (laser de barrido a 38 grados) | `mech_sweep` | 490 |
+| `scene_mech_pendulum_s1_visual.png` (bola de pinchos pasando por abajo) | `mech_pendulum` | 480 |

@@ -112,6 +112,31 @@ $laserShow = @('b_hits', 'b_touch_times_ms', 'b_first_touch_late_ms', 'c_hits', 
 $crateCompare = @('percents', 'level', 'trap_count', 'registry', 'last_event_seq', 'crate_log', 'crates')
 $crateShow = @('run_into_px', 'b_end_x', 'strikes_sent', 'strikes_accepted', 'crate_discards', 'trap_discards',
     'peak_separation_px')
+# Mecanicas de mapa (piezas que se mueven con el reloj de la ronda). 'mech_marks' es la huella de donde
+# dice la funcion que esta cada pieza en cada marca: debe salir igual en todos los procesos.
+$mechCompare = @('percents', 'level', 'trap_count', 'registry', 'last_event_seq', 'mech_marks')
+$mechShow = @('mech_mark_first', 'mech_mark_last', 'mech_show_error_px', 'mech_show_age_ms', 'peak_separation_px',
+    'trap_discards')
+$platformShow = @('a_drag_px', 'a_height_error_px', 'a_ungrounded_ticks', 'a_seen_spread_x_px',
+    'a_seen_spread_y_px', 'a_seen_height_error_px', 'a_seen_middle', 'b_run_right_advance_px',
+    'b_run_left_advance_px', 'b_jump_rise_px', 'b_jump_landed_tick', 'c_drag_px', 'c_height_error_px',
+    'c_ungrounded_ticks', 'c_seen_spread_x_px', 'c_seen_spread_y_px', 'c_seen_height_error_px', 'c_seen_middle',
+    'd_jump_1_rise_px', 'd_jump_1_landed_tick', 'd_jump_2_rise_px', 'd_jump_2_landed_tick')
+$spinShow = @('a_slip_px', 'a_off_ticks', 'a_seen_slip_px', 'a_seen_lift_px', 'b_slid_px', 'b_gone_at_60',
+    'b_end_hip', 'c_slip_px', 'c_off_ticks', 'c_ground_speed_px_s', 'c_seen_slip_px', 'd_air_ticks',
+    'd_landed_tick')
+$beltShow = @('a_seen_speed_px_s', 'a_ground_speed_px_s', 'a_off_ticks', 'a_end_hip', 'b_speed_px_s',
+    'c_speed_px_s')
+$ghostShow = @('mech_solid_lag_ms', 'a_off_ticks', 'a_fall_delay_ms', 'a_end_hip', 'b_stood_inside_ticks',
+    'b_peak_separation_px', 'b_end_hip', 'c_end_hip')
+$crusherShow = @('a_hits', 'a_first_pure_phase_ms', 'a_first_touch_late_ms', 'b_hits', 'b_pushed_px', 'c_hits',
+    'c_tenths')
+$pillarShow = @('pillar_changes_sent', 'mech_worst_step_px', 'a_change_late_ms', 'b_change_late_ms',
+    'c_change_late_ms', 'd_change_late_ms', 'a_depth_px', 'a_height_error_px', 'a_off_ticks',
+    'a_seen_hip_height_px', 'a_seen_height_error_px', 'c_depth_before_px', 'd_depth_before_px', 'end_depth_px')
+$sweepShow = @('launches', 'a_out_tenths', 'a_back_tenths', 'b_hits', 'b_tenths', 'b_first_pure_ms',
+    'b_first_touch_late_ms')
+$pendulumShow = @('a_hits', 'a_tenths', 'b_hits', 'b_tenths', 'b_first_pure_ms', 'b_first_touch_late_ms')
 $cases = @{
     # Golpes validados por el host. Atacante en el cliente y victima en el host: 5 jabs = 25.0 % en los
     # dos procesos, mismos golpes confirmados en el mismo orden, y las peticiones falsas descartadas.
@@ -683,6 +708,87 @@ $cases = @{
     'weapon_rules/lag'             = @{ Clients = 1; HostArgs = @('--holder=1', '--shooter=0', '--settle-ms=450', $lagSim)
         ClientArgs = @('--holder=1', '--shooter=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
         TimeoutSec = 150; Compare = $rulesCompare; Show = $rulesShow }
+    # Plataforma movil y ascensor (nivel de prueba de las mecanicas): quien se sube es del host. Donde
+    # esta cada plataforma sale del reloj de la ronda: la misma huella de marcas en los dos procesos, y
+    # el cuerpo de cada uno esta donde dice su reloj. El jugador viaja encima sin resbalar ni despegarse,
+    # corre y salta; en el otro proceso su titere se ve encima de la plataforma ('*_seen_*').
+    'mech_platform/rider_host'   = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $mechCompare; Show = $mechShow + $platformShow }
+    # Al reves: se sube el jugador del cliente y el host ve a su titere.
+    'mech_platform/rider_client' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 120
+        Compare = $mechCompare; Show = $mechShow + $platformShow }
+    # Plataforma giratoria: quien se sube es del host. El centro y el giro salen del reloj de la ronda (la
+    # misma huella en los dos procesos). Con poca inclinacion sigue de pie girando con ella (y su titere
+    # se ve en el mismo punto de la plataforma en el otro proceso); al inclinarse mas resbala y cae.
+    'mech_spin/rider_host'       = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 100; Compare = $mechCompare; Show = $mechShow + $spinShow }
+    # Al reves: se sube el jugador del cliente.
+    'mech_spin/rider_client'     = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 100
+        Compare = $mechCompare; Show = $mechShow + $spinShow }
+    # Cinta transportadora: quien se sube es del host. La cinta se lo lleva a su velocidad (140 px/s) y en
+    # el otro proceso su titere se ve viajar a la misma; corre en contra y a favor. Las marcas de la cinta
+    # salen del reloj de la ronda (la misma huella en los dos procesos).
+    'mech_belt/rider_host'       = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = $mechCompare; Show = $mechShow + $beltShow }
+    # Al reves: se sube el jugador del cliente.
+    'mech_belt/rider_client'     = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $mechCompare; Show = $mechShow + $beltShow }
+    # Plataforma fantasma: quien se sube es del host. El ciclo (firme, aviso, fuera) sale del reloj de la
+    # ronda: la misma huella en los dos procesos, y el choque va con el. Aguanta el aviso, cae cuando
+    # desaparece, no expulsa a quien esta dentro cuando vuelve y se sube saltando a traves.
+    'mech_ghost/rider_host'      = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = $mechCompare; Show = $mechShow + $ghostShow }
+    # Al reves: se sube el jugador del cliente.
+    'mech_ghost/rider_client'    = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $mechCompare; Show = $mechShow + $ghostShow }
+    # Paredes que aplastan: la victima es del host. El hueco entre las paredes sale del reloj de la ronda
+    # (la misma huella en los dos procesos). Al cerrarse sobre ella, +30.0 % exactos y lanzada hacia arriba:
+    # el mismo %, los mismos golpes confirmados y la misma lista de golpes de trampa en los dos procesos.
+    'mech_crusher/victim_host'   = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 100; Compare = $trapCompare + @('mech_marks'); Show = $trapShow + $mechShow + $crusherShow }
+    # Al reves: la victima es del cliente, que detecta con su reloj; el host valida con el suyo.
+    'mech_crusher/victim_client' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 100
+        Compare = $trapCompare + @('mech_marks'); Show = $trapShow + $mechShow + $crusherShow }
+    # Pilar que se hunde: quien se sube es del host. Es la unica pieza con estado: el host decide cuando
+    # baja y cuando sube (evento MECH_STATE) y los dos procesos acaban con la misma lista de cambios
+    # ('pillar_log') y, con ella, la misma posicion del pilar en cada marca. El jugador baja con el sin
+    # despegarse y en el otro proceso su titere se ve encima.
+    'mech_pillar/rider_host'     = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = $mechCompare + @('pillar_log', 'pillar_changes')
+        Show = $mechShow + $pillarShow }
+    # Al reves: se sube el jugador del cliente; el host lo ve por su titere (con retraso) y decide.
+    'mech_pillar/rider_client'   = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $mechCompare + @('pillar_log', 'pillar_changes'); Show = $mechShow + $pillarShow }
+    # Laser de barrido: la victima es del host. El angulo del rayo sale del reloj de la ronda (la misma
+    # huella en los dos procesos). +10.0 % exactos por golpe, empujada hacia donde barre el rayo; bajo el
+    # emisor, un golpe por pasada. El mismo %, los mismos golpes y la misma lista de golpes de trampa.
+    'mech_sweep/victim_host'     = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = $trapCompare + @('mech_marks'); Show = $trapShow + $mechShow + $sweepShow }
+    # Al reves: la victima es del cliente, que detecta con su reloj; el host valida con el suyo.
+    'mech_sweep/victim_client'   = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $trapCompare + @('mech_marks'); Show = $trapShow + $mechShow + $sweepShow }
+    # Bola de pinchos en pendulo: la victima es del host. Donde esta la bola sale del reloj de la ronda (la
+    # misma huella en los dos procesos). +20.0 % exactos, lanzada hacia donde va la bola; bajo el eje, un
+    # golpe por pasada. El mismo %, los mismos golpes y la misma lista de golpes de trampa.
+    'mech_pendulum/victim_host'  = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = $trapCompare + @('mech_marks'); Show = $trapShow + $mechShow + $pendulumShow }
+    # Al reves: la victima es del cliente, que detecta con su reloj; el host valida con el suyo.
+    'mech_pendulum/victim_client' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $trapCompare + @('mech_marks'); Show = $trapShow + $mechShow + $pendulumShow }
+    # Regresion de una carrera del guion: el cliente llega 6 ticks tarde a cada cierre de paso, cuando el
+    # host ya ha hecho reaparecer a la victima (su % vuelve a 0). El % de cada golpe se apunta en el instante
+    # en que se confirma (TrapScenario.tenths_at_commit), asi que sale lo mismo: 30.0 % por golpe.
+    'mech_crusher/victim_host_late' = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6'); HostExit = 0
+        ClientExit = 0; TimeoutSec = 100; Compare = $trapCompare + @('mech_marks')
+        Show = $trapShow + $mechShow + $crusherShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

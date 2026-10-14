@@ -15,7 +15,8 @@ extends Node
 ##   - (todos) apunta en `hit_log` los golpes de trampa que el host acepto.
 ##
 ## Las cajas rompibles (TrapCrate) no hacen dano y tienen estado: las lleva CrateAuthority, un hijo
-## de este nodo (get_crates).
+## de este nodo (get_crates). Los pilares que se hunden (MechPillar) tambien tienen estado, que
+## decide el host: los lleva PillarAuthority, otro hijo (get_pillars).
 ##
 ## Donde esta cada trampa y si esta activa es funcion pura de la hora de la ronda (Trap): no viaja
 ## nada. El host comprueba el aviso contra SU cuenta de esa misma funcion.
@@ -75,6 +76,9 @@ const ATTACK_SPIKES: int = 40
 const ATTACK_LAVA: int = 41
 const ATTACK_SAW: int = 42
 const ATTACK_LASER: int = 43
+const ATTACK_CRUSHER: int = 44
+const ATTACK_SWEEP_LASER: int = 45
+const ATTACK_PENDULUM: int = 46
 ## Numeros del golpe de cada tipo de trampa (HazardAnchor.Kind). Un tipo que no esta aqui no hace
 ## dano.
 const ATTACKS: Dictionary[int, AttackData] = {
@@ -82,6 +86,9 @@ const ATTACKS: Dictionary[int, AttackData] = {
 	HazardAnchor.Kind.LAVA: preload("res://data/traps/lava.tres"),
 	HazardAnchor.Kind.SAW: preload("res://data/traps/saw.tres"),
 	HazardAnchor.Kind.LASER: preload("res://data/traps/laser.tres"),
+	HazardAnchor.Kind.CRUSHER: preload("res://data/traps/crusher.tres"),
+	HazardAnchor.Kind.SWEEP_LASER: preload("res://data/traps/sweep_laser.tres"),
+	HazardAnchor.Kind.PENDULUM: preload("res://data/traps/pendulum.tres"),
 }
 ## Bytes del aviso (peticion TRAP_HIT).
 const TOUCH_BYTES: int = 16
@@ -116,6 +123,7 @@ var _combat: CombatAuthority = null
 var _traps: Array[Trap] = []
 var _discards: PackedInt32Array = PackedInt32Array()
 var _crates: CrateAuthority = null
+var _pillars: PillarAuthority = null
 ## Hora de red del ultimo aviso enviado por este proceso: clave (jugador, vida, trampa).
 var _sent_at: Dictionary[int, int] = { }
 ## (Host) Hora de red del ultimo aviso aceptado: misma clave.
@@ -142,6 +150,20 @@ static func make_trap(kind: int) -> Trap:
 			return TrapLaser.new()
 		HazardAnchor.Kind.CRATES:
 			return TrapCrate.new()
+		HazardAnchor.Kind.PLATFORM:
+			return MechPlatform.new()
+		HazardAnchor.Kind.CONVEYOR:
+			return MechConveyor.new()
+		HazardAnchor.Kind.GHOST:
+			return MechGhost.new()
+		HazardAnchor.Kind.CRUSHER:
+			return MechCrusher.new()
+		HazardAnchor.Kind.PILLAR:
+			return MechPillar.new()
+		HazardAnchor.Kind.SWEEP_LASER:
+			return MechSweepLaser.new()
+		HazardAnchor.Kind.PENDULUM:
+			return MechPendulum.new()
 	return Trap.new()
 
 
@@ -155,6 +177,7 @@ static func build_traps(level: Level) -> Array[Trap]:
 		var trap: Trap = make_trap(anchor.kind)
 		var attack: AttackData = ATTACKS.get(anchor.kind) as AttackData
 		trap.setup(traps.size() + 1, anchor.kind, anchor.get_rect(), attack)
+		trap.configure(anchor.params)
 		traps.append(trap)
 	return traps
 
@@ -198,6 +221,8 @@ func _ready() -> void:
 	MatchState.phase_changed.connect(_on_phase_changed)
 	_crates = CrateAuthority.create(self, _spawner)
 	add_child(_crates)
+	_pillars = PillarAuthority.create(self, _spawner)
+	add_child(_pillars)
 
 
 func _physics_process(_delta: float) -> void:
@@ -223,6 +248,11 @@ func get_trap(trap_id: int) -> Trap:
 ## Las cajas rompibles: avisos de golpe, validacion del host y su estado.
 func get_crates() -> CrateAuthority:
 	return _crates
+
+
+## Los pilares que se hunden: lo que decide el host y su estado.
+func get_pillars() -> PillarAuthority:
+	return _pillars
 
 
 ## Verdadero si ese id de ataque es el del golpe de alguna trampa.

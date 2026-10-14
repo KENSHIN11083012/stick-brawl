@@ -176,7 +176,7 @@ func get_ignored_report_count() -> int:
 func _begin_loading(round_number: int) -> void:
 	_loaded_peers.clear()
 	_loading_since_ms = NetManager.now_ms()
-	var level_id: int = (_first_level + round_number - 1) % LevelLoader.get_level_count()
+	var level_id: int = LevelLoader.get_round_level(_first_level, round_number)
 	MatchState.host_announce(MatchState.Phase.LOADING, round_number, level_id)
 
 

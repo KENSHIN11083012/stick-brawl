@@ -166,6 +166,10 @@ enum Event {
 	## trampa (u8), aguante ABSOLUTO que le queda (u8; 0 = rota) y quien le dio (u8; 255 = nadie).
 	## Ver CrateAuthority.
 	TRAP_STATE = 120,
+	## (Mecanicas de mapa, del 140 en adelante.) Un pilar que se hunde cambia de sentido: numero de
+	## trampa (u8), marcas (u8: b0 = baja, hay alguien encima), lo hundido que esta en ese instante
+	## (u16, decimas de px) y la hora de red (u32, ms). Ver PillarAuthority.
+	MECH_STATE = 140,
 	## Habilidad del color: el host acepto un uso (ver AbilityMessage, con la hora de red que cuenta
 	## para el cooldown). Todos ensenan el efecto; el dueno ajusta su cooldown a esa hora.
 	ABILITY = 90,

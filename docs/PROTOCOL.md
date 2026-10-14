@@ -801,6 +801,77 @@ Mejora anotada para despues de integrar las armas: `host_open_trap_hit` puede pa
 marcas). Con eso un golpe de trampa bloqueado dejaria de apuntar un castigo al "atacante" 255 (no hace nada,
 pero sobra) y `HitFeel` podria distinguirlo.
 
+### Mecanicas de mapa, primera tanda (copia `mech`; `Protocol.VERSION` sin tocar: lo fija quien integra)
+
+**Hay que subir `Protocol.VERSION` al integrar**: hay un evento nuevo, tres ids de golpe de trampa nuevos y
+reglas que deben coincidir en todos (donde esta cada pieza a cada hora). Numeros reservados: **del 140 en
+adelante** (solo se usa el evento 140; no hay peticiones nuevas).
+
+Casi todo es **funcion pura de la hora de la ronda** (`Trap.get_elapsed_ms()` = `NetManager.now_ms() -
+MatchState.start_time_ms`), como la sierra y el laser de la Fase 8: **no viaja nada**. Cada proceso calcula lo
+mismo con su reloj de red:
+
+| Pieza | Lo que sale del reloj | Funcion |
+|---|---|---|
+| Plataforma movil, ascensor, giratoria (`MechPlatform`) | centro y giro | `MechPath.get_offset_at(ms)` = recorrido x (0.5 - 0.5 cos(TAU (ms - fase) / periodo)); `get_angle_at(ms)` = vueltas uniformes o +-`swing_degrees` x seno |
+| Cinta (`MechConveyor`) | solo el dibujo de las marcas | velocidad x ms / 1000, modulo 40 px. La cinta no tiene estado |
+| Fantasma (`MechGhost`) | firme / aviso / fuera | `get_state_at(ms)`: `posmod(ms - fase, ciclo)` contra `solid_ms`, `warning_ms`, `gone_ms` |
+| Paredes (`MechCrusher`) | el hueco entre las dos caras | `get_half_gap_at(ms)`: abiertas, aviso, se cierran con t^2, cerradas, se abren con smoothstep |
+| Laser de barrido (`MechSweepLaser`) | angulo del rayo | centro + apertura x sen(TAU (ms - fase) / periodo), o vueltas enteras |
+| Pendulo (`MechPendulum`) | angulo de la cadena | apertura x cos(TAU (ms - fase) / periodo) |
+
+Las horas llevan decimales donde hay un cuerpo que se mueve (`MechSurface.Clock`: el cuerpo avanza un tick
+exacto por tick de fisica y se acerca a la hora de red; va 9-10 ms por detras). Lo que se compara entre
+procesos en las pruebas es la funcion en marcas de hora fijas (`mech_marks`), no donde esta el cuerpo en un
+tick dado.
+
+**Golpes.** Las tres que hacen dano usan la cadena de las trampas tal cual (`Request.TRAP_HIT` = 120 del PC de
+la victima, `Event.HIT` sin atacante del host, `HIT_RESULT`, `HIT_COMMIT`), sin cambios de formato. Ids de
+golpe nuevos en `TrapAuthority.ATTACKS` (no en `ContentDB`): **44** paredes (`data/traps/crusher.tres`), **45**
+laser de barrido (`sweep_laser.tres`), **46** pendulo (`pendulum.tres`). Hacia que lado sale la victima lo
+dice el aviso, como siempre (`Trap.get_push_side`): el laser de barrido y el pendulo empujan hacia donde se
+mueven en ese instante, las paredes hacia el centro. El host valida con su cuenta de la misma funcion
+(`INACTIVE` si a esa hora, +-100 ms, las paredes no estaban cerrandose o cerradas con el hueco estrecho; el
+laser de barrido y el pendulo estan siempre activos, y los frena `DISTANCE`).
+
+**El unico estado que viaja: el pilar que se hunde** (`MechPillar`, lo lleva `PillarAuthority`, hijo de
+`TrapAuthority`). Baja mientras hay alguien encima y sube cuando no: depende de los jugadores, no del reloj.
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| `Event.MECH_STATE` = 140 | numero de trampa u8, marcas u8 (b0 = baja: hay alguien encima), lo hundido que esta en ese instante u16 (decimas de px), hora de red u32 (ms) = 8 B | host -> todos, numerado | "desde esta hora y desde este punto, el pilar baja (o sube)". Cada proceso lo aplica (`MechPillar.apply_state`) y lo guarda |
+
+1. **Decide el host**, sin peticion de nadie (`PillarAuthority.host_watch`, en cada tick de fisica y solo en
+   `PLAYING`): mira si hay alguien de pie sobre el pilar. Sus propios stickmen, por lo que dice su `Balance`
+   (`Stickman.get_ground_surface`); los de los demas, por su titere (marca `GROUNDED` del snapshot y el pilar
+   bajo la cadera). Cuando lo que ve lleva `load_delay_ms` (150) o `release_delay_ms` (400) sin coincidir con
+   lo que hace el pilar, difunde el cambio con lo hundido que esta en ese instante segun su cuenta.
+2. **Todos, el host incluido**, guardan el cambio (hora de la ronda, hundido, sentido). Entre cambio y cambio
+   lo hundido es funcion pura de la hora: `hundido + velocidad x (ms - hora del cambio)`, con tope en 0 y en
+   `sink_depth`. Con la lista de cambios (hasta 64) cada proceso sabe tambien donde estaba el pilar a una hora
+   pasada, que es lo que necesita el titere que va subido.
+3. El evento lleva la hora del host; al cliente le llega unos ms despues. Su pilar no salta: el cuerpo recorre
+   la diferencia a no mas del doble de su velocidad (`MechPillar.BODY_SPEED_FACTOR`).
+
+No hay nada que validar (no hay peticion: un cliente no puede hundir un pilar mas que subiendose). Al jugador
+de un cliente el host lo ve con el retraso de su titere: su pilar empieza a bajar ese rato mas tarde (ver los
+numeros en `docs/STATUS.md`). Un pilar vuelve arriba al cargarse el nivel otra vez; nadie entra a mitad de
+partida, asi que no se envia el estado a quien llega.
+
+**Titeres sobre piezas que se mueven.** No cambia el snapshot. `PuppetDriver` desplaza la pose mostrada lo que
+la pieza se ha movido desde la hora de esa pose (`MechSurface.find_carry`), si la marca `GROUNDED` esta puesta
+y a esa hora tenia la pieza bajo la cadera. Es solo lo que se ve (y donde quedan sus hurtbox, que van con la
+pose).
+
+**Niveles de prueba.** `LevelLoader.TEST_LEVELS` (numeros del 200 en adelante; hoy solo `LEVEL_MECH` = 200) no
+estan en `LEVELS`: no cuentan en `get_level_count()`, no salen en el selector y no entran en la rotacion de
+rondas (`LevelLoader.get_round_level`: una partida empezada en uno se queda en el). El numero viaja como
+cualquier otro `level_id` (u8).
+
+**Tipos de `HazardAnchor`** (se guardan en las escenas; solo se anade al final): 6 `PLATFORM`, 7 `CONVEYOR`,
+8 `GHOST`, 9 `CRUSHER`, 10 `PILLAR`, 11 `SWEEP_LASER`, 12 `PENDULUM`. El numero de trampa sigue siendo la
+posicion del ancla en la escena (todas cuentan, hagan dano o no).
+
 ## 5.6 - Transporte, canales y los 6 RPC (sustituye a 'Transporte' y 'Estado/Eventos' en 5.6)
 
 ```gdscript

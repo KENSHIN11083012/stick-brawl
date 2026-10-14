@@ -24,6 +24,8 @@ signal shield_dropped
 ## impacto si no hay atacante). Solo en el proceso que simula a este stickman.
 signal hit_parried(from_point: Vector2)
 
+## Grupo en el que estan todos los stickmen simulados por este proceso (los titeres no).
+const GROUP: StringName = &"stickmen"
 ## Por debajo de esta velocidad vertical (px/s, negativa = hacia arriba) el stickman "esta subiendo".
 const ONEWAY_RISING_SPEED: float = -20.0
 ## Plataformas atravesables: se siguen las que tocan una caja centrada en la cadera que cubre el
@@ -190,6 +192,7 @@ static func create(
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	_view.set_pose(get_pose())
 
 
@@ -216,7 +219,10 @@ func _physics_process(delta: float) -> void:
 			_target_pose = PoseLibrary.tumble()
 	elif input != null:
 		_apply_jump_action(_jump.update(_config, input, is_grounded(), _balance.is_on_oneway()))
-		_locomotion.update(_config, input, is_grounded(), get_velocity(), delta)
+		# La animacion mira la velocidad respecto al suelo que pisa (sobre una plataforma que se
+		# mueve, quieto es quieto): en el aire y sobre suelo fijo es la de siempre.
+		var relative_velocity: Vector2 = get_velocity() - _balance.get_ground_velocity()
+		_locomotion.update(_config, input, is_grounded(), relative_velocity, delta)
 		move_target_speed = _locomotion.target_speed
 		facing = _locomotion.facing
 		_target_pose = _motion.update(
@@ -224,7 +230,7 @@ func _physics_process(delta: float) -> void:
 			_locomotion.pose,
 			is_grounded(),
 			move_target_speed != 0.0,
-			get_velocity(),
+			relative_velocity,
 			facing,
 		)
 		standing_still = is_grounded() and move_target_speed == 0.0
@@ -943,7 +949,8 @@ func get_nearest_segment(point: Vector2) -> Segment:
 func _apply_jump_action(action: Jump.Action) -> void:
 	match action:
 		Jump.Action.GROUND_JUMP:
-			_set_vertical_speed(-_config.jump_speed)
+			# Desde un suelo que sube o baja (un ascensor) el salto se suma a su velocidad.
+			_set_vertical_speed(_balance.get_ground_velocity().y - _config.jump_speed)
 			jumped.emit(false)
 		Jump.Action.AIR_JUMP:
 			_set_vertical_speed(-_config.air_jump_speed)
@@ -1152,6 +1159,17 @@ func is_grounded() -> bool:
 	return _balance.is_grounded()
 
 
+## Velocidad (px/s) del suelo que pisa: (0, 0) en el aire y sobre suelo fijo; la de la plataforma,
+## el ascensor o la cinta si esta de pie en una pieza que se mueve.
+func get_ground_velocity() -> Vector2:
+	return _balance.get_ground_velocity()
+
+
+## Pieza movil del nivel sobre la que esta de pie (MechSurface), o null.
+func get_ground_surface() -> MechSurface:
+	return _balance.get_surface()
+
+
 ## Distancia (px) de la cadera al suelo que tiene debajo, o INF si no hay suelo al alcance.
 func get_ground_distance() -> float:
 	return _balance.get_ground_distance()
@@ -1192,6 +1210,28 @@ func is_oneway_enabled() -> bool:
 func is_oneway_solid(body: PhysicsBody2D) -> bool:
 	var platform: OnewayPlatform = _oneways.get(body.get_instance_id())
 	return platform == null or platform.solid
+
+
+## Una plataforma atravesable cercana va a aparecer de golpe (una fantasma que vuelve, con la forma
+## de colision aun desactivada: la busqueda periodica no la ve). Se empieza a seguir ya, y se decide
+## como cualquier otra: solida solo si todo el cuerpo esta por encima. Asi, cuando su forma se
+## active, quien este dentro ya tiene puesta la excepcion (tarda un tick en surtir efecto) y no sale
+## despedido. Lejos de la plataforma no hace nada.
+func notice_oneway(body: PhysicsBody2D) -> void:
+	var id: int = body.get_instance_id()
+	if _oneways.has(id):
+		return
+	var platform: OnewayPlatform = OnewayPlatform.new()
+	platform.body = body
+	platform.local_rect = _get_local_rect(body)
+	var keep_half: float = ONEWAY_BODY_REACH + ONEWAY_SCAN_MARGIN
+	var keep: Rect2 = Rect2(get_center() - Vector2.ONE * keep_half, Vector2.ONE * 2.0 * keep_half)
+	if not keep.intersects(_get_oneway_rect(platform)):
+		return
+	_oneways[id] = platform
+	var depth: float = get_bottom_y() - _get_oneway_top(platform)
+	if _set_oneway_solid(platform, depth <= _config.oneway_rest_tolerance):
+		_sync_oneway_exclusions()
 
 
 ## Veces que una plataforma atravesable cambio de estado para este stickman desde que aparecio.

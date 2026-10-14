@@ -73,7 +73,7 @@ static func get_layout(level_id: int) -> Layout:
 	if not LevelLoader.has_level(level_id):
 		return null
 	if not _layouts.has(level_id):
-		var level: Level = LevelLoader.LEVELS[level_id].instantiate() as Level
+		var level: Level = LevelLoader.get_scene(level_id).instantiate() as Level
 		var layout: Layout = Layout.new()
 		for piece: Level.Piece in level.get_pieces():
 			layout.rects.append(piece.rect)

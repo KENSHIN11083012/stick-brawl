@@ -5,6 +5,14 @@ extends RefCounted
 ## haya suelo debajo. Tambien frena o empuja en horizontal hacia la velocidad pedida.
 ## Todo se multiplica por la fuerza de "mantenerse derecho" (la de los musculos en espacio mundo): con 0
 ## (aturdido por un lanzamiento, KO) el stickman se desploma.
+##
+## Todo va en el SISTEMA DE REFERENCIA DEL SUELO QUE PISA: si es una pieza del nivel que se mueve
+## (MechSurface: plataforma movil o giratoria, ascensor, cinta), "quieto" es quieto respecto a ella.
+## El freno horizontal persigue la velocidad del suelo mas la pedida, el amortiguador del sosten mide
+## la velocidad vertical respecto al suelo, el ancla de reposo viaja con el suelo y lo que el suelo
+## acelera se le suma al cuerpo. Sobre el suelo fijo de siempre nada cambia (velocidad del suelo 0).
+## En un suelo muy inclinado (una plataforma giratoria) el freno se suelta y el cuerpo resbala
+## cuesta abajo.
 
 ## Cuerpos que reciben la fuerza de sosten, repartida segun su masa.
 const LIFT_SEGMENTS: Array[int] = [Segment.Id.HIP, Segment.Id.CHEST, Segment.Id.HEAD]
@@ -12,6 +20,13 @@ const LIFT_SEGMENTS: Array[int] = [Segment.Id.HIP, Segment.Id.CHEST, Segment.Id.
 const DRIVE_SEGMENTS: Array[int] = [Segment.Id.HIP, Segment.Id.CHEST]
 const NO_GROUND: float = INF
 const ONEWAY_MATCH_TOLERANCE: float = 2.0
+## Inclinacion del suelo (grados) a la que el cuerpo empieza a resbalar y a la que ya no se agarra
+## nada: entre las dos, el freno se va soltando y la cuesta empuja.
+const SLIDE_START_DEGREES: float = 28.0
+const SLIDE_FULL_DEGREES: float = 46.0
+## Tope de lo que se le suma al cuerpo por la aceleracion del suelo (px/s^2): una plataforma que
+## se recoloca de golpe no lo lanza.
+const MAX_GROUND_ACCELERATION: float = 2400.0
 
 ## Blandura de este tick (0 = normal, 1 = recien golpeado): afloja el freno horizontal de quien esta
 ## quieto (`soft_brake_scale`), para que un golpe lo haga ceder y volver en vez de clavarlo en el sitio.
@@ -38,6 +53,13 @@ var _anchor_x: float = NAN
 var _anchor_skip_frame: int = -1
 ## Ticks que faltan para poder volver a echar el ancla tras soltarla (release_anchor).
 var _anchor_wait: int = 0
+## El suelo que pisa, si es una pieza que se mueve (null sobre suelo fijo o en el aire), a que
+## velocidad va bajo la cadera (px/s), cuanto acelera (px/s^2) y cuanto se inclina (rad; positivo =
+## cuesta abajo hacia la derecha).
+var _surface: MechSurface = null
+var _ground_velocity: Vector2 = Vector2.ZERO
+var _ground_acceleration: Vector2 = Vector2.ZERO
+var _ground_tilt: float = 0.0
 
 
 func setup(config: StickmanConfig, segments: Array[Segment]) -> void:
@@ -67,6 +89,7 @@ func apply(strength: float, target_speed_x: float) -> void:
 	_ground_distance = _measure(hip, hip.collision_mask, _config.ground_cast_length)
 	_oneway_distance = _measure(hip, Layers.WORLD_ONEWAY, _config.oneway_probe_length)
 	_grounded = update_grounded(_config, _grounded, _ground_distance)
+	_update_ground_frame(hip)
 	if strength <= 0.0:
 		_anchor_x = NAN
 		return
@@ -88,24 +111,58 @@ func apply(strength: float, target_speed_x: float) -> void:
 		_total_mass,
 		_gravity,
 		_ground_distance,
-		-hip.linear_velocity.y,
+		_ground_velocity.y - hip.linear_velocity.y,
 		height_offset,
 	)
+	# Lo que el suelo acelera hacia arriba o hacia abajo (un ascensor), el sosten lo acompana.
+	if _ground_acceleration.y != 0.0:
+		lift = clampf(
+			lift - _total_mass * _ground_acceleration.y,
+			0.0,
+			_config.stand_max_weights * _total_mass * _gravity,
+		)
 	_apply_shared(LIFT_SEGMENTS, Vector2(0.0, -lift * strength))
 
-	var acceleration: float = compute_drive(_config, target_speed_x, hip.linear_velocity.x)
+	var acceleration: float = compute_drive(
+		_config,
+		_ground_velocity.x + target_speed_x,
+		hip.linear_velocity.x,
+	)
 	acceleration = clampf(acceleration, -drive_limit, drive_limit)
-	if target_speed_x == 0.0:
+	var grip: float = 1.0 - compute_slide(_ground_tilt)
+	if target_speed_x == 0.0 and grip >= 1.0:
 		acceleration += _update_anchor()
 		# Solo el freno: en cuanto el jugador pide moverse, el empuje es el de siempre.
 		acceleration *= lerpf(1.0, _config.soft_brake_scale, clampf(softness, 0.0, 1.0))
 	else:
 		_anchor_x = NAN
+	if _surface != null:
+		# Sobre una pieza que se mueve: el agarre que queda en cuesta, lo que el suelo acelera y lo
+		# que tira la pendiente.
+		acceleration = (
+			(acceleration + _ground_acceleration.x) * grip
+			+ compute_slope_pull(_gravity, _ground_tilt)
+		)
 	_apply_shared(DRIVE_SEGMENTS, Vector2(_total_mass * acceleration * drive_strength, 0.0))
 
 
 func is_grounded() -> bool:
 	return _grounded
+
+
+## Velocidad (px/s) del suelo que pisa, bajo la cadera: (0, 0) en el aire y sobre suelo fijo.
+func get_ground_velocity() -> Vector2:
+	return _ground_velocity
+
+
+## Inclinacion (rad) del suelo que pisa; positiva = cuesta abajo hacia la derecha. 0 en suelo fijo.
+func get_ground_tilt() -> float:
+	return _ground_tilt
+
+
+## Pieza movil del nivel sobre la que esta de pie, o null.
+func get_surface() -> MechSurface:
+	return _surface if is_instance_valid(_surface) else null
 
 
 ## Distancia (px) de la cadera a la plataforma atravesable mas cercana que tiene debajo y que es
@@ -156,6 +213,17 @@ static func compute_lift(
 	return clampf(total_mass * acceleration, 0.0, config.stand_max_weights * total_mass * gravity)
 
 
+## Cuanto resbala (0 = se agarra, 1 = nada lo sujeta) un cuerpo sobre un suelo inclinado `tilt` rad.
+static func compute_slide(tilt: float) -> float:
+	return smoothstep(deg_to_rad(SLIDE_START_DEGREES), deg_to_rad(SLIDE_FULL_DEGREES), absf(tilt))
+
+
+## Aceleracion horizontal (px/s^2) con que una cuesta de `tilt` rad tira del cuerpo que resbala:
+## la de un plano inclinado sin rozamiento, en proporcion a lo que resbala. Positiva = a la derecha.
+static func compute_slope_pull(gravity: float, tilt: float) -> float:
+	return compute_slide(tilt) * gravity * sin(tilt) * cos(tilt)
+
+
 ## Aceleracion horizontal (px/s^2) hacia la velocidad pedida, con tope.
 static func compute_drive(config: StickmanConfig, target_speed: float, speed: float) -> float:
 	var limit: float = config.move_accel_ground
@@ -176,6 +244,34 @@ func _apply_shared(targets: Array[int], force: Vector2) -> void:
 	for id: int in targets:
 		var segment: Segment = _segments[id]
 		segment.apply_central_force(force * (segment.mass / mass))
+
+
+## Mira si el suelo que pisa es una pieza que se mueve y, si lo es, a que velocidad va bajo la
+## cadera, cuanto acelera y cuanto se inclina. Sin piezas moviles en el nivel no cuesta nada.
+func _update_ground_frame(hip: Segment) -> void:
+	# La pieza que pisaba puede haberse ido con su nivel.
+	var previous: MechSurface = _surface if is_instance_valid(_surface) else null
+	var previous_velocity: Vector2 = _ground_velocity
+	_surface = null
+	_ground_velocity = Vector2.ZERO
+	_ground_acceleration = Vector2.ZERO
+	_ground_tilt = 0.0
+	if not _grounded or not MechSurface.has_any():
+		return
+	var foot: Vector2 = hip.global_position + Vector2(0.0, _ground_distance)
+	_surface = MechSurface.find_at(foot)
+	if _surface == null:
+		return
+	_ground_velocity = _surface.get_velocity_at(foot)
+	var normal: Vector2 = _surface.get_normal_at(foot)
+	# Una cara que mira hacia abajo no es suelo.
+	if normal.y < 0.0:
+		_ground_tilt = atan2(normal.x, -normal.y)
+	if previous == _surface:
+		var ticks: float = Engine.physics_ticks_per_second
+		_ground_acceleration = (
+			(_ground_velocity - previous_velocity) * ticks
+		).limit_length(MAX_GROUND_ACCELERATION)
 
 
 ## Barre un circulo hacia abajo desde la cadera y devuelve la distancia de la cadera a lo primero que
@@ -207,7 +303,10 @@ func _update_anchor() -> float:
 		x += segment.global_position.x * segment.mass
 		speed += segment.linear_velocity.x * segment.mass
 	x /= _total_mass
-	speed /= _total_mass
+	# El ancla va con el suelo: quieto es quieto respecto a lo que pisa.
+	speed = speed / _total_mass - _ground_velocity.x
+	if not is_nan(_anchor_x):
+		_anchor_x += _ground_velocity.x / Engine.physics_ticks_per_second
 	if is_nan(_anchor_x):
 		if Engine.get_physics_frames() == _anchor_skip_frame:
 			return 0.0

@@ -1,0 +1,114 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/levels/level.gd" id="1_level"]
+[ext_resource type="Script" path="res://src/levels/spawn_point.gd" id="2_spawn"]
+[ext_resource type="Script" path="res://src/levels/hazard_anchor.gd" id="3_hazard"]
+[ext_resource type="Script" path="res://src/levels/mechanics/mech_path.gd" id="4_path"]
+
+[sub_resource type="RectangleShape2D" id="shape_floor"]
+size = Vector2(5700, 48)
+
+[sub_resource type="Resource" id="path_shuttle"]
+script = ExtResource("4_path")
+travel = Vector2(240, 0)
+period_ms = 4000
+
+[sub_resource type="Resource" id="path_lift"]
+script = ExtResource("4_path")
+travel = Vector2(0, -240)
+period_ms = 5000
+
+[sub_resource type="Resource" id="path_spin"]
+script = ExtResource("4_path")
+period_ms = 0
+spin_period_ms = 8000
+oneway = false
+
+[node name="Level" type="Node2D"]
+script = ExtResource("1_level")
+display_name = "Mecanicas (prueba)"
+blast_rect = Rect2(-4100, -900, 6700, 1448)
+
+[node name="Floor" type="StaticBody2D" parent="."]
+position = Vector2(-750, 24)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Floor"]
+shape = SubResource("shape_floor")
+
+[node name="Spawn0" type="Marker2D" parent="."]
+position = Vector2(-1300, -80)
+script = ExtResource("2_spawn")
+
+[node name="Spawn1" type="Marker2D" parent="."]
+position = Vector2(-200, -80)
+script = ExtResource("2_spawn")
+index = 1
+
+[node name="Spawn2" type="Marker2D" parent="."]
+position = Vector2(960, -80)
+script = ExtResource("2_spawn")
+index = 2
+
+[node name="Spawn3" type="Marker2D" parent="."]
+position = Vector2(-2155, -80)
+script = ExtResource("2_spawn")
+index = 3
+
+[node name="Shuttle" type="Marker2D" parent="."]
+position = Vector2(-1850, -150)
+script = ExtResource("3_hazard")
+kind = 6
+size = Vector2(200, 48)
+params = SubResource("path_shuttle")
+
+[node name="Lift" type="Marker2D" parent="."]
+position = Vector2(-1000, -60)
+script = ExtResource("3_hazard")
+kind = 6
+size = Vector2(200, 48)
+params = SubResource("path_lift")
+
+[node name="Spinner" type="Marker2D" parent="."]
+position = Vector2(-600, -260)
+script = ExtResource("3_hazard")
+kind = 6
+size = Vector2(260, 48)
+params = SubResource("path_spin")
+
+[node name="Belt" type="Marker2D" parent="."]
+position = Vector2(200, -150)
+script = ExtResource("3_hazard")
+kind = 7
+size = Vector2(320, 48)
+
+[node name="Ghost" type="Marker2D" parent="."]
+position = Vector2(620, -150)
+script = ExtResource("3_hazard")
+kind = 8
+size = Vector2(220, 48)
+
+[node name="Crusher" type="Marker2D" parent="."]
+position = Vector2(1420, -80)
+script = ExtResource("3_hazard")
+kind = 9
+size = Vector2(520, 160)
+
+[node name="Pillar" type="Marker2D" parent="."]
+position = Vector2(1900, -100)
+script = ExtResource("3_hazard")
+kind = 10
+size = Vector2(110, 200)
+
+[node name="Sweep" type="Marker2D" parent="."]
+position = Vector2(-2600, -185)
+script = ExtResource("3_hazard")
+kind = 11
+size = Vector2(460, 350)
+
+[node name="Pendulum" type="Marker2D" parent="."]
+position = Vector2(-3200, -225)
+script = ExtResource("3_hazard")
+kind = 12
+size = Vector2(560, 330)

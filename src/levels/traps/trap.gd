@@ -64,6 +64,12 @@ func setup(p_trap_id: int, p_kind: int, p_zone: Rect2, p_attack: AttackData) -> 
 	name = "Trap%d" % p_trap_id
 
 
+## Parametros propios de la trampa: el recurso `params` de su HazardAnchor (null si no lleva). Lo
+## llama quien la crea, despues de setup y antes de meterla en el arbol.
+func configure(_params: Resource) -> void:
+	pass
+
+
 func _ready() -> void:
 	global_position = zone.get_center()
 	set_process(is_clock_driven())
@@ -137,6 +143,12 @@ func describe_at(_elapsed_ms: int) -> String:
 ## exactamente lo que dice la funcion del reloj.
 func get_show_error() -> float:
 	return 0.0
+
+
+## (Trampas con cuerpos que se mueven) Donde estaba el cuerpo de una de sus superficies (centro y
+## giro, en el mundo) a esa hora de la ronda. Por defecto, donde esta ahora.
+func get_surface_transform_at(surface: MechSurface, _time_ms: float) -> Transform2D:
+	return surface.get_body().global_transform
 
 
 ## Dibuja la trampa dentro de `rect` (coordenadas del nodo, centrado en el). Aqui, los pinchos: una

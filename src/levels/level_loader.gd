@@ -31,6 +31,12 @@ const LEVELS: Array[PackedScene] = [
 	preload("res://src/levels/level_04.tscn"),
 	preload("res://src/levels/level_05.tscn"),
 ]
+## Niveles de prueba que no estan en la lista: ni salen en el selector ni entran en la rotacion de
+## rondas; se piden por su numero (un escenario, o --level=200). Numeros del 200 en adelante.
+const LEVEL_MECH: int = 200
+const TEST_LEVELS: Dictionary[int, PackedScene] = {
+	LEVEL_MECH: preload("res://src/levels/level_mech.tscn"),
+}
 ## Valor de `debug_report_delay_ms` para no avisar nunca.
 const NEVER_REPORT: int = -1
 
@@ -68,18 +74,33 @@ func _process(_delta: float) -> void:
 
 
 static func has_level(level_id: int) -> bool:
-	return level_id >= 0 and level_id < LEVELS.size()
+	return get_scene(level_id) != null
+
+
+## Escena de un nivel (de la lista o de prueba), o null si no existe.
+static func get_scene(level_id: int) -> PackedScene:
+	if level_id >= 0 and level_id < LEVELS.size():
+		return LEVELS[level_id]
+	return TEST_LEVELS.get(level_id) as PackedScene
 
 
 static func get_level_count() -> int:
 	return LEVELS.size()
 
 
+## Nivel de la ronda `round_number` (la primera es la 1) de una partida que empezo en `first_level`:
+## los de la lista van rotando en orden; un nivel de prueba se repite en todas las rondas.
+static func get_round_level(first_level: int, round_number: int) -> int:
+	if first_level < 0 or first_level >= LEVELS.size():
+		return first_level
+	return (first_level + round_number - 1) % LEVELS.size()
+
+
 ## Nombre del nivel para ensenar al jugador, leido de su escena sin instanciarla; "" si no existe.
 static func get_level_name(level_id: int) -> String:
 	if not has_level(level_id):
 		return ""
-	var state: SceneState = LEVELS[level_id].get_state()
+	var state: SceneState = get_scene(level_id).get_state()
 	for index: int in state.get_node_property_count(0):
 		if state.get_node_property_name(0, index) == &"display_name":
 			return str(state.get_node_property_value(0, index))
@@ -93,7 +114,7 @@ func load_level(level_id: int) -> bool:
 		return false
 	unload_level()
 	var started_usec: int = Time.get_ticks_usec()
-	var level: Level = LEVELS[level_id].instantiate() as Level
+	var level: Level = get_scene(level_id).instantiate() as Level
 	level.name = "Level"
 	_slot.add_child(level)
 	_level = level

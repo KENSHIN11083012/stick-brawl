@@ -665,6 +665,214 @@ Medido (`trap_crates`, 2 semillas): corriendo contra la caja, la cadera se para 
 jab desde 116 px no la toca; cuatro jabs junto a ella la dejan en 15, 10, 5 y 0; rota, se pasa por donde
 estaba. Nadie recibe dano.
 
+## Mecanicas de mapa (primera tanda) - valores a ojo, por afinar jugando
+
+Piezas de nivel que se mueven con el reloj de la ronda. Estan en `src/levels/mechanics/` y se colocan como
+las trampas: un `HazardAnchor` con su tipo (`kind`), su rectangulo (`size`) y, si hace falta, un recurso de
+datos en `params` (cada pieza de cada nivel puede llevar el suyo; sin el, valen los de por defecto de la
+tabla). **El original no documenta ningun numero** (ni velocidades, ni periodos, ni danos de estas piezas):
+todo lo de aqui esta puesto a ojo y **Erick no ha probado nada**. Se prueban en el nivel
+`src/levels/level_mech.tscn` (`LevelLoader.LEVEL_MECH` = 200; no sale en el selector ni en la rotacion; para
+probarlo a mano: `play.cmd --quick --level=200`).
+
+| Tipo (`HazardAnchor.Kind`) | Clase | Datos (`params`) | El rectangulo del ancla es |
+|---|---|---|---|
+| `PLATFORM` (6) | `MechPlatform` | `MechPath` | la plataforma en reposo |
+| `CONVEYOR` (7) | `MechConveyor` | `MechBelt` | la cinta |
+| `GHOST` (8) | `MechGhost` | `MechBlink` | la plataforma |
+| `CRUSHER` (9) | `MechCrusher` | `MechCrush` | todo lo que ocupan abiertas (de cara de fuera a cara de fuera) |
+| `PILLAR` (10) | `MechPillar` | `MechSink` | el pilar arriba del todo |
+| `SWEEP_LASER` (11) | `MechSweepLaser` | `MechSweep` | lo que barre el rayo: emisor en el centro del lado de arriba, rayo = alto |
+| `PENDULUM` (12) | `MechPendulum` | `MechSwing` | lo que barre la bola: cuelga del centro del lado de arriba, cadena = alto - radio |
+
+`Level.validate()` les aplica lo de cualquier trampa: lado menor de 48 px o mas, a la vista y a 200 px o mas
+de los puntos de aparicion (tambien a las que no hacen dano: una plataforma no pasa por encima de quien
+aparece).
+
+### Suelo que se mueve: como va el stickman encima (`MechSurface`, `Balance`)
+
+Lo que hizo falta para que un ragdoll viaje con una plataforma. El stickman no se sostiene por rozamiento:
+una fuerza lo aguanta a su altura y un freno horizontal lo lleva a la velocidad pedida **respecto al mundo**.
+Sobre una plataforma que se mueve eso lo dejaba atras (medido: 242 px de arrastre en una ida, se cae; en el
+ascensor, cadera a 15 px de su altura y 13 ticks sin suelo). Ahora `Balance` trabaja en el sistema de
+referencia del suelo que pisa:
+
+| Que | Como |
+|---|---|
+| Freno horizontal | persigue la velocidad del suelo bajo la cadera mas la pedida (correr encima = velocidad de la plataforma + carrera) |
+| Amortiguador del sosten | mide la velocidad vertical respecto al suelo |
+| Aceleracion del suelo | se le suma al cuerpo (lo que la plataforma acelera en un tick), con tope `MAX_GROUND_ACCELERATION` 2400 px/s^2 |
+| Ancla de reposo | viaja con el suelo (se le suma lo que el suelo avanza en cada tick) |
+| Salto | sale con la velocidad vertical del suelo sumada (desde un ascensor que sube se salta lo mismo respecto a el) |
+| Animacion (inclinarse al correr, frenar, caer) | mira la velocidad respecto al suelo |
+| Cuesta (`Balance.SLIDE_START_DEGREES` 28, `SLIDE_FULL_DEGREES` 46) | entre los dos angulos el freno se va soltando y la cuesta tira (plano inclinado sin rozamiento); por encima de 46 no se agarra nada |
+
+Sobre el suelo fijo de siempre no cambia ni un bit (velocidad del suelo 0; lo comprueban los escenarios de
+antes). El suelo que se mueve se busca con cuentas (lista de `MechSurface` vivas), no con consultas al motor:
+sin piezas moviles en el nivel no cuesta nada.
+
+**Como se mueve un cuerpo con Rapier 2D 0.36.0** (escenario `mech_probe`: una caja suelta de 1 kg sobre una
+plataforma que va y viene 240 px en 4 s; arrastre en horizontal / separacion en vertical):
+
+| Manera | Arrastre / separacion (px) | |
+|---|---|---|
+| `AnimatableBody2D` con `sync_to_physics`, posicion puesta en cada tick | 0.03 / 0.03 | **la elegida** |
+| `AnimatableBody2D` sin `sync_to_physics` | 1.57 / 1.57 | lo mismo, pero el nodo va un tick por delante del motor (se veria adelantado) |
+| `RigidBody2D` congelado en modo cinematico | 1.57 / 1.57 | igual que el anterior |
+| `StaticBody2D` recolocado + `constant_linear_velocity` | 13.7 / 8.9 | arrastra mal y la caja bota |
+| `StaticBody2D` recolocado sin mas | la caja se queda atras y se cae | |
+| Cinta: cuerpo quieto con `constant_linear_velocity` | 120 px/s con `StaticBody2D`; **0 con `AnimatableBody2D`** | por eso la cinta es un `StaticBody2D` |
+
+Dos cosas que hay que saber de un cuerpo cinematico: (1) su velocidad la deduce el motor de lo que avanza en
+cada tick, asi que no puede seguir el reloj de red tal cual (en una partida en red dos ticks seguidos pueden
+tener la misma hora, o 20 ms de diferencia): `MechSurface.Clock` avanza un tick exacto por tick de fisica y
+se acerca a la hora de la ronda poco a poco (`GAIN` 0.02 por tick, el paso cambia un 25 % como mucho; con mas
+de 250 ms de diferencia se pone en hora de golpe). Medido: el cuerpo va 9-10 ms por detras de la hora de red,
+igual en local y en red. (2) **Hay que colocarlo antes de meterlo en el arbol y con su nodo padre ya en su
+sitio**: si se mueve despues, barre el trayecto en un tick (las paredes, creadas en el origen, separaron 106
+px las articulaciones de un jugador que estaba en medio).
+
+**Titeres.** Un titere se dibuja con la pose de hace ~100 ms y la plataforma, a la hora de ahora: se veria
+donde estaba ella entonces (hasta 19 px flotando o hundido en el ascensor). `PuppetDriver` le suma lo que la
+pieza se ha movido desde la hora de su pose si entonces la tenia bajo la cadera (entre 30 y 84 px,
+`MechSurface.RIDE_MIN_DROP` / `RIDE_MAX_DROP`) y estaba en el suelo; al bajarse, ese desplazamiento se va en
+`CARRY_SECONDS` 0.06 s. Medido en red (`tools\gate.ps1 -Only mech`): el titere baila 4.8 px de lado como mucho
+en la plataforma que va y viene (el stickman de verdad, 3.4) y queda a 5.2 px de su altura como mucho en el
+ascensor (el de verdad, 2.5); en el pilar, a 4.7 px.
+
+### Plataforma movil, ascensor y giratoria - `MechPlatform` + `MechPath`
+
+| Campo | Por defecto | Que es | Si se cambia |
+|---|---|---|---|
+| `travel` | (240, 0) px | de un extremo al otro, desde el ancla. (0, -240) es un ascensor | |
+| `period_ms` | 4000 | ida y vuelta. El vaiven es un coseno: frena en los extremos. 188 px/s y 296 px/s^2 como mucho | mas rapido de ~2 s (590 px/s^2) no se ha medido |
+| `phase_ms` | 0 | desfase: dos plataformas con distinta fase se cruzan | |
+| `spin_period_ms` | 0 | ms de una vuelta sobre su centro; 0 = no gira; negativo = al reves | |
+| `swing_degrees` | 0 | si > 0, en vez de dar vueltas se balancea +-esto | sin probar en un escenario (solo la cuenta) |
+| `oneway` | true | atravesable: se sube saltando a traves y no aplasta a nadie contra el suelo | una que gira es siempre solida |
+
+En el nivel de prueba: la que va y viene (240 px, 4 s), el ascensor (240 px, 5 s: 151 px/s) y la giratoria
+(260 x 48, una vuelta cada 8 s: su punta va a 103 px/s). Miden 48 px de grosor (lo minimo de una pieza).
+
+Medido (`mech_platform`, 2 semillas): quieto en la que va y viene, se aparta 2.5 px de su sitio y la cadera
+queda a 2.8 px de su altura (lo que respira), 0 ticks sin suelo; en el ascensor, 0.7 y 2.7 px. Corre 65 px en
+20 ticks y sigue encima. Salta 201 px sobre la plataforma y vuelve a caer en ella **dirigiendose en el
+aire**: en un salto entero (1.3 s) la plataforma recorre hasta 180 px y el jugador conserva la velocidad con
+que salto, asi que sin tocar el mando no cae donde estaba. En el ascensor salta 206 px subiendo y 189
+bajando y cae encima. Pico de separacion 0.27 px.
+
+Medido (`mech_spin`, 2 semillas): mientras la inclinacion es pequena (+-22 grados alrededor de plana) sigue de
+pie girando con ella: 2.9 px de deslizamiento en el centro y 4.1 px a 90 px del centro (el suelo va alli a 73
+px/s). A 60 grados ya ha resbalado 65 px y se ha caido; acaba de pie en el suelo. Salta con la plataforma
+plana y vuelve a caer encima. Pico de separacion 1.07 px. Con una vuelta cada 8 s hay 1.1 s de suelo firme
+cada 4 s.
+
+### Cinta transportadora - `MechConveyor` + `MechBelt`
+
+| Campo | Por defecto | Que es | Si se cambia |
+|---|---|---|---|
+| `speed` | 140 px/s | velocidad a la que arrastra; negativa = hacia la izquierda | tope `MechConveyor.MAX_SPEED` 360: por encima, corriendo en contra (375 px/s) no se avanza |
+| `oneway` | true | atravesable | |
+
+Medido (`mech_belt`, 2 semillas): quieto encima viaja a 139.7 px/s y no se despega; se sale por el extremo y
+acaba de pie en el suelo. Corriendo en contra va a -233 px/s y a favor a 518 (sobre la cinta corre a ~375
+px/s). Mantener "abajo" no ancla (el original si; no se pidio).
+
+### Plataforma fantasma - `MechGhost` + `MechBlink`
+
+| Campo | Por defecto | Que es | Si se cambia |
+|---|---|---|---|
+| `solid_ms` | 2600 | firme | |
+| `warning_ms` | 900 | aviso: parpadea cada 180 ms (`BLINK_MS`) y aun sostiene | minimo 400 (`MIN_WARNING_MS`) |
+| `gone_ms` | 1500 | desaparecida: su forma de colision esta desactivada; se ve su hueco muy tenue (`GONE_FADE` 0.1) | |
+| `phase_ms` | 0 | con medio ciclo de diferencia, dos fantasmas se alternan | |
+
+Es atravesable (capa `world_oneway`) y de color crema. Medido (`mech_ghost`, 2 semillas): de pie encima
+aguanta todo el aviso, empieza a caer 17 ms despues de desaparecer y acaba de pie en el suelo. Si reaparece
+con el jugador dentro no lo expulsa (0 ticks "de pie" dentro, separacion 0.13 px): 50 ms antes de volver
+(`NOTICE_MS`) avisa a los stickmen del proceso (`Stickman.notice_oneway`) para que la tengan por atravesable.
+Saltando desde abajo se atraviesa y se queda encima.
+
+### Paredes que aplastan - `MechCrusher` + `MechCrush` + `data/traps/crusher.tres` (id 44)
+
+| Campo | Por defecto | Que es | Si se cambia |
+|---|---|---|---|
+| `block_width` | 90 px | ancho de cada bloque (el alto es el del ancla) | |
+| `closed_gap` | 120 px | hueco que dejan cerradas | **minimo 112** (`MIN_CLOSED_GAP`): un stickman tumbado mide eso; dos cuerpos cinematicos que se tocaran estrujarian el ragdoll |
+| `crush_gap` | 150 px | con el hueco por debajo de esto, cerrandose o cerradas, quien este dentro recibe el golpe | |
+| `spike_depth` | 28 px | dientes de las caras de dentro: solo dibujo | |
+| `open_ms` / `warning_ms` / `close_ms` / `hold_ms` / `reopen_ms` | 2000 / 800 / 350 / 500 / 900 | ciclo de 4.55 s. El aviso: los dientes parpadean en rojo. Se cierran acelerando (hasta 628 px/s) y se abren despacio | aviso minimo 500 ms |
+| `phase_ms` | 0 | desfase | |
+
+| Campo del golpe | Hoy | Que es |
+|---|---|---|
+| `damage` | 30 % | "golpe fuerte", no muerte instantanea (en el original mata) |
+| `base_knockback` / `knockback_growth` | 120 / 80 | KB 188.2 al 0 % = 733.8 px/s; al 90 % sale a 1153 px/s |
+| `angle_degrees` | 80 | casi recto hacia arriba: sale por encima de las paredes (sube ~265 px al 0 %) |
+| `cooldown_ticks` | 180 (1.5 s) | un golpe por cierre |
+
+Medido (`mech_crusher`, 2 semillas): fuera, nada; en el centro, +30.0 % exactos a los 3134 ms del ciclo (334
+ms despues de empezar a cerrarse); junto a una pared abierta, la pared lo empuja 80 px hacia el centro y
+recibe el golpe; sujeto dentro, un golpe por cierre. Pico de separacion 0.18 px. Con el escudo hacia la pared
+mas cercana se bloquea (regla general de las trampas; no se ha medido aqui).
+
+### Pilar que se hunde - `MechPillar` + `MechSink` (lo decide el host)
+
+| Campo | Por defecto | Que es | Si se cambia |
+|---|---|---|---|
+| `sink_depth` | 140 px | lo mas que baja | viaja en decimas de px (16 bits) |
+| `sink_speed` | 70 px/s | con alguien encima | tope 240 (`MAX_SPEED`) |
+| `rise_speed` | 50 px/s | sin nadie | |
+| `load_delay_ms` | 150 | lo que tiene que llevar alguien encima para que empiece a bajar | |
+| `release_delay_ms` | 400 | lo que tiene que llevar sin nadie para que empiece a subir | con menos, un salto corto encima lo hace subir y bajar a tirones |
+
+Medido (`mech_pillar`, 2 semillas): el host anuncia cada cambio 9 ms despues del retardo; baja con el jugador
+encima (cadera a 2.7 px de su altura, sin despegarse) hasta 140.0 px en 2 s; al irse sube; a medio subir
+(85.8 px) vuelve a bajar desde ahi. El cuerpo nunca se mueve a mas del doble de su velocidad (0.58 px por
+tick). Lo que queda por debajo de donde apoya no se dibuja (esta "hundido en el suelo").
+
+### Laser de barrido - `MechSweepLaser` + `MechSweep` + `data/traps/sweep_laser.tres` (id 45)
+
+| Campo | Por defecto | Que es | Si se cambia |
+|---|---|---|---|
+| `half_angle_degrees` | 40 | lo que abre a cada lado | |
+| `center_degrees` | 0 | direccion central (0 = hacia abajo) | |
+| `period_ms` | 5000 | ida y vuelta (un seno: se para en los extremos). En el nivel de prueba (rayo de 350 px) la punta va a 307 px/s como mucho | |
+| `phase_ms` | 0 | a esa hora pasa por el centro hacia la derecha | |
+| `spin` | false | vueltas enteras (emisor en el centro del ancla) | sin probar en un escenario (solo la cuenta) |
+| `beam_width` | 14 px | grosor que quema | |
+
+| Campo del golpe | Hoy | Que es |
+|---|---|---|
+| `damage` | 10 % | como el laser fijo |
+| `cooldown_ticks` | 30 (0.25 s) | otro golpe a quien siga dentro |
+| `base_knockback` / `knockback_growth` | 120 / 50 | KB 133.2 al 0 % = 519.5 px/s. **Con 60 (lo del laser fijo: 247 px/s de lado) el rayo iba detras de la victima y le daba 5 golpes por pasada**; con 120 la saca por delante |
+| `angle_degrees` | 30 | hacia donde barre el rayo |
+
+Siempre encendido (se ve venir; no hay aviso aparte) y atraviesa las plataformas (largo fijo). Medido
+(`mech_sweep`, 2 semillas): fuera del barrido, nada; a 120 px del eje, +10.0 % a la ida (empujado hacia
+fuera) y +10.0 % a la vuelta (hacia dentro); sujeto bajo el emisor, un golpe por pasada.
+
+### Bola de pinchos en pendulo - `MechPendulum` + `MechSwing` + `data/traps/pendulum.tres` (id 46)
+
+| Campo | Por defecto | Que es | Si se cambia |
+|---|---|---|---|
+| `swing_degrees` | 55 | apertura a cada lado | tope 85 |
+| `period_ms` | 3200 | una oscilacion (un coseno). Con cadena de 296 px pasa por abajo a 558 px/s | |
+| `phase_ms` | 0 | a esa hora esta en el extremo derecho | con medio periodo de diferencia, dos pendulos van en espejo |
+| `ball_radius` | 34 px | lo que hace dano | |
+
+| Campo del golpe | Hoy | Que es |
+|---|---|---|
+| `damage` | 20 % | (en el original mata) |
+| `base_knockback` / `knockback_growth` | 110 / 100 | KB 158.8 al 0 % = 619.3 px/s |
+| `angle_degrees` | 35 | hacia donde va la bola |
+| `cooldown_ticks` | 60 (0.5 s) | un golpe por pasada |
+
+No es solida (no se puede subir a la cadena, como en el original). Medido (`mech_pendulum`, 2 semillas):
+fuera del vaiven, nada; a 60 px del eje, +20.0 % exactos y sale a (507.3, -355.2) px/s; sujeto bajo el eje,
+un golpe por pasada (cuatro en dos oscilaciones).
+
 ## Matriz del spike A/B (Fase 1d)
 
 Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.
