@@ -38,6 +38,9 @@ var profile_ticks: int = 0
 ## Historial de la probabilidad de victoria en la ronda en curso (o en la ultima): una entrada al
 ## repartirse las vidas y otra por cada KO.
 var win_history: Array[WinEntry] = []
+## La ultima decision del director de armas (la escribe WeaponDirectorNode, solo en el host): lo que
+## ensena la pagina 5 del panel de F2. null si el director aun no ha decidido nada.
+var director_decision: WeaponDirector.Decision = null
 
 var _spawner: SpawnManager = null
 var _predictors: Array[ActionPredictor] = []
@@ -427,6 +430,7 @@ func _start_match() -> void:
 	_hit_pairs.clear()
 	_participants = PackedInt32Array()
 	_report = null
+	director_decision = null
 	for player_id: int in Protocol.MAX_PLAYERS:
 		_predictors[player_id].reset()
 		_names[player_id] = ""

@@ -239,3 +239,24 @@ func _on_closed() -> void:
 
 func _on_value_changed(key: StringName) -> void:
 	_changed.append(String(key))
+
+
+func test_director_selector_cycles_with_the_mouse_saves_and_fits() -> void:
+	assert_eq(_options.get_director_text(), "Bayes", "por defecto")
+	_options.step_director(1)
+	assert_eq(_options.get_director_text(), "Wald")
+	assert_eq(Settings.get_weapon_director(), WeaponDirector.Mode.WALD)
+	_options.step_director(-1)
+	_options.step_director(-1)
+	_options.step_director(-1)
+	assert_eq(_options.get_director_text(), "Posibilidad", "da la vuelta hacia atras")
+	_options.step_director(1)
+	assert_eq(_options.get_director_text(), "Azar", "y hacia delante")
+	assert_eq(_changed.count("weapon_director"), 5, "cada cambio se avisa")
+	var rect: Rect2 = _options.get_director_rect()
+	assert_false(rect.intersects(_options.get_name_rect()), "no pisa el nombre")
+	for row: Rect2 in _options.get_row_rects():
+		assert_false(rect.intersects(row), "no pisa ninguna fila")
+	_options.dismiss()
+	Settings.boot(_path)
+	assert_eq(Settings.get_weapon_director(), WeaponDirector.Mode.RANDOM, "se guarda al salir")

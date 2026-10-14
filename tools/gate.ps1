@@ -255,7 +255,15 @@ $scenarios = @(
     @{ Name = 'explosive_levels'; Seconds = 25; Seeds = @(1, 2, 3, 4, 5) },
     # Las armas de fuego de la segunda tanda (ids 10 a 19): revolver, Desert Eagle, AK-47, M1 y escopeta
     # militar con su % exacto, municion, cadencia y retroceso. Semilla par: todo espejado.
-    @{ Name = 'guns2'; Seconds = 170; Seeds = @(1, 2, 3) }
+    @{ Name = 'guns2'; Seconds = 170; Seeds = @(1, 2, 3) },
+    # El director de armas (docs/DECISIONES.md): partida local de dos rondas en el nivel 1 con la partida
+    # desequilibrada (J1: 1 vida y 140 %; J2: 3 vidas y 10 %). Semilla 1: modo Azar, tiene que dar lo de
+    # siempre (se emula el sorteo antiguo). Semillas 2 a 8: Bayes, Wald, Maximax, Hurwicz, Savage, Laplace y
+    # Posibilidad: la decision coincide con lo calculado, el arma anunciada es la decidida, nunca sobre una
+    # caja, 8 s la primera y 8 a 12 s las demas, decision en microsegundos. Semillas 101 a 103: capturas
+    # de la pagina del director en el panel de F2 (Bayes, Wald, Azar). Las semillas 2 a 8 eligen entre las
+    # seis armas de la cuenta a mano; las 12 a 18 son los mismos siete modos con todas las armas del juego.
+    @{ Name = 'director'; Seconds = 80; Seeds = @(1, 2, 3, 4, 5, 6, 7, 8, 101, 102, 103, 12, 13, 14, 15, 16, 17, 18) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -468,7 +476,11 @@ $netPairs = @(
     # Las armas de fuego de la segunda tanda en red: el tirador en el host, en el cliente y con mala red.
     @{ Scenario = 'guns2'; Case = 'host_shoots' },
     @{ Scenario = 'guns2'; Case = 'client_shoots' },
-    @{ Scenario = 'guns2'; Case = 'lag' }
+    @{ Scenario = 'guns2'; Case = 'lag' },
+    # El director de armas en red (modo Bayes): decide el host; el cliente ve aparecer las mismas armas en
+    # los mismos sitios y a las mismas horas (nada nuevo viaja por la red); ninguna peticion rechazada.
+    @{ Scenario = 'director'; Case = 'basic' },
+    @{ Scenario = 'director'; Case = 'lag' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

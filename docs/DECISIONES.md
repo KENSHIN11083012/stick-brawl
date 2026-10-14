@@ -4,14 +4,17 @@ Dónde y cómo aplica el juego los métodos de la asignatura **Teoría de Decisi
 sustentación: cada tema del programa tiene aquí lo que hace el juego con él, el archivo y la función donde está, y
 los pasos para verlo funcionando.
 
-Todo vive en `src/decision/` (más el panel, `src/ui/analysis_panel.gd`). **No hay bots**: el juego no decide por
-ningún jugador. Lo que hace es *observar* la partida y aplicarle los métodos del curso en tiempo real. **Nada nuevo
-viaja por la red** (`Protocol.VERSION` no cambia): cada proceso calcula con lo que ya tiene.
+Todo vive en `src/decision/` (más el panel, `src/ui/analysis_panel.gd`) y, desde el **director de armas** (§8), en
+`src/weapons/`. **No hay bots**: el juego no decide por ningún jugador. Lo que hace es *observar* la partida y
+aplicarle los métodos del curso en tiempo real, y con una sola decisión *propia*: el anfitrión elige **qué arma cae
+y dónde** con un criterio de decisión (unidades 1 y 2). **Nada nuevo viaja por la red** (`Protocol.VERSION` no
+cambia): cada proceso calcula con lo que ya tiene, y la decisión del anfitrión ya viaja en el evento de aparición
+del arma.
 
 ## 1. Cómo verlo (30 segundos)
 
 1. `play.cmd` (o `host.cmd` y `join.cmd`), y empezar una partida de dos o más jugadores.
-2. **F2** abre el panel de análisis; cada pulsación pasa a la página siguiente y la quinta lo cierra. Funciona en
+2. **F2** abre el panel de análisis; cada pulsación pasa a la página siguiente y la sexta lo cierra. Funciona en
    plena partida, en la pantalla de resultados y en la sala después (se queda con la última partida).
 
 | Página | Qué enseña | Unidad |
@@ -20,11 +23,16 @@ viaja por la red** (`Protocol.VERSION` no cambia): cada proceso calcula con lo q
 | 2 | La **partida** como cadena de Markov absorbente: estado (vidas), transición (quién sufre el siguiente KO), **probabilidad de victoria** e historial KO a KO | 4 |
 | 3 | El enfrentamiento **atacar / cubrirse / esperar** como juego de suma cero: matriz de pagos con los datos de la partida, dominadas, punto de silla, mezcla óptima, valor del juego y comparación con lo que jugó cada uno | 3 |
 | 4 | La decisión de cada finalista con **Wald, Maximax, Hurwicz, Savage, Laplace, máxima posibilidad y Bayes**, valor de la información perfecta, probabilidades **a posteriori**, árbol de decisión, **utilidad** y equivalente cierto | 1 y 2 |
+| 5 | **Director de armas**: la *última decisión real del anfitrión* sobre qué arma suelta y dónde (matriz alternativas × estados, a priori y a posteriori, los siete criterios, PEIP y VEIP, utilidad y equivalente cierto, árbol y trayectoria óptima) | 1, 2 y 4 |
 
 Además, en la pantalla de resultados sale una línea pequeña: *probabilidad de victoria antes del último KO*.
 
 Sin nadie delante: `tools\run_scene.ps1 -Scenario decision -Seed 101 -Visual` (semillas 101 a 104: las cuatro
-páginas; 105: los resultados). Las capturas quedan en `.out\shots\scene_decision_s10N_visual.png`.
+primeras páginas; 105: los resultados). Las capturas quedan en `.out\shots\scene_decision_s10N_visual.png`.
+La quinta página (director): `tools\run_scene.ps1 -Scenario director -Seed 101 -Visual` (semilla 101: Bayes; 102:
+Wald; 103: modo Azar, sin decisión); captura en `.out\shots\scene_director_s10N_visual.png`. En una partida de
+verdad: el anfitrión elige el modo en **Opciones** (selector «Director de armas»), juega, y a partir de los 8 s de la ronda
+**F2 > página 5** enseña la última decisión (la primera arma cae a los 8 s, luego cada 8 a 12 s).
 
 ## 2. Tema del programa → qué hace el juego → dónde → cómo verlo
 
@@ -51,6 +59,25 @@ páginas; 105: los resultados). Las capturas quedan en `.out\shots\scene_decisio
 | U4. Clasificación de estados | Absorbentes ("queda uno") y transitorios en la cadena de la partida; clases, recurrencia y periodo en la biblioteca | `markov_chain.gd` `classify()`; `match_chain.gd` `build()` | Página 2, "estados desde aqui: N (a absorbentes, t transitorios)" | `test_markov_chain.gd`, `test_match_chain.gd` |
 | U4. Propiedades (estacionaria, absorción) | Distribución estacionaria de las acciones ("a la larga"); probabilidades de absorción = probabilidad de victoria; KO esperados que faltan | `markov_chain.gd` `stationary()`, `absorption()` | Página 1, "a la larga"; página 2, "P(victoria)" y "KO que se espera que falten" | `test_markov_chain.gd` |
 | **Proyecto predictivo con cadenas de Markov** | Predice la acción siguiente de cada jugador y mide su acierto; predice quién gana y lo actualiza en cada KO | `decision_tracker.gd` | Página 1, "acierto: x de y"; página 2 y la línea de resultados | `test_decision_tracker.gd`, escenario `decision` |
+
+### Las unidades 1 y 2 como decisión del juego: el director de armas
+
+Cada tema de abajo está **aplicado en una decisión real** del anfitrión (qué arma suelta y dónde, §8), no solo
+calculado. Versión corta para la sustentación: *«esto funciona con base en este método»*.
+
+| Tema del programa | Qué decide el director con él | Archivo y función | Cómo verlo | Test |
+|---|---|---|---|---|
+| **U1.** Planteamiento (alternativas, estados, pagos) | Alternativas = arma × zona del nivel; estados = igualada/domina uno × pelea de cerca/de lejos; pago = cuánto mejora la partida (§8.2) | `director_zones.gd` `build()`; `director_model.gd` `get_cell()`; `weapon_director.gd` `decide()` | F2, página 5, «MATRIZ DE PAGOS» | `test_weapon_director.gd` (`test_matrix_cells_by_hand`) |
+| U1. Probabilidades a priori | De la cadena de Markov de la partida (vidas) y de la de acciones, más % y distancias | `director_model.gd` `get_prior()`, `get_state_factors()` | Página 5, columna «a priori» | `test_prior_and_posterior_by_hand` |
+| U1. Probabilidades a posteriori (Bayes) | «Hubo golpes en los últimos 4 s» actualiza los estados | `director_model.gd` `get_posterior()` → `BayesPosterior.update()` | Página 5, columna «a posteriori» | `test_prior_and_posterior_by_hand` |
+| U1. Regla de Bayes (modo por defecto) | Suelta la alternativa de mayor utilidad esperada | `weapon_director.gd` `decide()` → `PayoffMatrix.decide(BAYES)` | Opciones > Director de armas = Bayes | `test_each_mode_picks_what_was_worked_out_by_hand` |
+| U1. Máxima posibilidad | Modo «Posibilidad»: se mira solo el estado más probable | `PayoffMatrix.maximum_likelihood()` | modo Posibilidad; fila «Max. posibilidad» | idem |
+| U1. Pago máximo (maximin) | Modo «Wald» | `PayoffMatrix.wald()` | modo Wald; fila «Wald (pago maximo)» | idem |
+| U1. PEIP y VEIP | Se calculan en cada decisión: lo que valdría saber el estado con certeza | `weapon_director.gd` `_describe_choice()` → `PayoffMatrix.perfect_information()` | Página 5, «PEIP» y «VEIP» | `test_perfect_information_by_hand` |
+| U1. Árbol de decisión | «¿Suelto ya o espero?» → «¿qué y dónde?» → azar «estado» → azar «quién la coge»; evaluado hacia atrás, la trayectoria óptima es lo que hace | `director_tree.gd` `build()` → `DecisionTree.evaluate()` | Página 5, «ARBOL DE DECISION» y «TRAYECTORIA OPTIMA» | `test_tree_without_margin_is_just_now`, `test_tree_waits_only_when_the_information_is_worth_more_than_the_cost` |
+| **U2.** Wald, Maximax, Hurwicz (α), Savage, Laplace | Los cinco son modos del director elegibles por el anfitrión, sin usar probabilidades | `PayoffMatrix.wald/maximax/hurwicz/savage/laplace()` vía `WeaponDirector.criterion_of()` | Opciones > Director de armas; página 5, tabla de criterios | `test_each_mode_picks_what_was_worked_out_by_hand`, `test_hand_made_matrix_for_every_mode` |
+| U2. Función de utilidad y equivalente cierto | Los pagos pasan por `U(x) = R(1 − e^(−x/R))`; aversión al riesgo al ayudar al líder; se expone el equivalente cierto y la prima de riesgo | `UtilityFunction.utility()`, `certainty_equivalent()` desde `director_model.gd` `get_cell()` y `weapon_director.gd` | Página 5, «UTILIDAD U(x)» | `test_utility_is_nonlinear_and_certainty_equivalent_is_exposed` |
+| **U4.** Cadenas de Markov (como entrada) | La probabilidad de victoria (`MatchChain`) decide quién va perdiendo y el a priori; la predicción de acciones (`ActionPredictor`) da la probabilidad de pelea | `weapon_director_node.gd` `build_situation()`, `_note_prediction()` | Página 5, «luego atacar 62 % pelea 40 %» | escenario `director` |
 
 ## 3. Unidad 1: teoría de la decisión
 
@@ -186,66 +213,184 @@ Luis, Luis).
   pero su mezcla solo le aseguraba −1.43 (cedía 1.78 frente al óptimo).
 - **Coste:** observar la partida, 13 µs por tick (un tick son 8333 µs); el panel cerrado, nada.
 
-## 8. Lo que queda para el director de armas (sin hacer)
+## 8. El director de armas (hecho): las unidades 1 y 2 como decisión real del juego
 
-El **director de armas** es quien dará uso *activo* a las unidades 1 y 2: el anfitrión decidirá qué arma cae y dónde
-con un criterio de decisión. No está hecho porque depende del tramo de armas (copia `weapons`), aún sin integrar. La
-biblioteca ya está pensada para él; quien lo implemente no tiene que rediseñar nada.
+Hasta aquí todo era *análisis* (se calcula y se enseña). El **director de armas** es la parte *activa*: el anfitrión
+decide **qué arma suelta y en qué zona** aplicando los métodos de la asignatura. Es la funcionalidad de la que se
+puede decir «esto funciona con base en este método». Reglas del juego que **no cambian**: cuándo cae un arma (la
+primera a los 8 s, luego cada 8 a 12 s, como mucho 3 sueltas), que nunca cae sobre una caja rompible ni sobre un
+hueco, y que decide el anfitrión. El director solo elige *qué* y *dónde* (y, con el árbol, si adelanta o aplaza el
+intento **dentro** de los 8 a 12 s que ya existían).
 
-**Dónde se engancha.** En `src/weapons/weapon_authority.gd`, `_host_step_spawner(now_ms)`: hoy llama a
-`WeaponSpawner.pick_weapon(ContentDB.get_weapons())` (al azar según `spawn_weight`) y a
-`WeaponSpawner.pick_drop_position(level, margen)` (una x al azar sobre suelo). El director sustituye esas dos
-llamadas por una sola decisión y deja el resto igual (`host_spawn_weapon(arma, centro, hora)`). Solo decide el
-anfitrión y el evento de aparición que ya existe lleva el arma y el sitio: **no hace falta ningún mensaje nuevo**.
+### 8.1 Dónde se engancha y cómo se elige
 
-**Archivo nuevo:** `src/decision/weapon_director.gd`, clase `WeaponDirector`, funciones puras (el azar, solo para
-desempatar, con el `RandomNumberGenerator` con semilla que ya tiene `WeaponSpawner`).
+| Qué | Dónde |
+|---|---|
+| Enganche | `weapon_authority.gd` `_host_step_spawner()` → `_host_director_attempt()` → `weapon_director_node.gd` `host_attempt()` → `weapon_director.gd` `decide()`. Con el modo **Azar** no se llama a nada nuevo: se sortea como siempre. |
+| Modo | **Opciones > «Director de armas (anfitrion)»** (selector arriba a la derecha, debajo del nombre; con el ratón: clic izquierdo = el siguiente, derecho = el anterior; `Settings.get_weapon_director()`, se guarda con las demás opciones): Azar, **Bayes (por defecto)**, Wald, Maximax, Hurwicz, Savage, Laplace, Posibilidad (máxima posibilidad). Solo cuenta en el PC del anfitrión; **no viaja por la red** (el cliente solo ve aparecer las armas). Por línea de comandos: `--director=wald` (o el número), `--director-alpha=0.3` (alfa de Hurwicz), `--director-risk=1.5` (tolerancia al riesgo R). |
+| Escenarios | Con `--scenario` y sin `--director` el modo es **Azar**: los escenarios de armas de antes dan exactamente lo mismo. |
+| Azar | Es el código de antes tal cual (`WeaponSpawner.pick_weapon` y `pick_drop_position`). El escenario `director` semilla 1 lo comprueba emulando el sorteo antiguo con la misma semilla: hora, tipo y x de las tres primeras armas coinciden. |
+| Sin lista de armas | El director no conoce ninguna arma por nombre ni por id: lee de cada `WeaponData` el daño, la cadencia, el empuje y el alcance (`weapon_profile.gd`), y usa valores por defecto sensatos si falta un dato. Vale con cualquier conjunto (lo prueba `test_weapon_director.gd` con ids 10 a 29 inventados). |
 
-**El problema de decisión.**
-- *Alternativas* (filas): cada pareja (tipo de arma, zona). Zonas = los tramos de suelo de
-  `WeaponSpawner.get_ground_spans(piezas, margen)` agrupados en izquierda / centro / derecha. Con 6 armas son 18.
-- *Estados* (columnas): dónde estará la pelea cuando el arma toque el suelo (izquierda, centro, derecha) cruzado con
-  cómo va la partida (igualada, o con un líder claro). El director no lo controla ni lo sabe.
-- *Pagos*: "interés para la partida" de soltar esa arma en esa zona si se da ese estado; por ejemplo
-  `potencia(arma) × cercanía(zona, pelea) × (+1 si queda más cerca del que va perdiendo, −1 si del líder)`, con
-  `potencia` sacada de `WeaponData` (daño × cadencia × munición, normalizada) y "quién va perdiendo" de
-  `DecisionTracker.get_win_probability()`.
-- *Probabilidades a priori*: de una cadena de Markov de la **zona** en la que está cada jugador (los mismos
-  `MarkovChain.estimate()` y `distribution_after()`; n = ticks hasta que el arma llega al suelo), combinadas con la
-  probabilidad de victoria. *A posteriori* (`BayesPosterior.update()`) con un hallazgo como "acaba de haber un KO".
+### 8.2 El problema de decisión (unidad 1: planteamiento)
 
-**Modo del director = criterio** (`PayoffMatrix.decide(criterio, pagos, probabilidades, alfa)`):
+- **Alternativas** (filas de la matriz): cada pareja *(arma, zona)*. Las zonas **salen del nivel** (`director_zones.gd`),
+  sin fijar nada por nivel: de los tramos de suelo donde puede caer un arma (sobre una pieza, lejos de los bordes y de
+  las cajas) se buscan cinco puntos: **cerca del que pierde**, **centro**, **zona alta** (la pieza más alta), **lejos
+  de todos** y **cerca del líder** (la mala opción, de contraste). Dos zonas que caen en el mismo punto cuentan una vez.
+- **Estados de la naturaleza** (columnas, lo que el director no controla): cómo estará la partida cuando el arma toque
+  el suelo y alguien la coja. Dos preguntas de sí/no que se cruzan dan **4 estados excluyentes**: *igualada* o *domina
+  uno* × *pelea de cerca* o *de lejos* (`DirectorModel.State`).
+- **Pagos**: cuánto *mejora la partida* soltar esa alternativa si se da ese estado. Medida explícita = **equilibrio
+  entre jugadores + acción − repetición**:
 
-| Modo | Criterio | Carácter |
-|---|---|---|
-| justo (**por defecto**) | `BAYES` con el a priori de la cadena | la que más interés espera |
-| prudente | `WALD` | que ni en el peor caso desequilibre |
-| caótico | `MAXIMAX` | la jugada más espectacular posible |
-| equilibrado | `HURWICZ`, α = 0.5 | entre los dos |
-| sin arrepentirse | `SAVAGE` | minimiza lo que se lamentaría |
-| a ciegas | `LAPLACE` | sin información sobre dónde estará la pelea |
-| lo más probable | `MAXIMUM_LIKELIHOOD` | apuesta por la zona más probable |
+```
+Si el jugador i coge el arma, en el estado s:
+  pi(i) = potencia(arma) x necesidad(s) x peso(i)  +  accion(arma, zona, s)  -  repeticion(arma)
+  peso(i)      en [-1, 1]: +1 el que va peor, -1 el que va mejor (por su probabilidad de victoria de la cadena de Markov)
+                 peso(i) = (media - p_i) / (0.5 x max(p_max - p_min, 0.4))
+  necesidad(s) 0.25 si va igualada (da casi igual quién la coja);
+               0.5 + 0.5 K si domina uno, con K = riesgo de KO del que pierde (abajo): ayudar al que está a punto de caer vale más
+  accion       0.8 x encaje x (0.4 + 0.6 potencia) x acceso
+                 encaje = 1 - |alcance del arma - alcance ideal|  (ideal 0.2 de cerca, 0.8 de lejos)
+                 acceso = e^(-d / 700), d = distancia del jugador más cercano al punto donde cae
+  repeticion   0.15 si es el tipo del último arma soltada + 0.25 por cada una igual que ya está suelta
+Quién la coge: P(i) = L x primero(i) + (1 - L)/n,  primero(i) = e^(-d_i/250) / suma  (por distancia al punto de caída;
+  cuesta más subir que bajar), L = 1 si la pelea es de lejos y 0.5 si es de cerca.
+Celda de la matriz = suma sobre i de P(i) x U(pi(i))   (U = utilidad, §8.5)
+```
 
-Con función de utilidad (`UtilityFunction.choose(pagos, probabilidades, R)`) el director puede tener aversión al
-riesgo (no regalar un rifle al líder) o propensión. `PayoffMatrix.perfect_information()` da el VEIP ("lo que valdría
-saber dónde va a estar la pelea") para el panel. Y "soltar ahora o esperar al siguiente intento" es un árbol de dos
-etapas para `DecisionTree.evaluate()`.
+  *Por qué esta medida*: «mejorar la partida» = que un arma ayude al que va perdiendo (equilibrio) y que sea útil donde
+  se pelea (acción), sin repetir siempre lo mismo. Está en `director_model.gd` con cada constante comentada; las
+  armas aportan solo `potencia` y `alcance` (`weapon_profile.gd`).
 
-**Para el panel:** una quinta página con la matriz del último lanzamiento, el criterio usado, la alternativa elegida
-y las que habrían elegido los demás criterios (`ReportText` y `AnalysisPanel` ya admiten añadir páginas).
+### 8.3 Probabilidades a priori y a posteriori (unidad 1; Markov, unidad 4)
 
-**Tests que debe traer:** el director con una matriz hecha a mano por cada modo; que con el modo por defecto y
-pagos iguales desempata con la semilla; y un escenario que compruebe que host y cliente ven la misma arma en el
-mismo sitio (ya lo garantiza el evento de aparición).
+Entradas que el host ya tiene: **vidas, % de daño, posiciones**, la **probabilidad de victoria** de cada jugador (la
+cadena de Markov absorbente de la partida, `MatchChain`) y la **predicción de acciones** de cada uno (la cadena de
+Markov de acciones, `ActionPredictor`: probabilidad de que dentro de 3 cambios de acción esté atacando, cubriéndose o
+aturdido).
+
+```
+A priori:   D = (p_max - 1/n) / (1 - 1/n)            K = 1 / (1 + e^(-(% - 90)/30)) del que más % lleva
+            P(domina) = 0.10 + 0.55 D + 0.25 K  (recortado a [0.05, 0.95])
+            P(cerca)  = 0.5 / (1 + e^((d - 500)/150)) + 0.5 x (media de la probabilidad de pelea de Markov)
+            P(estado) = producto (se suponen independientes)
+A posteriori (Bayes): hallazgo = «hubo golpes en los últimos 4 s»; P(golpes | estado) = 0.75, 0.35, 0.85, 0.40
+            (igualada-cerca, igualada-lejos, domina-cerca, domina-lejos); sin golpes se usa el complementario.
+            P(s | hallazgo) = P(s) P(hallazgo | s) / suma     (BayesPosterior.update)
+```
+
+El riesgo de KO `K` hace no lineal el %: un 20 % pesa 0.09 y un 120 % pesa 0.73.
+
+### 8.4 Los criterios (unidad 1: Bayes, máxima posibilidad, pago máximo; unidad 2: sin probabilidades)
+
+El **modo** elige el criterio con el que se decide sobre la matriz (`PayoffMatrix.decide`):
+
+| Modo | Criterio | Usa probabilidades | Carácter |
+|---|---|---|---|
+| Azar | (sorteo de siempre) | — | como antes |
+| **Bayes** (defecto) | regla de Bayes: mayor utilidad esperada con las a posteriori | sí | el que más mejora espera |
+| Wald | maximin = «criterio del pago máximo» | no | prudente: ni en el peor caso desequilibra |
+| Maximax | mejor de los mejores | no | la jugada más espectacular |
+| Hurwicz | α·mejor + (1−α)·peor, α = 0.5 | no | entre los dos |
+| Savage | minimiza el arrepentimiento máximo | no | sin arrepentirse |
+| Laplace | media (todos los estados igual de probables) | no | a ciegas |
+| Posibilidad | máxima posibilidad: se mira solo el estado más probable | sí | apuesta por lo más probable |
+
+**Siempre se calculan los siete criterios**, y el panel enseña lo que habría elegido cada uno. También el **pago
+esperado con información perfecta (PEIP)** y su valor, el **VEIP** = PEIP − pago esperado de Bayes («lo que valdría
+saber con certeza cómo va a estar la partida»), con `PayoffMatrix.perfect_information`. El azar con semilla del host
+(`WeaponSpawner.roll`) solo desempata entre alternativas con la misma puntuación y mueve ±60 px el punto de caída.
+
+### 8.5 Función de utilidad (unidad 2)
+
+Los pagos pasan por la **utilidad exponencial** `U(x) = R(1 − e^(−x/R))` (`UtilityFunction`, `R` = tolerancia al
+riesgo, 1.0 por defecto; `R = 0` es neutral): cóncava, así que un pago negativo (le toca al que va ganando) pesa más
+que uno positivo del mismo tamaño → **aversión al riesgo al ayudar al líder**. Se expone el **equivalente cierto** de
+la alternativa elegida (`UtilityFunction.certainty_equivalent` sobre todos los resultados posibles) y la **prima de
+riesgo** = pago esperado − equivalente cierto.
+
+### 8.6 El árbol de decisión (unidad 1)
+
+`director_tree.gd`, evaluado hacia atrás con `DecisionTree.evaluate`. Decide **cuándo**; confirma **qué y dónde**:
+
+```
+[D] cuando
+ |- ya ----------------------[D] que y donde (las 6 mejores candidatas: la mejor zona de cada arma)
+ |                              (A) estado de la partida (a posteriori)
+ |                                 (A) quién la coge primero (por distancia)  ->  pago = utilidad
+ '- esperar (coste 0.05) -----(A) lo que se ve tras esperar 2 s: pelea de cerca / de lejos (fiabilidad 85 %, Bayes)
+                                 [D] que y donde  (con las a posteriori de lo visto) -> (A) estado -> (A) quién -> pago
+```
+
+«Ya» vale lo mismo que Bayes. «Esperar» deja ver cómo es la pelea antes de elegir arma y zona (de cerca conviene la
+espada; de lejos, un fusil) y cuesta 0.05 de tempo: se espera **solo si el valor de esa información (VEE) supera el
+coste** y queda margen dentro de la ventana de 12 s del intento anterior (la primera arma de la ronda sale siempre a
+los 8 s). La trayectoria óptima (`cuando -> ya`, `ya -> Rifle / cerca del que pierde`) es lo que el director hace.
+En los modos sin probabilidades no hay árbol de azar que valga: suelta en cuanto se abre la ventana (el árbol se
+calcula y se enseña igual). En Bayes la trayectoria decide también qué y dónde; en los demás modos decide el criterio
+elegido y el árbol solo el *cuándo*.
+
+### 8.7 La página 5 del panel (F2)
+
+Dos bloques de texto: a la izquierda la **situación** (jugadores con vidas, % y probabilidad de victoria, acción
+prevista por Markov), los **estados con su a priori y a posteriori** y la **matriz de pagos** (las mejores
+alternativas y las que elige cada criterio, marcadas con su letra W X H S L P B; la elegida con `>`); a la derecha lo
+que **elige cada criterio**, PEIP y VEIP, la utilidad con su equivalente cierto, y el **árbol** con su valor y su
+trayectoria óptima. `director_text.gd`. Solo hay decisión en el PC del anfitrión; en un cliente la página lo dice.
+
+### 8.8 Un ejemplo resuelto a mano
+
+Nivel: suelo (y = 0, x −1000 a 1000) y una plataforma (x 300 a 600, y = −200). Armas inventadas «Cuchillo» (cuerpo a
+cuerpo, alcance 100 px) y «Rifle» (de fuego, 2600 px), mismo golpe y cadencia: potencia 1/3 las dos, alcance
+normalizado 0.064 y 1. Jugadores: J1 en x = −600, 100 %, probabilidad de victoria 0.2 (pierde); J2 en x = 500,
+20 %, 0.8; pelea de Markov 0.5 los dos.
+
+- A priori: D = 0.6, K = 0.583 → P(domina) = 0.576; separados 1100 px → P(cerca) = 0.259.
+  Estados (IG-CERCA, IG-LEJOS, DOM-CERCA, DOM-LEJOS) = (0.110, 0.314, 0.149, 0.427). Sin golpes recientes,
+  a posteriori = (0.054, 0.401, 0.044, 0.502).
+- Una celda: Rifle en «cerca del que pierde», DOM-LEJOS: necesidad 0.791, acción 0.8·0.8·0.6·1 = 0.384; J1 la coge
+  con 0.988 → pagos J1 0.648, J2 0.120 → celda **0.641**.
+- Matriz (R = 0), las dos filas «cerca del que pierde»: Cuchillo 0.455 0.208 0.543 0.384; Rifle 0.137 0.465 0.225 0.641.
+- Elección de cada criterio: **Wald** Cuchillo (peor pago 0.208), **Maximax** Rifle (0.641), **Hurwicz** Rifle
+  (0.389), **Savage** Cuchillo (arrepentimiento 0.257), **Laplace** Cuchillo (0.398), **Posibilidad** Rifle (0.641),
+  **Bayes** Rifle (0.525).
+- Información perfecta: PEIP = 0.557, **VEIP = 0.031**.
+- Con R = 1: utilidad esperada 0.400, **equivalente cierto 0.512**, prima de riesgo 0.014.
+- Árbol: «ya» = 0.525; esperar vale lo mismo que ya (la pelea no cambia la elección) y cuesta 0.05 → `cuando -> ya`.
+  Con otra situación (J1 en −150 con 60 %, J2 en 150 con 20 %, probabilidades 0.4 y 0.6) esperar da 0.329 frente a
+  0.297: VEE = 0.082 > 0.05 → `cuando -> esperar`.
+
+Todos estos números los comprueba `tests/unit/test_weapon_director.gd` (la cabecera trae la cuenta).
+
+### 8.9 Coste y red
+
+Una decisión (seis armas × cinco zonas × cuatro estados + árbol) se toma una vez cada 8 a 12 s; el escenario
+`director` mide su coste en microsegundos y falla por encima de 12 ms. **No viaja nada nuevo**: el evento de aparición
+ya lleva tipo y posición, así que el cliente ve aparecer las mismas armas en los mismos sitios y a las mismas horas
+(casos de red `director/basic` y `director/lag`, 0 peticiones rechazadas). Si se quisiera que los clientes vieran el
+modo elegido, cabría en el mensaje de opciones del lobby; hoy se guarda solo en el host.
 
 ## 9. Qué temas quedaron flojos (dicho claro)
 
-- **Unidades 1 y 2 son hoy análisis, no decisión del juego.** Se calculan en vivo sobre los datos de la partida y se
-  enseñan en el panel, pero el juego todavía no *actúa* según un criterio. Eso es el director de armas (sección 8).
-- **Curva de indiferencia monetaria:** está en la biblioteca con sus tests y el panel enseña un punto de la curva,
-  pero no hay "dinero" en el juego: el pago es daño neto. Es el tema más débil.
+- **Las unidades 1 y 2 ya son decisión del juego, pero con modelo de diseño.** El director aplica los métodos de
+  verdad, y los números de entrada (`P(golpes | estado)`, los pesos de los pagos, las escalas de distancia) son
+  **constantes de diseño razonadas, no aprendidas**: están todas en `director_model.gd`, comentadas, y se pueden
+  retocar. Lo único que *aprende* es la cadena de Markov (victoria y acciones).
+- **A posteriori con un solo hallazgo.** Solo «hubo golpes recientes»; es poco, pero es lo que el host observa sin
+  coste. La verosimilitud es de diseño (0.75/0.35/0.85/0.40).
+- **El árbol decide el cuándo; el qué y dónde solo en Bayes.** En los modos sin probabilidades el árbol se calcula y
+  se enseña, pero decide el criterio y no se espera (un árbol de azar no tiene sentido sin probabilidades). Además
+  esperar no vuelve a observar nada: al aplazar, el siguiente intento recalcula todo desde cero.
+- **El tiempo del árbol es discreto:** «esperar» son 2 s fijos y el coste 0.05; en la práctica pocas veces compensa
+  (hace falta que la pelea sea ambigua).
+- **El cliente no ve la decisión.** La página 5 solo tiene datos en el PC del anfitrión (el modo no viaja). Si se
+  quiere enseñar también en los clientes, cabe en el mensaje de opciones del lobby (hoy no se toca su formato).
+- **Curva de indiferencia monetaria:** está en la biblioteca con sus tests y el panel (página 4) enseña un punto de la
+  curva, pero no hay «dinero» en el juego: el pago es daño neto / mejora de la partida. Es el tema más débil.
 - **Árbol de probabilidad y árbol de decisión:** se calculan enteros, pero el panel solo enseña sus números (las
-  marginales, las a posteriori, el valor y la primera rama), no el dibujo. `DecisionTree.describe()` da el árbol en
+  marginales, las a posteriori, el valor y la trayectoria), no el dibujo. `DecisionTree.describe()` da el árbol en
   texto si se quiere imprimir.
 - **Clasificación de estados (periodicidad, clases recurrentes):** la biblioteca lo hace todo y está probado; en la
   partida solo aparecen absorbentes y transitorios, porque la cadena de las vidas no tiene ciclos.
@@ -269,3 +414,15 @@ mismo sitio (ya lo garantiza el evento de aparición).
 - **Caso de red** `decision/basic` y `decision/lag` (M2, `tools\run_net_pair.ps1 -Scenario decision -Case basic`):
   mismo historial de probabilidades, mismo ganador, mismos % y mismos golpes en el host y en el cliente; ninguna
   petición rechazada.
+- **Tests del director** (`tests\unit\test_weapon_director.gd`, `test_analysis_panel.gd`): la cabecera trae un ejemplo
+  resuelto a mano (matriz, a priori, a posteriori, lo que elige cada criterio, PEIP/VEIP, utilidad, árbol); una
+  matriz 3 × 4 hecha a mano por modo; desempate con el azar con semilla; un conjunto de 20 armas inventadas
+  (ids 10 a 29); nunca sobre una caja; casos límite (sin jugadores, uno solo, sin suelo, sin armas); y la página 5 del
+  panel con 4 jugadores y cada modo cabe en el recuadro.
+- **Escenario `director`** (M1, `tools\run_scene.ps1 -Scenario director -Seed N`): semilla 1, modo Azar = el sorteo de
+  siempre (se emula con la misma semilla y coinciden hora, tipo y x); semillas 2 a 8, un modo cada una, con la
+  partida desequilibrada: lo elegido coincide con el recálculo de los siete criterios y con lo calculado a mano, el
+  arma anunciada es la decidida, nunca más de 3 sueltas, nunca sobre una caja, 8 s la primera y 8 a 12 s las
+  siguientes, coste por decisión en microsegundos; semillas 101 a 103, capturas de la página 5.
+- **Casos de red** `director/basic` y `director/lag` (M2): el cliente ve aparecer las mismas armas en los mismos
+  sitios y a las mismas horas (`spawn_log`, `rest_log`, `gone_log`) y ninguna petición rechazada.

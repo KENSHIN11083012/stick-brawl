@@ -73,6 +73,10 @@ const NAME_BOX_SIZE: Vector2 = Vector2(388.0, 120.0)
 ## Tamano de la pantalla para la que estan pensados los tamanos (la base del proyecto).
 const FRAME_SIZE: Vector2 = Vector2(1920.0, 1080.0)
 const NAME_BOX_MARGIN: Vector2 = Vector2(32.0, 40.0)
+## El selector del director de armas va debajo del nombre, en el mismo hueco.
+const DIRECTOR_LABEL: String = "Director de armas (anfitrion)"
+const DIRECTOR_BOX_SIZE: Vector2 = Vector2(388.0, 110.0)
+const DIRECTOR_BOX_GAP: float = 24.0
 
 var _rows: Array[RowView] = []
 ## Fila que tenia el foco la ultima vez: si el foco se pierde, vuelve a ella.
@@ -82,6 +86,8 @@ var _dirty: bool = false
 var _controls: ControlsScreen = null
 ## Campo del nombre del jugador (arriba a la derecha, fuera de la lista: se llega con el raton).
 var _name_edit: LineEdit = null
+## Selector del modo del director de armas (con el raton: clic izquierdo, el siguiente; derecho, el anterior).
+var _director_button: Button = null
 
 
 func _init() -> void:
@@ -110,6 +116,7 @@ func _init() -> void:
 		row.button.focus_entered.connect(_on_row_focused.bind(index))
 	column.add_child(UiTheme.make_hint(HINT))
 	_add_name_row()
+	_add_director_row()
 	# La tabla de controles tapa esta pantalla mientras esta abierta (trae su propio fondo).
 	_controls = ControlsScreen.new()
 	add_child(_controls)
@@ -187,6 +194,7 @@ func refresh() -> void:
 		row.show_value()
 	if not _name_edit.has_focus():
 		_name_edit.text = Settings.get_player_name()
+	_director_button.text = WeaponDirector.get_mode_name(Settings.get_weapon_director())
 
 
 ## Claves de las filas, en orden (la ultima es BACK).
@@ -464,6 +472,57 @@ func _add_name_row() -> void:
 	add_child(box)
 	_name_edit.text_changed.connect(_on_name_changed)
 	_name_edit.text_submitted.connect(_on_name_submitted)
+
+
+## Texto del selector del director de armas (para pruebas).
+func get_director_text() -> String:
+	return _director_button.text
+
+
+## Rectangulo en pantalla del selector del director (para comprobar que no pisa nada).
+func get_director_rect() -> Rect2:
+	return (_director_button.get_parent() as Control).get_global_rect()
+
+
+## Pasa al modo siguiente (+1) o anterior (-1) del director de armas, dando la vuelta.
+func step_director(direction: int) -> void:
+	var count: int = Settings.MAX_WEAPON_DIRECTOR + 1
+	Settings.set_weapon_director(posmod(Settings.get_weapon_director() + direction, count))
+	_director_button.text = WeaponDirector.get_mode_name(Settings.get_weapon_director())
+	_dirty = true
+	value_changed.emit(Settings.WEAPON_DIRECTOR)
+
+
+## El director de armas: un rotulo y un boton con el modo, debajo del nombre. Fuera de la lista (la
+## lista ya llena la pantalla): se usa con el raton, sin foco. Se guarda al salir de la pantalla.
+func _add_director_row() -> void:
+	var box: VBoxContainer = VBoxContainer.new()
+	box.name = "DirectorRow"
+	box.add_theme_constant_override("separation", 6)
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		box.set_anchor(side, 0.5)
+	box.offset_right = FRAME_SIZE.x * 0.5 - NAME_BOX_MARGIN.x
+	box.offset_left = box.offset_right - DIRECTOR_BOX_SIZE.x
+	box.offset_top = -FRAME_SIZE.y * 0.5 + NAME_BOX_MARGIN.y + NAME_BOX_SIZE.y + DIRECTOR_BOX_GAP
+	box.offset_bottom = box.offset_top + DIRECTOR_BOX_SIZE.y
+	box.add_child(UiTheme.make_hint(DIRECTOR_LABEL))
+	_director_button = Button.new()
+	_director_button.name = "DirectorMode"
+	_director_button.focus_mode = Control.FOCUS_NONE
+	_director_button.text = WeaponDirector.get_mode_name(Settings.get_weapon_director())
+	box.add_child(_director_button)
+	add_child(box)
+	_director_button.gui_input.connect(_on_director_input)
+
+
+func _on_director_input(event: InputEvent) -> void:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click == null or not click.pressed:
+		return
+	if click.button_index == MOUSE_BUTTON_LEFT:
+		step_director(1)
+	elif click.button_index == MOUSE_BUTTON_RIGHT:
+		step_director(-1)
 
 
 func _on_name_changed(text: String) -> void:

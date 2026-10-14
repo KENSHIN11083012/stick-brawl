@@ -392,9 +392,12 @@ func _check_layout() -> void:
 	var controls: Array[Control] = []
 	_collect(_options, controls)
 	metrics["text_controls"] = controls.size()
-	# Titulo, una por fila, la ayuda y, desde 4g, el rotulo "Nombre" de la esquina.
-	if controls.size() != _options.get_row_keys().size() + 3:
-		_problems.append("hay %d textos (titulo, filas, ayuda y nombre)" % controls.size())
+	# Titulo, una por fila, la ayuda, el rotulo "Nombre" de la esquina (4g) y, del director de armas, su
+	# rotulo y el boton con el modo.
+	if controls.size() != _options.get_row_keys().size() + 5:
+		_problems.append(
+			"hay %d textos (titulo, filas, ayuda, nombre y director)" % controls.size()
+		)
 	for index: int in controls.size():
 		var control: Control = controls[index]
 		var rect: Rect2 = control.get_global_rect()

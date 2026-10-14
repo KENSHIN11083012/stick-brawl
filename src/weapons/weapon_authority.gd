@@ -17,8 +17,10 @@ extends Node
 ## evento fiable (WEAPON_REST): la posicion final es exacta en todos y deja de viajar estado.
 ##
 ## Aparicion: durante PLAYING el host suelta armas desde arriba (WeaponSpawner dice cuando, cual y
-## donde), nunca mas de MAX_LOOSE sueltas a la vez. Lo anuncia SPAWN_LEAD_MS antes con la hora de
-## red a la que aparece, y cada proceso la hace aparecer a esa hora: a la vez en todos.
+## donde; con el modo del director de armas distinto de Azar, cual y donde lo decide
+## WeaponDirectorNode con teoria de decisiones), nunca mas de MAX_LOOSE sueltas a la vez. Lo anuncia
+## SPAWN_LEAD_MS antes con la hora de red a la que aparece, y cada proceso la hace aparecer a esa
+## hora: a la vez en todos.
 ## Al cargar una ronda y al volver al lobby cada proceso vacia sus armas por su cuenta.
 ##
 ## Recoger: cada stickman simulado en este proceso lleva un sensor en la cadera (PickupArea); si no
@@ -256,6 +258,7 @@ var ignored_events: int = 0
 var _records: Dictionary[int, Record] = { }
 var _next_weapon_id: int = 1
 var _spawner_logic: WeaponSpawner = WeaponSpawner.new()
+var _director: WeaponDirectorNode = null
 var _delay: InterpDelay = InterpDelay.new()
 var _render_ms: int = 0
 var _render_started: bool = false
@@ -307,6 +310,8 @@ func _ready() -> void:
 	add_child(_shot_fx)
 	_projectiles = ProjectileAuthority.create(self, _players, _combat, _loader, _entities)
 	add_child(_projectiles)
+	_director = WeaponDirectorNode.create(self, _players)
+	add_child(_director)
 	_combat.host_hit_closed.connect(_on_host_hit_closed)
 	_combat.attack_gate = host_can_use_attack
 	_players.player_spawned.connect(_on_player_spawned)
@@ -1532,6 +1537,9 @@ func _host_step_spawner(now_ms: int) -> void:
 	if due_ms == WeaponSpawner.NO_TIME or now_ms < due_ms - SPAWN_LEAD_MS:
 		return
 	spawn_attempts += 1
+	if not _director.is_random():
+		_host_director_attempt(due_ms)
+		return
 	_spawner_logic.advance()
 	var level: Level = _loader.get_level()
 	if level == null or get_loose_count() >= MAX_LOOSE:
@@ -1549,6 +1557,24 @@ func _host_step_spawner(now_ms: int) -> void:
 		spawns_skipped += 1
 		return
 	host_spawn_weapon(weapon.id, center, due_ms)
+
+
+## El director de armas atiende este intento: suelta, aplaza o se lo salta (WeaponDirectorNode.Plan).
+func _host_director_attempt(due_ms: int) -> void:
+	var plan: WeaponDirectorNode.Plan = _director.host_attempt(
+		due_ms,
+		_loader.get_level(),
+		get_loose_count() >= MAX_LOOSE,
+	)
+	if plan.action == WeaponDirectorNode.Action.SKIP:
+		spawns_skipped += 1
+	elif plan.action == WeaponDirectorNode.Action.DROP:
+		host_spawn_weapon(plan.weapon_id, plan.center, due_ms)
+
+
+## El director de armas (modo, ultima decision, contadores).
+func get_director() -> WeaponDirectorNode:
+	return _director
 
 
 func _take_weapon_id() -> int:

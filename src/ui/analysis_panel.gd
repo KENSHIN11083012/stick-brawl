@@ -4,10 +4,11 @@ extends Control
 ## calcula con la teoria de decisiones mientras se juega. Apagado por defecto. Solo lee: no cambia
 ## nada del juego, no recibe raton ni foco y no para la partida.
 ##
-## Cuatro paginas (ReportText): las cadenas de Markov de las acciones de cada jugador, la cadena de
-## la partida con la probabilidad de victoria, el juego de suma cero atacar / cubrirse / esperar y
-## la decision de cada finalista con los criterios de incertidumbre. La tecla la lee quien lo crea
-## (Main, con DebugInput) y llama a advance(): cerrado -> pagina 1 -> ... -> pagina 4 -> cerrado.
+## Cinco paginas (ReportText): las cadenas de Markov de las acciones de cada jugador, la cadena de
+## la partida con la probabilidad de victoria, el juego de suma cero atacar / cubrirse / esperar, la
+## decision de cada finalista con los criterios de incertidumbre y la ultima decision del director de
+## armas (DirectorText). La tecla la lee quien lo crea (Main, con DebugInput) y llama a advance():
+## cerrado -> pagina 1 -> ... -> pagina 5 -> cerrado.
 ## Vale en cualquier pantalla: en plena partida va al dia, y al acabar (resultados, lobby) se queda
 ## con la ultima partida hasta que empiece otra.
 ##

@@ -330,3 +330,98 @@ func test_the_panel_never_takes_mouse_or_focus() -> void:
 		var control: Control = child as Control
 		assert_eq(control.mouse_filter, Control.MOUSE_FILTER_IGNORE, str(control.name))
 	assert_eq(AnalysisPanel.get_mono_font(), AnalysisPanel.get_mono_font(), "una sola fuente")
+
+# --- Pagina 5: el director de armas ---
+
+
+## Una decision de verdad del director con las armas del juego y `count` jugadores.
+func _director_decision(count: int, mode: int, slack_ms: int = 0) -> WeaponDirector.Decision:
+	var floor_piece: Level.Piece = Level.Piece.new()
+	floor_piece.rect = Rect2(-1000.0, 0.0, 2000.0, 100.0)
+	var platform: Level.Piece = Level.Piece.new()
+	platform.rect = Rect2(300.0, -200.0, 300.0, 30.0)
+	var situation: DirectorSituation = DirectorSituation.new()
+	situation.pieces = [floor_piece, platform]
+	situation.blast_rect = Rect2(-1500.0, -1200.0, 3000.0, 2000.0)
+	situation.slack_ms = slack_ms
+	for index: int in count:
+		situation.add_player(
+			index,
+			Vector2(-600.0 + 400.0 * index, -56.0),
+			30.0 + 40.0 * index,
+			3 - index % 2,
+			0.5 - 0.15 * index,
+			0.4,
+			"Maximiliana%d" % index,
+		)
+		situation.predicted_actions[index] = ActionStates.Action.ATTACK
+		situation.predicted_chances[index] = 0.62
+	var params: WeaponDirector.Params = WeaponDirector.Params.new()
+	params.mode = mode
+	return WeaponDirector.decide(situation, ContentDB.get_weapons(), params)
+
+
+func test_director_page_before_any_decision_explains_itself() -> void:
+	_play_match(2)
+	var blocks: PackedStringArray = ReportText.build_page(_tracker, 4)
+	assert_eq(blocks.size(), 1)
+	assert_string_contains(blocks[0], "AUN NO HA DECIDIDO")
+	assert_string_contains(blocks[0], "anfitrion")
+
+
+func test_director_page_shows_the_whole_decision() -> void:
+	_play_match(2)
+	_tracker.director_decision = _director_decision(2, WeaponDirector.Mode.BAYES, 4000)
+	var blocks: PackedStringArray = ReportText.build_page(_tracker, 4)
+	assert_eq(blocks.size(), 2)
+	for word: String in [
+		"modo Bayes",
+		"a priori",
+		"a posteriori",
+		"MATRIZ DE PAGOS",
+		"IG-CER",
+		"DOM-LE",
+	]:
+		assert_string_contains(blocks[0], word)
+	for word: String in [
+		"Wald",
+		"Maximax",
+		"Hurwicz",
+		"Savage",
+		"Laplace",
+		"Max. posibilidad",
+		"Bayes",
+		"PEIP",
+		"VEIP",
+		"equivalente cierto",
+		"ARBOL DE DECISION",
+		"TRAYECTORIA OPTIMA",
+		"cuando ->",
+	]:
+		assert_string_contains(blocks[1], word)
+	var longest: String = _longest_line(blocks)
+	assert_lte(longest.length(), ReportText.MAX_LINE_CHARS, "'%s'" % longest)
+	# La alternativa elegida va marcada en la matriz y cada criterio con su letra.
+	assert_string_contains(blocks[0], "> ")
+
+
+func test_director_page_fits_with_four_players_and_every_mode() -> void:
+	_play_match(4)
+	var screen: Rect2 = Rect2(Vector2.ZERO, _panel.get_viewport_rect().size)
+	for mode: int in range(1, WeaponDirector.MODE_COUNT):
+		_tracker.director_decision = _director_decision(4, mode, 4000)
+		_panel.open_page(4)
+		await wait_process_frames(2)
+		var box: Rect2 = _panel.get_box_rect()
+		assert_true(
+			screen.encloses(box),
+			"%s: el recuadro se sale" % WeaponDirector.MODE_NAMES[mode],
+		)
+		for rect: Rect2 in _panel.get_text_rects():
+			assert_true(
+				box.grow(1.0).encloses(rect),
+				"%s: el texto %s se sale del recuadro %s"
+				% [WeaponDirector.MODE_NAMES[mode], rect, box],
+			)
+		var longest: String = _longest_line(ReportText.build_page(_tracker, 4))
+		assert_lte(longest.length(), ReportText.MAX_LINE_CHARS, "'%s'" % longest)

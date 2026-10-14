@@ -89,6 +89,12 @@ const PAD_REST_SCALE: float = 1000.0
 const MAX_PAD_REST_KEYS: int = 64
 ## El nombre del jugador: clave con la que se avisa de su cambio, y donde va en el archivo.
 const PLAYER_NAME: StringName = &"player_name"
+## Modo del director de armas (WeaponDirector.Mode, 0 a 7; 1 = Bayes), aparte de los demas ajustes: no
+## es un porcentaje ni un interruptor y tiene su propio selector en Opciones. Solo cuenta en el anfitrion.
+const WEAPON_DIRECTOR: StringName = &"weapon_director"
+const SECTION_GAME: String = "game"
+const DEFAULT_WEAPON_DIRECTOR: int = 1
+const MAX_WEAPON_DIRECTOR: int = 7
 const SECTION_PLAYER: String = "player"
 const KEY_NAME_HEX: String = "name_hex"
 
@@ -111,6 +117,7 @@ static var window_changes_enabled: bool = true
 
 static var _values: Dictionary[StringName, int] = DEFAULTS.duplicate()
 static var _player_name: String = ""
+static var _weapon_director: int = DEFAULT_WEAPON_DIRECTOR
 ## Archivo de los ajustes, o "" si viven solo en memoria.
 static var _path: String = ""
 ## Version que decia el ultimo archivo leido (0 = no habia archivo o no lo decia).
@@ -144,6 +151,7 @@ static func reread() -> void:
 	_values = DEFAULTS.duplicate()
 	_pad_rest.clear()
 	_player_name = ""
+	_weapon_director = DEFAULT_WEAPON_DIRECTOR
 	_loaded_version = 0
 	if not _path.is_empty():
 		_read_file(_path)
@@ -164,6 +172,7 @@ static func save() -> Error:
 			config.set_value(SECTIONS[key], String(key), _values[key])
 	for rest_key: String in _pad_rest:
 		config.set_value(SECTION_PAD_REST, rest_key, _pad_rest[rest_key])
+	config.set_value(SECTION_GAME, String(WEAPON_DIRECTOR), _weapon_director)
 	if not _player_name.is_empty():
 		config.set_value(SECTION_PLAYER, KEY_NAME_HEX, _player_name.to_utf8_buffer().hex_encode())
 	var folder: String = _path.get_base_dir()
@@ -346,6 +355,10 @@ static func _read_file(path: String) -> void:
 		if config.has_section_key(SECTIONS[key], String(key)):
 			_values[key] = sanitize(key, config.get_value(SECTIONS[key], String(key)))
 	_read_pad_rest(config)
+	if config.has_section_key(SECTION_GAME, String(WEAPON_DIRECTOR)):
+		_weapon_director = sanitize_weapon_director(
+			config.get_value(SECTION_GAME, String(WEAPON_DIRECTOR)),
+		)
 	if config.has_section_key(SECTION_PLAYER, KEY_NAME_HEX):
 		_player_name = decode_name_hex(config.get_value(SECTION_PLAYER, KEY_NAME_HEX))
 
@@ -497,6 +510,28 @@ static func set_player_name(text: String) -> void:
 		return
 	_player_name = clean
 	events.changed.emit(PLAYER_NAME)
+
+
+## Modo del director de armas elegido en este PC (WeaponDirector.Mode).
+static func get_weapon_director() -> int:
+	return _weapon_director
+
+
+## Cambia el modo (recortado a 0-7) y avisa con la clave WEAPON_DIRECTOR. No guarda: save().
+static func set_weapon_director(mode: int) -> void:
+	var clean: int = clampi(mode, 0, MAX_WEAPON_DIRECTOR)
+	if clean == _weapon_director:
+		return
+	_weapon_director = clean
+	events.changed.emit(WEAPON_DIRECTOR)
+
+
+## Modo valido a partir de lo que diga el archivo (un numero; lo demas, el de por defecto).
+static func sanitize_weapon_director(raw: Variant) -> int:
+	if typeof(raw) == TYPE_INT:
+		var whole: int = raw
+		return clampi(whole, 0, MAX_WEAPON_DIRECTOR)
+	return DEFAULT_WEAPON_DIRECTOR
 
 
 ## El nombre que hay en un valor name_hex del archivo: bytes UTF-8 en hexadecimal. Lo que no sea
