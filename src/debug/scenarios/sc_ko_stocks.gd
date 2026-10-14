@@ -132,6 +132,16 @@ var _peer_left_msec: int = -1
 var _leave_end_ms: int = -1
 var _forged_sent: PackedStringArray = PackedStringArray()
 var _problems: PackedStringArray = PackedStringArray()
+## Vida que perdio cada jugador en su ultimo KO (la del evento KO).
+var _ko_life: Dictionary[int, int] = { }
+## El KO y la desaparicion de la victima son dos eventos seguidos del host, y a un cliente le pueden
+## llegar en frames distintos. Reloj de la maquina (usec) y tick de este proceso en que llego el
+## ultimo KO de cada jugador, y lo que tardo en llegar despues su desaparicion, KO a KO. Solo se
+## anota (ko_to_despawn_*): con mas de 0 ticks, el guion corrio entre los dos eventos.
+var _ko_usec: Dictionary[int, int] = { }
+var _ko_tick: Dictionary[int, int] = { }
+var _ko_to_despawn_usec: PackedInt64Array = PackedInt64Array()
+var _ko_to_despawn_ticks: PackedInt32Array = PackedInt32Array()
 
 
 func max_ticks() -> int:
@@ -181,6 +191,7 @@ func setup() -> void:
 	MatchState.player_ko.connect(_on_player_ko)
 	MatchState.percent_changed.connect(_on_percent_changed)
 	_spawner.player_spawned.connect(_on_player_spawned)
+	_spawner.player_despawned.connect(_on_player_despawned)
 	_run()
 
 
@@ -428,11 +439,24 @@ func _play_stock_match() -> void:
 		_referee.debug_never_report = true
 		_throw_out(_victim_id)
 	await _wait_until(_kos_are.bind(kos_before + 1), WAIT_TICKS, "el KO que decide el host")
+	# El KO y la desaparicion son dos eventos seguidos: a un cliente le pueden llegar en frames
+	# distintos. Hasta que no llega la segunda, este proceso aun tiene el nodo de la vida que acaba
+	# de perder: no es "la reaparicion" (su hora seria la de la anterior) y, si es su dueno, no debe
+	# volver a avisar (seria un aviso de una vida que el host ya dio por perdida).
+	await _wait_until(
+		_has_left_life.bind(_victim_id, _ko_life.get(_victim_id, SpawnManager.NO_LIFE)),
+		DESPAWN_WAIT_TICKS,
+		"que la victima desaparezca tras el KO que decide el host",
+	)
 	_referee.debug_never_report = false
 	_expect_last_ko(_victim_id, STOCKS - 2, _attacker_id, Protocol.KoCause.HOST_OUTSIDE)
 	_check_forced_ko(silent_ms)
 	# Tercer KO: se queda sin vidas y ya no reaparece.
-	await _wait_until(_is_spawned.bind(_victim_id), WAIT_TICKS, "la segunda reaparicion")
+	await _wait_until(
+		_is_in_new_life.bind(_victim_id, _ko_life.get(_victim_id, SpawnManager.NO_LIFE)),
+		WAIT_TICKS,
+		"la segunda reaparicion",
+	)
 	var second_spawn_ms: int = _spawn_seen_ms.get(_victim_id, 0)
 	await _until_net(second_spawn_ms + LAST_KO_AFTER_SPAWN_MS)
 	kos_before = _kos_seen
@@ -446,7 +470,12 @@ func _play_stock_match() -> void:
 		return
 	# Con 3 jugadores la partida sigue: V mira desde fuera mientras W pierde sus tres vidas.
 	for index: int in STOCKS:
-		await _wait_until(_is_spawned.bind(second), WAIT_TICKS, "que este en juego el segundo")
+		# En una vida que no sea la que acaba de perder (ver el KO que decide el host, mas arriba).
+		await _wait_until(
+			_is_in_new_life.bind(second, _ko_life.get(second, SpawnManager.NO_LIFE)),
+			WAIT_TICKS,
+			"que este en juego el segundo",
+		)
 		await _wait(roundi(SECOND_VICTIM_WAIT_MS * 0.12))
 		_expect_eliminated_stays_out()
 		kos_before = _kos_seen
@@ -548,6 +577,12 @@ func _play_time_match_with_ko(loser: int) -> void:
 			MatchState.host_set_percent(others[0], 20.0)
 			MatchState.host_set_percent(others[1], 10.0)
 	await _wait_until(_kos_are.bind(kos_before + 1), WAIT_TICKS, "el KO de la partida por tiempo")
+	# Como en la partida 1: primero tiene que llegar la desaparicion que sigue al KO.
+	await _wait_until(
+		_has_left_life.bind(loser, _ko_life.get(loser, SpawnManager.NO_LIFE)),
+		DESPAWN_WAIT_TICKS,
+		"que desaparezca quien perdio la vida en la partida por tiempo",
+	)
 	_relay.debug_mute_send = false
 	var cause: int = Protocol.KoCause.HOST_SILENCE if by_silence else Protocol.KoCause.REPORTED
 	_expect_last_ko(loser, STOCKS - 1, MatchRules.NO_ATTACKER, cause)
@@ -560,7 +595,11 @@ func _play_time_match_with_ko(loser: int) -> void:
 			absi(waited_ms - MatchRules.SILENCE_FALLBACK_MS) <= SILENCE_TOLERANCE_MS,
 			"el host decidio el KO a los %d ms de silencio (3000 +- 300)" % waited_ms,
 		)
-	await _wait_until(_is_spawned.bind(loser), WAIT_TICKS, "que reaparezca quien perdio la vida")
+	await _wait_until(
+		_is_in_new_life.bind(loser, _ko_life.get(loser, SpawnManager.NO_LIFE)),
+		WAIT_TICKS,
+		"que reaparezca quien perdio la vida",
+	)
 
 
 ## Mismas vidas y distinto %: gana el de menor %.
@@ -819,6 +858,9 @@ func _on_stocks_changed(player_id: int, stocks: int) -> void:
 func _on_player_ko(ko: Protocol.KoEvent) -> void:
 	_kos_seen += 1
 	_ko_seen_ms[ko.victim_id] = NetManager.now_ms()
+	_ko_life[ko.victim_id] = ko.victim_life
+	_ko_usec[ko.victim_id] = Time.get_ticks_usec()
+	_ko_tick[ko.victim_id] = _tick
 	if NetManager.is_host():
 		_host_ko_ms[ko.victim_id] = NetManager.now_ms()
 	_ko_log.append(
@@ -837,6 +879,16 @@ func _on_player_ko(ko: Protocol.KoEvent) -> void:
 		"tras el KO, MatchState da %d vidas y el evento %d"
 		% [MatchState.get_stocks(ko.victim_id), ko.stocks_left],
 	)
+
+
+## La desaparicion que sigue a un KO: cuanto despues del KO llego a este proceso.
+func _on_player_despawned(player_id: int) -> void:
+	if not _ko_usec.has(player_id):
+		return
+	_ko_to_despawn_usec.append(Time.get_ticks_usec() - _ko_usec[player_id])
+	_ko_to_despawn_ticks.append(_tick - _ko_tick[player_id])
+	_ko_usec.erase(player_id)
+	_ko_tick.erase(player_id)
 
 
 ## Una aparicion en plena ronda es una reaparicion: cuando, donde y con que %.
@@ -1087,6 +1139,18 @@ func _is_despawned(player_id: int) -> bool:
 	return _spawner.get_player_node(player_id) == null
 
 
+## Verdadero cuando este proceso ya no tiene al jugador en esa vida: desaparecio o esta en otra.
+func _has_left_life(player_id: int, life_id: int) -> bool:
+	return _spawner.get_life_id(player_id) != life_id
+
+
+## Verdadero cuando el jugador esta en juego y en una vida que no es `life_id` (con NO_LIFE: en
+## cualquiera). Tras el KO de la vida `life_id`: ya reaparecio.
+func _is_in_new_life(player_id: int, life_id: int) -> bool:
+	var current: int = _spawner.get_life_id(player_id)
+	return current != SpawnManager.NO_LIFE and current != life_id
+
+
 func _has_invincibility(player_id: int) -> bool:
 	return MatchState.get_invincible_until_ms(player_id) > 0
 
@@ -1177,6 +1241,9 @@ func _close() -> void:
 	_leaving = true
 	metrics["final_ko_log"] = " ".join(_ko_log)
 	metrics["final_phase_log"] = " > ".join(_phase_log)
+	metrics["ko_to_despawn_usec"] = _ko_to_despawn_usec
+	metrics["ko_to_despawn_ticks"] = _ko_to_despawn_ticks
+	metrics["closed_unix_ms"] = roundi(Time.get_unix_time_from_system() * 1000.0)
 	NetManager.leave()
 	if NetManager.mode != NetManager.Mode.OFFLINE or not NetManager.is_offline_peer():
 		_problems.append("tras salir no quedo en modo local")

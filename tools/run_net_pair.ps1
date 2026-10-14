@@ -318,6 +318,13 @@ $cases = @{
     'ko_stocks/lag'              = @{ Clients = 1; HostArgs = @('--victim=1', '--attacker=0', $lagSim)
         ClientArgs = @('--victim=1', '--attacker=0', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 180
         Compare = $koCompare; Show = $koShow }
+    # Regresion de una carrera del guion: con esta semilla del simulador el KO que decide el host y la
+    # desaparicion que le sigue (dos eventos seguidos) llegan al cliente en frames distintos
+    # (ko_to_despawn_ticks > 0 en el segundo KO). El guion no puede tomar el nodo de la vida perdida
+    # por "ya reaparecio" ni volver a avisar de ella.
+    'ko_stocks/lag_split'        = @{ Clients = 1; HostArgs = @('--victim=1', '--attacker=0', $lagSim, '--net-sim-seed=6')
+        ClientArgs = @('--victim=1', '--attacker=0', $lagSim, '--net-sim-seed=6'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 180; Compare = $koCompare; Show = $koShow }
     # HUD, nombres, resultado y corona (4g). Tres partidas: el HUD de cada proceso dice lo que dice el estado
     # replicado; quien gana lleva la corona en la partida siguiente; un empate la deja sin dueno; y si quien la
     # lleva se va, desaparece en todos. Gana el jugador del host (que al final quita a su jugador).

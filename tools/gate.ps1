@@ -250,6 +250,8 @@ $netPairs = @(
     @{ Scenario = 'ko_stocks'; Case = 'host_victim' },
     @{ Scenario = 'ko_stocks'; Case = 'm3' },
     @{ Scenario = 'ko_stocks'; Case = 'lag' },
+    # Y con la semilla de mala red que separa el KO de la desaparicion (regresion de una carrera del guion).
+    @{ Scenario = 'ko_stocks'; Case = 'lag_split' },
     # HUD y corona en red: gana el del host, gana el del cliente (con nombre propio) y 2 + 1 (M3).
     @{ Scenario = 'hud_crown'; Case = 'host_wins' },
     @{ Scenario = 'hud_crown'; Case = 'client_wins' },
