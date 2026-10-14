@@ -48,6 +48,13 @@ $gunsCompare = @('percents', 'commit_log', 'ammo_log', 'shot_log', 'weapons', 'r
 $gunsShow = @('burst_shots_per_second', 'burst_shortest_interval_ticks', 'burst_seen_per_second',
     'burst_seen_in_window', 'push_floor_px', 'push_platform', 'sight_wall_px', 'sight_wall_expected_px',
     'sight_open_px', 'shots_triggered', 'discards', 'forged_sent')
+# Las armas de fuego de la segunda tanda: municion, % y registros de disparos (cada bala es una) y golpes,
+# iguales en todos. No se compara lo que depende de los trazos dibujados en el PC del tirador.
+$guns2Compare = @('percents', 'commit_log', 'ammo_log', 'shot_log', 'weapons', 'registry', 'player_nodes',
+    'last_event_seq', 'cartridges', 'bullets', 'laser_object_rest')
+$guns2Show = @('recoils', 'rate_ak47', 'gap_revolver', 'gap_m1', 'military_pellets_at_400', 'minigun_lift_px',
+    'minigun_widest_deg', 'laser_launch_px', 'laser_object_push_px', 'blast_hits_opened', 'shots_triggered',
+    'discards', 'forged_sent')
 # La espada y la lanza: % y registros de golpes y de armas, iguales en todos.
 $meleeCompare = @('percents', 'commit_log', 'holder_log', 'safe_log', 'weapons', 'registry', 'player_nodes',
     'last_event_seq')
@@ -719,6 +726,17 @@ $cases = @{
     'guns/lag'                   = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', $lagSim)
         ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', $lagSim); HostExit = 0; ClientExit = 0
         TimeoutSec = 240; Compare = $gunsCompare; Show = $gunsShow }
+    # Las armas de fuego de la segunda tanda. Dispara el jugador del host al del cliente.
+    'guns2/host_shoots'          = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 240; Compare = $guns2Compare; Show = $guns2Show }
+    # Al reves: dispara el jugador del cliente al del host.
+    'guns2/client_shoots'        = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0')
+        ClientArgs = @('--shooter=1', '--victim=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 240; Compare = $guns2Compare; Show = $guns2Show }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido) y el tirador en el cliente.
+    'guns2/lag'                  = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', $lagSim)
+        ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 300; Compare = $guns2Compare; Show = $guns2Show }
     # La espada y la lanza (6b). Golpea el jugador del host al del cliente: 12.0 % y 8.0 % exactos, la
     # lanza llega a 125 px y la espada no, lanzadas 14.0 % y 9.0 %, escudo y peticiones falsas.
     'melee_weapons/host_attacks'   = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0

@@ -24,7 +24,9 @@ enum Kind {
 	LAUNCHER,
 }
 
-## Que forma dibuja WeaponView. Se anade al final, nunca se reordena.
+## Que forma dibuja WeaponView. Se anade al final, nunca se reordena. Los valores de 20 a 29 son de
+## las armas de fuego de la segunda tanda (GunLooks) y los de 30 a 39 de las explosivas: los .tres
+## guardan el numero.
 enum Look {
 	PISTOL,
 	SWORD,
@@ -32,11 +34,20 @@ enum Look {
 	UZI,
 	SHOTGUN,
 	SNIPER,
-	# Explosivas (6d): con el numero puesto, el mismo que su id de arma, para no chocar con los
-	# dibujos que anadan otras armas al final de la lista de arriba.
-	ROCKET_LAUNCHER = 20,
-	GRENADE_LAUNCHER = 21,
-	THRUSTER = 22,
+	REVOLVER = 20,
+	DEAGLE = 21,
+	AK47 = 22,
+	M1 = 23,
+	M16 = 24,
+	MILITARY = 25,
+	GOLD = 26,
+	MINIGUN = 27,
+	LASER = 28,
+	BOUNCER = 29,
+	# Explosivas (6d): del 30 al 39 (WeaponView).
+	ROCKET_LAUNCHER = 30,
+	GRENADE_LAUNCHER = 31,
+	THRUSTER = 32,
 }
 
 ## Los ids viajan en un byte; el 0 significa "ninguna arma".
@@ -55,6 +66,16 @@ const MAX_WEIGHT: float = 1000.0
 const MAX_PELLETS: int = 16
 const MAX_SPREAD_DEGREES: float = 60.0
 const MAX_RECOIL_PUSH: float = 2000.0
+const MAX_BURST: int = 6
+const MAX_BOUNCES: int = 7
+const MAX_INACCURACY_DEGREES: float = 20.0
+const MAX_BLAST_RADIUS: float = 300.0
+const MAX_THRUST: float = 400.0
+const MAX_LAUNCH_SPEED: float = 2600.0
+const MAX_OBJECT_PUSH: float = 3000.0
+## Giro (rad) entre un disparo y el siguiente en el patron de imprecision: el angulo aureo, para que
+## no se repita ni se note un ritmo.
+const INACCURACY_STEP: float = 2.39996323
 
 ## Id estable: viaja por la red y no se reutiliza ni se cambia nunca, aunque el arma desaparezca.
 @export var id: int = NO_ID
@@ -95,6 +116,34 @@ const MAX_RECOIL_PUSH: float = 2000.0
 ## (Kind.LAUNCHER) El proyectil que dispara y su explosion (ver ProjectileData). El dano y el
 ## knockback de "Uso" son los del centro de la explosion.
 @export var projectile: ProjectileData = null
+
+@export_group("Mecanicas de la segunda tanda")
+## Balas que salen con cada pulsacion, una detras de otra (M16: 3). Cada una gasta una de municion y
+## es un disparo entero (fogonazo y sonido). 1 = una bala por pulsacion.
+@export var burst_count: int = 1
+## Ticks entre dos balas de una rafaga. `fire_cooldown_ticks` es lo que pasa entre el INICIO de una
+## rafaga y el de la siguiente, asi que debe cubrir la rafaga entera.
+@export var burst_interval_ticks: int = 0
+## No gasta municion (pistola dorada). `ammo` solo es la cifra con la que aparece.
+@export var infinite_ammo: bool = false
+## Cuanto se desvia cada bala de donde se apunta, como mucho, en grados. El desvio sale de un patron
+## fijo segun el numero de disparo (get_inaccuracy_offset): sin azar.
+@export var inaccuracy_degrees: float = 0.0
+## Velocidad (px/s) que cada bala le suma al tirador hacia atras, sin aturdirlo ni girarlo (minigun:
+## apuntando abajo se vuela), y la velocidad maxima a la que lo empuja. 0 = nada.
+@export var recoil_thrust: float = 0.0
+@export var recoil_thrust_max_speed: float = 0.0
+## Veces que la bala rebota en el mundo solido (bouncer). El alcance es el del recorrido entero.
+@export var bounces: int = 0
+## Explosion diminuta donde acaba la bala: a los jugadores a menos de `blast_radius` px del punto
+## (el tirador tambien) se les abre un golpe con estos numeros. 0 = sin explosion.
+@export var blast_radius: float = 0.0
+@export var blast_damage: float = 0.0
+@export var blast_base_knockback: float = 0.0
+@export var blast_knockback_growth: float = 0.0
+@export var blast_angle_degrees: float = 0.0
+## Empuje (px/s) que la bala da a las armas sueltas que alcanza en su camino (laser). 0 = nada.
+@export var object_push: float = 0.0
 
 @export_group("Cuerpo a cuerpo")
 ## (Kind.MELEE) Id en ContentDB del ataque que se da con ella: alcance, tiempos, dano y knockback
@@ -139,7 +188,34 @@ func get_fire_cooldown_ms() -> int:
 
 ## Verdadero si usarla gasta municion.
 func uses_ammo() -> bool:
-	return ammo > 0
+	return ammo > 0 and not infinite_ammo
+
+
+## Dispara varias balas con cada pulsacion.
+func is_burst() -> bool:
+	return burst_count > 1
+
+
+func get_burst_interval_ms() -> int:
+	return roundi(burst_interval_ticks * 1000.0 / Engine.physics_ticks_per_second)
+
+
+## La bala rebota en el mundo.
+func is_bouncing() -> bool:
+	return bounces > 0
+
+
+## La bala explota donde acaba.
+func has_blast() -> bool:
+	return blast_radius > 0.0
+
+
+## Cuanto se desvia (rad) el disparo numero `shot_seq` de donde se apunta: entre -inaccuracy y
+## +inaccuracy, siempre el mismo para el mismo numero.
+func get_inaccuracy_offset(shot_seq: int) -> float:
+	if inaccuracy_degrees <= 0.0:
+		return 0.0
+	return deg_to_rad(inaccuracy_degrees) * sin(float(shot_seq) * INACCURACY_STEP)
 
 
 ## Hacia donde sale el perdigon `index` (0 a pellets-1) de un disparo que apunta a `aim`
@@ -232,6 +308,7 @@ func validate() -> PackedStringArray:
 		problems.append("una sola bala no abre abanico")
 	if not (recoil_push >= 0.0 and recoil_push <= MAX_RECOIL_PUSH):
 		problems.append("empujon %s fuera de [0, %s]" % [recoil_push, MAX_RECOIL_PUSH])
+	problems.append_array(_validate_extras())
 	if not (throw_spin >= 0.0 and throw_spin <= MAX_THROW_SPIN):
 		problems.append("giro al lanzarla %s fuera de [0, %s]" % [throw_spin, MAX_THROW_SPIN])
 	if not (throw_speed > 0.0 and throw_speed <= MAX_THROW_SPEED):
@@ -251,6 +328,54 @@ func validate() -> PackedStringArray:
 		problems.append("centro de la caja %s fuera de rango" % body_center)
 	if not (hold_bend_degrees >= 0.0 and hold_bend_degrees <= 140.0):
 		problems.append("codo %s fuera de [0, 140]" % hold_bend_degrees)
+	return problems
+
+
+## Problemas de los numeros de las mecanicas de la segunda tanda.
+func _validate_extras() -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	if burst_count < 1 or burst_count > MAX_BURST:
+		problems.append("rafaga de %d fuera de 1-%d" % [burst_count, MAX_BURST])
+	elif burst_count == 1 and burst_interval_ticks != 0:
+		problems.append("sin rafaga no hay intervalo entre balas")
+	elif burst_count > 1:
+		if burst_interval_ticks < 1:
+			problems.append("una rafaga necesita intervalo entre balas")
+		elif (burst_count - 1) * burst_interval_ticks >= fire_cooldown_ticks:
+			problems.append("la cadencia no cubre la rafaga entera")
+		if pellets > 1:
+			problems.append("rafaga y perdigones a la vez")
+	if not (inaccuracy_degrees >= 0.0 and inaccuracy_degrees <= MAX_INACCURACY_DEGREES):
+		problems.append(
+			"imprecision %s fuera de [0, %s]" % [inaccuracy_degrees, MAX_INACCURACY_DEGREES]
+		)
+	if not (recoil_thrust >= 0.0 and recoil_thrust <= MAX_THRUST):
+		problems.append("impulso del retroceso %s fuera de [0, %s]" % [recoil_thrust, MAX_THRUST])
+	if (
+		recoil_thrust > 0.0
+		and not (recoil_thrust_max_speed > 0.0 and recoil_thrust_max_speed <= MAX_LAUNCH_SPEED)
+	):
+		problems.append("el impulso del retroceso necesita una velocidad maxima")
+	if bounces < 0 or bounces > MAX_BOUNCES:
+		problems.append("rebotes %d fuera de 0-%d" % [bounces, MAX_BOUNCES])
+	if bounces > 0 and pellets > 1:
+		problems.append("rebotes y perdigones a la vez")
+	if not (blast_radius >= 0.0 and blast_radius <= MAX_BLAST_RADIUS):
+		problems.append(
+			"radio de la explosion %s fuera de [0, %s]" % [blast_radius, MAX_BLAST_RADIUS]
+		)
+	if blast_radius > 0.0:
+		problems.append_array(
+			_validate_hit(
+				"explosion",
+				blast_damage,
+				blast_base_knockback,
+				blast_knockback_growth,
+				blast_angle_degrees,
+			),
+		)
+	if not (object_push >= 0.0 and object_push <= MAX_OBJECT_PUSH):
+		problems.append("empuje a objetos %s fuera de [0, %s]" % [object_push, MAX_OBJECT_PUSH])
 	return problems
 
 

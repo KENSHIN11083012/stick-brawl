@@ -50,6 +50,17 @@ const WEAPON_SPEAR: int = 3
 const WEAPON_UZI: int = 4
 const WEAPON_SHOTGUN: int = 5
 const WEAPON_SNIPER: int = 6
+## Armas de fuego de la segunda tanda (del 10 al 19; del 20 al 29 son de los explosivos).
+const WEAPON_REVOLVER: int = 10
+const WEAPON_DESERT_EAGLE: int = 11
+const WEAPON_AK47: int = 12
+const WEAPON_M1: int = 13
+const WEAPON_MILITARY_SHOTGUN: int = 14
+const WEAPON_M16: int = 15
+const WEAPON_GOLD_PISTOL: int = 16
+const WEAPON_MINIGUN: int = 17
+const WEAPON_LASER: int = 18
+const WEAPON_BOUNCER: int = 19
 ## Explosivas (6d): del 20 al 29.
 const WEAPON_ROCKET_LAUNCHER: int = 20
 const WEAPON_GRENADE_LAUNCHER: int = 21
@@ -63,6 +74,16 @@ const WEAPON_IDS: Array[int] = [
 	WEAPON_UZI,
 	WEAPON_SHOTGUN,
 	WEAPON_SNIPER,
+	WEAPON_REVOLVER,
+	WEAPON_DESERT_EAGLE,
+	WEAPON_AK47,
+	WEAPON_M1,
+	WEAPON_MILITARY_SHOTGUN,
+	WEAPON_M16,
+	WEAPON_GOLD_PISTOL,
+	WEAPON_MINIGUN,
+	WEAPON_LASER,
+	WEAPON_BOUNCER,
 	WEAPON_ROCKET_LAUNCHER,
 	WEAPON_GRENADE_LAUNCHER,
 	WEAPON_THRUSTER,
@@ -74,6 +95,16 @@ const WEAPONS: Array[WeaponData] = [
 	preload("res://data/weapons/uzi.tres"),
 	preload("res://data/weapons/shotgun.tres"),
 	preload("res://data/weapons/sniper.tres"),
+	preload("res://data/weapons/revolver.tres"),
+	preload("res://data/weapons/desert_eagle.tres"),
+	preload("res://data/weapons/ak47.tres"),
+	preload("res://data/weapons/m1.tres"),
+	preload("res://data/weapons/military_shotgun.tres"),
+	preload("res://data/weapons/m16.tres"),
+	preload("res://data/weapons/gold_pistol.tres"),
+	preload("res://data/weapons/minigun.tres"),
+	preload("res://data/weapons/laser.tres"),
+	preload("res://data/weapons/bouncer.tres"),
 	preload("res://data/weapons/rocket_launcher.tres"),
 	preload("res://data/weapons/grenade_launcher.tres"),
 	preload("res://data/weapons/thruster.tres"),

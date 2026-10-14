@@ -15,6 +15,8 @@ const RISE: float = 6.0
 ## La bala: un rectangulo de pie, a la izquierda del numero.
 const BULLET_SIZE: Vector2 = Vector2(4.0, 12.0)
 const BULLET_GAP: float = 6.0
+## Lo que se escribe con un arma que no gasta municion (pistola dorada).
+const INFINITE_TEXT: String = "INF"
 const COLOR: Color = Color(0.86, 0.88, 0.92, 0.7)
 const COLOR_EMPTY: Color = Color(0.95, 0.45, 0.4, 0.85)
 
@@ -63,7 +65,11 @@ func refresh() -> void:
 static func get_ammo_text(weapons: WeaponAuthority, player_id: int) -> String:
 	var weapon_id: int = weapons.get_held_weapon_id(player_id)
 	var data: WeaponData = weapons.get_weapon_data(weapon_id)
-	if data == null or not data.uses_ammo():
+	if data == null:
+		return ""
+	if data.infinite_ammo:
+		return INFINITE_TEXT
+	if not data.uses_ammo():
 		return ""
 	return str(maxi(weapons.get_ammo(weapon_id), 0))
 

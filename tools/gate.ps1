@@ -252,7 +252,10 @@ $scenarios = @(
     # Las explosivas en los niveles de verdad (la semilla es el nivel, 1 a 5). Nivel 1: un cohete rompe una
     # caja, la granada posada sobre otra cae al romperse y un propulsor le quita 3 de aguante a la tercera.
     # Niveles 2 a 5: una tanda de nueve proyectiles entre las trampas vivas; todos acaban y no hay errores.
-    @{ Name = 'explosive_levels'; Seconds = 25; Seeds = @(1, 2, 3, 4, 5) }
+    @{ Name = 'explosive_levels'; Seconds = 25; Seeds = @(1, 2, 3, 4, 5) },
+    # Las armas de fuego de la segunda tanda (ids 10 a 19): revolver, Desert Eagle, AK-47, M1 y escopeta
+    # militar con su % exacto, municion, cadencia y retroceso. Semilla par: todo espejado.
+    @{ Name = 'guns2'; Seconds = 170; Seeds = @(1, 2, 3) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -461,7 +464,11 @@ $netPairs = @(
     @{ Scenario = 'thruster'; Case = 'lag' },
     # Explosiones y cajas rompibles en red (nivel 1): las mismas cajas rotas y la misma lista de cambios
     # en los dos procesos.
-    @{ Scenario = 'explosive_levels'; Case = 'crates' }
+    @{ Scenario = 'explosive_levels'; Case = 'crates' },
+    # Las armas de fuego de la segunda tanda en red: el tirador en el host, en el cliente y con mala red.
+    @{ Scenario = 'guns2'; Case = 'host_shoots' },
+    @{ Scenario = 'guns2'; Case = 'client_shoots' },
+    @{ Scenario = 'guns2'; Case = 'lag' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

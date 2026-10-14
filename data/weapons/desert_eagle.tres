@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = 11
+display_name = "Desert Eagle"
+kind = 0
+spawn_weight = 0.8
+ammo = 15
+damage = 17.0
+base_knockback = 30.0
+knockback_growth = 70.0
+angle_degrees = 22.0
+fire_cooldown_ticks = 12
+auto_fire = false
+max_range = 2600.0
+recoil_degrees = 44.0
+inaccuracy_degrees = 1.5
+recoil_thrust = 400.0
+recoil_thrust_max_speed = 460.0
+throw_damage = 9.0
+throw_base_knockback = 25.0
+throw_knockback_growth = 60.0
+throw_angle_degrees = 35.0
+throw_speed = 860.0
+body_size = Vector2(40, 27)
+body_mass = 1.5
+look = 21
+color = Color(0.82, 0.82, 0.84, 1)
+muzzle_offset = Vector2(32, -9.5)
+body_center = Vector2(12, -3.5)
+hold_bend_degrees = 8.0

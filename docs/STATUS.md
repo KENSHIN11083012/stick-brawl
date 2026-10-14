@@ -3343,6 +3343,51 @@ integre). Seis commits `wip(weapons)` (hay que reescribirlos como `feat` al inte
   Antes de eso, los 10 pares sueltos: 9 en verde y `thruster/client_shoots` en rojo por cómo medía el guion lo que
   sube la víctima (solo mientras ese proceso veía pegados los propulsores; al títere se le ve ~130 ms tarde):
   arreglada la medida en `e8b972a`, sin tocar el umbral de 150 px.
+## Armas de fuego, segunda tanda (copia `guns2`, 2026-10-13; pendiente de integrar)
+
+Pedido: las armas de fuego del original que faltaban, recreadas en funcionalidad (sin arte ni assets; nombres propios),
+sobre el marco de disparo instantaneo de 6a-6c. Hechas en `stick-brawl-wt\guns2` sobre `99ee906` (`Protocol.VERSION` = 14,
+sin subir). Ids de arma 10 a 19; mensajes 95 a 99 (solo se uso el 95). Numeros y tabla "original -> nuestro" en
+`docs/TUNING.md` ("Armas de fuego, segunda tanda"); cambios de red en `docs/PROTOCOL.md`.
+
+| Arma (id) | Que hace | Hecha |
+|---|---|---|
+| Revolver (10) | 6 balas de 8.5 %, 8 ticks, retroceso de punteria alto | si |
+| Desert Eagle (11) | 15 balas de 17.0 %, mucho empuje | si |
+| AK-47 (12) | 30 balas de 5.5 %, automatica, 14 ticks | si |
+| M1 (13) | 8 balas de 9.5 %, 6 ticks, precisa | si |
+| Escopeta militar (14) | 10 cartuchos de 5 perdigones de 1.5 %, abanico de 8 grados, poco retroceso | si |
+| M16 (15) | 90 balas de 3.5 %, rafaga de 3 por pulsacion, el host valida la rafaga | si |
+| Pistola dorada (16, rara) | municion infinita (INF en el HUD) y bala explosiva diminuta (3.0 % a 70 px) | si |
+| Minigun (17) | 200 balas de 3.0 %, 30/s, imprecisa, cada bala empuja al tirador: vuela apuntando abajo | si |
+| Laser (18) | 60 balas de 2.5 %, bkb 110: lanza lejos; empuja el arma suelta que cruza | si |
+| Bouncer (19) | 30 balas de 8.5 %, rebota 6 veces; la trayectoria la recalcula el host; puede dar al tirador | si |
+
+- **Todo con datos** salvo lo que pidio codigo: `WeaponData` gana campos (`burst_*`, `infinite_ammo`, `inaccuracy_degrees`,
+  `recoil_thrust*`, `bounces`, `blast_*`, `object_push`) con su validacion (`test_guns2.gd`); `Look` del 20 al 29
+  (valores explicitos para no chocar con otros tramos; `validate` ya no usa `Look.size()`); las siluetas estan en
+  `GunLooks` (`WeaponView.build_polygons` le pasa los looks que no conoce); `GunHost` (rafaga y explosion en el host),
+  `BulletPath` (recorrido con rebotes, sin estado y sin azar). `Stickman.apply_thrust` (empuje del retroceso sin giro
+  ni aturdimiento, distinto de `apply_knockback`).
+- **Red** (sin subir la version; el numero lo pone quien integre): campo "orden" de `WEAPON_FIRE` con la marca b15 para
+  la bala de rafaga; `WEAPON_SHOT` con la marca b3 y los puntos del recorrido (30 + 8n bytes); evento nuevo
+  `WEAPON_WAKE` (95, 10 bytes). Los mensajes de antes no cambian de tamano ni de significado. `Discard.BURST` nuevo.
+- **Escenario `guns2`** (M1: semillas 1, 2 y 3; M2: `host_shoots`, `client_shoots`, `lag`; semillas 101 a 111 son
+  capturas, no van al gate): % exacto por bala, municion, cadencia, rafagas, explosion, vuelo de la minigun, lanzamiento
+  del laser, arma empujada, 6 rebotes, bala que da al tirador y peticiones falsas (`BURST:3 FIRE_RATE:1 VICTIM_FAR:2
+  BLOCKED:1`). Captura de las diez en fila: `.out\shots\scene_guns2_s101_visual.png` (copia `guns2`).
+- **Arreglado por el camino**: nada que ya existiera estaba roto. Cuidado al integrar con `explosives` y `director`:
+  los sitios compartidos son `weapon_data.gd` (enum `Look`, campos nuevos y `validate`), `content_db.gd` (listas al
+  final), `weapon_authority.gd` (enum `Discard` al final, `_fire`, `_fire_pellet`, `_find_fire_problem`,
+  `_host_handle_fire`, `_apply_shot`, `_apply_wake`, dos `class` al final), `weapon_messages.gd`, `loose_weapon.gd`
+  (`host_wake`, `reopen`, `Track.reopen`), `protocol.gd` (`Event.WEAPON_WAKE` = 95), `stickman.gd` (`apply_thrust`),
+  `weapon_view.gd` (un caso `_:` al final de `build_polygons`) y `ammo_hud.gd`.
+- **Pistola dorada y laser**: la explosion y el empuje a objetos son calculos del host propios (no usan el lanzacohetes ni
+  las explosiones de `explosives`). Si `explosives` integra explosiones, quiza convenga que la dorada las use.
+- **Decisiones para Erick**: la recortada (5 perdigones muy abiertos y 10 disparos en el original; 6, 18 grados y 6 en el
+  nuestro), el retroceso de punteria (solo se ve; imprecision fija como aproximacion), balas que siguen vivas en la ronda
+  siguiente (Bouncer, no hecho), si la rafaga del M16 debe ser automatica al mantener, los pesos de aparicion y que la
+  explosion de la dorada alcance al propio tirador. Detalle en `docs/TUNING.md`.
 
 ## Tests en cuarentena
 

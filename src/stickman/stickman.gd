@@ -706,6 +706,23 @@ func kick_arm(degrees: float) -> void:
 	_arm_kick_degrees = maxf(_arm_kick_degrees, degrees)
 
 
+## Empuje del retroceso de un arma de fuego (segunda tanda): suma `change` (px/s) a la velocidad de
+## todo el cuerpo, sin giro, sin blandura y sin aturdir (a diferencia de apply_knockback). La velocidad
+## del cuerpo no pasa de `max_speed` por culpa de este empuje, pero tampoco se frena si ya iba mas
+## deprisa (un lanzamiento).
+func apply_thrust(change: Vector2, max_speed: float) -> void:
+	var current: Vector2 = get_velocity()
+	var wanted: Vector2 = current + change
+	var cap: float = maxf(max_speed, current.length())
+	if wanted.length() > cap:
+		wanted = wanted.normalized() * cap
+	var delta: Vector2 = wanted - current
+	if delta.length_squared() < 0.0001:
+		return
+	for segment: Segment in segments:
+		segment.linear_velocity += delta
+
+
 ## Con un arma en la mano el stickman mira al lado horizontal de donde apunta (como al atacar).
 func _update_armed_facing(stunned: bool) -> void:
 	if not is_armed() or stunned:
