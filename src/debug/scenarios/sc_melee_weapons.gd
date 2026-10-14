@@ -17,9 +17,9 @@ extends Scenario
 ## Todo va por la hora de red desde el inicio de la ronda. Pasos:
 ##   0  sin arma, peticiones falsas de espadazo y de lanzazo: descartadas; el punetazo de siempre
 ##      suma 5.0 %
-##   A  espada a 145 px de la victima (de pie): no llega (alcance 90 mas el impulso: hasta 121)
+##   A  espada a 125 px de la victima (de pie): no llega (alcance 90)
 ##   B  la victima levanta el escudo: el espadazo queda PARRIED y castigan al atacante
-##   C  lanza a los mismos 145 px: llega (alcance 140 mas el impulso: hasta 166) y suma 8.0 % exacto
+##   C  lanza a los mismos 125 px: llega (alcance 140) y suma 8.0 % exacto
 ##   D  lanza la lanza a la victima: +9.0 %
 ##   E  con la espada en la mano, peticiones falsas de punetazo y de lanzazo: descartadas; el
 ##      espadazo suma 12.0 % exacto
@@ -44,11 +44,8 @@ const GIVE_WINDOW_MS: int = 1100
 const FLOOR_HIP_Y: float = -56.0
 const FAR_X: float = 560.0
 ## Separacion entre los dos para golpear, para la prueba de alcance, para lanzar y para el punetazo.
-## La de alcance va a medio camino de lo que llega cada arma desde que el golpe se impulsa (medido
-## con --reach-distance: la espada conecta hasta 120-121 px y la lanza hasta 166; sin impulso eran
-## 96-99 y 148-151, y la prueba se hacia a 125).
 const HIT_DISTANCE: float = 40.0
-const REACH_DISTANCE: float = 145.0
+const REACH_DISTANCE: float = 125.0
 const THROW_DISTANCE: float = 230.0
 const PUNCH_DISTANCE: float = 50.0
 ## Un arma lanzada cae esto por el camino (px): se apunta ese poco por encima.
@@ -212,7 +209,7 @@ func _step_unarmed(from_ms: int) -> int:
 	return from_ms + 1500 + _settle_ms
 
 
-## A: con la espada, a 145 px, el golpe no llega.
+## A: con la espada, a 125 px, el golpe no llega.
 func _step_sword_reach(from_ms: int) -> int:
 	await _give_weapon(ContentDB.WEAPON_SWORD, from_ms, _reach_distance)
 	_expect_holding("A", ContentDB.WEAPON_SWORD)
@@ -254,7 +251,7 @@ func _step_sword_parry(from_ms: int) -> int:
 	return from_ms + 2200 + _settle_ms
 
 
-## C: con la lanza, a los mismos 145 px, el golpe llega: 8.0 % exacto.
+## C: con la lanza, a los mismos 125 px, el golpe llega: 8.0 % exacto.
 func _step_spear_reach(from_ms: int) -> int:
 	await _give_weapon(ContentDB.WEAPON_SPEAR, from_ms, _reach_distance)
 	_expect_holding("C", ContentDB.WEAPON_SPEAR)

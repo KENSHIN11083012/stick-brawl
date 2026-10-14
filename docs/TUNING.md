@@ -1592,23 +1592,24 @@ Al juntar las armas con el golpe con impulso (seccion siguiente) hubo que decidi
 | Brazo del arma | siempre el cercano: con un arma no se alternan brazos (ni de fuego ni espada ni lanza); al coger o soltar un arma la cuenta de brazos vuelve al cercano | `Stickman.is_striking_far`, `set_held_weapon`, `AttackController.reset_arm`; en el titere, la marca `ARMED` |
 | Brillo de carga | no hay con un arma (las armas no se cargan); la marca `CHARGING` no viaja junto con `ARMED` | `Stickman.is_charging_punch`, `ChargeGlow`, `RagdollCodec.capture` |
 | Disparar | no impulsa como un golpe (un arma de fuego no empieza ningun ataque); el empujon de la escopeta es otra cosa (`recoil_push`) | `Stickman._update_attack` |
-| Espada: impulso | `lunge_speed` = **200 px/s** (jab 220, fuerte 380) | `data/attacks/sword_slash.tres` |
+| Espada: impulso | `lunge_speed` = **100 px/s** (jab 220, fuerte 380) | `data/attacks/sword_slash.tres` |
 | Lanza: impulso | `lunge_speed` = **140 px/s** | `data/attacks/spear_thrust.tres` |
 | Espada: animacion | pecho -14 / +12 grados, arco del brazo **24 grados** desde arriba (un tajo corto), brazo de compensacion 40, piernas en el aire 30 | mismos archivos |
 | Lanza: animacion | pecho -10 / +12, sin arco (estocada recta), compensacion 30, piernas 30 | |
 | Freno de borde y recorte del impulso hacia arriba en el aire | valen igual con espada y lanza (son del impulso, no del ataque) | `Stickman._apply_lunge` |
 
 **Alcance medido** (`run_scene -Scenario melee_weapons -Extra 'reach-distance=N'`, distancia entre caderas, rival de
-pie; semilla 1):
+pie; semilla 1). El plan (tabla 5.7) pide lanza >= 1.5 x espada y `melee_weapons` lo prueba a 125 px (la espada no
+llega, la lanza si): con la espada a 200 px/s la proporcion caia a 166/120 = 1.38, asi que se bajo el impulso de la
+espada en vez de mover la prueba.
 
-| Arma | Sin impulso (antes) | Con impulso | Gana |
+| Arma | Sin impulso | Espada 200 / lanza 140 (primer intento) | **Final: espada 100 / lanza 140** |
 |---|---|---|---|
-| Espada (alcance 90) | conecta a 96 px, no a 100 | conecta a 120 px, no a 122 | ~23 px |
-| Lanza (alcance 140) | conecta a 148 px, no a 152 | conecta a 166 px, no a 168 | ~17 px |
+| Espada (alcance 90) | conecta a 96 px, no a 100 | conecta a 120, no a 122 | **conecta a 108 px, no a 109** (con 80 px/s: 104, no 106) |
+| Lanza (alcance 140) | conecta a 148 px, no a 152 | conecta a 166, no a 168 | **conecta a 167 px, no a 168** |
+| Lanza / espada | 1.54 | 1.38 | **1.55** |
 
-El escenario `melee_weapons` probaba a 125 px que la espada no llega y la lanza si. Con el impulso la espada se
-queda a 4 px de llegar a 125: la prueba pasa a hacerse a **145 px** (`REACH_DISTANCE`), a medio camino de los dos
-alcances nuevos (24 px de margen por abajo y 21 por arriba). La comprobacion es la misma.
+Con 100 px/s la espada se queda 17 px corta de los 125 de la prueba y la lanza llega con 42 px de sobra.
 
 Con un arco de 50 grados (primer intento) el brazo no llegaba a la linea del golpe en los 10 ticks de arranque de
 la espada y el golpe daba con la espada aun levantada: por eso 24. Ademas, el arma en la mano se coloca ahora con

@@ -3218,6 +3218,35 @@ una plataforma el tirador **cae** si dispara a 25, 55 u 80 px del borde y **se q
   `Gate (parcial: melee): … M1 3/3 | M2 4/4`; `Gate (parcial: guns): … M1 3/3 | M2 3/3`;
   `Gate (parcial: trap): … M1 10/10 | M2 10/10`. El gate completo con todo M2 lo corre quien integra.
 
+
+## Golpe con impulso + mapas por temas sobre armas y mecanicas (copia `merge1`, 2026-10-13; pendiente de integrar)
+
+Sobre `9e24065` (armas 6a-6c + arreglos de lava y `ko_stocks` + mecanicas, `Protocol.VERSION` 14): `strike.patch`
+(golpe con impulso, freno de borde, recorte aereo, brillo de carga, animacion del golpe, brazos alternos) y
+`maps_rest.patch` (catalogo por temas, mapas en datos, rotacion, 11 mapas). **`Protocol.VERSION` = 15.**
+
+- **Marcas del snapshot:** `ARMED` sigue en el bit 5, `INVINCIBLE` en el 6 y `CHARGING` ocupa el 7 (los 8 bits ya
+  estan usados). `CHARGING` nunca viaja junto con `ARMED`.
+- **Con un arma en la mano:** el arma va siempre en el brazo cercano (no se alternan brazos; al coger o soltar un
+  arma la cuenta vuelve al cercano, y el titere sigue la marca `ARMED`); no hay brillo de carga; disparar no
+  impulsa. La espada (100 px/s) y la lanza (140 px/s) se impulsan como un golpe y tienen una animacion corta
+  (tajo con arco de 24 grados; estocada recta). Alcance medido: espada de 96 a 108 px, lanza de 148 a 167 px
+  (lanza / espada = 1.55, el plan pide >= 1.5); `melee_weapons` sigue probando el alcance a 125 px. Numeros en
+  `docs/TUNING.md`.
+- **El arma en la mano se coloca con la pose que se dibuja:** durante el hit-stop la figura se clava y el arma se
+  salia de la mano hasta 90 px con el impulso. Capturas: `.out/shots/scene_weapon_shot_s7_visual.png` (espadazo,
+  semilla nueva 7) y `_s4_`, `_s5_`.
+- **Armas en los mapas nuevos:** caen donde deben en los 11 mapas (`weapon_drops` semilla 5) y, si se quedan
+  quietas sobre una plataforma fantasma o movil que luego se va, el host las despierta y vuelven a caer (antes
+  se quedaban flotando).
+- **Gates:** `Gate (sin M2): import OK | lint OK | fmt OK | gut 1715/1715 | M1 191/191 | M2 OMITIDO`. Parciales (-Only) en
+  verde: punch (M1 6/6, M2 2/2), attack_smoke (3/3, 1/1), hit_pipeline (4/4, 5/5), melee (3/3, 4/4), pistol
+  (3/3, 4/4), guns (3/3, 3/3), mech (17/17, 17/17), maps (1/1, 1/1), level (6/6, 1/1), arena (17/17, 10/10),
+  decision (6/6, 2/2), ko_stocks (2/2, 5/5), net_sync (1/1, 4/4). Fallaron dos pares que arregla la copia
+  `stable` (lectura a destiempo del guion, no tocados): `weapon_pickup/client_throws` ("A: el arma quitada sigue
+  en la tabla"; repetido aparte: verde) y `trap_spikes/victim_host` ("dos avisos seguidos a 499 ms (cooldown
+  500)"; repetido aparte: el mismo fallo). En `weapon` y `trap` todo lo demas paso (M1 17/17 y 10/10).
+
 ## Tests en cuarentena
 
 Ninguno.
