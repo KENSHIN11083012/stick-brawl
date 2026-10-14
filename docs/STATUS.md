@@ -3391,6 +3391,16 @@ sin subir). Ids de arma 10 a 19; mensajes 95 a 99 (solo se uso el 95). Numeros y
 
 ## Integración de las armas: explosivas + armas de fuego (segunda tanda) + director (copia `merge2`, 2026-10-13; pendiente de integrar)
 
+**Rehecho sobre `c0c79b9`** (`main` con mecánicas de mapa, golpe con impulso, mapas por temas y armas sin apoyo;
+`git rebase --onto c0c79b9 06f10e5`): sin conflictos de texto; solo faltaban dos comas en `tools/gate.ps1` (tras
+`maps_smoke` y `mech_crusher/victim_host_late`). **`Protocol.VERSION` = 16.** Lo único que se pisaba de verdad eran
+los dos "despertares" de un arma quieta: el de `main` (sin apoyo: el host la vuelve a soltar con un `WEAPON_DROPPED`
+sin dueño) y el de `guns2` (el láser la empuja: `Event.WEAPON_WAKE` 95, `LooseWeapon.host_wake` y `reopen`). Se deja
+**uno solo, el de `main`**: el empujón del láser es ahora un `WEAPON_DROPPED` sin dueño desde donde está el arma, con
+su velocidad más el empujón (`_host_push_loose_weapon`). Fuera `WEAPON_WAKE`, `encode/decode_wake`, `_apply_wake`,
+`host_wake`, `reopen` y sus dos tests; test nuevo `test_a_pushed_weapon_wakes_the_same_way_and_rests_again`. Al
+pararse, un arma empujada vuelve a mirar su apoyo como cualquiera.
+
 Los tres tramos se hicieron a la vez sobre `99ee906` y chocaban entre sí. Aquí se juntan sobre `06f10e5` (`main` con
 6a-6c y los arreglos de `trap_lava`/`ko_stocks`), en este orden: explosivas (`a642b25`), armas de fuego
 (`f5da5d3`), director (`6f06776`), y encima cuatro arreglos. `Protocol.VERSION` sigue en 14, sin subir.
@@ -3405,7 +3415,7 @@ Los tres tramos se hicieron a la vez sobre `99ee906` y chocaban entre sí. Aquí
   - `weapon_view.gd`: las tres ramas de las explosivas van antes del comodín `_:` que delega en `GunLooks`.
   - `weapon_data.gd`: los dos grupos de campos ("Lanzador" y "Mecánicas de la segunda tanda").
   - `content_db.gd`, `protocol.gd`: las dos listas, en orden de id. Mensajes: 87-89 y 92 de las explosivas, 95 de
-    la segunda tanda (`WEAPON_WAKE`); `HitSource.EXPLOSION` = 4.
+    la segunda tanda (`WEAPON_WAKE`, quitado al rehacerlo sobre `c0c79b9`: ver abajo); `HitSource.EXPLOSION` = 4.
   - `tools/gate.ps1`: faltaban las comas tras las últimas entradas de `explosive_levels` y `guns2` (git juntó las
     listas sin ellas). `tools/run_net_pair.ps1` entró sin conflictos; los dos scripts se analizan sin errores.
 - **Peso de aparición:** ya era un solo campo y un solo mecanismo (`WeaponData.spawn_weight` y

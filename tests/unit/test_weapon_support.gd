@@ -78,6 +78,46 @@ func test_a_resting_weapon_falls_again_when_its_support_goes_away() -> void:
 	assert_eq(_weapons.weapons_woken, 1, "con apoyo no se la vuelve a despertar")
 
 
+func test_a_pushed_weapon_wakes_the_same_way_and_rests_again() -> void:
+	# El laser (segunda tanda) despierta un arma posada con el mismo mensaje que la falta de apoyo:
+	# WEAPON_DROPPED sin dueno, desde donde esta y con la velocidad del empujon.
+	var weapon_id: int = _weapons.host_spawn_weapon(
+		PISTOL,
+		Vector2(-200.0, -60.0),
+		NetManager.now_ms(),
+	)
+	var node: LooseWeapon = await _until_resting(weapon_id)
+	assert_not_null(node, "se posa en el suelo")
+	if node == null:
+		return
+	var rested_at: Vector2 = node.get_center()
+	var drops: Array[int] = []
+	_weapons.weapon_dropped.connect(
+		func(dropped_id: int, holder_id: int, thrown: bool) -> void:
+			assert_eq(holder_id, WeaponAuthority.NO_PLAYER, "sin dueno")
+			assert_false(thrown, "no va lanzada: no hace dano")
+			drops.append(dropped_id),
+	)
+	_weapons._host_push_loose_weapon(
+		rested_at + Vector2(-300.0, 0.0),
+		rested_at + Vector2(300.0, 0.0),
+		700.0,
+	)
+	assert_eq(_weapons.objects_pushed, 1)
+	assert_eq(drops.size(), 1, "un WEAPON_DROPPED")
+	assert_eq(drops[0] if not drops.is_empty() else 0, weapon_id, "de esa arma")
+	assert_eq(_weapons.get_weapon_state(weapon_id), WeaponAuthority.WeaponState.LOOSE)
+	assert_null(_weapons.get_rest(weapon_id), "ya no esta quieta")
+	var moving: LooseWeapon = _weapons.get_loose_node(weapon_id)
+	assert_gt(moving.get_linear_velocity().x, 600.0, "sale con el empujon")
+	var again: LooseWeapon = await _until_resting(weapon_id)
+	assert_not_null(again, "y se vuelve a posar")
+	if again == null:
+		return
+	assert_gt(again.get_center().x - rested_at.x, 40.0, "mas alla de donde estaba")
+	assert_eq(_weapons.weapons_woken, 0, "no cuenta como falta de apoyo")
+
+
 func _until_resting(weapon_id: int) -> LooseWeapon:
 	for tick: int in 600:
 		await wait_physics_frames(1)

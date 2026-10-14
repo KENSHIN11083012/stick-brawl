@@ -4,7 +4,7 @@ extends ExplosiveScenario
 ## cosa siga a lo suyo sin errores ni estados rotos. Partida local con tres jugadores (KB1, KB2 y un
 ## mando), en el nivel de prueba. Semilla par: todo espejado.
 ##
-##   X1 el laser (empuja armas sueltas: WEAPON_WAKE) dispara a una pistola suelta y a una granada
+##   X1 el laser (empuja armas sueltas: WEAPON_DROPPED sin dueno) dispara a una pistola suelta y a una granada
 ##      posada: la pistola sale despedida y se vuelve a posar; la granada no se entera y explota a su
 ##      hora donde estaba
 ##   X2 el Bouncer (bala que rebota) dispara a traves de un cohete lento en vuelo: el cohete sigue y

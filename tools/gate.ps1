@@ -235,7 +235,7 @@ $scenarios = @(
     # cuenta atras, a la vista de la camara de grupo, sin dano, sin KO y sin golpes de trampa, el fondo
     # del tema, y los mismos nodos en el arbol al volver al lobby. Semilla 1: todos los mapas.
     # (Semilla 100 + N: solo el tema N, para repartirlo cuando el catalogo crezca; 1000 + id: captura.)
-    @{ Name = 'maps_smoke'; Seconds = 120; Seeds = @(1) }
+    @{ Name = 'maps_smoke'; Seconds = 120; Seeds = @(1) },
     # Explosivas (6d). El marco de proyectiles, la explosion y el lanzacohetes con tres jugadores de este
     # PC: 16.0 % en el centro, el dano del borde a 8 px del radio y nada 12 px mas alla; una pared la tapa;
     # el que dispara tambien recibe; escudo; impacto directo; salto con cohete (60 px o mas) y peticiones
@@ -457,7 +457,7 @@ $netPairs = @(
     @{ Scenario = 'maps_smoke'; Case = 'rotation' },
     # Paredes con el cliente llegando tarde a cada cierre de paso (el host ya hizo reaparecer a la victima):
     # las medidas de % no dependen de cuando se miren.
-    @{ Scenario = 'mech_crusher'; Case = 'victim_host_late' }
+    @{ Scenario = 'mech_crusher'; Case = 'victim_host_late' },
     # El lanzacohetes en red (6d): el tirador en el host, en el cliente y con mala red. Mismo %, misma
     # municion y mismos registros de disparos, finales de proyectil y golpes en los dos procesos.
     @{ Scenario = 'rocket'; Case = 'host_shoots' },

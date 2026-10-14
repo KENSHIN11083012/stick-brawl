@@ -1233,7 +1233,7 @@ func _find_fire_problem(sender: int, fire: WeaponMessages.Fire, now_ms: int) -> 
 
 
 ## (Host) Una bala que empuja (laser) da con la primera arma suelta que cruza en su camino: se le suma
-## una velocidad hacia donde iba la bala y todos los procesos lo saben (WEAPON_WAKE).
+## una velocidad hacia donde iba la bala y todos los procesos lo saben (WEAPON_DROPPED sin dueno).
 func _host_push_loose_weapon(from: Vector2, to: Vector2, push: float) -> void:
 	var space: PhysicsDirectSpaceState2D = (_entities as Node2D).get_world_2d().direct_space_state
 	var loose: LooseWeapon = GunHost.find_loose_weapon(space, from, to)
@@ -1246,9 +1246,17 @@ func _host_push_loose_weapon(from: Vector2, to: Vector2, push: float) -> void:
 	# rozamiento) y con un saltito para que se deslice libre.
 	var heading: Vector2 = (to - from).normalized()
 	var velocity: Vector2 = Vector2(heading.x, minf(heading.y, 0.0) - PUSH_HOP).normalized() * push
-	NetManager.broadcast_event(
-		Protocol.Event.WEAPON_WAKE,
-		WeaponMessages.encode_wake(loose.weapon_id, velocity),
+	# El mismo despertar que el de un arma sin apoyo (_host_wake_unsupported): vuelve a quedar
+	# suelta donde esta, con su velocidad mas el empujon. Cuando se pare se volvera a mirar su apoyo.
+	record.woke_at = Vector2.INF
+	record.support_known = false
+	_host_broadcast_drop(
+		record,
+		loose.get_center(),
+		loose.get_angle(),
+		loose.get_linear_velocity() + velocity,
+		loose.get_angular_velocity(),
+		false,
 	)
 	objects_pushed += 1
 
@@ -1753,8 +1761,6 @@ func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:
 			_apply_safe(WeaponMessages.decode_safe(data))
 		Protocol.Event.WEAPON_SHOT:
 			_apply_shot(WeaponMessages.decode_shot(data))
-		Protocol.Event.WEAPON_WAKE:
-			_apply_wake(WeaponMessages.decode_wake(data))
 
 
 func _apply_spawn(spawn: WeaponMessages.Spawn) -> void:
@@ -1824,8 +1830,9 @@ func _apply_picked(picked: WeaponMessages.Picked) -> void:
 
 
 ## Un arma deja la mano de quien la llevaba y vuelve a estar suelta, lanzada o no. Tambien, sin
-## dueno (-1) y sin lanzar, un arma suelta que estaba quieta y se quedo sin apoyo: el host la
-## despierta (_host_wake_unsupported) y vuelve a caer desde donde estaba.
+## dueno (-1) y sin lanzar, un arma suelta que el host vuelve a poner en marcha desde donde esta:
+## porque se quedo sin apoyo (_host_wake_unsupported: cae otra vez) o porque una bala la empujo
+## (_host_push_loose_weapon, laser: sale con la velocidad que le da el host). Es el unico despertar.
 func _apply_dropped(dropped: WeaponMessages.Dropped) -> void:
 	var record: Record = _records.get(dropped.weapon_id) if dropped.valid else null
 	var wake: bool = (
@@ -1875,19 +1882,6 @@ func _apply_dropped(dropped: WeaponMessages.Dropped) -> void:
 		_flush_early_states(record)
 	_entities.add_child(record.node)
 	weapon_dropped.emit(dropped.weapon_id, holder_id, dropped.thrown)
-
-
-## Una bala empuja un arma suelta: se mueve de nuevo (todos los procesos).
-func _apply_wake(wake: WeaponMessages.Wake) -> void:
-	var record: Record = _records.get(wake.weapon_id) if wake.valid else null
-	if record == null or record.state != WeaponState.LOOSE or record.node == null:
-		ignored_events += 1
-		return
-	record.rest = null
-	if record.node.is_simulated():
-		record.node.host_wake(wake.velocity)
-	else:
-		record.node.reopen()
 
 
 ## Un arma lanzada deja de hacer dano: ya se puede recoger.

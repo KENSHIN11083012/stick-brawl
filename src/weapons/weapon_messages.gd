@@ -22,8 +22,6 @@ extends RefCounted
 ##                       los puntos de rebote y, el ultimo, donde acaba (30 + 8n bytes). La distancia
 ##                       es el recorrido entero y la direccion, la del primer tramo.
 ##
-##   WEAPON_WAKE   10 B  arma u16, vx f32, vy f32: una bala empujo esa arma suelta (si estaba quieta,
-##                       vuelve a moverse; la velocidad es la que el host le dio)
 ##
 ## Peticiones al host, fiables (si no valen se descartan en silencio):
 ##   WEAPON_PICKUP  4 B  jugador u8, vida u8, arma u16
@@ -65,7 +63,6 @@ const SAFE_BYTES: int = 3
 const PICKUP_REQUEST_BYTES: int = 4
 const THROW_REQUEST_BYTES: int = 12
 const FIRE_REQUEST_BYTES: int = 30
-const WAKE_BYTES: int = 10
 const SHOT_BYTES: int = 29
 const SHOT_FLAG_REFLECTED: int = 1
 const SHOT_FLAG_IMPACT: int = 2
@@ -167,26 +164,6 @@ static func decode_gone(data: PackedByteArray) -> Gone:
 	result.weapon_id = data.decode_u16(0)
 	result.reason = data[2]
 	result.valid = result.weapon_id != NO_WEAPON
-	return result
-
-
-static func encode_wake(weapon_id: int, velocity: Vector2) -> PackedByteArray:
-	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
-	buffer.put_u16(weapon_id & MAX_WEAPON_ID)
-	buffer.put_float(velocity.x)
-	buffer.put_float(velocity.y)
-	return buffer.data_array
-
-
-static func decode_wake(data: PackedByteArray) -> Wake:
-	var result: Wake = Wake.new()
-	if data.size() != WAKE_BYTES:
-		return result
-	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
-	buffer.data_array = data
-	result.weapon_id = buffer.get_u16()
-	result.velocity = Vector2(buffer.get_float(), buffer.get_float())
-	result.valid = result.weapon_id != NO_WEAPON and result.velocity.is_finite()
 	return result
 
 
@@ -532,12 +509,6 @@ class Gone:
 	var valid: bool = false
 	var weapon_id: int = 0
 	var reason: int = 0
-
-
-class Wake:
-	var valid: bool = false
-	var weapon_id: int = 0
-	var velocity: Vector2 = Vector2.ZERO
 
 
 class Picked:
