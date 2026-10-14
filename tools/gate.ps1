@@ -263,7 +263,11 @@ $scenarios = @(
     # caja, 8 s la primera y 8 a 12 s las demas, decision en microsegundos. Semillas 101 a 103: capturas
     # de la pagina del director en el panel de F2 (Bayes, Wald, Azar). Las semillas 2 a 8 eligen entre las
     # seis armas de la cuenta a mano; las 12 a 18 son los mismos siete modos con todas las armas del juego.
-    @{ Name = 'director'; Seconds = 80; Seeds = @(1, 2, 3, 4, 5, 6, 7, 8, 101, 102, 103, 12, 13, 14, 15, 16, 17, 18) }
+    @{ Name = 'director'; Seconds = 80; Seeds = @(1, 2, 3, 4, 5, 6, 7, 8, 101, 102, 103, 12, 13, 14, 15, 16, 17, 18) },
+    # Lo que se cruza entre explosivas y armas de fuego: el laser empuja una pistola suelta y no una granada
+    # posada; las balas del Bouncer atraviesan un cohete en vuelo; una explosion no mueve una pistola
+    # posada; un dardo del propulsor la atraviesa. Sin errores ni estados rotos. Semilla par: espejado.
+    @{ Name = 'weapon_mix'; Seconds = 45; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
