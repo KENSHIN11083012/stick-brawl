@@ -222,3 +222,44 @@ escucha seguía "conectando" pasados 10 s (medido; no se esperó a ver cuánto m
 **Costes aceptados.** Un proceso que se quede parado más de 4 s en plena partida (carga larga, depurador) pierde la
 sesión; con ENet solo ya la perdía a los pocos segundos. Quien se queda parado no expulsa a los demás al volver (su
 propio parón no cuenta como silencio ajeno). `host_closed` no distingue "cerró" de "dejó de responder".
+
+### ADR-007 — Reintento de pares de red intermitentes en el gate (decisión de Erick, 2026-10-14)
+
+**Problema.** Los pares de red del gate (M2) corren en tiempo real, uno tras otro, y el gate se paraba en el primer
+fallo. Con ~130 pares (más de una hora en serie), un par que falla de vez en cuando por una carrera de la propia
+prueba (no del juego) tira el gate entero. Si cada par falla por azar con probabilidad p, un gate limpio sale con
+probabilidad P = (1 − p)^N: con N = 130 pares y p = 1 % es 0.99^130 ≈ 27 %; con p = 0.5 %, ≈ 52 %. Hoy pasó seis
+veces seguidas y en las seis el par pasaba al repetirlo. Además, repetir el par sobrescribía sus logs
+(`.out\logs\net_<escenario>_<caso>.*` y `.out\net\…`) y así se perdieron los de un fallo.
+
+**Decisión.** Solo para M2 (import, lint, formato, GUT y M1 son deterministas y siguen parando al primer fallo, sin
+reintentos):
+
+1. M2 no se para en el primer fallo: corre todos los pares y anota los que fallan.
+2. Antes de repetir nada, los logs de cada par fallido (todo `net_<escenario>_<caso>.*` en `.out\logs\` y
+   `.out\net\`, más la salida del lanzador) se guardan en `.out\failures\<fecha-hora>_<escenario>_<caso>\`. Los
+   fallos de M1 guardan sus logs igual, aunque no se reintentan.
+3. Al terminar M2, cada par fallido se repite 5 veces seguidas, solo (M2 es serie y no hay nada en paralelo). Si
+   alguna de las 5 falla es un **fallo real** (el gate falla; los logs de cada repetición fallida se guardan también).
+   Si pasan las 5 es un **intermitente**: cuenta como OK, pero la línea final lo nombra.
+4. Tope: más de 2 intermitentes en un mismo gate y el gate falla igualmente (`demasiados intermitentes`).
+   Corolario: si en la primera pasada fallan más de 2 pares, el gate ya es FAIL pase lo que pase (o alguno es real,
+   o hay más de 2 intermitentes), así que no se repite nada: se guardan los logs de cada fallo y acaba con
+   `Gate: FAIL en M2: <n> pares fallan en la primera pasada (sin repetir) | …`. Con 1 o 2 fallos iniciales, todo igual.
+5. La línea final sigue siendo la última y la que va en los commits. Sin intermitentes es idéntica a la de antes
+   (`Gate: import OK | lint OK | fmt OK | gut N/N | M1 x/x | M2 y/y`); con ellos acaba en
+   `M2 y/y (intermitentes: escenario/caso 5/5, …)`; con un fallo real, `Gate: FAIL en M2 escenario/caso (falla al
+   repetir: k de 5) | …`.
+6. Cada intermitente y cada fallo real quedan con sus tiempos en `.out\gate_times.txt` y en el resumen acumulativo
+   `.out\failures\resumen.txt`.
+
+**Por qué no esconde nada.** Los intermitentes se nombran en la línea final y quedan en el resumen con sus logs; un
+par que falla de verdad (o que falla aunque sea una de las 5 repeticiones) tira el gate; y con más de 2 en un mismo
+gate también, porque un puñado de pares inestables a la vez ya no es "mala suerte" sino un problema por mirar.
+Los umbrales de las pruebas no se tocan.
+
+**Costes aceptados.** Un gate con fallos reales tarda más (5 repeticiones por par fallido, hasta 90-180 s cada
+una). Un fallo del juego que ocurra de verdad una vez de cada seis ejecuciones pasaría 5 repeticiones el 40 % de
+las veces y saldría como intermitente (de ahí el nombre en la línea final y el tope de 2). Para probar el propio
+gate sin tocar el juego, `run_net_pair.ps1 -SimulateFail` y la variable `SB_GATE_TEST_FAIL` (ver la cabecera de
+`tools\gate.ps1`).

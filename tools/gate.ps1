@@ -1,5 +1,42 @@
 # Gate de commit: import -> lint -> formato -> tests -> escenarios (M1) -> pares de red (M2).
-# Para al primer fallo y sale con 1.
+# Import, lint, formato, GUT y M1 son deterministas: paran al primer fallo y salen con 1, sin reintentos.
+# M2 (tiempo real, ~130 pares en serie) sigue la regla de ADR-007 (decision de Erick, 2026-10-14):
+#   1. M2 no se para en el primer fallo: corre todos los pares y anota los que fallan.
+#   2. Antes de repetir nada, los logs de cada par fallido (todo lo que empieza por net_<escenario>_<caso>.
+#      en .out\logs\ y .out\net\, mas la salida del lanzador) se guardan en
+#      .out\failures\<fecha-hora>_<escenario>_<caso>\ (subcarpetas logs y net, y salida_lanzador.txt).
+#      Un fallo de M1 guarda sus logs igual (.out\failures\<fecha-hora>_<escenario>_s<semilla>\), pero
+#      M1 no se reintenta.
+#   3. Al terminar M2, cada par fallido se repite 5 veces seguidas (las 5, aunque una falle: asi se sabe
+#      cuantas fallaron), solo, con la maquina en silencio: M2 es serie y no hay nada en paralelo.
+#      Si alguna de las 5 falla es un FALLO REAL: el gate falla, y los logs de cada repeticion fallida se
+#      guardan en .out\failures\<fecha-hora>_<escenario>_<caso>_rep<n>\.
+#      Si pasan las 5 es un INTERMITENTE: cuenta como OK, pero la linea final lo nombra.
+#   4. Tope: mas de 2 intermitentes en un mismo gate y el gate falla igualmente.
+#      Y si en la primera pasada fallan mas de 2 pares, el gate ya es FAIL pase lo que pase (o hay un
+#      fallo real o hay mas de 2 intermitentes): no se repite nada, solo se guardan los logs de cada
+#      fallo, y acaba con
+#        Gate: FAIL en M2: n pares fallan en la primera pasada (sin repetir) | import OK | ... | M1 x/x | fallan: a/b, c/d, ...
+#      Con 1 o 2 fallos iniciales, todo como se describe arriba.
+#   5. Ultima linea. Sin intermitentes, la de siempre:
+#        Gate: import OK | lint OK | fmt OK | gut N/N | M1 x/x | M2 y/y
+#      Con intermitentes (siguen siendo OK):
+#        Gate: ... | M2 y/y (intermitentes: escenario/caso 5/5, otro/caso 5/5)
+#      Con un fallo real:
+#        Gate: FAIL en M2 escenario/caso (falla al repetir: k de 5) | import OK | ... | M1 x/x
+#      Con mas de 2 intermitentes:
+#        Gate: FAIL en M2: demasiados intermitentes (n) | import OK | ... | M1 x/x | intermitentes: a/b 5/5, ...
+#      "5/5" son las repeticiones que pasaron.
+#   6. Cada intermitente y cada fallo real quedan, con sus tiempos, en .out\gate_times.txt (lineas
+#      m2_retry, m2_intermitente y m2_real) y, acumulativo, en .out\failures\resumen.txt
+#      (fecha | par | real/intermitente | carpetas de logs).
+#   -Only y -SkipM2 siguen igual; la misma regla vale para los pares que corran (Gate (parcial: x): ...).
+# Solo para probar el propio gate (no tocar el juego): la variable de entorno
+#   SB_GATE_TEST_FAIL=<escenario>/<caso>:<veces>[,<escenario>/<caso>:<veces>...]
+# hace que cada par nombrado falle sus primeras <veces> ejecuciones dentro de este proceso del gate (la
+# primera y luego las repeticiones, en ese orden) sin lanzar Godot: run_net_pair.ps1 -SimulateFail escribe un log
+# falso y sale con 1. Solo vale con -Only (un gate completo la rechaza), y el gate lo avisa al empezar
+# y marca la linea final con "SIMULADO", asi que esa linea no sirve para un commit. Apagado por defecto.
 # Ningun commit sin gate verde. La ultima linea ("Gate: ...") va en el cuerpo del mensaje de commit.
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\gate.ps1 [-Jobs n] [-SkipM2] [-Only texto]
 #
@@ -504,10 +541,37 @@ $launcherGraceSec = 60
 # ~70 MB su PowerShell. Si no hay tanta libre para -Jobs corridas, se lanzan menos a la vez.
 $jobMemoryMb = 300
 
+# Reintentos de M2 (ADR-007): cuantas veces se repite un par que fallo, y el tope de intermitentes.
+$retryCount = 5
+$maxIntermittent = 2
+
+# Solo para probar el gate: SB_GATE_TEST_FAIL=<escenario>/<caso>:<veces>[,<escenario>/<caso>:<veces>...].
+# Ver la cabecera.
+$simLeft = @{}
+$simRaw = [string]$env:SB_GATE_TEST_FAIL
+if ($simRaw) {
+    foreach ($entry in $simRaw.Split(',')) {
+        $simValid = $entry -match '^([a-z0-9_]+/[a-z0-9_]+):([1-9][0-9]{0,2})$'
+        if (-not $simValid) {
+            Write-Output ("Gate: FAIL en SB_GATE_TEST_FAIL: '{0}' no es <escenario>/<caso>:<veces>" -f $entry)
+            exit 1
+        }
+        $simLeft[$Matches[1]] = [int]$Matches[2]
+    }
+    if (-not $Only) {
+        Write-Output 'Gate: FAIL en SB_GATE_TEST_FAIL: solo se admite junto a -Only (un gate completo no se simula)'
+        exit 1
+    }
+    foreach ($simKey in @($simLeft.Keys | Sort-Object)) {
+        Write-Output ("AVISO: SB_GATE_TEST_FAIL activo: el par {0} fallara SIMULADO sus primeras {1} ejecuciones (sin Godot)" -f $simKey, $simLeft[$simKey])
+    }
+}
+
 $summary = @()
 $tags = @()
 if ($Only) { $tags += "parcial: $Only" }
 if ($SkipM2) { $tags += 'sin M2' }
+if ($simLeft.Count -gt 0) { $tags += 'SIMULADO' }
 $gateLabel = 'Gate'
 if ($tags.Count -gt 0) { $gateLabel = 'Gate ({0})' -f ($tags -join ', ') }
 if ($Jobs -lt 1) { $Jobs = 1 }
@@ -515,6 +579,8 @@ if ($Jobs -lt 1) { $Jobs = 1 }
 $outDir = Join-Path (Split-Path -Parent $PSScriptRoot) '.out'
 $gateLogDir = Join-Path $outDir 'logs\gate'
 $timesPath = Join-Path $outDir 'gate_times.txt'
+$failuresDir = Join-Path $outDir 'failures'
+$summaryPath = Join-Path $failuresDir 'resumen.txt'
 $times = New-Object System.Collections.ArrayList
 $gateClock = [System.Diagnostics.Stopwatch]::StartNew()
 # La salida de un PowerShell hijo redirigida a un archivo va en la codificacion de la consola.
@@ -555,6 +621,107 @@ function Stop-Gate {
     exit 1
 }
 
+function Copy-FileShared {
+    # Copia un archivo aunque otro proceso lo tenga abierto para escribir (lectura compartida).
+    param([string]$From, [string]$To)
+    $in = New-Object System.IO.FileStream($From, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read,
+        [System.IO.FileShare]::ReadWrite)
+    try {
+        $out = New-Object System.IO.FileStream($To, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write)
+        try { $in.CopyTo($out) } finally { $out.Dispose() }
+    } finally {
+        $in.Dispose()
+    }
+}
+
+function Save-FailureLogs {
+    # Guarda en .out\failures\<fecha-hora>_<nombre>\ los archivos de una corrida fallida: de cada
+    # { Dir; Filter } de $Sources, los archivos que casan, en la subcarpeta $Sub (logs, net...), y la
+    # salida del lanzador en salida_lanzador.txt. Devuelve la ruta de la carpeta (relativa al proyecto).
+    # Se llama antes de repetir nada: una repeticion sobrescribe los logs del par.
+    param([string]$Name, [object[]]$Sources, [string[]]$Output = @())
+    $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
+    $safe = $Name -replace '[^A-Za-z0-9_.-]', '_'
+    $dir = Join-Path $script:failuresDir ("{0}_{1}" -f $stamp, $safe)
+    $n = 1
+    while (Test-Path -LiteralPath $dir) {
+        $n++
+        $dir = Join-Path $script:failuresDir ("{0}_{1}_{2}" -f $stamp, $safe, $n)
+    }
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $copied = 0
+    foreach ($src in $Sources) {
+        if (-not (Test-Path -LiteralPath $src.Dir)) { continue }
+        $dest = Join-Path $dir $src.Sub
+        foreach ($file in @(Get-ChildItem -LiteralPath $src.Dir -Filter $src.Filter -File -ErrorAction SilentlyContinue)) {
+            New-Item -ItemType Directory -Force -Path $dest | Out-Null
+            try {
+                Copy-FileShared $file.FullName (Join-Path $dest $file.Name)
+                $copied++
+            } catch {
+                $Output += ("GATE: no se pudo copiar {0}: {1}" -f $file.FullName, $_.Exception.Message)
+            }
+        }
+    }
+    $lines = @($Output) + @("GATE: {0} archivos de log copiados" -f $copied)
+    [System.IO.File]::WriteAllLines((Join-Path $dir 'salida_lanzador.txt'), [string[]]$lines,
+        (New-Object System.Text.UTF8Encoding($false)))
+    $root = Split-Path -Parent $script:outDir
+    return $dir.Substring($root.Length).TrimStart('\')
+}
+
+function Add-FailureSummary {
+    # Una linea de .out\failures\resumen.txt (acumulativo): fecha | par | real/intermitente | carpetas.
+    param([string]$Pair, [string]$Kind, [string[]]$Folders)
+    New-Item -ItemType Directory -Force -Path $script:failuresDir | Out-Null
+    $line = '{0} | {1} | {2} | {3}' -f (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'), $Pair, $Kind, ($Folders -join '; ')
+    Add-Content -LiteralPath $script:summaryPath -Value $line -Encoding ASCII
+}
+
+function Save-SceneFailure {
+    # Logs de una corrida M1 fallida (sin reintento): el log, la salida y el volcado de run_scene.ps1 y,
+    # si hubo pool, la salida de la corrida que guardo el gate. Devuelve la carpeta.
+    param([string]$Scenario, [int]$Seed, [string[]]$Output)
+    $label = 'scene_{0}_s{1}_headless' -f $Scenario, $Seed
+    $sources = @(
+        @{ Dir = (Join-Path $script:outDir 'logs'); Filter = "$label.*"; Sub = 'logs' },
+        @{ Dir = (Join-Path $script:outDir 'dumps'); Filter = "$label.*"; Sub = 'dumps' },
+        @{ Dir = $script:gateLogDir; Filter = ('{0}_s{1}.*' -f $Scenario, $Seed); Sub = 'logs_gate' }
+    )
+    $folder = Save-FailureLogs ('{0}_s{1}' -f $Scenario, $Seed) $sources $Output
+    Add-FailureSummary ('M1 {0} seed {1}' -f $Scenario, $Seed) 'real (M1, sin reintento)' @($folder)
+    return $folder
+}
+
+function Save-PairFailure {
+    # Logs de una ejecucion fallida de un par M2: todo lo que empieza por net_<escenario>_<caso>. en
+    # .out\logs\ y .out\net\ (el punto final evita confundirlo con net_sync_three_lag). $Suffix es '' para
+    # la primera ejecucion y '_rep<n>' para una repeticion.
+    param($Pair, [string]$Suffix, [string[]]$Output)
+    $label = 'net_{0}_{1}' -f $Pair.Scenario, $Pair.Case
+    $sources = @(
+        @{ Dir = (Join-Path $script:outDir 'logs'); Filter = "$label.*"; Sub = 'logs' },
+        @{ Dir = (Join-Path $script:outDir 'net'); Filter = "$label.*"; Sub = 'net' }
+    )
+    return (Save-FailureLogs ('{0}_{1}{2}' -f $Pair.Scenario, $Pair.Case, $Suffix) $sources $Output)
+}
+
+function Invoke-NetPair {
+    # Una ejecucion de un par M2 con run_net_pair.ps1. Con SB_GATE_TEST_FAIL activo para este par y
+    # ejecuciones simuladas pendientes, la ejecucion es simulada (el lanzador no arranca Godot).
+    param($Pair)
+    $key = '{0}/{1}' -f $Pair.Scenario, $Pair.Case
+    $stepArgs = @('-Scenario', $Pair.Scenario, '-Case', $Pair.Case)
+    $simulated = $false
+    if ($script:simLeft.ContainsKey($key) -and $script:simLeft[$key] -gt 0) {
+        $script:simLeft[$key]--
+        $stepArgs += '-SimulateFail'
+        $simulated = $true
+    }
+    $r = Invoke-Step 'run_net_pair.ps1' $stepArgs
+    return [pscustomobject]@{ Code = $r.Code; Output = $r.Output; Seconds = $r.Seconds; Simulated = $simulated }
+}
+
 function Test-Selected {
     # Sin -Only entra todo; con -Only, lo que contiene ese texto (sin distinguir mayusculas).
     param([string]$Name)
@@ -573,7 +740,11 @@ function Invoke-SceneAlone {
     param($Sc, [int]$Seed)
     $r = Invoke-Step 'run_scene.ps1' @('-Scenario', $Sc.Name, '-Seconds', "$($Sc.Seconds)", '-Seed', "$Seed")
     Add-Time 'm1_run' $r.Seconds ("{0} seed {1} timeout {2} solo" -f $Sc.Name, $Seed, (Get-SceneTimeout $Sc.Seconds))
-    if ($r.Code -ne 0) { Stop-Gate ("M1 {0} seed {1}" -f $Sc.Name, $Seed) $r }
+    if ($r.Code -ne 0) {
+        $folder = Save-SceneFailure $Sc.Name $Seed $r.Output
+        $r.Output = @($r.Output) + ("logs guardados en {0}" -f $folder)
+        Stop-Gate ("M1 {0} seed {1}" -f $Sc.Name, $Seed) $r
+    }
 }
 
 function Read-ChildLines {
@@ -776,7 +947,10 @@ if ($pooled.Count -gt 0) {
     if ($bad.Count -gt 0) {
         # La salida de cada corrida que fallo, como siempre, y una linea con lo que paso con las demas.
         $lines = @()
-        foreach ($item in $bad) { $lines += $item.Output }
+        foreach ($item in $bad) {
+            $lines += $item.Output
+            $lines += ("logs guardados en {0}" -f (Save-SceneFailure $item.Name $item.Seed $item.Output))
+        }
         $lines += ("M1 con -Jobs {0}: {1} OK, {2} FAIL, {3} sin lanzar; la salida de cada corrida esta en {4}" -f `
                 $Jobs, $runs, $bad.Count, ($wanted - $runs - $bad.Count), $gateLogDir)
         $steps = @($bad | ForEach-Object { 'M1 {0} seed {1}' -f $_.Name, $_.Seed })
@@ -794,15 +968,103 @@ if ($SkipM2) {
     $summary += 'M2 OMITIDO'
 } else {
     $m2Clock = [System.Diagnostics.Stopwatch]::StartNew()
-    $runs = 0
+    foreach ($simKey in @($simLeft.Keys | Sort-Object)) {
+        if (@($m2 | Where-Object { ('{0}/{1}' -f $_.Scenario, $_.Case) -eq $simKey }).Count -eq 0) {
+            Write-Output ("AVISO: SB_GATE_TEST_FAIL: el par {0} no corre con este -Only; no se simula nada con el" -f $simKey)
+        }
+    }
+
+    # Paso 1: todos los pares, uno tras otro. Un par que falla se anota, con sus logs ya guardados, y
+    # el gate sigue (ADR-007). Los logs se guardan ahora, antes de repetir nada.
+    $m2Failed = @()
     foreach ($pair in $m2) {
-        $r = Invoke-Step 'run_net_pair.ps1' @('-Scenario', $pair.Scenario, '-Case', $pair.Case)
-        Add-Time 'm2_case' $r.Seconds ('{0}/{1}' -f $pair.Scenario, $pair.Case)
-        if ($r.Code -ne 0) { Stop-Gate ("M2 {0}/{1}" -f $pair.Scenario, $pair.Case) $r }
-        $runs++
+        $key = '{0}/{1}' -f $pair.Scenario, $pair.Case
+        $r = Invoke-NetPair $pair
+        Add-Time 'm2_case' $r.Seconds $key
+        if ($r.Code -eq 0) { continue }
+        $folder = Save-PairFailure $pair '' $r.Output
+        Write-Output ("M2 {0}: FAIL en {1} s; logs en {2}" -f $key, (Format-Sec $r.Seconds), $folder)
+        $m2Failed += [pscustomobject]@{
+            Pair = $pair; Key = $key; Output = $r.Output; Folders = @($folder); Simulated = $r.Simulated
+            RepFailed = 0; RepOutputs = @(); RepSeconds = 0.0
+        }
+    }
+
+    # Mas de $maxIntermittent pares fallidos en la primera pasada: el gate ya es FAIL pase lo que pase
+    # (o hay un fallo real, o hay mas de $maxIntermittent intermitentes), asi que repetirlos solo cuesta
+    # tiempo. Sus logs ya estan guardados; no se repite nada.
+    if ($m2Failed.Count -gt $maxIntermittent) {
+        foreach ($f in $m2Failed) {
+            $mark = if ($f.Simulated) { ' [SIMULADO]' } else { '' }
+            Add-FailureSummary $f.Key ("fallo en la primera pasada, sin repetir ({0} pares fallaron){1}" -f $m2Failed.Count, $mark) $f.Folders
+            Write-Output ("  {0}: salida de la primera ejecucion (logs en {1}):" -f $f.Key, $f.Folders[0])
+            $f.Output | ForEach-Object { Write-Output "    $_" }
+        }
+        Add-Time 'm2_sin_repetir' 0 ("{0} pares fallan en la primera pasada" -f $m2Failed.Count)
+        Add-Time 'm2' $m2Clock.Elapsed.TotalSeconds
+        $tail = @($summary) + ('fallan: ' + ((@($m2Failed | ForEach-Object { $_.Key })) -join ', '))
+        Write-Output ("{0}: FAIL en M2: {1} pares fallan en la primera pasada (sin repetir) | {2}" -f $gateLabel, $m2Failed.Count, ($tail -join ' | '))
+        Save-Times
+        exit 1
+    }
+
+    # Paso 2: cada par fallido, 5 veces seguidas (las 5 aunque una falle, para saber cuantas fallaron).
+    # Alguna falla: fallo real. Pasan las 5: intermitente.
+    $real = @()
+    $intermittent = @()
+    foreach ($f in $m2Failed) {
+        for ($n = 1; $n -le $retryCount; $n++) {
+            $r = Invoke-NetPair $f.Pair
+            if ($r.Simulated) { $f.Simulated = $true }
+            $f.RepSeconds += $r.Seconds
+            $verdict = if ($r.Code -eq 0) { 'OK' } else { 'FAIL' }
+            Add-Time 'm2_retry' $r.Seconds ("{0} rep {1} de {2} {3}" -f $f.Key, $n, $retryCount, $verdict)
+            if ($r.Code -eq 0) { continue }
+            $f.RepFailed++
+            $folder = Save-PairFailure $f.Pair ("_rep{0}" -f $n) $r.Output
+            $f.Folders += $folder
+            $repLines = @(("repeticion {0} de {1} (logs en {2}):" -f $n, $retryCount, $folder)) + @($r.Output)
+            $f.RepOutputs += ,$repLines
+        }
+        $mark = if ($f.Simulated) { ' [SIMULADO]' } else { '' }
+        if ($f.RepFailed -eq 0) {
+            $intermittent += $f
+            Add-Time 'm2_intermitente' $f.RepSeconds ("{0} {1}/{1} {2}" -f $f.Key, $retryCount, $mark.Trim())
+            Add-FailureSummary $f.Key ("intermitente ({0}/{0} repeticiones OK){1}" -f $retryCount, $mark) $f.Folders
+        } else {
+            $real += $f
+            Add-Time 'm2_real' $f.RepSeconds ("{0} falla al repetir: {1} de {2} {3}" -f $f.Key, $f.RepFailed, $retryCount, $mark.Trim())
+            Add-FailureSummary $f.Key ("real (falla al repetir: {0} de {1}){2}" -f $f.RepFailed, $retryCount, $mark) $f.Folders
+        }
     }
     Add-Time 'm2' $m2Clock.Elapsed.TotalSeconds
-    $summary += ("M2 {0}/{0}" -f $runs)
+
+    $tooMany = $intermittent.Count -gt $maxIntermittent
+    $named = @($intermittent | ForEach-Object { '{0} {1}/{1}' -f $_.Key, $retryCount }) -join ', '
+    if ($real.Count -gt 0 -or $tooMany) {
+        # Fallo del gate. Se ensena la salida de la primera ejecucion de cada fallo real y de sus
+        # repeticiones fallidas; los logs de todas estan en .out\failures\.
+        foreach ($f in $real) {
+            Write-Output ("  {0}: salida de la primera ejecucion (logs en {1}):" -f $f.Key, $f.Folders[0])
+            $f.Output | ForEach-Object { Write-Output "    $_" }
+            foreach ($rep in $f.RepOutputs) { $rep | ForEach-Object { Write-Output "    $_" } }
+        }
+        $parts = @()
+        if ($real.Count -gt 0) {
+            $parts += ('M2 ' + (@($real | ForEach-Object { '{0} (falla al repetir: {1} de {2})' -f $_.Key, $_.RepFailed, $retryCount }) -join ', '))
+            if ($tooMany) { $parts[0] += (', demasiados intermitentes ({0})' -f $intermittent.Count) }
+        } else {
+            $parts += ('M2: demasiados intermitentes ({0})' -f $intermittent.Count)
+        }
+        $tail = @($summary)
+        if ($intermittent.Count -gt 0) { $tail += ('intermitentes: ' + $named) }
+        Write-Output ("{0}: FAIL en {1} | {2}" -f $gateLabel, $parts[0], ($tail -join ' | '))
+        Save-Times
+        exit 1
+    }
+    $m2Text = "M2 {0}/{0}" -f $m2.Count
+    if ($intermittent.Count -gt 0) { $m2Text += (' (intermitentes: {0})' -f $named) }
+    $summary += $m2Text
 }
 
 Write-Output ("{0}: {1}" -f $gateLabel, ($summary -join ' | '))

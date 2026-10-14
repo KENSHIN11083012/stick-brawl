@@ -3917,3 +3917,100 @@ una caja y que decide el host **no cambian**. Sin mensajes nuevos: el evento de 
 - `-Only director`: `Gate (parcial: director): import OK | lint OK | fmt OK | gut OMITIDO | M1 11/11 | M2 2/2`
 - `-Only weapon`: `... M1 15/15 | M2 12/12`; `-Only decision`: `... M1 6/6 | M2 2/2`; `-Only pistol`: `... M1 3/3 | M2 4/4`; `-Only guns`: `... M1 3/3 | M2 3/3`
 - El gate completo (con M2) lo corre quien integra.
+
+## Mapas de Fabrica y Laser (copia `maps2`, 2026-10-14; sobre `c0c79b9`, pendiente de integrar)
+
+Solo archivos de datos en `data/maps/factory/` (12 mapas, ids 35-46) y `data/maps/laser/` (8 mapas, ids 100-107),
+mas las tablas de `docs/MAPAS.md`. No se ha tocado codigo ni ningun test, y ninguna pieza ha hecho falta que no
+existiera. El resto de ids de cada tema (47-54, 108-114) sigue libre. Un commit `wip(levels): ...` por tema. El
+arte es el provisional de siempre (los mapas no dicen de que color es nada).
+
+- **Fabrica (12):** pinchos (La nave), cintas que arrastran al vacio (Cinta de carga), ascensor como unica forma de
+  subir (El montacargas), giratoria central con una red debajo (La turbina), dos ascensores a contrafase (Las dos
+  cabinas), lanzaderas horizontales sobre un foso (La lanzadera), tres cintas a tres alturas (Linea de montaje),
+  cinta hacia un laser (La esclusa), cajas rompibles (El almacen, 6 cajas), dos giratorias en sentido contrario
+  (Los engranajes), cintas que convergen sobre pinchos (La trituradora) y un combinado (Sala de maquinas).
+- **Laser (8):** barrido solo (Primera luz), dos barridos a destiempo (Tijeras), barrido con `spin` (El faro),
+  tres puertas de laser fijo con pasarela (Cuenta atras), transbordadores que cruzan la cortina de laser (Cruce a
+  tiempo), ascensores y cubierta sobre un barrido (Pozo de luz), barrido y lasers en la misma cubierta (Doble
+  filo) y pasarelas cortas hacia una isla bajo un barrido (Travesia).
+- **Como se evita cada laser.** El laser fijo (`laser`) tiene un ciclo de 4 s que no se puede desfasar (2.2 s
+  apagado, 0.8 s de aviso, 1 s encendido, igual para todos los del mapa): en "Cruce a tiempo" los transbordadores
+  (periodo 8 s, desfases 3000 y 7000 ms) cruzan la columna siempre entre los 0.4 y los 1.6 s del ciclo, es decir,
+  con el laser apagado; en los demas mapas basta esperar a que se apague. Los barridos y el `spin` siempre cubren
+  una zona con un sitio fuera de su alcance (los lados, el suelo o una cubierta) a menos de un salto.
+- **Hecho para que pase la revision:** el rectangulo de un barrido se cuenta entero para la distancia de 200 px a
+  las apariciones (no solo el rayo), por eso en varios mapas se aparece en cubiertas o en los extremos; las
+  plataformas moviles con ascensor sobre el suelo se apoyan en el con la base a ras (`y = -48`), sin hueco de 8-60
+  px; las giratorias dejan 60 px o mas a todo lo demas (barren un circulo del tamano de su diagonal).
+- **Comprobado en la copia:** `test_level_catalog` con los 31 mapas (572 ms en total), `maps_smoke` con las semillas
+  103 (12 mapas) y 106 (8 mapas), y con la semilla 1 y `-Seconds 240` (31 mapas), y una captura de cada mapa
+  (`.out\shots\scene_maps_smoke_s<1000 + id>_visual.png`, ids 1035-1046 y 1100-1107).
+- **`gate.ps1 -Only maps` FALLA con 31 mapas y no por ningun mapa:** la linea de `maps_smoke` del gate tiene
+  `Seconds = 120` (tope de 15600 ticks) y el recorrido de 31 mapas + 2 de calentamiento necesita mas (cada mapa
+  cuesta ~540 ticks); la corrida se corta sin el centinela. Con `-Seconds 240` pasa (27 s de reloj). **Arreglo
+  (no hecho aqui: es tocar `tools\gate.ps1`, y la regla era no tocar codigo):** subir esa linea a `Seconds = 240`,
+  o repartirla por tema como ya prevee `docs/MAPAS.md` (`Seeds = @(103, 106, ...)` con `Seconds = 120`). Les pasara
+  lo mismo a las otras copias que anadan mapas; conviene hacerlo una vez, al integrar.
+- **Sin probar, por si quieres mirarlo jugando:** ninguno de los 20 se ha jugado. En especial: si hay que
+  sostenerse sobre las giratorias de La turbina y Los engranajes (una vuelta cada 6 y 8 s: son suelo firme solo
+  ~1 s de cada 3-4), si el barrido con `spin` de El faro (la docs de MAPAS dice que `spin` no tiene escenario
+  propio) se siente justo, y si las cintas de Cinta de carga (180 px/s) y La trituradora (170 px/s) son demasiado
+  o poco empuje. Ajustar un numero es cambiar el `.tres`: no hay que tocar nada mas.
+## Mapas de Castillo y Lava (copia `maps3`, 2026-10-14; sobre `c0c79b9`, pendiente de integrar)
+
+20 mapas nuevos en `data/maps/castle/` (ids 55-66) y `data/maps/lava/` (ids 130-137), solo datos: no se ha
+tocado ningun codigo, test ni escenario. Trazados y nombres propios; el arte sigue siendo el provisional del
+tema. La lista con la idea de cada uno esta en `docs/MAPAS.md` ("Mapas hechos").
+
+- **Castillo (12 de unos 18)**: sin trampas, La muralla (55). Bola de pinchos (`pendulum`): El patio de armas
+  (56), Las campanas (61, dos en contrafase) y Las mazmorras (64, colgada de un puente sobre una zanja).
+  Muros que aplastan (`crusher`): La sala del verdugo (58) y Las tres pruebas (66, con una sierra). Sierras
+  (`saw`): Los dientes del foso (59). Plataforma giratoria: El engranaje (60). Plataformas que van y vienen:
+  El puente levadizo (57), La torre del homenaje (63, dos ascensores en contrafase) y El puente roto (65, con
+  pinchos). Pinchos: El calabozo (62). **Los 6 que faltan del tema son los de cadenas** (ids 67-79 libres).
+- **Lava (8 de unos 10)**: todos llevan una franja de `lava` debajo de las islas (su superficie queda 180-400 px
+  bajo las orillas; ver abajo) y las apariciones estan siempre en roca firme. Solo lava: El lago de fuego
+  (130). Pilares que se hunden (`pillar`): Pilares de ceniza (131), Las dos columnas (134) y El volcan (135).
+  Pilares y pinchos: La caldera (132), Camino de brasas (133), La pasarela (136) y El pozo de fuego (137).
+  **Los 2 que faltan son los de plataformas de cadena** (ids 138-144 libres).
+- **Como se trazo** (por si se hacen mas): la lava es una franja ancha que sobresale 150 px por los lados de
+  la geometria y llega hasta el borde de abajo del encuadre (150 px bajo la geometria mas baja), asi que las
+  islas son bloques gruesos (300-700 px de alto) que "bajan" hasta la lava. La superficie va 180 px bajo las
+  orillas (hasta 400 si hay una isla mas baja): a 200 px o mas de las apariciones, y deja que el rebote de la
+  lava (~200 px) devuelva a quien cae a la altura de la orilla. Los pilares miden 220 px de alto y se hunden 110
+  (en vez de los 140 por defecto) para que, hundidos del todo, sus pies queden 70 px o mas sobre la lava. Los
+  huecos entre pilares e islas son de 80-180 px (los pilares valen como suelo en la revision de caminos).
+- **Las sierras** del Castillo asoman de zanjas de 200 px entre losas de 64 px: su recorrido (210 px) baja
+  hasta el borde de abajo del encuadre, asi que las losas no pueden ser mas finas ni la zanja estar mas arriba.
+- **Pendulos**: el rectangulo del `pendulum` es lo que barre la bola (no se pone la viga: en El patio de armas
+  y Las mazmorras la viga/puente es geometria normal a la altura de la que cuelga).
+- Revision automatica (`test_level_catalog`): 31 mapas en el catalogo, todos pasan. Los 20 se comprobaron
+  antes con una revision externa (un script fuera del repo que replica Level.validate y LevelAudit) y despues con el
+  test de verdad.
+- **Sin probar**: nadie ha jugado ninguno. Lo que mas conviene mirar jugando: si el ritmo del `crusher` y de la
+  bola da tiempo a cruzar (valores por defecto de las piezas, puestos a ojo en su tanda), si subirse a la
+  barra giratoria de El engranaje (7 s por vuelta, solida) es comodo o expulsa, si los pilares con 110 px de
+  hundimiento dejan salir sin quemarse, y si la lava (12 %, rebote de ~200 px) es lo bastante amenazadora.
+- Capturas: `.out\shots\scene_maps_smoke_s<1000 + id>_visual.png` (1055-1066 y 1130-1137).
+
+## Gate: pares de red intermitentes (copia `gatefix`, 2026-10-14; sobre `68cec4e`, pendiente de integrar)
+
+Decision de Erick de hoy (ADR-007 en `docs/DECISIONS.md`), solo en `tools\gate.ps1` (y un interruptor de prueba en
+`tools\run_net_pair.ps1`): ni `src/` ni los casos, pares o umbrales se han tocado.
+
+- **M2 ya no se para en el primer fallo.** Corre todos los pares; los que fallan guardan sus logs en
+  `.out\failures\<fecha-hora>_<escenario>_<caso>\` (subcarpetas `logs` y `net` y `salida_lanzador.txt`) antes de
+  repetir nada, y al terminar M2 se repiten 5 veces seguidas, solos. Alguna falla: **fallo real** (el gate falla;
+  los logs de cada repeticion fallida van a `..._rep<n>`). Pasan las 5: **intermitente** (cuenta como OK y la linea
+  final lo nombra: `M2 y/y (intermitentes: escenario/caso 5/5)`). Mas de 2 intermitentes: el gate falla
+  (`demasiados intermitentes`). Sin intermitentes la linea final es la de siempre.
+- Los fallos de M1 tambien guardan sus logs (`..._<escenario>_s<semilla>`), pero no se reintentan. Import, lint,
+  formato y GUT, igual que antes.
+- Todo se anota en `.out\gate_times.txt` (`m2_retry`, `m2_intermitente`, `m2_real`) y, acumulativo, en
+  `.out\failures\resumen.txt`. Esa carpeta no se limpia sola.
+- **Para probar el propio gate**: `SB_GATE_TEST_FAIL=<escenario>/<caso>:<veces>` (varios, separados por comas) junto a `-Only` hace fallar ese par
+  sus primeras N ejecuciones sin lanzar Godot (la linea final lleva `SIMULADO` y no sirve para un commit). Esta
+  documentado en la cabecera de `gate.ps1`.
+- Si en la primera pasada fallan mas de 2 pares, no se repite nada (el gate ya es FAIL): se guardan los logs de cada
+  uno y acaba con `FAIL en M2: <n> pares fallan en la primera pasada (sin repetir)`.

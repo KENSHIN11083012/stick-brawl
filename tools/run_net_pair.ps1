@@ -8,7 +8,10 @@ param(
     [Parameter(Mandatory = $true)][string]$Scenario,
     [string]$Case = 'basic',
     [int]$TimeoutSec = 60,
-    [int]$SimSeed = 1
+    [int]$SimSeed = 1,
+    # SOLO PARA PROBAR gate.ps1 (ADR-007): falla sin lanzar Godot, dejando un log falso. Nunca se usa a mano:
+    # exige ademas la variable de entorno SB_GATE_TEST_FAIL, que solo pone quien prueba el gate.
+    [switch]$SimulateFail
 )
 
 . "$PSScriptRoot\_godot.ps1"
@@ -932,6 +935,23 @@ $shared = (Join-Path $netDir "$label.shared") -replace '\\', '/'
 # Fuera lo de la corrida anterior: un volcado viejo no debe poder pasar por uno nuevo.
 Get-ChildItem -LiteralPath $netDir -Filter "$label.*" | Where-Object { $_.Extension -in '.ready', '.json', '.shared' } |
     Remove-Item -Force -ErrorAction SilentlyContinue
+if ($SimulateFail) {
+    # Fallo simulado para probar el gate: nada de Godot. Hace lo que haria una corrida de verdad con los
+    # archivos del par (borra los de antes) y deja un log y un volcado falsos que el gate debe guardar.
+    if (-not $env:SB_GATE_TEST_FAIL) {
+        Write-Output 'NET FAIL: -SimulateFail solo se usa desde gate.ps1 con SB_GATE_TEST_FAIL (prueba del gate)'
+        exit 2
+    }
+    $simLogDir = Join-Path (Get-OutDir) 'logs'
+    New-Item -ItemType Directory -Force -Path $simLogDir | Out-Null
+    Get-ChildItem -LiteralPath $simLogDir -Filter "$label.*" -File | Remove-Item -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $netDir -Filter "$label.*" -File | Remove-Item -Force -ErrorAction SilentlyContinue
+    Set-Content -LiteralPath (Join-Path $simLogDir "$label.host.log") -Encoding ASCII -Value @(
+        "SIMULATED FAILURE (test of gate.ps1, no Godot was started) for $key at $((Get-Date).ToString('o'))")
+    Set-Content -LiteralPath (Join-Path $netDir "$label.host.json") -Encoding ASCII -Value '{"simulated": true}'
+    Write-Output "NET FAIL $key (SIMULADO por SB_GATE_TEST_FAIL: no se lanzo Godot)"
+    exit 1
+}
 # Puerto alto al azar: dos corridas seguidas no chocan aunque el sistema tarde en liberar el anterior.
 $port = Get-Random -Minimum 20000 -Maximum 29999
 # --quit-after es solo red de seguridad (iteraciones del bucle a 120 por segundo).
