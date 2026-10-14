@@ -59,6 +59,19 @@ func advance() -> int:
 	return _next_ms
 
 
+## Fija la hora del siguiente intento sin tocar el azar (lo usa el director de armas, que decide el
+## intervalo dentro de los 8 a 12 s en vez de sortearlo).
+func set_next_ms(value: int) -> void:
+	if _next_ms != NO_TIME:
+		_next_ms = value
+
+
+## Un numero en [0, 1) del azar con semilla de este spawner (el director de armas lo usa solo para
+## desempatar y para no repetir el mismo punto exacto).
+func roll() -> float:
+	return _rng.randf()
+
+
 ## Un arma al azar entre las dadas, segun su peso; null si ninguna puede caer.
 func pick_weapon(weapons: Array[WeaponData]) -> WeaponData:
 	var total: float = 0.0
@@ -134,6 +147,19 @@ func pick_drop_position_in(
 			break
 		roll -= length
 	return Vector2(x, get_drop_y(pieces, blast_rect))
+
+
+## Los tramos donde puede caer un arma: get_ground_spans sin los rectangulos `blocked` (cajas) ni
+## `margin` px alrededor de ellos. Es lo mismo que mira pick_drop_position_in antes de sortear.
+static func get_free_spans(
+	pieces: Array[Level.Piece],
+	margin: float,
+	blocked: Array[Rect2],
+) -> Array[Vector2]:
+	var spans: Array[Vector2] = get_ground_spans(pieces, margin)
+	for rect: Rect2 in blocked:
+		spans = _cut(spans, rect.position.x - margin, rect.end.x + margin)
+	return spans
 
 
 ## Altura desde la que caen las armas: DROP_HEIGHT por encima de la pieza mas alta, sin salirse de

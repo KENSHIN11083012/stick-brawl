@@ -3780,3 +3780,37 @@ integrar.
 
 `tools\run_scene.ps1 -Scenario maps_smoke -Seed <1000 + id> -Visual -Seconds 20`; quedan en `.out\shots\`
 como `scene_maps_smoke_s<1000 + id>_visual.png` (1010-1013 el bosque, 1145-1151 Halloween).
+## Director de armas (copia `director`, 2026-10-13; sobre `99ee906`, `Protocol.VERSION = 14` sin cambiar)
+
+El anfitrión decide **qué arma cae y dónde** aplicando las unidades 1 y 2 de Teoría de Decisiones (detalle, fórmulas y
+ejemplo resuelto a mano en `docs/DECISIONES.md` §8). Cuándo cae (8 s la primera, luego 8 a 12 s, máximo 3), nunca sobre
+una caja y que decide el host **no cambian**. Sin mensajes nuevos: el evento de aparición ya lleva tipo y sitio.
+
+- **Archivos nuevos** (`src/weapons/`): `weapon_profile.gd` (potencia y alcance de cualquier `WeaponData`), `director_situation.gd`,
+  `director_zones.gd` (cinco zonas sacadas del nivel), `director_model.gd` (estados, a priori/a posteriori, pagos),
+  `director_tree.gd` (árbol «cuándo»), `weapon_director.gd` (modos, siete criterios, VEIP, utilidad), `weapon_director_node.gd`
+  (nodo del host); `src/decision/director_text.gd` (página 5 de F2); escenario `sc_director.gd`; test `test_weapon_director.gd`.
+- **Compartidos tocados:** `weapon_authority.gd` (crea el nodo y 3 líneas en `_host_step_spawner` + `_host_director_attempt`),
+  `weapon_spawner.gd` (+`set_next_ms`, `roll`, `get_free_spans`; el sorteo de Azar no cambia), `report_text.gd` (página 5),
+  `analysis_panel.gd` (solo comentario), `decision_tracker.gd` (`director_decision`), `settings.gd` + `options.gd` (selector
+  del modo, aparte de la lista de filas), `tools/gate.ps1`, `tools/run_net_pair.ps1` (solo se añade al final), `sc_options.gd`
+  (+2 textos), tests de settings, opciones y panel.
+- **Modo:** Opciones, selector «Director de armas (anfitrion)» (ratón; no cabía una fila más en la lista sin tocar la letra
+  del tema, que vigila `ui_style`). Bayes por defecto; `--director=<modo>`; bajo `--scenario` el modo es Azar.
+- **Medido:** Azar = lo de siempre (`weapon_drops` semilla 1 idéntico antes y después: `spawn_log`, `rest_log`, `attempts_ms`;
+  y `director` semilla 1 emula el sorteo antiguo y coincide). Con las 6 armas, una decisión cuesta 1.2 a 2.4 ms (23 alternativas);
+  crece lineal con las armas (con ~26 serían ~8 ms; el escenario falla por encima de 12 ms).
+- **Calculado aparte** (las mismas fórmulas en otro lenguaje, con los números reales de la situación del escenario): a priori,
+  a posteriori, VEIP y lo que elige cada modo coinciden con lo que dice el juego.
+
+### Flojo o dicho claro
+- Los números del modelo (verosimilitud de los golpes, pesos de los pagos, escalas) son de diseño, no aprendidos.
+- Con Bayes casi nunca compensa esperar (hace falta una pelea ambigua): las armas salen casi siempre a los 8 s exactos.
+- El cliente no ve la decisión (el modo no viaja). Si se quiere, cabe en el mensaje de opciones del lobby (no se ha tocado).
+- El selector de Opciones es solo de ratón.
+
+### Gates del director (sobre `77a47f2`)
+- `gate.ps1 -SkipM2`: `Gate (sin M2): import OK | lint OK | fmt OK | gut 1608/1608 | M1 182/182 | M2 OMITIDO`
+- `-Only director`: `Gate (parcial: director): import OK | lint OK | fmt OK | gut OMITIDO | M1 11/11 | M2 2/2`
+- `-Only weapon`: `... M1 15/15 | M2 12/12`; `-Only decision`: `... M1 6/6 | M2 2/2`; `-Only pistol`: `... M1 3/3 | M2 4/4`; `-Only guns`: `... M1 3/3 | M2 3/3`
+- El gate completo (con M2) lo corre quien integra.

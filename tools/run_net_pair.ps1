@@ -41,6 +41,12 @@ $pistolCompare = @('percent_after_hits', 'percents', 'commit_log', 'ammo_log', '
     'weapons', 'registry', 'player_nodes', 'last_event_seq')
 $pistolShow = @('directions', 'aim_off_nominal_deg', 'tracer_delay_ms', 'mash_shots_per_second',
     'mash_shortest_interval_ticks', 'shots_triggered', 'dry_clicks', 'tracers_shown', 'discards', 'forged_sent')
+# El director de armas: registros de apariciones, reposos y retiradas, iguales en el host y el cliente.
+$directorCompare = @('spawn_log', 'rest_log', 'gone_log', 'weapons_in_lobby', 'registry', 'last_event_seq',
+    'world_nodes', 'rejected_requests')
+$directorShow = @('mode', 'first_choice', 'first_x', 'first_picks', 'first_situation', 'first_prior',
+    'first_posterior', 'first_veip', 'first_certainty_equivalent', 'first_tree_path', 'decisions',
+    'decisions_waited', 'decision_usec_max', 'decision_usec_avg', 'max_loose_seen')
 # La uzi, la escopeta y el sniper: municion, % y registros de disparos (cada perdigon es uno) y golpes,
 # iguales en todos.
 $gunsCompare = @('percents', 'commit_log', 'ammo_log', 'shot_log', 'weapons', 'registry', 'player_nodes',
@@ -896,6 +902,14 @@ $cases = @{
     # posada sobre otra cae cuando se rompe y un propulsor le quita aguante a la tercera.
     'explosive_levels/crates'      = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         TimeoutSec = 90; Compare = $explosiveCrateCompare; Show = $explosiveCrateShow }
+    # El director de armas (docs/DECISIONES.md) en modo Bayes, con la partida desequilibrada. Decide el
+    # host y el evento de aparicion ya lleva tipo y sitio: en los dos procesos, el mismo registro de
+    # apariciones (hora, numero, tipo, x), de reposos y de armas quitadas; ninguna peticion rechazada.
+    'director/basic'             = @{ Clients = 1; HostArgs = @('--director=bayes'); ClientArgs = @()
+        HostExit = 0; ClientExit = 0; TimeoutSec = 180; Compare = $directorCompare; Show = $directorShow }
+    # Lo mismo con mala red (50 ms, +-10, 3 % de perdida en cada sentido).
+    'director/lag'               = @{ Clients = 1; HostArgs = @('--director=bayes', $lagSim); ClientArgs = @($lagSim)
+        HostExit = 0; ClientExit = 0; TimeoutSec = 180; Compare = $directorCompare; Show = $directorShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

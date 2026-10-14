@@ -9,19 +9,22 @@ extends RefCounted
 ##   pagina 1   cadena de Markov: la partida (estado y probabilidad de victoria; historial por KO)
 ##   pagina 2   teoria de juegos: matriz de pagos, dominadas, silla, mezclas; lo que jugaron
 ##   pagina 3   decision con incertidumbre: los criterios para cada finalista (un bloque cada uno)
+##   pagina 4   director de armas: la ultima decision del host (DirectorText)
 
-const PAGE_COUNT: int = 4
+const PAGE_COUNT: int = 5
 const PAGE_TITLES: PackedStringArray = [
 	"CADENAS DE MARKOV: LAS ACCIONES DE CADA JUGADOR",
 	"CADENA DE MARKOV: LA PARTIDA",
 	"TEORIA DE JUEGOS: ATACAR / CUBRIRSE / ESPERAR",
 	"DECISION CON INCERTIDUMBRE Y UTILIDAD",
+	"DIRECTOR DE ARMAS: LA DECISION EN VIVO",
 ]
 const PAGE_NOTES: PackedStringArray = [
 	"Estado = lo que hace el jugador. Se anota cada cambio de accion y se estima P mientras juega.",
 	"Estado = vidas de cada jugador. Un paso = un KO. Absorbente = queda uno solo con vidas.",
 	"Juego de suma cero entre los dos finalistas. Pago = dano neto medio por cruce (puntos de %).",
 	"Alternativas = lo que juega uno. Estados = lo que hace el rival. Pagos = la matriz del juego.",
+	"Alternativas = arma x zona. Estados = como estara la partida. Pago = cuanto la mejora.",
 ]
 const NO_DATA: String = "Aun no hay datos: juega una partida (F2 pasa de pagina)."
 ## Pasos de la prediccion "a n pasos" de la pagina de acciones.
@@ -48,6 +51,8 @@ static func build_page(tracker: DecisionTracker, page: int) -> PackedStringArray
 			return _game_page(tracker)
 		3:
 			return _advice_page(tracker)
+		4:
+			return DirectorText.build(tracker.director_decision)
 	return PackedStringArray([NO_DATA])
 
 # --- Pagina 0: acciones ---

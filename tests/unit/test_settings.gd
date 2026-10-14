@@ -305,3 +305,40 @@ func _send_of(bus_name: StringName) -> StringName:
 
 func _on_changed(key: StringName) -> void:
 	_changed_keys.append(String(key))
+
+
+func test_weapon_director_mode_is_saved_clamped_and_defaults_to_bayes() -> void:
+	var path: String = _fresh_path("director")
+	Settings.boot(path)
+	assert_eq(Settings.get_weapon_director(), 1, "por defecto Bayes")
+	assert_eq(Settings.describe(), DEFAULT_TEXT, "no entra en la lista de ajustes de siempre")
+	Settings.set_weapon_director(99)
+	assert_eq(Settings.get_weapon_director(), Settings.MAX_WEAPON_DIRECTOR)
+	Settings.set_weapon_director(-4)
+	assert_eq(Settings.get_weapon_director(), 0)
+	Settings.set_weapon_director(3)
+	assert_eq(Settings.save(), OK)
+	Settings.set_weapon_director(6)
+	Settings.reread()
+	assert_eq(Settings.get_weapon_director(), 3, "lo leido es lo guardado")
+	var broken: String = _write_text(
+		"director_broken",
+		"[game]
+weapon_director=true
+",
+	)
+	Settings.boot(broken)
+	assert_eq(
+		Settings.get_weapon_director(),
+		1,
+		"un valor que no es un numero deja el de por defecto",
+	)
+	var huge: String = _write_text(
+		"director_huge",
+		"[game]
+weapon_director=500
+",
+	)
+	Settings.boot(huge)
+	assert_eq(Settings.get_weapon_director(), Settings.MAX_WEAPON_DIRECTOR)
+	assert_eq(Settings.MAX_WEAPON_DIRECTOR + 1, WeaponDirector.MODE_COUNT, "un valor por cada modo")
