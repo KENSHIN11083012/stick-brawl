@@ -1343,6 +1343,20 @@ func is_oneway_solid(body: PhysicsBody2D) -> bool:
 	return platform == null or platform.solid
 
 
+## Un cuerpo que era atravesable vuelve a ser solido (una caja fisica que se queda quieta, ver
+## MechBoxes): se deja de seguir y se quita la excepcion de colision que tuviera con el. Quien llama
+## se asegura de que el stickman no esta dentro.
+func forget_oneway(body: PhysicsBody2D) -> void:
+	var id: int = body.get_instance_id()
+	var platform: OnewayPlatform = _oneways.get(id)
+	if platform == null:
+		return
+	var changed: bool = _set_oneway_solid(platform, true)
+	_oneways.erase(id)
+	if changed:
+		_sync_oneway_exclusions()
+
+
 ## Una plataforma atravesable cercana va a aparecer de golpe (una fantasma que vuelve, con la forma
 ## de colision aun desactivada: la busqueda periodica no la ve). Se empieza a seguir ya, y se decide
 ## como cualquier otra: solida solo si todo el cuerpo esta por encima. Asi, cuando su forma se

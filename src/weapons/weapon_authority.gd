@@ -1149,6 +1149,18 @@ func _host_handle_fire(sender: int, fire: WeaponMessages.Fire) -> void:
 		)
 	if record.data.object_push > 0.0:
 		_host_push_loose_weapon(fire.origin, shot.get_end(), record.data.object_push)
+	# Las piezas del nivel que reaccionan a las balas (cajas fisicas, barriles...): el recorrido entero
+	# y si acaba en el mundo (y no en un jugador ni en el aire).
+	var traps: TrapAuthority = get_node_or_null("../TrapAuthority") as TrapAuthority
+	if traps != null:
+		var line: PackedVector2Array = PackedVector2Array([fire.origin])
+		line.append_array(path if not path.is_empty() else PackedVector2Array([shot.get_end()]))
+		traps.host_notice_bullet(
+			line,
+			record.data.damage,
+			fire.player_id,
+			victim_id == NO_PLAYER and shot.impact,
+		)
 	if victim_id == NO_PLAYER:
 		return
 	var info: ShotInfo = ShotInfo.new()

@@ -168,6 +168,15 @@ $thrusterShow = $explosiveShow + @('one_percent', 'push_one_px', 'lift_rise_px',
 $explosiveCrateCompare = @('level', 'crates', 'crate_log', 'fired_log', 'end_log', 'registry', 'player_nodes',
     'last_event_seq', 'explosions_seen', 'flashes_shown')
 $explosiveCrateShow = $explosiveShow + @('grenade_end_y', 'crates_damaged')
+# Cajas fisicas (segunda tanda de mecanicas): lo que debe salir igual con todo quieto.
+$boxCompare = @('percents', 'commit_log', 'level', 'registry', 'last_event_seq', 'box_rest_log', 'box_gone_log',
+    'boxes_final')
+$boxShow = @('a_rest_ms', 'a_top_drift_px', 'b_rest_ms', 'b_moved', 'b_top_drop_px', 'b_strikes_accepted', 'c_drop_px',
+    'c_seen_min_px', 'c_seen_max_px', 'c_off_ticks', 'd_field_moved', 'd_awake_peak', 'd_box_step_ms',
+    'd_box_step_peak_ms', 'd_physics_step_ms', 'd_base_physics_step_ms', 'd_wall_tick_ms', 'd_base_wall_tick_ms',
+    'box_rests', 'box_rest_error_px',
+    'box_state_packets_sent', 'box_state_entries_sent', 'box_state_packets_received', 'box_state_malformed',
+    'box_wakes', 'box_pushes', 'box_discards', 'peak_separation_px')
 $cases = @{
     # Golpes validados por el host. Atacante en el cliente y victima en el host: 5 jabs = 25.0 % en los
     # dos procesos, mismos golpes confirmados en el mismo orden, y las peticiones falsas descartadas.
@@ -910,6 +919,21 @@ $cases = @{
     # Lo mismo con mala red (50 ms, +-10, 3 % de perdida en cada sentido).
     'director/lag'               = @{ Clients = 1; HostArgs = @('--director=bayes', $lagSim); ClientArgs = @($lagSim)
         HostExit = 0; ClientExit = 0; TimeoutSec = 180; Compare = $directorCompare; Show = $directorShow }
+    # Cajas fisicas (nivel de prueba 201): quien pega es del host. Las simula el host y el cliente las
+    # mueve con lo que llega por el canal de estado; cada reposo llega con la pose exacta.
+    'mech_boxes/puncher_host'    = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $boxCompare; Show = $boxShow }
+    # Al reves: pega (y se sube a la caja) el jugador del cliente; su aviso de golpe va al host.
+    'mech_boxes/puncher_client'  = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 120
+        Compare = $boxCompare; Show = $boxShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido), quien pega en el cliente.
+    'mech_boxes/lag'             = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0', $lagSim)
+        ClientArgs = @('--user=1', '--rival=0', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 120
+        Compare = $boxCompare; Show = $boxShow }
+    # El cliente llega 6 ticks tarde a cada paso: lo que se mide espera a que las cajas esten quietas.
+    'mech_boxes/puncher_host_late' = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6'); HostExit = 0
+        ClientExit = 0; TimeoutSec = 120; Compare = $boxCompare; Show = $boxShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

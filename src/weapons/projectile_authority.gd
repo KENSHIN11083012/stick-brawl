@@ -754,6 +754,9 @@ func _host_detonate(
 			reach.hit_id,
 		)
 	_host_damage_crates(weapon, owner_id, center)
+	var traps: TrapAuthority = get_node_or_null("../../TrapAuthority") as TrapAuthority
+	if traps != null and MatchState.phase == MatchState.Phase.PLAYING:
+		traps.host_notice_blast(center, weapon.projectile.blast_radius, weapon.damage, owner_id)
 
 
 ## (Host) Las cajas rompibles dentro del radio pierden aguante, con el evento de siempre.

@@ -47,7 +47,10 @@ const SURFACE_KINDS: Array[int] = [
 	HazardAnchor.Kind.CONVEYOR,
 	HazardAnchor.Kind.GHOST,
 	HazardAnchor.Kind.PILLAR,
+	HazardAnchor.Kind.BOXES,
 ]
+## De esos, los que son solidos (no se atraviesan desde abajo).
+const SOLID_SURFACE_KINDS: Array[int] = [HazardAnchor.Kind.PILLAR, HazardAnchor.Kind.BOXES]
 
 
 ## Un sitio donde se puede estar de pie: una pieza fija o una pieza que hace de suelo.
@@ -95,7 +98,7 @@ static func get_surfaces(level: Level) -> Array[Surface]:
 		surface.swept = surface.rect
 		surface.label = String(anchor.name)
 		surface.fixed = false
-		surface.oneway = anchor.kind != HazardAnchor.Kind.PILLAR
+		surface.oneway = not SOLID_SURFACE_KINDS.has(anchor.kind)
 		var path: MechPath = anchor.params as MechPath
 		if anchor.kind == HazardAnchor.Kind.PLATFORM:
 			if path == null:

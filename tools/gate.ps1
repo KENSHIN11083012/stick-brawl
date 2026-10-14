@@ -268,7 +268,12 @@ $scenarios = @(
     # Lo que se cruza entre explosivas y armas de fuego: el laser empuja una pistola suelta y no una granada
     # posada; las balas del Bouncer atraviesan un cohete en vuelo; una explosion no mueve una pistola
     # posada; un dardo del propulsor la atraviesa. Sin errores ni estados rotos. Semilla par: espejado.
-    @{ Name = 'weapon_mix'; Seconds = 45; Seeds = @(1, 2) }
+    @{ Name = 'weapon_mix'; Seconds = 45; Seeds = @(1, 2) },
+    # Cajas fisicas (segunda tanda de mecanicas, nivel de prueba 201): una pila despertada no tiembla y se
+    # vuelve a congelar; un golpe fuerte derriba una torre; quien esta encima de una caja que cae cae con
+    # ella; un cohete derriba un campo de 40 cajas, con el coste por tick medido; todo acaba quieto donde
+    # dice el ultimo reposo anunciado. Semilla par: el golpe desde el otro lado.
+    @{ Name = 'mech_boxes'; Seconds = 70; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -485,7 +490,14 @@ $netPairs = @(
     # El director de armas en red (modo Bayes): decide el host; el cliente ve aparecer las mismas armas en
     # los mismos sitios y a las mismas horas (nada nuevo viaja por la red); ninguna peticion rechazada.
     @{ Scenario = 'director'; Case = 'basic' },
-    @{ Scenario = 'director'; Case = 'lag' }
+    @{ Scenario = 'director'; Case = 'lag' },
+    # Cajas fisicas en red: quien pega en el host, en el cliente, con mala red y con el cliente llegando
+    # tarde a cada paso. La misma lista de reposos (pose exacta de cada caja al quedarse quieta), las
+    # mismas cajas quitadas y la misma pose final de cada caja en los dos procesos.
+    @{ Scenario = 'mech_boxes'; Case = 'puncher_host' },
+    @{ Scenario = 'mech_boxes'; Case = 'puncher_client' },
+    @{ Scenario = 'mech_boxes'; Case = 'lag' },
+    @{ Scenario = 'mech_boxes'; Case = 'puncher_host_late' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

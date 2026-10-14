@@ -41,8 +41,11 @@ const LEVELS: Array[PackedScene] = [
 ## Niveles de prueba que no estan en la lista: ni salen en el selector ni entran en la rotacion de
 ## rondas; se piden por su numero (un escenario, o --level=200). Numeros del 200 en adelante.
 const LEVEL_MECH: int = 200
+## Nivel de prueba de las mecanicas de la segunda tanda (cajas fisicas, barriles, hielo, cadenas).
+const LEVEL_MECH2: int = 201
 const TEST_LEVELS: Dictionary[int, PackedScene] = {
 	LEVEL_MECH: preload("res://src/levels/level_mech.tscn"),
+	LEVEL_MECH2: preload("res://src/levels/level_mech2.tscn"),
 }
 ## Valor de `debug_report_delay_ms` para no avisar nunca.
 const NEVER_REPORT: int = -1

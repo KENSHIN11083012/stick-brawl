@@ -67,6 +67,9 @@ const HIT_FLAG_SOURCE_MASK: int = 0x07
 ## Primer byte de un paquete del canal de estado que lleva armas sueltas y no snapshots de ragdoll
 ## (ver WeaponMessages). Como cuenta de snapshots seria imposible: nunca hay mas de MAX_PLAYERS.
 const STATE_PACKET_WEAPONS: int = 0xF0
+## Primer byte de un paquete del canal de estado que lleva la pose de las cajas fisicas que se mueven
+## (ver BoxAuthority).
+const STATE_PACKET_BOXES: int = 0xF1
 
 ## Peticiones de un peer al host (canal de eventos, fiable).
 enum Request {
@@ -127,6 +130,10 @@ enum Request {
 	## estan en ProjectileMessages.) Un jugador propio dispara el lanzador que lleva: de donde sale
 	## el proyectil y hacia donde. El host comprueba dueno, municion, cadencia y origen.
 	WEAPON_LAUNCH = 87,
+	## (Mecanicas de mapa, segunda tanda: del 150 al 169; los bytes estan en cada autoridad.) El
+	## ataque de un jugador propio toca una caja fisica (BoxAuthority): jugador, vida, caja, id y
+	## numero de ataque, donde la toca y hacia donde. El host la empuja; si no vale, lo descarta.
+	BOX_STRIKE = 150,
 }
 
 ## Eventos del host (canal de eventos, fiable). Los numerados forman un unico flujo ordenado.
@@ -217,6 +224,11 @@ enum Event {
 	## Un proyectil se queda pegado a un jugador (al que empuja) o al mundo, hasta la hora de red a
 	## la que explota.
 	PROJECTILE_STUCK = 92,
+	## (Mecanicas de mapa, segunda tanda: del 150 al 169.) Una caja fisica se quedo quieta: numero
+	## (u8), hora de red (u32) y su pose exacta (f32 x, f32 y, f32 giro). Ver BoxAuthority.
+	BOX_REST = 150,
+	## Una caja fisica se salio del nivel y deja de existir: numero (u8).
+	BOX_GONE = 151,
 }
 
 ## De donde viene un golpe (HitEvent.source). Decide que significan `attack_id` y `attack_seq` del
