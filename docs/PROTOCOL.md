@@ -1366,3 +1366,42 @@ ya son de las habilidades** (`Request.ABILITY`, `Event.ABILITY` y `Event.ABILITY
   snapshots de siempre.
 - Al entrar en `LOADING` o en `LOBBY`, y al empezar o acabar una sesion, cada proceso borra sus proyectiles
   (sin eventos).
+### Armas de fuego, segunda tanda (copia `guns2`, ids de arma 10 a 19; ids de mensaje 95 a 99 reservados)
+
+Revolver, Desert Eagle, AK-47, M1, escopeta militar, M16, pistola dorada, minigun, laser y Bouncer. Los ids de
+arma 10 a 19 viajan en `WEAPON_SPAWN` (tipo u8) como los de antes: un proceso de una version anterior no los
+conoce (otro motivo para subir `Protocol.VERSION`; el numero lo pone quien integre). **Lo nuevo en la red, sin
+cambiar el tamano de ningun mensaje que ya existia:**
+
+| Mensaje | Que cambia |
+|---|---|
+| `Request.WEAPON_FIRE` (82), 30 B | El campo u16 que era el numero de perdigon (`WeaponMessages.Fire.pellet`) es ahora el "orden" de la bala: **sin la marca b15 vale tal cual** (numero de perdigon, 0 a 15), como siempre. **Con b15** (solo una bala de rafaga de orden 1 en adelante): b8-b14 = orden de la bala dentro de la rafaga (`Fire.burst`, 1 o 2 en el M16) y b0-b7 = perdigon. La primera bala de una rafaga va con b15 apagada y pasa por municion y cadencia como cualquier disparo |
+| `Event.WEAPON_SHOT` (86), 29 B o 30 + 8n B | Marca nueva **b3** (`SHOT_FLAG_PATH`): detras de los 29 bytes de siempre van n u8 (1 a 8) y n puntos (f32 x, f32 y): los rebotes de la bala y, el ultimo, donde acaba. `distancia` es el recorrido entero y `direccion`, la del primer tramo. Sin b3 el mensaje es identico al de antes. Un 29 B con b3, o un 30 + 8n con n distinto del que dice, no vale (`Shot.valid = false`) |
+| `Event.WEAPON_WAKE` (95), 10 B **nuevo** | arma u16, vx f32, vy f32. El host da un empujon a un arma suelta con una bala (laser): todos los procesos la sacan de "quieta" (`LooseWeapon.reopen`) y el host (`host_wake`) le suma esa velocidad y vuelve a enviar su estado; al pararse otra vez llega un `WEAPON_REST`. Numerado, fiable, como los demas eventos de armas |
+
+- **Rafaga (M16, `GunHost`).** Cada pulsacion saca 3 balas con 4 ticks entre ellas; cada una es un disparo entero
+  (su `WEAPON_FIRE`, su `WEAPON_SHOT` con municion absoluta, fogonazo y sonido). El host acepta la bala de orden
+  k (1 o 2) solo si hay una rafaga abierta de esa arma, es la que toca (en orden), llega antes de `BURST_STALE_MS`
+  = 450 ms desde la anterior y queda municion. Si no: `Discard.BURST` (descarte nuevo, el ultimo de la lista). La
+  cadencia (30 ticks) se cuenta del INICIO de una rafaga al inicio de la siguiente, con la tolerancia de siempre
+  (`FIRE_RATE`).
+- **Municion infinita (pistola dorada).** `WeaponData.infinite_ammo`: el host no resta (`WEAPON_SHOT.municion`
+  es la misma) y no exige balas (`NO_AMMO` no aplica). El HUD escribe `INF`.
+- **Explosion de la bala (pistola dorada).** Sin mensaje propio: cuando un disparo con `blast_radius` acaba en algo
+  (mundo o jugador), el host abre un golpe de origen `SHOT` (`attack_id` = tipo de arma, `attack_seq` = numero de
+  disparo) a cada jugador a 70 px o menos del punto final (la cadera, tal como la ve el host), salvo a quien ya
+  recibio la bala. Al propio tirador se le abre **sin atacante** (`attacker_id` = -1, como las trampas). Los
+  procesos dibujan la chispa al llegar `WEAPON_SHOT` (marca b1, el arma tiene explosion).
+- **Bala que rebota (Bouncer, `BulletPath`).** El tirador calcula el recorrido contra el mundo solido y los
+  hurtbox (el primer tramo se salta los propios; los siguientes no), manda en `WEAPON_FIRE` el recorrido entero
+  como `distancia` y a quien da. **El host recalcula el recorrido solo con el mundo solido** y: descarta con
+  `BLOCKED` si la distancia pasa de lo que mide su recorrido mas 24 px; con `VICTIM_FAR` si la cadera de la
+  victima esta a mas de 160 px del punto del recorrido al que dice haber llegado, o si la victima es el propio
+  tirador y la bala no ha rebotado todavia. Si vale, difunde los puntos del recorrido del HOST (recortado a la
+  distancia): los demas procesos dibujan lo que decidio el host, no lo que calcularian. Una bala que se da a si
+  misma abre un golpe sin atacante y no se devuelve con el escudo. Para los demas, una bala que da a otro tras
+  rebotar se devuelve con el escudo como siempre, por la linea de su ultimo tramo, sin rebotar.
+- **Sin mensajes para el resto:** el empuje al tirador (`recoil_thrust`, minigun y los fusiles) lo aplica el PC
+  del tirador a su propio cuerpo (`Stickman.apply_thrust`) y viaja en el snapshot; la imprecision de la minigun
+  es un patron fijo por numero de disparo en el PC del tirador (el host nunca comprueba hacia donde apunta, solo
+  que la linea de tiro es posible).

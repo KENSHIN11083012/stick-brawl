@@ -1573,6 +1573,80 @@ Linea de mira: 1 px, rojo (1.0, 0.4, 0.35) al 30 % de opacidad, de la boca del c
 solido y jugadores, no las plataformas atravesables), tope 2600 px (`WeaponView.SIGHT_WIDTH`, `SIGHT_COLOR`,
 `HeldWeapon.SIGHT_MAX_LENGTH`).
 
+### Armas de fuego, segunda tanda (copia `guns2`) - a ojo, por afinar jugando
+
+Diez armas del original ("Stick Fight: The Game") hechas con datos en `data/weapons/*.tres` (ids 10 a 19). **Todos los
+numeros son a ojo: nadie las ha jugado.** Dano: el original usa vida (100) y nosotros %; se traduce en proporcion
+tomando la pistola como referencia (25 de dano original = 6.0 % nuestro, factor 0.24) y se redondea a 0.5. Las cifras
+del original salen de la wiki (anexo de `_research/armas_original.md`; manda sobre la primera ficha).
+
+| Arma (id) | Original: dano, cadencia, municion | Nuestro: % por bala, cadencia, municion | Empuje (bkb / kbg / grados) y KB de la 1.a bala | Mecanica |
+|---|---|---|---|---|
+| Revolver (10) | 35, 0.05 s al ritmo del clic, 6 | **8.5 %**, 8 ticks (15/s max), 6 | 20 / 45 / 20: KB 30.9 (lanza justo, 122 px/s) | retroceso de punteria alto: brazo 40 grados + imprecision de hasta 2.5 grados + 320 px/s al tirador |
+| Desert Eagle (11) | 70, 0.1 s, 15 | **17.0 %**, 12 ticks, 15 | 30 / 70 / 22: KB 58.4 (228 px/s) | mucho dano y empuje; retroceso 400 px/s al tirador (25.4 px medidos) |
+| AK-47 (12) | 23, 0.12 s auto, 30 | **5.5 %**, 14 ticks (8.57/s), 30, automatica | 10 / 25 / 18: KB 15.2 (sacude) | retroceso medio: 180 px/s al tirador (6.9 px medidos), imprecision 1.5 grados |
+| M1 (13) | 40, al ritmo del clic, 8 | **9.5 %**, 6 ticks, 8 | 20 / 45 / 20: KB 31.5 | preciso (sin imprecision ni retroceso), alcance 3200 px |
+| Escopeta militar (14) | ~15 por perdigon "matan", sin cadencia, 10 | **1.5 % x 5 perdigones** (7.5 % a quemarropa), 54 ticks, 10 | 6 / 12 / 25 por perdigon: sacude | abanico ESTRECHO de 8 grados, alcance 760 px, retroceso 360 px/s (la recortada: 800 px/s y 18 grados) |
+| M16 (15) | 15, rafaga de 3, 90 | **3.5 % x 3 balas** (10.5 % la rafaga), 4 ticks entre balas, 30 entre rafagas, 90 | 8 / 15 / 20: sacude | cada pulsacion saca 3 balas; poco retroceso (60 px/s) |
+| Pistola dorada (16, rara) | 35, 0.01 s, infinita | **8.5 %**, 8 ticks, infinita (peso 0.25) | 15 / 35 / 20; **explosion** 3.0 %, bkb 35 / kbg 40 / 45 grados: KB 42.6 (166 px/s) | no gasta; la bala explota a 70 px: a quien este cerca y al propio tirador |
+| Minigun (17) | 12, 0.03 s, 200 | **3.0 %**, 4 ticks (30/s), 200, automatica | 6 / 12 / 18: sacude | muy imprecisa (hasta 7 grados, patron fijo); cada bala suma 55 px/s al tirador hacia atras sin aturdirlo (tope 480 px/s): apuntando abajo vuela |
+| Laser (18) | 10, 0.05 s, 60 | **2.5 %**, 6 ticks (20/s), 60, automatica | **110** / 20 / 25: KB 113.8 (444 px/s) | una bala lanza muy lejos; empuja 700 px/s el arma suelta que cruza |
+| Bouncer (19) | 35, 0.12 s, 30 | **8.5 %**, 14 ticks, 30, semiautomatica | 20 / 45 / 20: KB 30.9 | la bala rebota **6 veces** contra el mundo solido (alcance 3000 px de recorrido) y puede dar al tirador |
+
+Nada mata de un golpe: lo mas que hace una pulsacion es la rafaga del M16 (10.5 %) o el cartucho de la militar (7.5 %),
+y el Desert Eagle (17 %). Para comparar: la pistola 6 %, la uzi 2.5 %, el sniper 18 %, la recortada 18 % a quemarropa.
+
+**Aparicion.** Todas entran solas en la lista de armas que caen (`ContentDB.get_weapons()`, que mira el
+`spawn_weight` de cada `.tres`; no se ha tocado la logica de `WeaponSpawner`). Pesos: AK-47 1.0; M1 y militar 0.9;
+revolver y Desert Eagle 0.8; M16 y Bouncer 0.7; minigun y laser 0.5; pistola dorada 0.25 (rara). Las seis de antes
+siguen en 1.0. Con todas, la pistola dorada es el 1.9 % de las que caen (0.25 de 13.05) y las demas entre el 3.8 y el 7.7 %.
+
+**Medido (escenario `guns2`, `run_scene` de un proceso, semillas 1 y 2; los numeros de red estan en STATUS):**
+
+| Medida | Valor | Umbral del escenario |
+|---|---|---|
+| % exacto por bala de cada arma (revolver, Desert Eagle, AK-47, M1, militar x5, M16 x3, dorada, minigun, laser, Bouncer) | el dano del `.tres` (85, 170, 55, 95, 75, 105, 85, 30, 25, 85 decimas) | igualdad exacta |
+| Revolver y M1 al ritmo del clic | 4 de 4 y 6 de 6 pulsaciones salen; intervalo mas corto 10 y 8 ticks | >= su cadencia (8 y 6) |
+| AK-47 con el boton mantenido | 28 balas a 8.57 por segundo; intervalo 14 ticks | >= 8.0 por segundo y >= 14 ticks |
+| Escopeta militar | 5 de 5 perdigones a 130 px y a 400 px; fuera de alcance (760 px) no da | 5 golpes y 7.5 % a quemarropa; >= 3 a 400 px |
+| M16 | 3 balas por pulsacion (4 ticks entre ellas); pulsando de mas cada 16 ticks salen 3 rafagas = 9 balas, a 32 ticks entre inicios | 3 y 9 balas; >= 30 ticks entre rafagas |
+| Pistola dorada | 22 balas con 1 de cargador, municion siempre 1; explosion junto a la victima 3.0 %; sobre el propio tirador 3.0 % sin atacante | exacto |
+| Retroceso al tirador (un tiro al aire, 90 ticks) | Desert Eagle 25.4 px; AK-47 6.9 px | >= 3 px |
+| Minigun apuntando abajo desde el suelo | **sube 151.0 px** en 150 ticks (60 con el boton mantenido, 16 balas) | **>= 100 px** |
+| Minigun, imprecision | la bala mas desviada se aparta 7.00 grados (el tope) | <= 7.05 y >= 2.8 |
+| Laser, una bala | 2.5 %; la victima sale lanzada **286.2 y 359.7 px** (semillas 2 y 1) | **>= 150 px** |
+| Laser sobre un arma suelta en el suelo | se mueve **134.7 y 135.4 px** y se vuelve a parar (`WEAPON_WAKE`) | **>= 80 px** |
+| Bouncer entre dos paredes a 20 grados (caras en x = +-170) | **6 rebotes**, 7 puntos, recorrido 2383 px; el recorrido del tirador y el del host difieren **0.00 px** | 6 rebotes, <= 1 px |
+| Bouncer de frente a una pared | vuelve por la misma linea y da al tirador: 8.5 %, golpe sin atacante | exacto |
+| Bouncer rebotando en el suelo | da a la victima (reflejo de su pecho respecto al suelo): 8.5 % | exacto |
+
+Dos cosas que se aprendieron midiendo:
+- **El empuje al tirador no es lineal.** Con 170 px/s el Desert Eagle retrocedia 5.4 px; con 520 px/s, 39 px (el
+  rozamiento del suelo se come lo pequeno). Valores finales: Desert Eagle 400 px/s (25 px), revolver 320, militar 360,
+  AK-47 180 por bala, M16 60. Es `recoil_thrust` (suma velocidad sin girar ni aturdir, `Stickman.apply_thrust`), no
+  `recoil_push` (el de la recortada: `apply_knockback`, que gira y ablanda el cuerpo).
+- **El empuje a un arma suelta no puede ir hacia el suelo.** La primera version empujaba hacia donde iba la bala (que
+  baja hacia el arma desde la mano): el choque con el suelo se comia el empuje con el rozamiento y el arma solo se movia
+  14.7 px (en el primer tick tras despertarla llevaba (66, -254) en vez de (630, 305)). Ahora se anula la componente
+  hacia abajo y se le da un saltito (`WeaponAuthority.PUSH_HOP` = 0.12): 135 px.
+
+**Anotado, no hecho (decide Erick):**
+- **La recortada existente no coincide con la del original**: el original tiene 5 perdigones muy abiertos, 10 disparos
+  y un retroceso enorme que sirve para volar; la nuestra tiene 6 perdigones, 18 grados y 6 cartuchos. No se ha tocado.
+- **Retroceso de punteria**: en el juego el brazo se levanta (`recoil_degrees`) pero solo se ve; la bala sale hacia donde
+  apunta el mando. El "mucho retroceso de punteria" del revolver (y el AK) se aproxima con `inaccuracy_degrees` (2.5 y 1.5
+  grados, patron fijo por numero de disparo, sin azar) y el empuje al tirador. Si se quiere que el arma suba de verdad
+  entre disparos, es mecanica nueva (cambiar `Stickman.get_aim_direction`).
+- **Bouncer:** en el original las balas siguen vivas en la ronda siguiente. No se ha hecho (la bala es un rayo, sin
+  vida). Las del nuestro rebotan hasta 6 veces y acaban.
+- **Pistola dorada:** en el original "puede tirar el arma de la mano" al explotar; no se ha hecho. La explosion si
+  alcanza al propio tirador (3.0 %, sin atacante): disparar contra una pared pegada duele un poco.
+- **Laser:** "mueve cajas y plataformas": mueve las armas sueltas; las cajas rompibles del nivel 1 son estaticas y no se
+  mueven. Ver lo de despertar armas quietas en STATUS.
+- **Minigun / Bouncer / Laser sin sonido propio**: reutilizan el disparo de la pistola (`SfxLibrary.PISTOL_SHOT`).
+- **Imprecision, retroceso y rarezas son a ojo.** Lo primero que se afinaria jugando: los pesos de aparicion, el empuje
+  al tirador del Desert Eagle (25 px) y si la rafaga del M16 debe ser automatica al mantener.
+
 ### Municion en el HUD y trazo (sobre main)
 
 | Que | Valor | Donde |

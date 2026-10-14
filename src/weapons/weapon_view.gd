@@ -325,6 +325,9 @@ static func build_polygons(look: WeaponData.Look) -> Array[PackedVector2Array]:
 					[Vector2(-3.0, -4.0), Vector2(4.0, -4.0), Vector2(2.0, 7.0), Vector2(-5.0, 7.0)],
 				),
 			)
+		_:
+			# Las armas de fuego de la segunda tanda: sus formas estan en GunLooks.
+			polygons = GunLooks.build_polygons(look)
 	return polygons
 
 

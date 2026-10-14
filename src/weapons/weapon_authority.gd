@@ -107,6 +107,8 @@ enum Discard {
 	BLOCKED,
 	## (Disparar) Un perdigon que no sigue al primero de su disparo (orden o numero imposibles).
 	PELLET,
+	## (Disparar) Una bala de rafaga que no sigue a la primera (orden, plazo o municion imposibles).
+	BURST,
 }
 
 ## Llego el anuncio de un arma nueva (aun no ha aparecido).
@@ -166,6 +168,7 @@ const DISCARD_NAMES: PackedStringArray = [
 	"VICTIM_FAR",
 	"BLOCKED",
 	"PELLET",
+	"BURST",
 ]
 const NO_DISCARD: int = -1
 const BUTTON_THROW: StringName = &"throw"
@@ -182,6 +185,12 @@ const SHOT_VICTIM_TOLERANCE: float = 160.0
 const SHOT_WALL_TOLERANCE: float = 24.0
 const MAX_SHOT_SEQ: int = 0xFFFF
 const IMPACT_KIND: StringName = &"hit_light"
+## Cuanto sube (en unidades del vector unitario) el empuje que una bala da a un arma suelta.
+const PUSH_HOP: float = 0.12
+const BLAST_KIND: StringName = &"hit_heavy"
+const BLAST_COLOR: Color = Color(1.0, 0.82, 0.5)
+## Cuando una rafaga lleva este tiempo sin sacar su bala siguiente (ticks), se da por perdida.
+const BURST_LATE_TICKS: int = 12
 ## Lo mas lejos que puede estar un jugador del arma que pide, tal como los ve el host (px). El
 ## sensor llega a 60: el resto es por el retraso con que el host ve a los jugadores de otros PCs.
 const PICKUP_MAX_DISTANCE: float = 150.0
@@ -274,6 +283,15 @@ var _shot_fx: ShotFx = null
 var _ammo_hud: AmmoHud = null
 ## Los proyectiles de los lanzadores y sus explosiones (6d).
 var _projectiles: ProjectileAuthority = null
+## Armas de fuego de la segunda tanda (ver GunHost): lo que sabe el host de las rafagas y, en cada
+## proceso, la rafaga que sigue saliendo de cada jugador propio (jugador -> BurstShooter).
+var _gun_host: GunHost = GunHost.new()
+var _bursts: Dictionary[int, BurstShooter] = { }
+## (Pruebas) Los puntos del ultimo recorrido con rebotes que calculo este proceso al disparar.
+var last_fire_path: PackedVector2Array = PackedVector2Array()
+## (Host) Golpes de explosion de bala abiertos y armas sueltas empujadas por una bala.
+var blast_hits_opened: int = 0
+var objects_pushed: int = 0
 
 @onready var _players: SpawnManager = get_node("../SpawnManager") as SpawnManager
 @onready var _combat: CombatAuthority = get_node("../CombatAuthority") as CombatAuthority
@@ -562,6 +580,7 @@ func _on_player_spawned(player_id: int, node: Node2D) -> void:
 func _on_player_despawned(player_id: int) -> void:
 	_sensors.erase(player_id)
 	_pickup_asked.erase(player_id)
+	_bursts.erase(player_id)
 	var weapon_id: int = get_held_weapon_id(player_id)
 	if weapon_id != WeaponMessages.NO_WEAPON and NetManager.is_host():
 		_orphans.append(weapon_id)
@@ -581,7 +600,7 @@ func _step_local_players() -> void:
 		if held_id != WeaponMessages.NO_WEAPON:
 			if stickman.input != null and stickman.input.just_pressed(BUTTON_THROW):
 				request_throw(player_id, stickman.get_aim_direction())
-			else:
+			elif not _step_burst(player_id, stickman, held_id):
 				_step_trigger(player_id, stickman, held_id)
 		elif auto_pickup_enabled:
 			var wanted_id: int = _find_pickup(player_id, stickman)
@@ -672,7 +691,7 @@ func _step_trigger(player_id: int, stickman: Stickman, weapon_id: int) -> void:
 		return
 	if Engine.get_physics_frames() < _fire_ready_tick.get(player_id, 0):
 		return
-	if record.ammo <= 0:
+	if record.ammo <= 0 and not record.data.infinite_ammo:
 		if pressed:
 			dry_clicks += 1
 			_play_sound(SfxLibrary.PISTOL_CLICK, stickman.get_center().x)
@@ -682,19 +701,25 @@ func _step_trigger(player_id: int, stickman: Stickman, weapon_id: int) -> void:
 
 
 ## Dispara: lanza el rayo aqui, lo ensena ya y se lo cuenta al host.
-func _fire(player_id: int, stickman: Stickman, record: Record) -> void:
+## `burst`: que bala de una rafaga es (0 = la primera, o la unica): solo la primera abre la cadencia.
+func _fire(player_id: int, stickman: Stickman, record: Record, burst: int = 0) -> void:
 	var aim: Vector2 = stickman.get_aim_direction()
 	var origin: Vector2 = get_shot_origin(player_id, aim)
-	_fire_ready_tick[player_id] = Engine.get_physics_frames() + record.data.fire_cooldown_ticks
+	if burst == 0:
+		_fire_ready_tick[player_id] = Engine.get_physics_frames() + record.data.fire_cooldown_ticks
 	shots_triggered += 1
 	stickman.kick_arm(record.data.recoil_degrees)
 	if record.data.recoil_push > 0.0:
 		stickman.apply_knockback(-aim * record.data.recoil_push, 0.0)
+	if record.data.recoil_thrust > 0.0:
+		stickman.apply_thrust(-aim * record.data.recoil_thrust, record.data.recoil_thrust_max_speed)
 	if record.data.kind == WeaponData.Kind.LAUNCHER:
 		_launch(player_id, stickman, record, origin, aim)
 		return
 	for pellet: int in range(record.data.pellets):
-		_fire_pellet(player_id, stickman, record, origin, aim, pellet)
+		_fire_pellet(player_id, stickman, record, origin, aim, pellet, burst)
+	if burst == 0 and record.data.is_burst():
+		_start_burst(player_id, record)
 
 
 ## Un rayo del disparo: el unico de una pistola, o cada perdigon de una escopeta.
@@ -705,16 +730,32 @@ func _fire_pellet(
 	origin: Vector2,
 	aim: Vector2,
 	pellet: int,
+	burst: int = 0,
 ) -> void:
 	var direction: Vector2 = record.data.get_pellet_direction(aim, pellet)
+	var next_seq: int = _shot_seq.get(player_id, 0) % MAX_SHOT_SEQ + 1
+	direction = direction.rotated(record.data.get_inaccuracy_offset(next_seq))
 	var space: PhysicsDirectSpaceState2D = stickman.get_world_2d().direct_space_state
 	var result: Hitscan.Result = null
+	var path: PackedVector2Array = PackedVector2Array()
 	# Del pecho a la boca del canon: si ahi hay pared (el brazo asoma al otro lado, o el canon esta
 	# metido en ella), la bala se queda en la pared.
 	if is_finite(Hitscan.get_wall_distance(space, stickman.get_aim_origin(), origin)):
 		result = Hitscan.Result.new()
 		result.point = origin
 		result.blocked = true
+	elif record.data.is_bouncing():
+		var trace: BulletPath.Trace = BulletPath.trace(
+			space,
+			origin,
+			direction,
+			record.data.max_range,
+			record.data.bounces,
+			Hitscan.get_hurtbox_rids(stickman),
+		)
+		result = trace.to_result()
+		path = trace.points
+		last_fire_path = path
 	else:
 		result = Hitscan.cast(
 			space,
@@ -729,6 +770,7 @@ func _fire_pellet(
 	fire.weapon_id = record.weapon_id
 	fire.shot_seq = _shot_seq.get(player_id, 0) % MAX_SHOT_SEQ + 1
 	fire.pellet = pellet
+	fire.burst = burst
 	fire.origin = origin
 	fire.direction = direction
 	fire.distance = result.distance
@@ -736,9 +778,51 @@ func _fire_pellet(
 	fire.victim_life = result.victim_life
 	_shot_seq[player_id] = fire.shot_seq
 	_own_shots[_shot_key(player_id, fire.shot_seq)] = true
-	_show_shot(origin, result.point, pellet == 0, result.blocked)
+	if path.is_empty():
+		_show_shot(origin, result.point, pellet == 0, result.blocked)
+	else:
+		_show_path(origin, path, pellet == 0, result.blocked)
 	shot_triggered.emit(player_id, fire.shot_seq)
 	NetManager.send_request(Protocol.Request.WEAPON_FIRE, WeaponMessages.encode_fire_request(fire))
+
+
+## Abre la rafaga de un jugador propio con su primera bala ya disparada.
+func _start_burst(player_id: int, record: Record) -> void:
+	var burst: BurstShooter = BurstShooter.new()
+	burst.weapon_id = record.weapon_id
+	burst.index = 1
+	burst.next_tick = Engine.get_physics_frames() + record.data.burst_interval_ticks
+	burst.ammo_left = record.ammo - 1
+	_bursts[player_id] = burst
+
+
+## Una rafaga en curso saca su siguiente bala a su hora. Devuelve true si la rafaga sigue abierta
+## (entonces este tick no se atiende al gatillo); se cierra sola al sacar la ultima bala, al cambiar
+## de arma, al levantar el escudo, sin municion o si el jugador estuvo aturdido y llega tarde.
+func _step_burst(player_id: int, stickman: Stickman, weapon_id: int) -> bool:
+	var burst: BurstShooter = _bursts.get(player_id)
+	if burst == null:
+		return false
+	var record: Record = _records.get(weapon_id)
+	var frames: int = Engine.get_physics_frames()
+	var closed: bool = (
+		record == null or burst.weapon_id != weapon_id or not record.data.is_burst()
+		or burst.index >= record.data.burst_count or stickman.is_shielding()
+		or frames > burst.next_tick + BURST_LATE_TICKS
+		or (burst.ammo_left <= 0 and not record.data.infinite_ammo)
+	)
+	if closed:
+		_bursts.erase(player_id)
+		return false
+	if frames < burst.next_tick:
+		return true
+	_fire(player_id, stickman, record, burst.index)
+	burst.index += 1
+	burst.ammo_left -= 1
+	burst.next_tick += record.data.burst_interval_ticks
+	if burst.index >= record.data.burst_count:
+		_bursts.erase(player_id)
+	return true
 
 
 ## De donde sale la bala de un jugador que apunta hacia `direction`: la boca del canon del arma que
@@ -770,6 +854,30 @@ func _show_shot(from: Vector2, to: Vector2, from_muzzle: bool, impact: bool) -> 
 		_play_sound(SfxLibrary.PISTOL_SHOT, from.x)
 	if impact:
 		FxRig.spawn_burst(IMPACT_KIND, to, Color.WHITE, (from - to).normalized())
+
+
+## Lo mismo para una bala que rebota: un trazo por tramo, chispa en cada rebote y donde acaba.
+func _show_path(
+	origin: Vector2,
+	points: PackedVector2Array,
+	from_muzzle: bool,
+	impact: bool,
+) -> void:
+	var from: Vector2 = origin
+	for index: int in points.size():
+		var to: Vector2 = points[index]
+		_shot_fx.show_shot(from, to, from_muzzle and index == 0)
+		if index < points.size() - 1 or impact:
+			FxRig.spawn_burst(IMPACT_KIND, to, Color.WHITE, (from - to).normalized())
+		from = to
+	if from_muzzle:
+		_play_sound(SfxLibrary.PISTOL_SHOT, origin.x)
+
+
+## La explosion diminuta de una bala (pistola dorada), en todos los procesos.
+func _show_blast(point: Vector2) -> void:
+	FxRig.spawn_burst(BLAST_KIND, point, BLAST_COLOR, Vector2.UP)
+	_play_sound(SfxLibrary.HIT_LIGHT, point.x)
 
 
 func _play_sound(sound: StringName, world_x: float) -> void:
@@ -985,19 +1093,34 @@ func _host_handle_fire(sender: int, fire: WeaponMessages.Fire) -> void:
 	var victim_id: int = fire.victim_id
 	if victim_id != NO_PLAYER and _players.get_life_id(victim_id) != fire.victim_life:
 		victim_id = NO_PLAYER
+	# Una bala que rebota: el recorrido lo calcula el host con el mundo, no el tirador.
+	var path: PackedVector2Array = PackedVector2Array()
+	var ended_on_world: bool = false
+	if record.data.is_bouncing():
+		var trace: BulletPath.Trace = _trace_for_host(fire, record.data, direction)
+		distance = minf(distance, trace.length)
+		path = BulletPath.cut(fire.origin, trace.points, distance)
+		ended_on_world = trace.blocked and distance >= trace.length - 1.0
 	if fire.pellet == 0:
-		var cooldown_ms: int = record.data.get_fire_cooldown_ms()
-		record.fire_allowed_ms = (
-			maxi(record.fire_allowed_ms, now_ms - FIRE_RATE_TOLERANCE_MS) + cooldown_ms
-		)
+		if fire.burst > 0:
+			record.pellet_ammo = _gun_host.advance_burst(record.weapon_id, record.data, now_ms)
+		else:
+			var cooldown_ms: int = record.data.get_fire_cooldown_ms()
+			record.fire_allowed_ms = (
+				maxi(record.fire_allowed_ms, now_ms - FIRE_RATE_TOLERANCE_MS) + cooldown_ms
+			)
+			record.pellet_ammo = record.ammo if record.data.infinite_ammo else record.ammo - 1
+			_gun_host.begin_burst(record.weapon_id, record.data, record.pellet_ammo, now_ms)
 		record.pellets_left = record.data.pellets - 1
-		record.pellet_ammo = record.ammo - 1
 	else:
 		record.pellets_left -= 1
 	var shot: WeaponMessages.Shot = WeaponMessages.Shot.new()
 	shot.weapon_id = fire.weapon_id
 	shot.player_id = fire.player_id
-	shot.impact = victim_id != NO_PLAYER or distance < record.data.max_range - 1.0
+	shot.impact = (
+		victim_id != NO_PLAYER or ended_on_world
+		or (path.is_empty() and distance < record.data.max_range - 1.0)
+	)
 	shot.follow_up = fire.pellet > 0
 	shot.shot_seq = fire.shot_seq
 	shot.ammo = record.pellet_ammo
@@ -1005,7 +1128,20 @@ func _host_handle_fire(sender: int, fire: WeaponMessages.Fire) -> void:
 	shot.direction = direction
 	shot.distance = distance
 	shot.victim_id = victim_id
+	shot.points = path
 	NetManager.broadcast_event(Protocol.Event.WEAPON_SHOT, WeaponMessages.encode_shot(shot))
+	if record.data.has_blast() and shot.impact:
+		blast_hits_opened += GunHost.host_blast(
+			_combat,
+			_players,
+			record.data,
+			fire.player_id,
+			fire.shot_seq,
+			shot.get_end(),
+			victim_id,
+		)
+	if record.data.object_push > 0.0:
+		_host_push_loose_weapon(fire.origin, shot.get_end(), record.data.object_push)
 	if victim_id == NO_PLAYER:
 		return
 	var info: ShotInfo = ShotInfo.new()
@@ -1014,14 +1150,17 @@ func _host_handle_fire(sender: int, fire: WeaponMessages.Fire) -> void:
 	info.weapon_id = fire.weapon_id
 	info.data = record.data
 	info.shot_seq = fire.shot_seq
-	info.direction = direction
-	info.hit_position = fire.origin + direction * distance
+	info.direction = BulletPath.get_last_direction(fire.origin, path, direction)
+	info.hit_position = shot.get_end()
+	# A quien se dispara a si mismo con una bala que rebota no le devuelve la bala su escudo.
+	var attacker_id: int = fire.player_id if victim_id != fire.player_id else -1
 	var hit_id: int = _combat.host_open_hit(
-		_make_shot_spec(info, fire.player_id, victim_id, Protocol.HitSource.SHOT, direction),
+		_make_shot_spec(info, attacker_id, victim_id, Protocol.HitSource.SHOT, info.direction),
 	)
 	if hit_id > 0:
 		shot_hits_opened += 1
-		_shot_hits[hit_id] = info
+		if attacker_id >= 0:
+			_shot_hits[hit_id] = info
 
 
 ## Por que no vale un disparo (Discard), o NO_DISCARD si vale. No cambia nada.
@@ -1044,8 +1183,12 @@ func _find_fire_problem(sender: int, fire: WeaponMessages.Fire, now_ms: int) -> 
 		var expected: int = record.data.pellets - record.pellets_left
 		if record.pellets_left <= 0 or fire.pellet != expected:
 			return Discard.PELLET
+	elif fire.burst > 0:
+		# Una bala de rafaga que no sigue a la primera: ni cadencia ni municion propias (ver GunHost).
+		if not _gun_host.is_follow_up_valid(record.weapon_id, record.data, fire.burst, now_ms):
+			return Discard.BURST
 	else:
-		if record.ammo <= 0:
+		if record.ammo <= 0 and not record.data.infinite_ammo:
 			return Discard.NO_AMMO
 		if now_ms < record.fire_allowed_ms - FIRE_RATE_TOLERANCE_MS:
 			return Discard.FIRE_RATE
@@ -1053,6 +1196,8 @@ func _find_fire_problem(sender: int, fire: WeaponMessages.Fire, now_ms: int) -> 
 		return Discard.ORIGIN
 	var direction: Vector2 = fire.direction.normalized()
 	var distance: float = minf(fire.distance, record.data.max_range)
+	if record.data.is_bouncing():
+		return _find_path_problem(fire, record.data, direction, distance)
 	if fire.victim_id != NO_PLAYER:
 		if fire.victim_id == fire.player_id or not PlayerRegistry.is_joined(fire.victim_id):
 			return Discard.VICTIM_FAR
@@ -1077,6 +1222,78 @@ func _find_fire_problem(sender: int, fire: WeaponMessages.Fire, now_ms: int) -> 
 	)
 	if wall < distance - SHOT_WALL_TOLERANCE:
 		return Discard.BLOCKED
+	return NO_DISCARD
+
+
+## (Host) Una bala que empuja (laser) da con la primera arma suelta que cruza en su camino: se le suma
+## una velocidad hacia donde iba la bala y todos los procesos lo saben (WEAPON_WAKE).
+func _host_push_loose_weapon(from: Vector2, to: Vector2, push: float) -> void:
+	var space: PhysicsDirectSpaceState2D = (_entities as Node2D).get_world_2d().direct_space_state
+	var loose: LooseWeapon = GunHost.find_loose_weapon(space, from, to)
+	if loose == null or not _records.has(loose.weapon_id):
+		return
+	var record: Record = _records[loose.weapon_id]
+	if record.state != WeaponState.LOOSE or record.thrown_by != NO_PLAYER:
+		return
+	# Hacia donde iba la bala, pero nunca hacia el suelo (el choque se comeria el empuje con el
+	# rozamiento) y con un saltito para que se deslice libre.
+	var heading: Vector2 = (to - from).normalized()
+	var velocity: Vector2 = Vector2(heading.x, minf(heading.y, 0.0) - PUSH_HOP).normalized() * push
+	NetManager.broadcast_event(
+		Protocol.Event.WEAPON_WAKE,
+		WeaponMessages.encode_wake(loose.weapon_id, velocity),
+	)
+	objects_pushed += 1
+
+
+## (Host) El recorrido de una bala que rebota tal como lo ve el host: solo con el mundo solido.
+func _trace_for_host(
+	fire: WeaponMessages.Fire,
+	weapon: WeaponData,
+	direction: Vector2,
+) -> BulletPath.Trace:
+	var space: PhysicsDirectSpaceState2D = (_entities as Node2D).get_world_2d().direct_space_state
+	var none: Array[RID] = []
+	return BulletPath.trace(
+		space,
+		fire.origin,
+		direction,
+		weapon.max_range,
+		weapon.bounces,
+		none,
+		false,
+	)
+
+
+## (Host) Por que no vale un disparo que rebota (Discard), o NO_DISCARD: no puede haber llegado mas
+## lejos de lo que llega el recorrido que ve el host, y la victima que dice el tirador tiene que
+## estar cerca del punto del recorrido al que dice haber llegado. Darse a si mismo solo vale despues
+## de al menos un rebote.
+func _find_path_problem(
+	fire: WeaponMessages.Fire,
+	weapon: WeaponData,
+	direction: Vector2,
+	distance: float,
+) -> int:
+	var trace: BulletPath.Trace = _trace_for_host(fire, weapon, direction)
+	if distance > trace.length + SHOT_WALL_TOLERANCE:
+		return Discard.BLOCKED
+	if fire.victim_id == NO_PLAYER:
+		return NO_DISCARD
+	if not PlayerRegistry.is_joined(fire.victim_id):
+		return Discard.VICTIM_FAR
+	if fire.victim_id == fire.player_id:
+		var first_leg: float = fire.origin.distance_to(trace.points[0])
+		if trace.bounces < 1 or distance <= first_leg + 1.0:
+			return Discard.VICTIM_FAR
+	if _players.get_life_id(fire.victim_id) == fire.victim_life:
+		var at: Vector2 = BulletPath.get_point_at(
+			fire.origin,
+			trace.points,
+			minf(distance, trace.length),
+		)
+		if _players.get_player_center(fire.victim_id).distance_to(at) > SHOT_VICTIM_TOLERANCE:
+			return Discard.VICTIM_FAR
 	return NO_DISCARD
 
 
@@ -1122,7 +1339,9 @@ func _make_shot_spec(
 	if absf(direction.x) > Stickman.AIM_SIDE_DEADZONE:
 		spec.facing = 1 if direction.x > 0.0 else -1
 	else:
-		var from_x: float = _players.get_player_center(attacker_id).x
+		var from_x: float = (
+			_players.get_player_center(attacker_id).x if attacker_id >= 0 else info.hit_position.x
+		)
 		spec.facing = 1 if _players.get_player_center(victim_id).x >= from_x else -1
 	return spec
 
@@ -1506,6 +1725,8 @@ func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:
 			_apply_safe(WeaponMessages.decode_safe(data))
 		Protocol.Event.WEAPON_SHOT:
 			_apply_shot(WeaponMessages.decode_shot(data))
+		Protocol.Event.WEAPON_WAKE:
+			_apply_wake(WeaponMessages.decode_wake(data))
 
 
 func _apply_spawn(spawn: WeaponMessages.Spawn) -> void:
@@ -1628,6 +1849,19 @@ func _apply_dropped(dropped: WeaponMessages.Dropped) -> void:
 	weapon_dropped.emit(dropped.weapon_id, holder_id, dropped.thrown)
 
 
+## Una bala empuja un arma suelta: se mueve de nuevo (todos los procesos).
+func _apply_wake(wake: WeaponMessages.Wake) -> void:
+	var record: Record = _records.get(wake.weapon_id) if wake.valid else null
+	if record == null or record.state != WeaponState.LOOSE or record.node == null:
+		ignored_events += 1
+		return
+	record.rest = null
+	if record.node.is_simulated():
+		record.node.host_wake(wake.velocity)
+	else:
+		record.node.reopen()
+
+
 ## Un arma lanzada deja de hacer dano: ya se puede recoger.
 func _apply_safe(safe: WeaponMessages.Gone) -> void:
 	var record: Record = _records.get(safe.weapon_id) if safe.valid else null
@@ -1662,12 +1896,17 @@ func _apply_shot(shot: WeaponMessages.Shot) -> void:
 		not shot.reflected and _own_shots.erase(_shot_key(shot.player_id, shot.shot_seq))
 	)
 	if not own:
-		_show_shot(
-			shot.origin,
-			shot.get_end(),
-			not shot.reflected and not shot.follow_up,
-			shot.impact,
-		)
+		if shot.points.is_empty():
+			_show_shot(
+				shot.origin,
+				shot.get_end(),
+				not shot.reflected and not shot.follow_up,
+				shot.impact,
+			)
+		else:
+			_show_path(shot.origin, shot.points, not shot.follow_up, shot.impact)
+	if record != null and not shot.reflected and shot.impact and record.data.has_blast():
+		_show_blast(shot.get_end())
 	shot_fired.emit(shot)
 
 
@@ -1770,6 +2009,8 @@ func _clear() -> void:
 	_own_shots.clear()
 	_shot_hits.clear()
 	_reflections.clear()
+	_bursts.clear()
+	_gun_host.clear()
 	if _shot_fx != null:
 		_shot_fx.clear()
 	_spawner_logic.stop()
@@ -1813,6 +2054,8 @@ func _on_session_changed(_what: Variant) -> void:
 	reflected_seen = 0
 	shot_hits_opened = 0
 	reflected_hits_opened = 0
+	blast_hits_opened = 0
+	objects_pushed = 0
 	_shot_seq.clear()
 	_discards.fill(0)
 
@@ -1861,6 +2104,19 @@ class Record:
 	## quieta tiene apoyo aunque los rayos no lo vean (ver _host_rest).
 	var woke_at: Vector2 = Vector2.INF
 	var support_known: bool = false
+
+
+## (Proceso del tirador) La rafaga que sigue saliendo de un jugador propio: las balas que faltan.
+class BurstShooter:
+	extends RefCounted
+
+	var weapon_id: int = 0
+	## Orden de la bala que toca ahora (1 = la segunda).
+	var index: int = 1
+	## Tick de fisica en que le toca.
+	var next_tick: int = 0
+	## Municion que queda (segun este proceso) tras las balas ya disparadas.
+	var ammo_left: int = 0
 
 
 ## (Host) Un disparo que dio a alguien, mientras su golpe no se cierra (por si el escudo lo devuelve).

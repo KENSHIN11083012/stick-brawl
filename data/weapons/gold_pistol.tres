@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = 16
+display_name = "Pistola dorada"
+kind = 0
+spawn_weight = 0.25
+ammo = 99
+damage = 8.5
+base_knockback = 15.0
+knockback_growth = 35.0
+angle_degrees = 20.0
+fire_cooldown_ticks = 8
+auto_fire = false
+max_range = 2600.0
+recoil_degrees = 16.0
+inaccuracy_degrees = 0.5
+infinite_ammo = true
+blast_radius = 70.0
+blast_damage = 3.0
+blast_base_knockback = 35.0
+blast_knockback_growth = 40.0
+blast_angle_degrees = 45.0
+recoil_thrust = 120.0
+recoil_thrust_max_speed = 240.0
+throw_damage = 9.0
+throw_base_knockback = 25.0
+throw_knockback_growth = 60.0
+throw_angle_degrees = 35.0
+throw_speed = 900.0
+body_size = Vector2(32, 24)
+body_mass = 1.2
+look = 26
+color = Color(0.8, 0.68, 0.3, 1)
+muzzle_offset = Vector2(26, -8)
+body_center = Vector2(10, 1)
+hold_bend_degrees = 8.0

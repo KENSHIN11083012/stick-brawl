@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = 14
+display_name = "Escopeta militar"
+kind = 0
+spawn_weight = 0.9
+ammo = 10
+damage = 1.5
+base_knockback = 6.0
+knockback_growth = 12.0
+angle_degrees = 25.0
+fire_cooldown_ticks = 54
+auto_fire = false
+max_range = 760.0
+recoil_degrees = 12.0
+pellets = 5
+spread_degrees = 8.0
+recoil_thrust = 360.0
+recoil_thrust_max_speed = 440.0
+throw_damage = 9.0
+throw_base_knockback = 25.0
+throw_knockback_growth = 60.0
+throw_angle_degrees = 35.0
+throw_speed = 780.0
+body_size = Vector2(78, 18)
+body_mass = 2.4
+look = 25
+color = Color(0.3, 0.35, 0.28, 1)
+muzzle_offset = Vector2(54, -9)
+body_center = Vector2(15, -3)
+hold_bend_degrees = 4.0

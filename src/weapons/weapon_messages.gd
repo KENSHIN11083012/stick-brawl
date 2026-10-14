@@ -18,14 +18,22 @@ extends RefCounted
 ##                       (b0 bala devuelta por un escudo, b1 dio en algo), numero de disparo u16,
 ##                       municion que queda u16 (ABSOLUTA), origen f32 x, f32 y, direccion f32 x,
 ##                       f32 y, distancia f32 (hasta donde llega el trazo), victima u8 (255 = nadie)
+##                       Con la marca b3 (bala que rebota) detras van: n u8 (1 a 8) y n x (f32 x, f32 y):
+##                       los puntos de rebote y, el ultimo, donde acaba (30 + 8n bytes). La distancia
+##                       es el recorrido entero y la direccion, la del primer tramo.
+##
+##   WEAPON_WAKE   10 B  arma u16, vx f32, vy f32: una bala empujo esa arma suelta (si estaba quieta,
+##                       vuelve a moverse; la velocidad es la que el host le dio)
 ##
 ## Peticiones al host, fiables (si no valen se descartan en silencio):
 ##   WEAPON_PICKUP  4 B  jugador u8, vida u8, arma u16
 ##   WEAPON_THROW  12 B  jugador u8, vida u8, arma u16, direccion f32 x, f32 y
-##   WEAPON_FIRE   30 B  jugador u8, vida u8, arma u16, numero de disparo u16, semilla u16 (para
-##                       las armas con dispersion; la pistola no la usa), origen f32 x, f32 y,
-##                       direccion f32 x, f32 y, distancia f32 (donde acaba la bala segun el
-##                       tirador), victima u8 (255 = nadie) y su vida u8
+##   WEAPON_FIRE   30 B  jugador u8, vida u8, arma u16, numero de disparo u16, orden u16 (el numero
+##                       de perdigon del disparo; con la marca b15, una bala de rafaga de orden 1 en
+##                       adelante: b8-b14 el orden de la bala y b0-b7 el perdigon), origen f32 x, f32 y,
+##                       direccion f32 x, f32 y, distancia f32 (donde
+##                       acaba la bala segun el tirador; en una bala que rebota, el recorrido entero),
+##                       victima u8 (255 = nadie) y su vida u8
 ##
 ## Estado, no fiable (canal de estado, host -> cliente), solo de las armas sueltas que se mueven:
 ##   u8 marca (Protocol.STATE_PACKET_WEAPONS) | u16 hora de red (16 bits bajos) |
@@ -57,11 +65,23 @@ const SAFE_BYTES: int = 3
 const PICKUP_REQUEST_BYTES: int = 4
 const THROW_REQUEST_BYTES: int = 12
 const FIRE_REQUEST_BYTES: int = 30
+const WAKE_BYTES: int = 10
 const SHOT_BYTES: int = 29
 const SHOT_FLAG_REFLECTED: int = 1
 const SHOT_FLAG_IMPACT: int = 2
 ## El perdigon no es el primero de su disparo: trazo sin fogonazo ni sonido.
 const SHOT_FLAG_FOLLOW_UP: int = 4
+## La bala rebota: el aviso lleva el recorrido (puntos) detras de los 29 bytes de siempre.
+const SHOT_FLAG_PATH: int = 8
+const SHOT_PATH_HEADER_BYTES: int = 1
+const SHOT_PATH_POINT_BYTES: int = 8
+const MAX_PATH_POINTS: int = 8
+## Campo "orden" de una peticion de disparo (u16). Sin la marca b15 es el numero de perdigon, tal cual.
+## Con la marca (bala de rafaga de orden 1 o mas): b8-b14 el orden de la bala y b0-b7 el perdigon.
+const FIRE_BURST_FLAG: int = 0x8000
+const FIRE_BURST_SHIFT: int = 8
+const FIRE_BURST_MASK: int = 0x7F
+const FIRE_PELLET_MASK: int = 0xFF
 const NO_PLAYER: int = -1
 const DROPPED_FLAG_THROWN: int = 1
 const REST_BYTES: int = 18
@@ -147,6 +167,26 @@ static func decode_gone(data: PackedByteArray) -> Gone:
 	result.weapon_id = data.decode_u16(0)
 	result.reason = data[2]
 	result.valid = result.weapon_id != NO_WEAPON
+	return result
+
+
+static func encode_wake(weapon_id: int, velocity: Vector2) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u16(weapon_id & MAX_WEAPON_ID)
+	buffer.put_float(velocity.x)
+	buffer.put_float(velocity.y)
+	return buffer.data_array
+
+
+static func decode_wake(data: PackedByteArray) -> Wake:
+	var result: Wake = Wake.new()
+	if data.size() != WAKE_BYTES:
+		return result
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.data_array = data
+	result.weapon_id = buffer.get_u16()
+	result.velocity = Vector2(buffer.get_float(), buffer.get_float())
+	result.valid = result.weapon_id != NO_WEAPON and result.velocity.is_finite()
 	return result
 
 
@@ -276,7 +316,7 @@ static func encode_fire_request(fire: Fire) -> PackedByteArray:
 	buffer.put_u8(fire.life_id & 0xFF)
 	buffer.put_u16(fire.weapon_id & MAX_WEAPON_ID)
 	buffer.put_u16(fire.shot_seq & 0xFFFF)
-	buffer.put_u16(fire.pellet & 0xFFFF)
+	buffer.put_u16(_pack_order(fire.pellet, fire.burst))
 	buffer.put_float(fire.origin.x)
 	buffer.put_float(fire.origin.y)
 	buffer.put_float(fire.direction.x)
@@ -301,7 +341,12 @@ static func decode_fire_request(data: PackedByteArray) -> Fire:
 	result.life_id = buffer.get_u8()
 	result.weapon_id = buffer.get_u16()
 	result.shot_seq = buffer.get_u16()
-	result.pellet = buffer.get_u16()
+	var order: int = buffer.get_u16()
+	if order & FIRE_BURST_FLAG != 0:
+		result.pellet = order & FIRE_PELLET_MASK
+		result.burst = (order >> FIRE_BURST_SHIFT) & FIRE_BURST_MASK
+	else:
+		result.pellet = order
 	result.origin = Vector2(buffer.get_float(), buffer.get_float())
 	result.direction = Vector2(buffer.get_float(), buffer.get_float())
 	result.distance = buffer.get_float()
@@ -324,6 +369,9 @@ static func encode_shot(shot: Shot) -> PackedByteArray:
 		flags |= SHOT_FLAG_IMPACT
 	if shot.follow_up:
 		flags |= SHOT_FLAG_FOLLOW_UP
+	var path_count: int = mini(shot.points.size(), MAX_PATH_POINTS)
+	if path_count > 0:
+		flags |= SHOT_FLAG_PATH
 	buffer.put_u8(flags)
 	buffer.put_u16(shot.shot_seq & 0xFFFF)
 	buffer.put_u16(clampi(shot.ammo, 0, 0xFFFF))
@@ -333,13 +381,29 @@ static func encode_shot(shot: Shot) -> PackedByteArray:
 	buffer.put_float(shot.direction.y)
 	buffer.put_float(shot.distance)
 	buffer.put_u8(Protocol.NONE_BYTE if shot.victim_id < 0 else shot.victim_id)
+	if path_count > 0:
+		buffer.put_u8(path_count)
+		for index: int in path_count:
+			buffer.put_float(shot.points[index].x)
+			buffer.put_float(shot.points[index].y)
 	return buffer.data_array
 
 
 static func decode_shot(data: PackedByteArray) -> Shot:
 	var result: Shot = Shot.new()
-	if data.size() != SHOT_BYTES or data[2] >= Protocol.MAX_PLAYERS:
+	if data.size() < SHOT_BYTES or data[2] >= Protocol.MAX_PLAYERS:
 		return result
+	var has_path: bool = data[3] & SHOT_FLAG_PATH != 0
+	if not has_path and data.size() != SHOT_BYTES:
+		return result
+	var path_count: int = 0
+	if has_path:
+		if data.size() < SHOT_BYTES + SHOT_PATH_HEADER_BYTES:
+			return result
+		path_count = data[SHOT_BYTES]
+		var expected: int = SHOT_BYTES + SHOT_PATH_HEADER_BYTES + path_count * SHOT_PATH_POINT_BYTES
+		if path_count < 1 or path_count > MAX_PATH_POINTS or data.size() != expected:
+			return result
 	if data[28] >= Protocol.MAX_PLAYERS and data[28] != Protocol.NONE_BYTE:
 		return result
 	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
@@ -361,6 +425,13 @@ static func decode_shot(data: PackedByteArray) -> Shot:
 		result.weapon_id != NO_WEAPON and result.origin.is_finite()
 		and result.direction.is_finite() and is_finite(result.distance)
 	)
+	if path_count > 0:
+		buffer.get_u8()
+	for index: int in path_count:
+		var point: Vector2 = Vector2(buffer.get_float(), buffer.get_float())
+		if not point.is_finite():
+			result.valid = false
+		result.points.append(point)
 	return result
 
 
@@ -416,6 +487,14 @@ static func decode_state(data: PackedByteArray) -> State:
 	return result
 
 
+static func _pack_order(pellet: int, burst: int) -> int:
+	if burst <= 0:
+		return pellet & 0xFFFF
+	return FIRE_BURST_FLAG | ((burst & FIRE_BURST_MASK) << FIRE_BURST_SHIFT) | (
+		pellet & FIRE_PELLET_MASK
+	)
+
+
 static func _pack_position(pixels: float) -> int:
 	if not is_finite(pixels):
 		return 0
@@ -453,6 +532,12 @@ class Gone:
 	var valid: bool = false
 	var weapon_id: int = 0
 	var reason: int = 0
+
+
+class Wake:
+	var valid: bool = false
+	var weapon_id: int = 0
+	var velocity: Vector2 = Vector2.ZERO
 
 
 class Picked:
@@ -497,6 +582,8 @@ class Fire:
 	var shot_seq: int = 0
 	## Que perdigon de su disparo es (0 = el primero, que gasta la municion y abre la cadencia).
 	var pellet: int = 0
+	## Que bala de la rafaga es (0 = la primera, la unica de un arma sin rafaga).
+	var burst: int = 0
 	## Boca del canon.
 	var origin: Vector2 = Vector2.ZERO
 	## Hasta donde llego la bala en la pantalla del tirador (px desde el origen).
@@ -524,10 +611,14 @@ class Shot:
 	var direction: Vector2 = Vector2.RIGHT
 	var distance: float = 0.0
 	var victim_id: int = NO_PLAYER
+	## (Bala que rebota) Los puntos de rebote y, el ultimo, donde acaba. Vacio en las demas.
+	var points: PackedVector2Array = PackedVector2Array()
 
 
 	## Donde acaba el trazo.
 	func get_end() -> Vector2:
+		if not points.is_empty():
+			return points[points.size() - 1]
 		return origin + direction * distance
 
 

@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = 15
+display_name = "M16"
+kind = 0
+spawn_weight = 0.7
+ammo = 90
+damage = 3.5
+base_knockback = 8.0
+knockback_growth = 15.0
+angle_degrees = 20.0
+fire_cooldown_ticks = 30
+auto_fire = false
+max_range = 2600.0
+recoil_degrees = 12.0
+burst_count = 3
+burst_interval_ticks = 4
+inaccuracy_degrees = 0.5
+recoil_thrust = 60.0
+recoil_thrust_max_speed = 140.0
+throw_damage = 9.0
+throw_base_knockback = 25.0
+throw_knockback_growth = 60.0
+throw_angle_degrees = 35.0
+throw_speed = 780.0
+body_size = Vector2(68, 29)
+body_mass = 2.1
+look = 24
+color = Color(0.42, 0.44, 0.48, 1)
+muzzle_offset = Vector2(46, -8.5)
+body_center = Vector2(12, -4.5)
+hold_bend_degrees = 4.0

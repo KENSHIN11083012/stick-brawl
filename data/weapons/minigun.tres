@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = 17
+display_name = "Minigun"
+kind = 0
+spawn_weight = 0.5
+ammo = 200
+damage = 3.0
+base_knockback = 6.0
+knockback_growth = 12.0
+angle_degrees = 18.0
+fire_cooldown_ticks = 4
+auto_fire = true
+max_range = 2200.0
+recoil_degrees = 4.0
+inaccuracy_degrees = 7.0
+recoil_thrust = 55.0
+recoil_thrust_max_speed = 480.0
+throw_damage = 9.0
+throw_base_knockback = 25.0
+throw_knockback_growth = 60.0
+throw_angle_degrees = 35.0
+throw_speed = 700.0
+body_size = Vector2(56, 34)
+body_mass = 3.2
+look = 27
+color = Color(0.5, 0.5, 0.54, 1)
+muzzle_offset = Vector2(44, -7.5)
+body_center = Vector2(16, -3)
+hold_bend_degrees = 4.0

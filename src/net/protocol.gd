@@ -217,6 +217,9 @@ enum Event {
 	## Un proyectil se queda pegado a un jugador (al que empuja) o al mundo, hasta la hora de red a
 	## la que explota.
 	PROJECTILE_STUCK = 92,
+	## (Armas, segunda tanda; del 95 al 99.) El host empuja un arma suelta con una bala (laser): numero
+	## de arma y la velocidad que se le da. Si estaba quieta vuelve a moverse en todos los procesos.
+	WEAPON_WAKE = 95,
 }
 
 ## De donde viene un golpe (HitEvent.source). Decide que significan `attack_id` y `attack_seq` del
