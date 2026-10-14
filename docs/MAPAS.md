@@ -179,10 +179,10 @@ tenia el original (objetivo: unos 100 mapas).
 | 0 | `classic` | Clasico | 0-9 | los 5 niveles de siempre, hechos a mano (escenas): no admite mapas de datos | 5 | 5 | 0 |
 | 1 | `woods` | Bosque | 10-19 | solo plataformas fijas a varias alturas | 4 | 4 | 0 |
 | 2 | `desert` | Desierto | 20-34 | cajas fisicas que se derrumban (**no existen aun**) | 0 | 10 | 10 |
-| 3 | `factory` | Fabrica | 35-54 | `platform` (moviles, ascensores, giratorias), `conveyor`, `spikes`, `laser`, `crates` | 0 | 12 | 12 |
+| 3 | `factory` | Fabrica | 35-54 | `platform` (moviles, ascensores, giratorias), `conveyor`, `spikes`, `laser`, `crates` | 12 | 12 | 0 |
 | 4 | `castle` | Castillo | 55-79 | `pendulum`, `crusher`, `platform` giratoria, `saw` (cadenas: **no existen aun**) | 0 | 18 | 18 |
 | 5 | `winter` | Invierno | 80-99 | hielo destruible (**no existe aun**) | 0 | 13 | 13 |
-| 6 | `laser` | Laser | 100-114 | `laser`, `sweep_laser`, `platform` | 0 | 8 | 8 |
+| 6 | `laser` | Laser | 100-114 | `laser`, `sweep_laser`, `platform` | 8 | 8 | 0 |
 | 7 | `western` | Oeste | 115-129 | barriles explosivos y armas iniciales (**no existen aun**), `crates` | 0 | 10 | 10 |
 | 8 | `lava` | Lava | 130-144 | `lava`, `spikes`, `pillar` (cadenas: **no existen aun**) | 0 | 10 | 10 |
 | 9 | `halloween` | Halloween | 145-159 | `ghost` | 7 | 7 | 0 |
@@ -199,6 +199,26 @@ Mapas hechos:
 | 11 | Bosque | La loma | Un bloque alto parte el suelo en dos; escalones a cada lado y un altillo encima |
 | 12 | Bosque | Dos orillas | Dos orillas con escalones a distinta altura y una plataforma sobre el hueco central |
 | 13 | Bosque | El hoyo | Foso central con una repisa hundida, dos plataformas largas y una pequena en lo alto |
+| 35 | Fabrica | La nave | Dos orillas con un foso de pinchos en medio y plataformas en arco encima |
+| 36 | Fabrica | Cinta de carga | Suelo central firme y, a los lados, dos cintas que arrastran hacia el vacio |
+| 37 | Fabrica | El montacargas | Suelo llano y una plataforma alta a la que solo suben dos ascensores que se alternan |
+| 38 | Fabrica | La turbina | Dos orillas separadas por un hueco; en medio una giratoria, con una red debajo |
+| 39 | Fabrica | Las dos cabinas | Dos galerias altas y, en el centro, dos ascensores que suben y bajan a contrafase |
+| 40 | Fabrica | La lanzadera | Un foso ancho que se cruza en dos lanzaderas horizontales, una sobre otra |
+| 41 | Fabrica | Linea de montaje | Tres cintas a tres alturas que empujan hacia el centro, y una isla pequena abajo |
+| 42 | Fabrica | La esclusa | Una cinta larga que arrastra hacia un laser intermitente; por arriba, el desvio |
+| 43 | Fabrica | El almacen | Tres alturas con cajas rompibles como topes y cobertura |
+| 44 | Fabrica | Los engranajes | Tres islas unidas por dos giratorias que giran en sentidos contrarios |
+| 45 | Fabrica | La trituradora | Dos cintas que convergen sobre un foso de pinchos; arriba, plataformas para salir |
+| 46 | Fabrica | Sala de maquinas | Combinado: laser en el suelo, cinta a media altura, ascensor a una galeria con pinchos |
+| 100 | Laser | Primera luz | Un laser de barrido colgado de una cubierta alta sobre el suelo; dos repisas |
+| 101 | Laser | Tijeras | Dos laseres de barrido que se cruzan al centro a destiempo; los lados, a salvo |
+| 102 | Laser | El faro | Un laser que da vueltas en el aire: el suelo esta a salvo, las plataformas del centro no |
+| 103 | Laser | Cuenta atras | Tres puertas de laser en el suelo y una pasarela alta que las evita |
+| 104 | Laser | Cruce a tiempo | Dos transbordadores que cruzan una cortina de laser justo cuando esta apagada |
+| 105 | Laser | Pozo de luz | Una cubierta larga con un barrido debajo; dos ascensores laterales |
+| 106 | Laser | Doble filo | Una cubierta con un barrido debajo y dos laseres encima que parten su superficie |
+| 107 | Laser | Travesia | Dos pasarelas cortas hacia una isla central bajo un laser de barrido |
 | 145 | Halloween | La cripta | Islas unidas por dos puentes fantasma que se alternan; otros dos suben al altillo |
 | 146 | Halloween | Paso en falso | Una orilla baja y una repisa alta unidas solo por dos escalones fantasma, con una red debajo |
 | 147 | Halloween | El campanario | Torre: de la base al campanario por repisas fantasma que se alternan a cada lado |

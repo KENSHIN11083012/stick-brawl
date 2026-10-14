@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 101
+theme = &"laser"
+display_name = "Tijeras"
+solids = Array[Rect2]([Rect2(-1000, 0, 2000, 64)])
+platforms = Array[Rect2]([Rect2(-340, -440, 240, 48), Rect2(100, -440, 240, 48), Rect2(-680, -180, 280, 48), Rect2(400, -180, 280, 48)])
+spawns = PackedVector2Array(-880, 0, -720, 0, 720, 0, 880, 0)
+pieces = Array[Dictionary]([{
+"kind": "sweep_laser",
+"rect": Rect2(-413, -392, 386, 300),
+"half_angle_degrees": 40.0,
+"period_ms": 5000,
+"phase_ms": 0
+}, {
+"kind": "sweep_laser",
+"rect": Rect2(27, -392, 386, 300),
+"half_angle_degrees": 40.0,
+"period_ms": 5000,
+"phase_ms": 2500
+}])

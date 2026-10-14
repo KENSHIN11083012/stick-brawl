@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 106
+theme = &"laser"
+display_name = "Doble filo"
+solids = Array[Rect2]([Rect2(-900, 0, 1800, 64)])
+platforms = Array[Rect2]([Rect2(-800, -160, 260, 48), Rect2(540, -160, 260, 48), Rect2(-480, -340, 960, 48)])
+spawns = PackedVector2Array(-860, 0, -670, -160, 670, -160, 860, 0)
+pieces = Array[Dictionary]([{
+"kind": "sweep_laser",
+"rect": Rect2(-199, -292, 398, 260),
+"half_angle_degrees": 50.0,
+"period_ms": 5000
+}, {
+"kind": "laser",
+"rect": Rect2(-274, -640, 48, 300)
+}, {
+"kind": "laser",
+"rect": Rect2(226, -640, 48, 300)
+}])

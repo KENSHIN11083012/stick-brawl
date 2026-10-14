@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 43
+theme = &"factory"
+display_name = "El almacen"
+solids = Array[Rect2]([Rect2(-900, 0, 1800, 64)])
+platforms = Array[Rect2]([Rect2(-760, -180, 300, 48), Rect2(460, -180, 300, 48), Rect2(-130, -180, 260, 48), Rect2(-280, -360, 560, 48)])
+spawns = PackedVector2Array(-860, 0, -610, -180, 610, -180, 860, 0)
+pieces = Array[Dictionary]([{
+"kind": "crates",
+"rect": Rect2(-332, -64, 64, 64)
+}, {
+"kind": "crates",
+"rect": Rect2(-332, -128, 64, 64)
+}, {
+"kind": "crates",
+"rect": Rect2(268, -64, 64, 64)
+}, {
+"kind": "crates",
+"rect": Rect2(268, -128, 64, 64)
+}, {
+"kind": "crates",
+"rect": Rect2(-272, -424, 64, 64)
+}, {
+"kind": "crates",
+"rect": Rect2(208, -424, 64, 64)
+}])

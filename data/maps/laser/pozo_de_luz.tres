@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 105
+theme = &"laser"
+display_name = "Pozo de luz"
+solids = Array[Rect2]([Rect2(-1050, 0, 2100, 64)])
+platforms = Array[Rect2]([Rect2(-700, -440, 1400, 48), Rect2(-560, -180, 260, 48), Rect2(300, -180, 260, 48)])
+spawns = PackedVector2Array(-560, -440, -400, -440, 400, -440, 560, -440)
+pieces = Array[Dictionary]([{
+"kind": "sweep_laser",
+"rect": Rect2(-226, -392, 452, 320),
+"half_angle_degrees": 45.0,
+"period_ms": 4500
+}, {
+"kind": "platform",
+"rect": Rect2(-1000, -48, 200, 48),
+"travel": Vector2(0, -392),
+"period_ms": 7000,
+"phase_ms": 0
+}, {
+"kind": "platform",
+"rect": Rect2(800, -48, 200, 48),
+"travel": Vector2(0, -392),
+"period_ms": 7000,
+"phase_ms": 3500
+}])

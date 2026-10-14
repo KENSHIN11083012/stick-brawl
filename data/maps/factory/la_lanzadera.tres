@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 40
+theme = &"factory"
+display_name = "La lanzadera"
+solids = Array[Rect2]([Rect2(-900, 0, 560, 64), Rect2(340, 0, 560, 64)])
+platforms = Array[Rect2]([Rect2(-780, -180, 260, 48), Rect2(520, -180, 260, 48), Rect2(-150, -380, 300, 48)])
+spawns = PackedVector2Array(-840, 0, -650, -180, 650, -180, 840, 0)
+pieces = Array[Dictionary]([{
+"kind": "platform",
+"rect": Rect2(-340, 0, 180, 48),
+"travel": Vector2(500, 0),
+"period_ms": 6000
+}, {
+"kind": "platform",
+"rect": Rect2(160, -180, 180, 48),
+"travel": Vector2(-500, 0),
+"period_ms": 6000
+}])

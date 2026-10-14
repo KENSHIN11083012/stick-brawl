@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 37
+theme = &"factory"
+display_name = "El montacargas"
+solids = Array[Rect2]([Rect2(-900, 0, 1800, 64)])
+platforms = Array[Rect2]([Rect2(-260, -480, 520, 48)])
+spawns = PackedVector2Array(-780, 0, -150, 0, 150, 0, 780, 0)
+pieces = Array[Dictionary]([{
+"kind": "platform",
+"rect": Rect2(-560, -48, 200, 48),
+"travel": Vector2(0, -432),
+"period_ms": 6000,
+"phase_ms": 0
+}, {
+"kind": "platform",
+"rect": Rect2(360, -48, 200, 48),
+"travel": Vector2(0, -432),
+"period_ms": 6000,
+"phase_ms": 3000
+}])

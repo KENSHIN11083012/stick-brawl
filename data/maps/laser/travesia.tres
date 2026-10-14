@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 107
+theme = &"laser"
+display_name = "Travesia"
+solids = Array[Rect2]([Rect2(-960, 0, 400, 64), Rect2(560, 0, 400, 64), Rect2(-140, 0, 280, 64)])
+platforms = Array[Rect2]([Rect2(-700, -220, 240, 48), Rect2(460, -220, 240, 48), Rect2(-300, -380, 600, 48)])
+spawns = PackedVector2Array(-880, 0, -560, -220, 560, -220, 880, 0)
+pieces = Array[Dictionary]([{
+"kind": "sweep_laser",
+"rect": Rect2(-276, -332, 552, 360),
+"half_angle_degrees": 50.0,
+"period_ms": 5000
+}, {
+"kind": "platform",
+"rect": Rect2(-560, 0, 200, 48),
+"travel": Vector2(220, 0),
+"period_ms": 4000,
+"phase_ms": 0
+}, {
+"kind": "platform",
+"rect": Rect2(360, 0, 200, 48),
+"travel": Vector2(-220, 0),
+"period_ms": 4000,
+"phase_ms": 2000
+}])

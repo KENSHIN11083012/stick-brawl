@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 38
+theme = &"factory"
+display_name = "La turbina"
+solids = Array[Rect2]([Rect2(-1000, 0, 660, 64), Rect2(340, 0, 660, 64)])
+platforms = Array[Rect2]([Rect2(-560, -200, 260, 48), Rect2(300, -200, 260, 48), Rect2(-200, 170, 400, 48)])
+spawns = PackedVector2Array(-880, 0, -720, 0, 720, 0, 880, 0)
+pieces = Array[Dictionary]([{
+"kind": "platform",
+"rect": Rect2(-160, -100, 320, 48),
+"period_ms": 0,
+"spin_period_ms": 6000
+}])

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 102
+theme = &"laser"
+display_name = "El faro"
+solids = Array[Rect2]([Rect2(-1000, 0, 2000, 64)])
+platforms = Array[Rect2]([Rect2(-140, -180, 280, 48), Rect2(-640, -180, 240, 48), Rect2(400, -180, 240, 48), Rect2(-520, -360, 260, 48), Rect2(260, -360, 260, 48)])
+spawns = PackedVector2Array(-880, 0, -720, 0, 720, 0, 880, 0)
+pieces = Array[Dictionary]([{
+"kind": "sweep_laser",
+"rect": Rect2(-220, -560, 440, 440),
+"spin": true,
+"period_ms": 6000
+}])

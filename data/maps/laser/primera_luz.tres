@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 100
+theme = &"laser"
+display_name = "Primera luz"
+solids = Array[Rect2]([Rect2(-900, 0, 1800, 64)])
+platforms = Array[Rect2]([Rect2(-760, -180, 320, 48), Rect2(440, -180, 320, 48), Rect2(-220, -460, 440, 48)])
+spawns = PackedVector2Array(-840, 0, -600, -180, 600, -180, 840, 0)
+pieces = Array[Dictionary]([{
+"kind": "sweep_laser",
+"rect": Rect2(-231, -412, 462, 360),
+"half_angle_degrees": 40.0,
+"period_ms": 5000
+}])

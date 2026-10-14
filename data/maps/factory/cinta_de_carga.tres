@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 36
+theme = &"factory"
+display_name = "Cinta de carga"
+solids = Array[Rect2]([Rect2(-500, 0, 1000, 64)])
+platforms = Array[Rect2]([Rect2(-820, -180, 300, 48), Rect2(520, -180, 300, 48), Rect2(-140, -180, 280, 48), Rect2(-100, -360, 200, 48)])
+spawns = PackedVector2Array(-250, 0, 250, 0, -670, -180, 670, -180)
+pieces = Array[Dictionary]([{
+"kind": "conveyor",
+"rect": Rect2(-900, 0, 400, 48),
+"speed": -180.0
+}, {
+"kind": "conveyor",
+"rect": Rect2(500, 0, 400, 48),
+"speed": 180.0
+}])

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 41
+theme = &"factory"
+display_name = "Linea de montaje"
+solids = Array[Rect2]([Rect2(-100, 0, 200, 64)])
+platforms = Array[Rect2]([Rect2(-960, -180, 420, 48), Rect2(540, -180, 420, 48)])
+spawns = PackedVector2Array(-880, -180, -720, -180, 720, -180, 880, -180)
+pieces = Array[Dictionary]([{
+"kind": "conveyor",
+"rect": Rect2(-900, 0, 800, 48),
+"speed": 150.0
+}, {
+"kind": "conveyor",
+"rect": Rect2(100, 0, 800, 48),
+"speed": -150.0
+}, {
+"kind": "conveyor",
+"rect": Rect2(-340, -360, 680, 48),
+"speed": 130.0
+}])

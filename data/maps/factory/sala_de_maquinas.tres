@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 46
+theme = &"factory"
+display_name = "Sala de maquinas"
+solids = Array[Rect2]([Rect2(-1000, 0, 2000, 64)])
+platforms = Array[Rect2]([Rect2(-300, -360, 600, 48)])
+spawns = PackedVector2Array(-900, 0, -720, 0, 800, 0, 960, 0)
+pieces = Array[Dictionary]([{
+"kind": "laser",
+"rect": Rect2(-24, -260, 48, 260)
+}, {
+"kind": "conveyor",
+"rect": Rect2(-480, -180, 360, 48),
+"speed": -140.0
+}, {
+"kind": "platform",
+"rect": Rect2(380, -48, 200, 48),
+"travel": Vector2(0, -312),
+"period_ms": 6000,
+"phase_ms": 0
+}, {
+"kind": "spikes",
+"rect": Rect2(-48, -408, 96, 48)
+}])

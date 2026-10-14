@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 104
+theme = &"laser"
+display_name = "Cruce a tiempo"
+solids = Array[Rect2]([Rect2(-900, 0, 520, 64), Rect2(380, 0, 520, 64)])
+platforms = Array[Rect2]([Rect2(-700, -200, 320, 48), Rect2(380, -200, 320, 48)])
+spawns = PackedVector2Array(-840, 0, -600, -200, 600, -200, 840, 0)
+pieces = Array[Dictionary]([{
+"kind": "laser",
+"rect": Rect2(-24, -340, 48, 340)
+}, {
+"kind": "platform",
+"rect": Rect2(-380, 0, 200, 48),
+"travel": Vector2(560, 0),
+"period_ms": 8000,
+"phase_ms": 3000
+}, {
+"kind": "platform",
+"rect": Rect2(-380, -200, 200, 48),
+"travel": Vector2(560, 0),
+"period_ms": 8000,
+"phase_ms": 7000
+}])

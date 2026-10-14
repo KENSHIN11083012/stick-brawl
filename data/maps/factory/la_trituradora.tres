@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 45
+theme = &"factory"
+display_name = "La trituradora"
+solids = Array[Rect2]([Rect2(-220, 140, 440, 64)])
+platforms = Array[Rect2]([Rect2(-880, -180, 300, 48), Rect2(580, -180, 300, 48), Rect2(-200, -180, 400, 48), Rect2(-120, -360, 240, 48)])
+spawns = PackedVector2Array(-800, -180, -640, -180, 640, -180, 800, -180)
+pieces = Array[Dictionary]([{
+"kind": "conveyor",
+"rect": Rect2(-600, 0, 380, 48),
+"speed": 170.0
+}, {
+"kind": "conveyor",
+"rect": Rect2(220, 0, 380, 48),
+"speed": -170.0
+}, {
+"kind": "spikes",
+"rect": Rect2(-172, 92, 344, 48)
+}])
