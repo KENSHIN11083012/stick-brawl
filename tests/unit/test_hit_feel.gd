@@ -377,9 +377,69 @@ func test_each_attack_of_a_local_stickman_whooshes_once_and_quietly() -> void:
 			quiet = is_equal_approx(player.volume_db, HitFeel.WHOOSH_VOLUME_DB)
 	assert_true(quiet, "sale por una voz con el volumen bajado")
 	# La voz siguiente vuelve a su volumen normal.
+	# Un sonido ocupa como mucho MAX_SAME_SOUND voces: para repasar todas, sonidos distintos.
 	for index: int in SfxPlayer.POOL_SIZE:
-		_sfx.play(SfxLibrary.JUMP)
+		_sfx.play(SfxLibrary.NAMES[index])
 	for voice: Node in _sfx.get_children():
 		var player: AudioStreamPlayer = voice as AudioStreamPlayer
 		if player != null:
 			assert_eq(player.volume_db, 0.0)
+
+
+func _trap_hit(attack_id: int, attack_seq: int) -> Protocol.HitEvent:
+	var hit: Protocol.HitEvent = _hit(LOCAL_VICTIM, attack_seq, STRONG_TENTHS)
+	hit.attacker_id = -1
+	hit.attack_id = attack_id
+	return hit
+
+
+func test_a_trap_hit_sounds_like_its_trap_and_not_like_a_punch() -> void:
+	var expected: Dictionary[int, StringName] = {
+		TrapAuthority.ATTACK_SPIKES: SfxTraps.SPIKES,
+		TrapAuthority.ATTACK_LAVA: SfxTraps.LAVA,
+		TrapAuthority.ATTACK_SAW: SfxTraps.SAW,
+		TrapAuthority.ATTACK_LASER: SfxTraps.LASER_HIT,
+		TrapAuthority.ATTACK_SWEEP_LASER: SfxTraps.LASER_HIT,
+		TrapAuthority.ATTACK_PENDULUM: SfxTraps.PENDULUM_HIT,
+	}
+	var seq: int = 100
+	for attack_id: int in expected:
+		seq += 1
+		var before: int = _sfx.get_request_count(expected[attack_id])
+		_combat.hit_confirmed.emit(_trap_hit(attack_id, seq))
+		assert_eq(_sfx.get_request_count(expected[attack_id]), before + 1, "trampa %d" % attack_id)
+	assert_eq(_sfx.get_request_count(SfxLibrary.HIT_HEAVY), 0, "ninguno suena a golpe fuerte")
+	assert_eq(_sfx.get_request_count(SfxLibrary.HIT_LIGHT), 0)
+	assert_eq(_feel.sounds_trap, expected.size())
+	assert_eq(_feel.sounds_heavy + _feel.sounds_light, 0, "ni cuenta como golpe de puno")
+	assert_eq(_feel.get_contact_sound_count(), expected.size())
+
+
+func test_the_crusher_keeps_the_generic_heavy_hit_because_it_thuds_when_it_closes() -> void:
+	_combat.hit_confirmed.emit(_trap_hit(TrapAuthority.ATTACK_CRUSHER, 200))
+	assert_eq(_sfx.get_request_count(SfxLibrary.HIT_HEAVY), 1)
+	assert_eq(_feel.sounds_trap, 0)
+
+
+func test_a_sword_and_a_spear_swing_with_their_own_sounds() -> void:
+	var stickman: Stickman = _spawner.get_stickman(ATTACKER)
+	var input: PlayerInput = PlayerInput.new()
+	stickman.input = input
+	var expected: Dictionary[int, StringName] = {
+		ContentDB.WEAPON_SWORD: SfxGuns.SWORD_SWING,
+		ContentDB.WEAPON_SPEAR: SfxGuns.SPEAR_THRUST,
+	}
+	for weapon_id: int in expected:
+		stickman.set_held_weapon(ContentDB.get_weapon(weapon_id))
+		await wait_physics_frames(3)
+		var attacks_before: int = stickman.get_attack_seq()
+		input.set_held(&"attack", true)
+		await wait_physics_frames(2)
+		input.end_tick()
+		input.set_held(&"attack", false)
+		await wait_physics_frames(2)
+		input.end_tick()
+		assert_gt(stickman.get_attack_seq(), attacks_before, "el ataque se disparo")
+		assert_eq(_sfx.get_request_count(expected[weapon_id]), 1, "suena %s" % expected[weapon_id])
+		await wait_physics_frames(80)
+	assert_eq(_sfx.get_request_count(SfxLibrary.PUNCH_WHOOSH), 0, "ninguno suena a puno")

@@ -188,6 +188,7 @@ func _stat(key: String, value: Variant) -> void:
 
 func record() -> void:
 	record_traps()
+	expect_sound_at_least(SfxTraps.GHOST_WARN, 1, "la plataforma al avisar")
 	# Las marcas son muchas: se cruza su huella y se ensenan dos (firme y fuera).
 	metrics["mech_marks"] = "%d:%08x" % [_marks.size(), " ".join(_marks).hash()]
 	if _marks.size() > 40:

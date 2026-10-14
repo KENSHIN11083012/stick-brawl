@@ -52,6 +52,8 @@ var track_show_age_ms: int = 0
 var _touches_unseen: PackedInt64Array = PackedInt64Array()
 ## forge_touch esta enviando un aviso falso: no cuenta como aviso de verdad.
 var _forging: bool = false
+## Golpes de trampa que llegaron a este proceso, por el sonido que les toca (SfxTraps.get_hit_sound).
+var expected_hit_sounds: Dictionary[StringName, int] = { }
 var _tracked: Trap = null
 var _track_every_ms: int = 0
 var _track_next_ms: int = 0
@@ -190,6 +192,7 @@ func tenths_at_commit(count: int) -> int:
 
 ## Lo comun de las trampas al terminar: llamar desde record().
 func record_traps() -> void:
+	_check_trap_sounds()
 	metrics["level"] = MatchState.level_id
 	metrics["trap_count"] = traps.get_traps().size()
 	metrics["trap_log"] = " ".join(traps.hit_log)
@@ -222,6 +225,51 @@ func record_traps() -> void:
 		metrics["trap_hits_refused"] = traps.hits_refused
 
 
+## El reproductor de efectos de la partida.
+func get_sfx() -> SfxPlayer:
+	return (get_tree().current_scene as Main).get_node_or_null("SfxPlayer") as SfxPlayer
+
+
+## Cada golpe de trampa que llego sono una vez con el sonido de su trampa (SfxTraps), y ninguno sono
+## a golpe de puno: los sonidos de la lista se piden exactamente tantas veces como golpes hubo.
+func _check_trap_sounds() -> void:
+	var sfx: SfxPlayer = get_sfx()
+	if sfx == null:
+		expect(false, "Main no tiene SfxPlayer")
+		return
+	var parts: PackedStringArray = PackedStringArray()
+	var hit_sounds: Array[StringName] = [
+		SfxTraps.SPIKES,
+		SfxTraps.LAVA,
+		SfxTraps.SAW,
+		SfxTraps.LASER_HIT,
+		SfxTraps.PENDULUM_HIT,
+	]
+	for sound: StringName in hit_sounds:
+		var wanted: int = expected_hit_sounds.get(sound, 0)
+		var got: int = sfx.get_request_count(sound)
+		if wanted > 0 or got > 0:
+			parts.append("%s=%d" % [sound, got])
+		expect(got == wanted, "%s sono %d veces para %d golpes" % [sound, got, wanted])
+	for sound: StringName in [
+		SfxTraps.LASER_ON,
+		SfxTraps.CRUSH,
+		SfxTraps.GHOST_WARN,
+		SfxTraps.PENDULUM_WHOOSH,
+	]:
+		var got: int = sfx.get_request_count(sound)
+		if got > 0:
+			parts.append("%s=%d" % [sound, got])
+	metrics["trap_sounds"] = " ".join(parts)
+
+
+## Ese sonido se ha pedido al menos `minimum` veces.
+func expect_sound_at_least(sound: StringName, minimum: int, what: String) -> void:
+	var sfx: SfxPlayer = get_sfx()
+	var got: int = sfx.get_request_count(sound) if sfx != null else -1
+	expect(got >= minimum, "%s: %s sono %d veces (minimo %d)" % [what, sound, got, minimum])
+
+
 ## Un aviso de verdad sale de este proceso: se apunta con la hora que lleva.
 func _on_touch_sent(touch: TrapAuthority.Touch) -> void:
 	if _forging:
@@ -230,8 +278,11 @@ func _on_touch_sent(touch: TrapAuthority.Touch) -> void:
 	_touches_unseen.append(touch.time_ms)
 
 
-func _on_trap_hit(_trap_id: int, _hit: Protocol.HitEvent) -> void:
+func _on_trap_hit(_trap_id: int, hit: Protocol.HitEvent) -> void:
 	trap_hit_times_ms.append(NetManager.now_ms() - start_ms)
+	var sound: StringName = SfxTraps.get_hit_sound(hit.attack_id)
+	if sound != &"":
+		expected_hit_sounds[sound] = expected_hit_sounds.get(sound, 0) + 1
 
 
 ## MatchState (autoload) ya aplico este mismo evento: el % que se lee es el de despues del golpe.

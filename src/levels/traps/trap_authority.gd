@@ -14,6 +14,10 @@ extends Node
 ##     absoluto. No hay evento propio de las trampas;
 ##   - (todos) apunta en `hit_log` los golpes de trampa que el host acepto.
 ##
+## Los sonidos de lo que cambia con el reloj (un laser que se enciende, unas paredes que se cierran, una
+## plataforma que va a irse, un pendulo que pasa cerca) los pone TrapSfx, otro hijo de este nodo; los de
+## los golpes a jugadores, HitFeel.
+##
 ## Las cajas rompibles (TrapCrate) no hacen dano y tienen estado: las lleva CrateAuthority, un hijo
 ## de este nodo (get_crates). Los pilares que se hunden (MechPillar) tambien tienen estado, que
 ## decide el host: los lleva PillarAuthority, otro hijo (get_pillars).
@@ -226,6 +230,7 @@ func _ready() -> void:
 	add_child(_crates)
 	_pillars = PillarAuthority.create(self, _spawner)
 	add_child(_pillars)
+	add_child(TrapSfx.create(self, _spawner))
 
 
 func _physics_process(_delta: float) -> void:

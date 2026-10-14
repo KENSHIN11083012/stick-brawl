@@ -1643,7 +1643,7 @@ Dos cosas que se aprendieron midiendo:
   alcanza al propio tirador (3.0 %, sin atacante): disparar contra una pared pegada duele un poco.
 - **Laser:** "mueve cajas y plataformas": mueve las armas sueltas; las cajas rompibles del nivel 1 son estaticas y no se
   mueven. Ver lo de despertar armas quietas en STATUS.
-- **Minigun / Bouncer / Laser sin sonido propio**: reutilizan el disparo de la pistola (`SfxLibrary.PISTOL_SHOT`).
+- **Sonido propio de cada arma**: resuelto en la copia `sfx` (ver "Sonidos propios de armas, trampas y mecanicas").
 - **Imprecision, retroceso y rarezas son a ojo.** Lo primero que se afinaria jugando: los pesos de aparicion, el empuje
   al tirador del Desert Eagle (25 px) y si la rafaga del M16 debe ser automatica al mantener.
 
@@ -1845,11 +1845,168 @@ tramos como mucho (`MAX_LEGS`). Un cliente espera 500 ms a que el host confirme 
 
 Lo que se ve y se oye: el destello dura 0.18 s (un disco que nace al 22 % del radio y acaba al 42 %, color
 (1.4, 1.28, 1.0) al 85 %, y un anillo de 3 px que llega al radio): `ProjectileFx.FLASH_*`, `COLOR_FLASH`,
-`COLOR_RING`. Sonidos reutilizados (habra una tanda despues): disparo = `pistol_shot`, explosion = `hit_heavy`
-(8 dB mas bajo si el radio es menor de 100 px), rebote = `land` a -10 dB y solo por encima de 150 px/s.
+`COLOR_RING`. Sonidos: ya no se reutilizan los de la pistola, los golpes ni el aterrizaje; cada lanzador, el
+rebote y la explosion tienen los suyos (ver "Sonidos propios de armas, trampas y mecanicas", al final). El rebote
+de la granada sigue sonando solo por encima de 150 px/s.
 
 El empuje del propulsor frente al control del jugador: un jugador en el suelo que no hace nada frena con una
 fuerza proporcional a su velocidad, asi que 800 px/s^2 lo arrastran (137-234 px segun hacia donde mire). Con
 1600 px/s^2 (el primer valor probado) un solo propulsor lo sacaba del nivel desde 150 px del centro (812 px), y
 uno solo por debajo lo levantaba unos 800 px: por eso se bajo a 800, que por debajo NO levanta (menos que la
 gravedad, 980) y hacen falta dos.
+
+## Sonidos propios de armas, trampas y mecanicas (copia `sfx`, 2026-10-14)
+
+Antes, las 19 armas disparaban casi todas con `pistol_shot`, la explosion era `hit_heavy` (8 dB mas baja si era
+pequena), el rebote de la granada era `land`, las cajas rompibles usaban `ui_move`/`ui_back` y el golpe de una
+trampa sonaba como un punetazo (`hit_light`/`hit_heavy`). Ahora hay **38 sonidos nuevos**, todos generados por codigo
+con `SfxSynth` (recetas en `SfxGuns` y `SfxTraps`; `SfxPlayer` los da de alta al arrancar, +160 ms de arranque
+medidos en `sfx`, que ya tenia 73 ms para los 16 de siempre). **Nadie puede oirlos desde aqui: las cifras de abajo
+son medidas (pico, duracion, espectro), no una opinion.** Los WAV quedan en `.out\sfx\` (los escribe la prueba
+`test_sfx_export`) con un `LEEME.txt` que dice que es cada uno y cuando suena, y `tabla.txt` con estos numeros.
+Dentro del juego se oyen tambien con `play.cmd --sfx-demo` (ahora pasa por los 54).
+
+### Quien pide cada sonido
+
+| Evento | Sonido | Donde se pide |
+|---|---|---|
+| Disparo de pistola | `pistol_shot` (el de siempre) | `WeaponAuthority._show_shot` |
+| Disparo de revolver, Desert Eagle, M1, sniper | `shot_revolver`, `shot_deagle`, `shot_m1`, `shot_sniper` | `SfxGuns.get_shot_sound(arma)` desde `_show_shot` |
+| Disparo de uzi, AK-47, M16 (cada bala de la rafaga), minigun | `shot_uzi`, `shot_ak`, `shot_m16`, `shot_minigun` | idem |
+| Disparo de escopeta y escopeta militar (uno por cartucho, no por perdigon) | `shot_shotgun`, `shot_shotgun_military` | idem |
+| Disparo de laser, bouncer, pistola dorada | `shot_laser`, `shot_bouncer`, `shot_gold` | idem |
+| Cada rebote de una bala del bouncer | `bouncer_ping` (-4 dB, uno tras otro segun el recorrido, como mucho a 0.25 s) | `WeaponAuthority._show_path` |
+| Explota la bala dorada | `explosion_small` | `WeaponAuthority._show_blast` |
+| Sale un cohete / una granada / un propulsor | `rocket_launch` / `grenade_launch` / `thruster_launch` | `ProjectileAuthority._apply_fired` |
+| Rebota una granada (por encima de 150 px/s) | `grenade_bounce` (-6 dB) | `_apply_bounce` |
+| El propulsor se pega / se pega a un jugador | `thruster_stick` / ademas `thruster_push` (-4 dB, 40 ms despues) | `_apply_stuck` |
+| Explota un cohete o una granada / un propulsor | `explosion_big` / `explosion_small` (radio < 100 px) | `_apply_end` |
+| Ataque con espada / con lanza en la mano | `sword_swing` / `spear_thrust` (-3 dB) en lugar de `punch_whoosh` | `HitFeel._play_whoosh` |
+| Recoger un arma / lanzarla | `weapon_pick` / `weapon_throw` | `WeaponAuthority._apply_picked` / `_apply_dropped` |
+| Un arma suelta se queda quieta en el suelo | `weapon_drop` (-3 dB; en un cliente se retrasa hasta que su pantalla la ve llegar, 0.5 s como mucho) | `_apply_rest` |
+| Gatillo sin municion | `pistol_click` (el de siempre) | `_step_trigger` |
+| Un jugador toca pinchos / lava / sierra | `trap_spikes` / `trap_lava` / `trap_saw` (en lugar del golpe de puno) | `HitFeel._on_hit_confirmed` |
+| Un jugador toca un laser o el laser barredor / el pendulo | `trap_laser_hit` / `trap_pendulum_hit` | idem |
+| Paredes que aplastan: dan a alguien | siguen con `hit_heavy` (ya suenan al cerrarse) | idem |
+| Un laser se enciende | `trap_laser_on` (-4 dB) | `TrapSfx` (una vez por rayo) |
+| Las paredes acaban de cerrarse | `trap_crush` | `TrapSfx` |
+| La plataforma fantasma empieza a avisar | `trap_ghost_warn` (-3 dB) | `TrapSfx` |
+| La bola del pendulo pasa por abajo con un jugador a menos de 320 px | `trap_pendulum_whoosh` (-6 dB) | `TrapSfx` |
+| Una caja rompible recibe un golpe / se rompe | `trap_crate_hit` (-3 dB) / `trap_crate_break` | `CrateAuthority._play_feedback` |
+
+`TrapSfx` (hijo de `TrapAuthority`) mira cada tick de la ronda en que punto del ciclo esta cada laser, pared,
+plataforma y pendulo (son funciones puras de la hora de la ronda, iguales en todos los procesos) y suena una sola
+vez al cambiar; **no viaja nada por la red y no hay ningun mensaje nuevo**. Solo se oye lo que tiene un jugador a
+menos de 1500 px (entero hasta 500 px y 15 dB mas bajo a 1500 px): un mapa con muchos laseres o paredes no suena
+entero a la vez. Nada suena en bucle.
+
+### Medidas (espectro con una FFT de la muestra entera; `SfxSpectrum`)
+
+El centroide es la "altura" media de lo que suena. La banda de la musica es 70 Hz - 2 kHz (`MusicSynth`: senos puros,
+nada por encima de 2 kHz). Los sonidos de siempre, para comparar: `pistol_shot` 70 ms, pico 0.50, centroide 410 Hz
+(79 % por debajo de 200 Hz); `punch_whoosh` 170 ms, 0.56, 1305 Hz; `hit_light` 90 ms, 0.79, 533 Hz; `hit_heavy`
+260 ms, 0.88, 202 Hz; `pistol_click` 30 ms, 0.30, 1587 Hz.
+
+| Sonido | Duracion (ms) | Pico | Centroide (Hz) | < 200 Hz | 200 Hz - 2 kHz | > 2 kHz |
+|---|---:|---:|---:|---:|---:|---:|
+| `shot_revolver` | 100 | 0.50 | 957 | 41 % | 45 % | 14 % |
+| `shot_deagle` | 145 | 0.60 | 841 | 62 % | 26 % | 12 % |
+| `shot_m1` | 100 | 0.57 | 1341 | 46 % | 32 % | 22 % |
+| `shot_sniper` | 320 | 0.63 | 647 | 70 % | 20 % | 11 % |
+| `shot_uzi` | 42 | 0.30 | 2043 | 17 % | 48 % | 35 % |
+| `shot_ak` | 52 | 0.30 | 1447 | 31 % | 47 % | 22 % |
+| `shot_m16` | 44 | 0.27 | 2259 | 27 % | 33 % | 40 % |
+| `shot_minigun` | 34 | 0.22 | 1676 | 37 % | 33 % | 30 % |
+| `shot_shotgun` | 225 | 0.62 | 656 | 55 % | 37 % | 9 % |
+| `shot_shotgun_military` | 172 | 0.60 | 335 | 78 % | 18 % | 4 % |
+| `shot_laser` | 55 | 0.24 | 2228 | 16 % | 25 % | 59 % |
+| `shot_bouncer` | 90 | 0.40 | 564 | 0 % | 100 % | 0 % |
+| `bouncer_ping` | 110 | 0.20 | 1549 | 0 % | 98 % | 2 % |
+| `shot_gold` | 170 | 0.50 | 1593 | 29 % | 9 % | 62 % |
+| `rocket_launch` | 250 | 0.45 | 1357 | 11 % | 67 % | 21 % |
+| `grenade_launch` | 95 | 0.45 | 267 | 11 % | 89 % | 0 % |
+| `grenade_bounce` | 55 | 0.28 | 459 | 21 % | 77 % | 1 % |
+| `thruster_launch` | 60 | 0.30 | 1157 | 22 % | 57 % | 21 % |
+| `thruster_stick` | 100 | 0.38 | 1636 | 6 % | 75 % | 20 % |
+| `thruster_push` | 200 | 0.22 | 2619 | 0 % | 47 % | 53 % |
+| `explosion_big` | 570 | 0.85 | 536 | 56 % | 37 % | 7 % |
+| `explosion_small` | 220 | 0.60 | 1001 | 46 % | 39 % | 15 % |
+| `sword_swing` | 155 | 0.26 | 2350 | 0 % | 58 % | 41 % |
+| `spear_thrust` | 100 | 0.29 | 1623 | 0 % | 70 % | 29 % |
+| `weapon_pick` | 76 | 0.34 | 1756 | 0 % | 69 % | 31 % |
+| `weapon_throw` | 85 | 0.34 | 1377 | 4 % | 76 % | 20 % |
+| `weapon_drop` | 110 | 0.41 | 590 | 77 % | 14 % | 9 % |
+| `trap_spikes` | 90 | 0.50 | 2067 | 45 % | 18 % | 37 % |
+| `trap_lava` | 240 | 0.42 | 2639 | 36 % | 13 % | 51 % |
+| `trap_saw` | 140 | 0.50 | 1134 | 31 % | 54 % | 15 % |
+| `trap_laser_on` | 160 | 0.40 | 399 | 61 % | 38 % | 2 % |
+| `trap_laser_hit` | 90 | 0.45 | 1629 | 1 % | 77 % | 22 % |
+| `trap_crate_hit` | 60 | 0.40 | 315 | 42 % | 55 % | 2 % |
+| `trap_crate_break` | 188 | 0.50 | 535 | 83 % | 9 % | 8 % |
+| `trap_crush` | 220 | 0.65 | 402 | 62 % | 35 % | 3 % |
+| `trap_pendulum_whoosh` | 200 | 0.22 | 546 | 36 % | 60 % | 4 % |
+| `trap_pendulum_hit` | 100 | 0.50 | 526 | 75 % | 17 % | 8 % |
+| `trap_ghost_warn` | 220 | 0.26 | 696 | 0 % | 100 % | 0 % |
+
+### Familias: que se distingue de que (prueba `test_sfx_world`)
+
+Medias por familia. La prueba exige que dos familias cualesquiera se separen al menos 0.3 en
+`|ln centroide| + |ln duracion| + |cambio del reparto < 200 Hz| + |cambio del reparto > 2 kHz|`.
+
+| Familia | Centroide (Hz) | Duracion (ms) | > 2 kHz | Fuera de la banda de la musica |
+|---|---:|---:|---:|---:|
+| pistola (`pistol_shot`, `shot_revolver`) | 683 | 85 | 10 % | 12 % |
+| pesadas (Desert Eagle, M1, sniper) | 943 | 188 | 15 % | 20 % |
+| automaticas (uzi, AK, M16, minigun) | 1856 | 43 | 32 % | 34 % |
+| escopetas | 495 | 199 | 6 % | 23 % |
+| laser | 2228 | 55 | 59 % | 74 % |
+| bouncer | 564 | 90 | 0 % | 0 % |
+| pistola dorada | 1593 | 170 | 62 % | 62 % |
+| lanzadores (salidas) | 927 | 135 | 14 % | 15 % |
+| explosiones | 768 | 395 | 11 % | 20 % |
+| cuerpo a cuerpo | 2132 | 128 | 39 % | 39 % |
+| manejo del arma | 1241 | 90 | 20 % | 20 % |
+| golpes de trampa (pinchos, sierra, laser, pendulo) | 1339 | 105 | 21 % | 21 % |
+
+La pareja mas cercana es manejo del arma / golpes de trampa (distancia 0.34): tienen un tono parecido pero el manejo
+es un clic o un soplido flojo (pico 0.34) y el golpe de trampa lleva golpe grave y pico 0.5. Lo demas se separa mas.
+Ademas la prueba exige: las escopetas son las mas graves de las de fuego; el laser es el mas agudo con un 10 % de
+holgura; la dorada pasa de 2 kHz en mas de la mitad de su energia; el bouncer es un tono limpio; las automaticas
+duran 55 ms o menos; las pesadas, el doble que ellas, y la sniper tiene cola de 250 ms o mas; la explosion grande
+dura 400 ms o mas, el doble que la pequena, y es mas grave.
+
+### Que no moleste (lo que se repite mucho)
+
+| Que | Valor |
+|---|---|
+| Picos por categoria | automaticas 0.30 (minigun 0.22), laser 0.24, bouncer 0.40, ping 0.20, pesadas 0.6, escopetas 0.62, explosion grande 0.85 y pequena 0.60, espada y lanza 0.26-0.29, manejo 0.34-0.41, trampas 0.22-0.65. Ninguno pasa de 0.88 (un golpe fuerte) |
+| Duracion de las automaticas | 34-52 ms (laser 55 ms) |
+| Racha de 1 s mezclada sin recortar (`SfxSpectrum.mix_repeated`) | minigun a 30/s: pico 0.22; laser a 20/s: 0.24; uzi a 10/s: 0.30; AK a 7/s: 0.30; propulsor a 8/s: 0.30. Todo por debajo del golpe fuerte (0.88) y del tope de 0.9 |
+| Limite de voces | `SfxPlayer.MAX_SAME_SOUND` = 3: el cuarto disparo del mismo sonido corta al mas antiguo de los suyos y no se come las voces de los golpes. 3 copias de cualquiera de los que se repiten no pasan de 0.9 (0.3 x 3) |
+| Energia fuera de la banda de la musica (> 2 kHz) | las 4 automaticas, entre un 22 % y un 40 % por encima de 2 kHz (prueba: al menos un 15 %); laser 59 %; empuje del propulsor 53 % |
+| Estridencia | ningun sonido que se repite pasa de 2.7 kHz de centroide (prueba); el mas agudo, el empuje del propulsor, 2.6 kHz |
+| Clic | todos empiezan y acaban en silencio: primera muestra < 0.01, primer y ultimo milisegundo por debajo del 5 % del pico (prueba) |
+| Determinismo | misma semilla, mismos bytes; la semilla solo cambia los que llevan ruido (prueba) |
+
+### Lo que se probo y no se quedo
+
+- **Primera version**: el golpe grave de cada sonido (un seno que cae) llevaba la mayor parte de la energia (el 54 % de la
+  uzi por debajo de 200 Hz, el 88 % del Desert Eagle) y el chasquido de ruido quedaba flojo: en un altavoz de portatil
+  los graves casi no salen y habrian sonado a un "tic" sin cuerpo. Se subio el chasquido (x2 o x3 en las pesadas y
+  las escopetas) y se bajo el golpe grave; la uzi paso a un 17 % por debajo de 200 Hz y a un 35 % por encima de 2 kHz.
+- **M16 y espada** salieron demasiado brillantes (centroide 3.2 y 2.9 kHz); se les bajo el filtro hasta 2.3 y 2.4 kHz.
+- **Escopeta** no era mas grave que la sniper (1009 Hz contra 941): se bajo el filtro del ruido y se subio la cola oscura
+  (656 Hz); la militar quedo en 335 Hz.
+- **Explosion grande** salio con centroide de 1 kHz (un "crash" mas que un estampido); se bajo a 536 Hz.
+
+### Lo que NO se ha podido comprobar
+
+- **Como suenan.** Nadie ha oido ninguno. Se ha medido que no saturan, no hacen clic, duran lo debido, se separan por
+  tono y duracion y no pasan del volumen de un golpe; si "suenan bien" lo tiene que decir Erick con los WAV de
+  `.out\sfx\` o con `play.cmd --sfx-demo`. Lo primero que se retocaria oyendolos: lo brillante de `shot_m16`,
+  `shot_laser` y `sword_swing`; si el siseo de `thruster_push` y el "tsk" de `trap_spikes` se hacen pesados; si los
+  graves de `trap_crush` y `trap_laser_on` se oyen en un altavoz pequeno; el volumen relativo de la explosion grande
+  frente a la musica (la musica va a 0.26-0.30 de pico).
+- Que varios sonidos fuertes a la vez no saturen el bus Master: el mezclador del motor suma las voces sin limitar. Con
+  12 voces y picos de hasta 0.85 podria pasar de 1.0 si suenan varios fuertes a la vez (explosion + golpe + disparo); es
+  igual que antes de esta tanda (el golpe fuerte ya iba a 0.88) y no se ha tocado el bus.

@@ -4031,3 +4031,55 @@ exigia que todas se quedaran quietas. No se retira ningun mapa: los dos defectos
   quedarse sin apoyo, ninguna flota (como mucho 9 ticks quieta sin apoyo), ninguna cae junto a una trampa.
 - Sin arreglar: un arma quieta en el suelo bajo un ascensor que baja queda dentro de la plataforma (un arma
   quieta esta congelada y la plataforma no la empuja); se ve hasta que el ascensor vuelve a subir.
+
+## Sonidos propios de armas, trampas y mecánicas (copia `sfx`, 2026-10-14; sobre `d82373b`, pendiente de integrar)
+
+Erick: "mientras los sonidos queden bien no hay problema". Antes las 19 armas disparaban casi todas con `pistol_shot`,
+las explosiones eran `hit_heavy`, el rebote de la granada `land`, las cajas `ui_move`/`ui_back` y el golpe de una
+trampa sonaba a puñetazo. Ahora cada familia tiene los suyos, todos generados por código (`SfxSynth`), sin archivos de
+audio ni descargas. Detalle, tabla de medidas y qué lo dispara: `docs/TUNING.md`, sección "Sonidos propios de armas,
+trampas y mecánicas". **Nadie los ha oído**: se midieron (pico, duración, espectro), no se juzgaron. Erick los puede
+oír en `.out\sfx\*.wav` (con `LEEME.txt`, que dice qué es cada uno y cuándo suena) o con `play.cmd --sfx-demo`.
+
+- **38 sonidos nuevos**: `SfxGuns` (27: disparo de revólver, Desert Eagle, M1, sniper, uzi, AK, M16, minigun, dos
+  escopetas, láser, bouncer y su "ping" de rebote, pistola dorada; salida del cohete, de la granada y del propulsor,
+  rebote de la granada, propulsor al pegarse y su empuje, explosión grande y pequeña; tajo de espada y estocada de
+  lanza; recoger, lanzar y caer al suelo) y `SfxTraps` (11: pinchos, lava, sierra, láser al encenderse y al tocar,
+  caja golpeada y rota, paredes al cerrarse, péndulo al pasar y al dar, plataforma fantasma al avisar). Sin cambios
+  en `SfxLibrary` (siguen sus 16): `SfxPlayer` los da de alta con `register_sound` al arrancar (+160 ms de arranque).
+- **Quién los pide** (todo con eventos que ya llegaban; **ningún mensaje nuevo, `Protocol.VERSION` sin tocar**):
+  `WeaponAuthority` (disparo del arma que sea, pings, explosión de la dorada, recoger, lanzar, caer), `ProjectileAuthority`
+  (salida, rebote, pegarse, empuje, explosión), `HitFeel` (tajo y estocada en lugar del silbido del puño; el golpe de
+  cada trampa en lugar del golpe de puño), `CrateAuthority` y el nodo nuevo `TrapSfx` (hijo de `TrapAuthority`: láser
+  que se enciende, paredes que acaban de cerrarse, plataforma que avisa y péndulo que pasa cerca de alguien; lo
+  calcula cada proceso con las funciones puras del reloj y solo suena lo que tiene un jugador a menos de 1500 px).
+- **`SfxPlayer`**: un mismo sonido ocupa como mucho 3 voces (`MAX_SAME_SOUND`; el cuarto corta al más antiguo de los
+  suyos, así una minigun a 30/s no se come las voces de los golpes), `play()` acepta un retraso (los pings del bouncer,
+  el siseo del propulsor, el golpe de un arma al suelo en un cliente) y `count_requests(lista)`.
+- **`SfxSynth`**: capa nueva con filtro paso alto (los sonidos antiguos no cambian). **`SfxSpectrum`**: FFT para medir
+  centroide y reparto de energía (solo pruebas).
+- **Medido** (pruebas `test_sfx_world`, `test_sfx_events`, `test_sfx_export`): ningún pico pasa del de su categoría ni de
+  0.88, ninguno satura ni hace clic, todos duran de 34 a 570 ms, mismos bytes con la misma semilla, las 12 familias se
+  separan por tono y duración, las automáticas duran ≤ 55 ms con picos ≤ 0.30 y entre un 22 % y un 40 % de su energía
+  por encima de 2 kHz (la música no pasa de 2 kHz), y una racha de 1 s mezclada sin recortar da 0.22 (minigun a 30/s),
+  0.24 (láser a 20/s) o 0.30 (uzi, AK, propulsor), muy por debajo de un golpe fuerte.
+- **Sonidos que cambiaron de nombre y escenarios ajustados** (la comprobación sigue, ninguna se quitó ni se bajó):
+  `sc_guns` contaba `pistol_shot == cartuchos`; ahora cuenta la suma de todos los disparos (`SfxGuns.SHOT_NAMES`).
+  `sc_sfx` comprobaba solo los 16 sonidos de `SfxLibrary`; ahora los 54 (formato, duración, pico, silencio, clic) y el
+  tiempo de arranque de los nuevos. `test_sfx_player` (demostración, 54 sonidos) y `test_ability_ledger` (el reproductor
+  ya trae 38 dados de alta) ajustan su cuenta. `test_hit_feel`: el vaciado de voces usa sonidos distintos (con el
+  límite por sonido, 12 saltos ya no recorren las 12 voces). Comprobaciones nuevas: `sc_guns2` cuenta, por arma, que cada
+  cartucho sonó con el sonido de su arma, los pings de cada rebote y las explosiones de la dorada; `explosive_scenario`
+  (rocket, grenade, thruster, weapon_mix, explosive_levels) cuenta salidas, explosiones grandes y pequeñas, pegados y
+  rebotes; `trap_scenario` (los de trampas y mecánicas) cuenta que cada golpe de trampa sonó una vez con su sonido y
+  que el láser, las paredes, la plataforma y el péndulo suenan; `sc_trap_crates` cuenta golpes y roturas de caja.
+- **Lo que no se hizo / limitaciones**: el silbido de espada y lanza solo suena para los stickmen simulados en este
+  proceso (los de otros jugadores no avisan de sus ataques, igual que el puñetazo al aire de hoy; sí suena su golpe al
+  conectar); para oírlos haría falta replicar el ataque del titere (un mensaje o un campo nuevos: no se ha hecho). La
+  rotura de las puertas de la sala de entrada y el resto de sonidos del lobby siguen como estaban. El bus Master no
+  limita: varios sonidos fuertes a la vez (explosión + golpe + disparo) podrían pasar de 1.0, como ya podía pasar.
+- **Gates** (sobre `3b385f8`, `-Jobs 2`, cada corrida con el candado `_heavy` y con `_quiet` libre):
+  `Gate (sin M2): import OK | lint OK | fmt OK | gut 1858/1858 | M1 244/244 | M2 OMITIDO`;
+  `-Only sfx`: `Gate (parcial: sfx): import OK | lint OK | fmt OK | gut OMITIDO | M1 1/1 | M2 0/0`;
+  `-Only fx_showcase`: `Gate (parcial: fx_showcase): import OK | lint OK | fmt OK | gut OMITIDO | M1 1/1 | M2 0/0`.
+  El gate completo (con M2) lo corre quien integra.

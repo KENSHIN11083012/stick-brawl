@@ -68,6 +68,8 @@ var sparks_light: int = 0
 var sparks_heavy: int = 0
 var sounds_light: int = 0
 var sounds_heavy: int = 0
+## Golpes de trampa, que suenan a su trampa (SfxTraps) y no cuentan como flojos ni fuertes.
+var sounds_trap: int = 0
 var whooshes: int = 0
 ## Contactos adelantados por un atacante de este proceso, y confirmaciones que por eso no repitieron.
 var predicted: int = 0
@@ -183,6 +185,14 @@ static func get_contact_sound(damage: float, flinch: bool) -> StringName:
 	return SfxLibrary.HIT_HEAVY if is_heavy(damage, flinch) else SfxLibrary.HIT_LIGHT
 
 
+## El sonido propio de un golpe de trampa (SfxTraps), o "" si el golpe no es de una trampa o esa
+## trampa no lleva sonido de golpe propio.
+static func get_trap_sound(hit: Protocol.HitEvent) -> StringName:
+	if hit.attacker_id >= 0 or not TrapAuthority.is_trap_attack(hit.attack_id):
+		return &""
+	return SfxTraps.get_hit_sound(hit.attack_id)
+
+
 ## Lo que identifica un golpe en el proceso del atacante y en el evento del host.
 static func make_key(attacker_id: int, attack_seq: int, victim_id: int) -> int:
 	return (attack_seq << 8) | ((attacker_id & 0xF) << 4) | (victim_id & 0xF)
@@ -195,7 +205,7 @@ func get_spark_count() -> int:
 
 
 func get_contact_sound_count() -> int:
-	return sounds_light + sounds_heavy
+	return sounds_light + sounds_heavy + sounds_trap
 
 
 ## Pausas de titere que aun esperan a que su titere ensene el golpe.
@@ -264,7 +274,14 @@ func _on_hit_confirmed(hit: Protocol.HitEvent) -> void:
 		var direction: Vector2 = hit.velocity
 		if hit.flinch or direction == Vector2.ZERO:
 			direction = Vector2(float(hit.facing), 0.0)
-		_play_contact(damage, hit.flinch, hit.attacker_id, hit.hit_position, direction)
+		_play_contact(
+			damage,
+			hit.flinch,
+			hit.attacker_id,
+			hit.hit_position,
+			direction,
+			get_trap_sound(hit),
+		)
 	var seconds: float = get_hitstop_seconds(damage, hit.flinch)
 	if seconds <= 0.0:
 		return
@@ -280,6 +297,7 @@ func _play_contact(
 	attacker_id: int,
 	at: Vector2,
 	direction: Vector2,
+	sound: StringName = &"",
 ) -> void:
 	var heavy: bool = is_heavy(damage, flinch)
 	var color: Color = Color.WHITE
@@ -287,19 +305,34 @@ func _play_contact(
 		color = PlayerRegistry.get_color(attacker_id)
 	if heavy:
 		sparks_heavy += 1
-		sounds_heavy += 1
 	else:
 		sparks_light += 1
+	# Un golpe de trampa suena a su trampa (SfxTraps); el resto, a golpe flojo o fuerte.
+	if sound != &"":
+		sounds_trap += 1
+	elif heavy:
+		sounds_heavy += 1
+		sound = get_contact_sound(damage, flinch)
+	else:
 		sounds_light += 1
+		sound = get_contact_sound(damage, flinch)
 	FxRig.spawn_burst(get_spark_kind(damage, flinch), at, color, direction)
 	if _sfx != null:
-		_sfx.play(get_contact_sound(damage, flinch), at.x)
+		_sfx.play(sound, at.x)
 
 
+## El golpe de un ataque al aire: el silbido del punetazo o, con una espada o una lanza en la mano,
+## su tajo o su estocada (SfxGuns).
 func _play_whoosh(stickman: Stickman) -> void:
 	whooshes += 1
-	if _sfx != null:
-		_sfx.play(SfxLibrary.PUNCH_WHOOSH, stickman.get_center().x, WHOOSH_VOLUME_DB)
+	if _sfx == null:
+		return
+	var weapon: WeaponData = stickman.get_held_weapon()
+	_sfx.play(
+		SfxGuns.get_swing_sound(weapon),
+		stickman.get_center().x,
+		SfxGuns.get_swing_volume_db(weapon, WHOOSH_VOLUME_DB),
+	)
 
 # --- Pausa, destello y sacudida ---
 

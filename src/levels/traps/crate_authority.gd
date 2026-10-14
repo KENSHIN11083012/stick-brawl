@@ -71,8 +71,8 @@ const STATE_BYTES: int = 3
 const COOLDOWN_TOLERANCE_MS: int = 100
 ## Un numero de ataque esta "por delante" de otro si le saca menos de media vuelta.
 const SEQ_HALF: int = 0x8000
-const STRIKE_VOLUME_DB: float = -8.0
-const BREAK_VOLUME_DB: float = -3.0
+const STRIKE_VOLUME_DB: float = -3.0
+const BREAK_VOLUME_DB: float = 0.0
 
 ## Avisos enviados por este proceso.
 var strikes_sent: int = 0
@@ -327,9 +327,10 @@ func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:
 	crate_changed.emit(state.trap_id, state.toughness, state.player_id)
 
 
-## Lo que se oye: los dos toques de las cajas del vestibulo (SfxLibrary.UI_MOVE al recibir un golpe
-## y UI_BACK al romperse), bajos. No se usan los sonidos ni las chispas de golpe, ni el polvo: esos
-## son solo de los golpes a jugadores, los saltos y los aterrizajes (y hay pruebas que los cuentan).
+## Lo que se oye: un golpe de madera al recibir un golpe (SfxTraps.CRATE_HIT) y la rotura con
+## astillas al romperse (SfxTraps.CRATE_BREAK). No se usan los sonidos ni las chispas de golpe, ni el
+## polvo: esos son solo de los golpes a jugadores, los saltos y los aterrizajes (y hay pruebas que
+## los cuentan).
 ## Lo que se ve lo pone la propia caja: tiembla, se agrieta y, rota, deja unos restos.
 func _play_feedback(crate: TrapCrate) -> void:
 	var sfx: SfxPlayer = get_node_or_null("../../SfxPlayer") as SfxPlayer
@@ -337,9 +338,9 @@ func _play_feedback(crate: TrapCrate) -> void:
 		return
 	var center_x: float = crate.zone.get_center().x
 	if crate.is_broken():
-		sfx.play(SfxLibrary.UI_BACK, center_x, BREAK_VOLUME_DB)
+		sfx.play(SfxTraps.CRATE_BREAK, center_x, BREAK_VOLUME_DB)
 	else:
-		sfx.play(SfxLibrary.UI_MOVE, center_x, STRIKE_VOLUME_DB)
+		sfx.play(SfxTraps.CRATE_HIT, center_x, STRIKE_VOLUME_DB)
 
 # --- Limpieza ---
 

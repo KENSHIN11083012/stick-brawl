@@ -221,6 +221,22 @@ func record() -> void:
 		"cambios de las cajas: '%s' (se esperaba '%s')"
 		% [" ".join(_crates.state_log), " ".join(wanted_log)],
 	)
+	# Cada cambio de una caja suena una vez: un golpe de madera mientras aguanta y la rotura al romperse.
+	var breaks: int = 0
+	for entry: String in _crates.state_log:
+		if int(entry.get_slice(":", 1)) <= 0:
+			breaks += 1
+	var sfx: SfxPlayer = get_sfx()
+	expect(
+		sfx != null and sfx.get_request_count(SfxTraps.CRATE_BREAK) == breaks
+		and sfx.get_request_count(SfxTraps.CRATE_HIT) == _crates.state_log.size() - breaks,
+		"sonidos de caja: %d golpes y %d roturas para '%s'"
+		% [
+			sfx.get_request_count(SfxTraps.CRATE_HIT) if sfx != null else -1,
+			sfx.get_request_count(SfxTraps.CRATE_BREAK) if sfx != null else -1,
+			" ".join(_crates.state_log),
+		],
+	)
 	var wanted_crates: String = "1:20 2:20 3:0" if _crate_id == CRATE_RIGHT else "1:20 2:0 3:20"
 	expect(_crates.describe() == wanted_crates, "las cajas acaban '%s'" % _crates.describe())
 	var crate: TrapCrate = _crates.get_crate(_crate_id)

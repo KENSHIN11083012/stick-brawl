@@ -136,6 +136,7 @@ func _stat(key: String, value: Variant) -> void:
 
 func record() -> void:
 	record_traps()
+	expect_sound_at_least(SfxTraps.LASER_ON, 1, "cada rayo que se enciende")
 	expect(
 		traps.get_traps().size() == 1,
 		"el nivel 3 tiene %d trampas (1)" % traps.get_traps().size(),

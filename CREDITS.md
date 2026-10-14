@@ -13,11 +13,17 @@ generado con IA, con qué herramienta y plan.
 
 ## Arte, sonido y música
 
-**Efectos de sonido:** los 14 efectos (salto, salto aéreo, aterrizaje, puñetazo al aire, golpe flojo, golpe fuerte, KO,
-reaparición, mover / aceptar / volver de la interfaz, pitido de cuenta atrás, "ya" y fin de ronda) los genera el
-propio juego al arrancar, con el sintetizador del proyecto (`src/fx/sfx_synth.gd`, recetas en
-`src/fx/sfx_library.gd`). No hay archivos de sonido ni assets de terceros, y no se ha usado ninguna herramienta
-externa ni IA generativa de audio para crearlos.
+**Efectos de sonido:** todos los efectos los genera el propio juego al arrancar, por código, con el sintetizador
+del proyecto (`src/fx/sfx_synth.gd`: osciladores, ruido, filtros y envolventes; la misma receta y semilla dan siempre
+los mismos bytes). Los 14 de siempre (salto, salto aéreo, aterrizaje, puñetazo al aire, golpe flojo, golpe fuerte, KO,
+reaparición, mover / aceptar / volver de la interfaz, pitido de cuenta atrás, "ya" y fin de ronda), el disparo y el clic
+de la pistola y los de las habilidades tienen sus recetas en `src/fx/sfx_library.gd` y `src/abilities/ability_sfx.gd`.
+Los de las armas —disparos de cada familia, lanzadores y explosiones, espada y lanza, recoger, lanzar y caer— están en
+`src/fx/sfx_guns.gd`, y los de las trampas y mecánicas de los mapas —pinchos, lava, sierra, láser, cajas, paredes que
+aplastan, péndulo y plataforma fantasma— en `src/fx/sfx_traps.gd`. **No hay ningún archivo de sonido, ninguna muestra
+ni librería de terceros, no se ha descargado nada, no se ha usado ninguna herramienta externa ni IA generativa de
+audio.** Los WAV que deja la prueba `test_sfx_export` en `.out\sfx\` (para oírlos fuera del juego) salen de esas mismas
+recetas y no se distribuyen con el juego.
 
 **Arte:** todo lo que se ve lo dibuja el propio juego por código, sin imágenes, texturas ni archivos de fuente
 de terceros y sin IA generativa de imagen: los stickmen (`src/stickman/stickman_view.gd`), las plataformas

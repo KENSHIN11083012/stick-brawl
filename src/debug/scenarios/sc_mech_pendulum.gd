@@ -140,6 +140,7 @@ func _stat(key: String, value: Variant) -> void:
 
 func record() -> void:
 	record_traps()
+	expect_sound_at_least(SfxTraps.PENDULUM_WHOOSH, 1, "la bola al pasar cerca")
 	# Las marcas son muchas: se cruza su huella y se ensenan dos (un extremo y abajo).
 	metrics["mech_marks"] = "%d:%08x" % [_marks.size(), " ".join(_marks).hash()]
 	if _marks.size() > 8:
