@@ -102,6 +102,13 @@ const GONE_BYTES: int = 1
 const STATE_HEADER_BYTES: int = 4
 const STATE_ENTRY_BYTES: int = 7
 const STATE_COUNT_MASK: int = 0x7F
+## b7 del byte de la cuenta: alguna de estas cajas choco desde el paquete anterior (su caida ya no se
+## puede seguir: el cliente mezcla en linea recta). Sin el, entre dos poses se sigue la caida libre,
+## como con las armas sueltas: medido, una caja que cae con alguien encima en un cliente iba a
+## tirones (en linea recta por tramos) y el jugador perdia el pie 56 ticks.
+const STATE_FLAG_CONTACT: int = 0x80
+## Cambio brusco de velocidad en un tick (px/s), descontada la gravedad: un choque (como las armas).
+const KINK_SPEED: float = 150.0
 
 ## Avisos de golpe enviados por este proceso.
 var strikes_sent: int = 0
@@ -149,6 +156,7 @@ var _pending: Dictionary[int, Array] = { }
 var _delay: InterpDelay = InterpDelay.new()
 var _render_ms: int = 0
 var _render_started: bool = false
+var _gravity: float = 980.0
 
 
 ## Crea el nodo. `traps`: quien tiene las piezas del nivel; `spawn_manager`: los jugadores.
@@ -166,6 +174,7 @@ static func get_mass_of(size: Vector2, density: float) -> float:
 
 
 func _ready() -> void:
+	_gravity = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
 	_discards.resize(Discard.size())
 	_traps.traps_loaded.connect(_on_traps_loaded)
 	_traps.traps_cleared.connect(_on_traps_cleared)
@@ -225,6 +234,11 @@ func get_box_center(box_id: int) -> Vector2:
 func is_box_resting(box_id: int) -> bool:
 	var box: MechBoxes.Box = get_box(box_id)
 	return box != null and (box.gone or box.resting)
+
+
+## Verdadero si el host ya anuncio algun reposo de esa caja (se movio alguna vez y se paro).
+func has_rested(box_id: int) -> bool:
+	return _rest_poses.has(box_id)
 
 
 ## Verdadero si todas las cajas estan quietas en este proceso.
@@ -349,13 +363,14 @@ static func encode_state(
 	time_ms: int,
 	ids: PackedInt32Array,
 	poses: Array[Transform2D],
+	contact: bool = true,
 ) -> PackedByteArray:
 	var count: int = mini(ids.size(), MAX_BOXES)
 	var data: PackedByteArray = PackedByteArray()
 	data.resize(STATE_HEADER_BYTES + count * STATE_ENTRY_BYTES)
 	data.encode_u8(0, Protocol.STATE_PACKET_BOXES)
 	data.encode_u16(1, time_ms & RagdollCodec.TIME_MASK)
-	data.encode_u8(3, count)
+	data.encode_u8(3, count | (STATE_FLAG_CONTACT if contact else 0))
 	for index: int in count:
 		var at: int = STATE_HEADER_BYTES + index * STATE_ENTRY_BYTES
 		var xf: Transform2D = poses[index]
@@ -378,7 +393,8 @@ static func decode_state(data: PackedByteArray) -> State:
 	var state: State = State.new()
 	if data.size() < STATE_HEADER_BYTES or not is_state_packet(data):
 		return state
-	var count: int = data.decode_u8(3)
+	var count: int = data.decode_u8(3) & STATE_COUNT_MASK
+	state.contact = data.decode_u8(3) & STATE_FLAG_CONTACT != 0
 	if count > MAX_BOXES or data.size() != STATE_HEADER_BYTES + count * STATE_ENTRY_BYTES:
 		return state
 	state.time_ms = data.decode_u16(1)
@@ -528,6 +544,10 @@ func _host_step(delta: float) -> void:
 			PhysicsServer2D.BODY_STATE_ANGULAR_VELOCITY,
 		)
 		_owners[box.box_id].move_box(box, xf, elapsed_ms, delta)
+		var expected: Vector2 = box.last_velocity + Vector2(0.0, _gravity * delta)
+		if (velocity - expected).length() > KINK_SPEED:
+			box.kinked = true
+		box.last_velocity = velocity
 		var still: bool = velocity.length() < REST_SPEED and absf(spin) < REST_SPIN
 		box.still_ticks = box.still_ticks + 1 if still else 0
 		moving.append(box)
@@ -582,8 +602,14 @@ func _settle_solidity() -> void:
 
 
 ## Una caja empieza a moverse: atravesable hasta que se quede quieta.
+## Si un stickman de este proceso esta de pie encima, sigue solida (va subido: no hay nada que
+## aplastar, y cambiarla de capa bajo sus pies lo hacia caer a traves de ella en los clientes).
 func _set_moving(box: MechBoxes.Box) -> void:
 	box.want_solid = false
+	for node: Node in get_tree().get_nodes_in_group(Stickman.GROUP):
+		var stickman: Stickman = node as Stickman
+		if stickman != null and stickman.get_ground_surface() == box.surface:
+			return
 	_owners[box.box_id].set_box_solid(box, false)
 
 
@@ -594,6 +620,8 @@ func _host_wake(box: MechBoxes.Box) -> void:
 	_set_moving(box)
 	box.resting = false
 	box.still_ticks = 0
+	box.last_velocity = Vector2.ZERO
+	box.kinked = false
 	wakes += 1
 	PhysicsServer2D.body_set_mode(box.sim, PhysicsServer2D.BODY_MODE_RIGID)
 	PhysicsServer2D.body_set_param(box.sim, PhysicsServer2D.BODY_PARAM_MASS, box.mass)
@@ -753,12 +781,15 @@ func _host_send_state(moving: Array[MechBoxes.Box]) -> void:
 		return
 	var ids: PackedInt32Array = PackedInt32Array()
 	var poses: Array[Transform2D] = []
+	var contact: bool = false
 	for box: MechBoxes.Box in moving:
 		ids.append(box.box_id)
 		poses.append(box.last_xf)
+		contact = contact or box.kinked
+		box.kinked = false
 	var relay: RagdollRelay = _get_relay()
 	var time_ms: int = roundi(relay.get_tick_time_ms()) if relay != null else NetManager.now_ms()
-	var packet: PackedByteArray = encode_state(time_ms, ids, poses)
+	var packet: PackedByteArray = encode_state(time_ms, ids, poses, contact)
 	for peer_id: int in peers:
 		NetManager.send_state_to_peer(peer_id, packet)
 		state_packets_sent += 1
@@ -799,12 +830,12 @@ func _on_state(_sender: int, data: PackedByteArray) -> void:
 				time_ms - WAKE_LEAD_MS,
 				box.last_xf.origin,
 				box.last_xf.get_rotation(),
-				true,
+				false,
 			)
 			box.rest_ms = -1
 			box.resting = false
 			_set_moving(box)
-		box.track.push(time_ms, xf.origin, xf.get_rotation(), true)
+		box.track.push(time_ms, xf.origin, xf.get_rotation(), state.contact)
 		state_entries_applied += 1
 
 
@@ -1026,5 +1057,7 @@ class State:
 	var valid: bool = false
 	## 16 bits bajos de la hora de red.
 	var time_ms: int = 0
+	## Alguna de estas cajas choco desde el paquete anterior.
+	var contact: bool = true
 	var ids: PackedInt32Array = PackedInt32Array()
 	var poses: Array[Transform2D] = []

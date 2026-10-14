@@ -75,7 +75,8 @@ func run_shot() -> void:
 	set_aim(user_id, Vector2(1.0, 0.0))
 	await wait_tick(SHOT_ACTION_TICK - 180)
 	await press(user_id, BUTTON_ATTACK)
-	place(user_id, Vector2(PARK_X - 200.0, STAND_Y))
+	await wait(20)
+	place(user_id, Vector2(SHOOT_X, STAND_Y))
 	await wait(200)
 
 

@@ -111,7 +111,10 @@ func _step_a() -> void:
 	)
 	_stat("a_fall_ms", now_ms() - broken_at)
 	_stat("a_drop_px", snappedf(get_center(rival_id).y - hip_before, 0.1))
+	await wait(60)
 	place(user_id, Vector2(PARK_X, STAND_Y))
+	# El rival, lejos de donde caera la pistola del paso B (si no, la coge el).
+	place(rival_id, Vector2(PARK_X - 200.0, STAND_Y))
 
 
 ## B: cinco balas rompen el bloque del suelo con el aguante exacto.

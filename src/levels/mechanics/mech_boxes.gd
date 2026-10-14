@@ -287,6 +287,9 @@ class Box:
 	## (Host) Cuerpo de la simulacion, ticks seguidos casi quieta y si esta congelada (quieta).
 	var sim: RID = RID()
 	var still_ticks: int = 0
+	## (Host) Velocidad del tick anterior y si choco desde el ultimo paquete de estado.
+	var last_velocity: Vector2 = Vector2.ZERO
+	var kinked: bool = false
 	## Quieta: en el host, congelada; en los demas, ya llego (y se ensena) su pose definitiva.
 	var resting: bool = true
 	## (No host) Poses recibidas y hora de red de la ultima pose definitiva (-1 = ninguna).

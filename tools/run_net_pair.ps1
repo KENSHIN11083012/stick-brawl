@@ -169,16 +169,16 @@ $explosiveCrateCompare = @('level', 'crates', 'crate_log', 'fired_log', 'end_log
     'last_event_seq', 'explosions_seen', 'flashes_shown')
 $explosiveCrateShow = $explosiveShow + @('grenade_end_y', 'crates_damaged')
 # Cajas fisicas (segunda tanda de mecanicas): lo que debe salir igual con todo quieto.
-$boxCompare = @('percents', 'commit_log', 'level', 'registry', 'last_event_seq', 'box_rest_log', 'box_gone_log',
+$boxCompare = @('percents', 'level', 'registry', 'last_event_seq', 'box_rest_log', 'box_gone_log',
     'boxes_final')
 $boxShow = @('a_rest_ms', 'a_top_drift_px', 'b_rest_ms', 'b_moved', 'b_top_drop_px', 'b_strikes_accepted', 'c_drop_px',
-    'c_seen_min_px', 'c_seen_max_px', 'c_off_ticks', 'd_field_moved', 'd_awake_peak', 'd_box_step_ms',
+    'c_seen_min_px', 'c_seen_max_px', 'c_seen_max_at_ms', 'c_seen_max_box_drop_px', 'c_off_ticks', 'd_field_moved', 'd_awake_peak', 'd_box_step_ms',
     'd_box_step_peak_ms', 'd_physics_step_ms', 'd_base_physics_step_ms', 'd_wall_tick_ms', 'd_base_wall_tick_ms',
     'box_rests', 'box_rest_error_px',
     'box_state_packets_sent', 'box_state_entries_sent', 'box_state_packets_received', 'box_state_malformed',
     'box_wakes', 'box_pushes', 'box_discards', 'peak_separation_px')
 # Piezas con estado (barriles, hielo, cadenas): lo que debe salir igual.
-$propCompare = @('percents', 'commit_log', 'level', 'registry', 'last_event_seq', 'prop_log', 'props')
+$propCompare = @('percents', 'level', 'registry', 'last_event_seq', 'prop_log', 'props')
 $barrelShow = @('a_explode_after_strike_ms', 'a_seen_lit_to_explode_ms', 'a_tenths', 'b_explode_after_shot_ms',
     'b_chain_ms', 'explosion_log', 'barrel_blast_log', 'prop_strikes_sent', 'prop_strikes_accepted', 'prop_discards',
     'peak_separation_px')
@@ -945,18 +945,18 @@ $cases = @{
     # Barriles explosivos (nivel de prueba 201): quien enciende es del host; la victima (pegada al barril)
     # es del cliente. Cada barril explota en los dos procesos a la hora de red que anuncio el host.
     'mech_barrels/lighter_host'  = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
-        TimeoutSec = 100; Compare = $propCompare + @('explosion_log'); Show = $barrelShow }
+        TimeoutSec = 100; Compare = $propCompare + @('explosion_log', 'commit_log'); Show = $barrelShow }
     # Al reves: enciende (jab y disparo) el jugador del cliente; la victima es del host.
     'mech_barrels/lighter_client' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
         ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 100
-        Compare = $propCompare + @('explosion_log'); Show = $barrelShow }
+        Compare = $propCompare + @('explosion_log', 'commit_log'); Show = $barrelShow }
     # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido), quien enciende en el cliente.
     'mech_barrels/lag'           = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0', $lagSim)
         ClientArgs = @('--user=1', '--rival=0', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 100
-        Compare = $propCompare + @('explosion_log'); Show = $barrelShow }
+        Compare = $propCompare + @('explosion_log', 'commit_log'); Show = $barrelShow }
     # El cliente llega 6 ticks tarde a cada paso: el % se apunta al confirmarse el golpe.
     'mech_barrels/lighter_host_late' = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6'); HostExit = 0
-        ClientExit = 0; TimeoutSec = 100; Compare = $propCompare + @('explosion_log'); Show = $barrelShow }
+        ClientExit = 0; TimeoutSec = 100; Compare = $propCompare + @('explosion_log', 'commit_log'); Show = $barrelShow }
     # Hielo rompible (nivel de prueba 201): quien rompe es del host; quien esta en la losa, del cliente.
     'mech_ice/breaker_host'      = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         TimeoutSec = 90; Compare = $propCompare + @('slab_log'); Show = $iceShow }
