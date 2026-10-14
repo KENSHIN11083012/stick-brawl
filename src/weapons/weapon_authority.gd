@@ -1139,10 +1139,12 @@ func _host_handle_fire(sender: int, fire: WeaponMessages.Fire) -> void:
 		blast_hits_opened += GunHost.host_blast(
 			_combat,
 			_players,
+			(_entities as Node2D).get_world_2d().direct_space_state,
 			record.data,
 			fire.player_id,
 			fire.shot_seq,
 			shot.get_end(),
+			direction,
 			victim_id,
 		)
 	if record.data.object_push > 0.0:
