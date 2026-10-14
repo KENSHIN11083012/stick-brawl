@@ -598,3 +598,69 @@ func test_a_weapon_without_burst_never_opens_one() -> void:
 	assert_false(host.has_open_burst(1))
 	assert_false(host.is_follow_up_valid(1, _gun(ContentDB.WEAPON_UZI), 1, 10))
 	host.clear()
+
+# --- Prediccion de la municion del tirador
+
+
+func test_predicted_ammo_discounts_rounds_the_host_has_not_announced() -> void:
+	var pending: Dictionary[int, int] = { }
+	assert_eq(
+		WeaponAuthority.predict_ammo(5, pending, 100),
+		5,
+		"sin balas en el aire es la del host",
+	)
+	pending[1] = 100
+	pending[2] = 108
+	assert_eq(WeaponAuthority.predict_ammo(5, pending, 110), 3, "dos balas en el aire")
+	pending.erase(1)
+	assert_eq(
+		WeaponAuthority.predict_ammo(4, pending, 112),
+		3,
+		"el host anuncia la 1.a: 4 menos la que sigue en el aire",
+	)
+	pending.erase(2)
+	assert_eq(
+		WeaponAuthority.predict_ammo(3, pending, 115),
+		3,
+		"y cuando las anuncia todas, la suya",
+	)
+
+
+func test_predicted_ammo_never_goes_below_zero_nor_above_the_host() -> void:
+	var pending: Dictionary[int, int] = { 1: 10, 2: 11, 3: 12 }
+	assert_eq(
+		WeaponAuthority.predict_ammo(1, pending, 20),
+		0,
+		"con mas balas en el aire que municion, 0",
+	)
+	assert_eq(WeaponAuthority.predict_ammo(0, pending, 20), 0)
+	var none: Dictionary[int, int] = { }
+	for host_ammo: int in [0, 1, 7, 90]:
+		assert_lte(
+			WeaponAuthority.predict_ammo(host_ammo, none, 5),
+			host_ammo,
+			"nunca mas que el host",
+		)
+
+
+func test_predicted_ammo_forgets_rounds_the_host_never_announced() -> void:
+	var pending: Dictionary[int, int] = { 1: 0 }
+	assert_eq(
+		WeaponAuthority.predict_ammo(5, pending, WeaponAuthority.PENDING_ROUND_TICKS),
+		4,
+		"aun espera",
+	)
+	assert_eq(
+		WeaponAuthority.predict_ammo(5, pending, WeaponAuthority.PENDING_ROUND_TICKS + 1),
+		5,
+		"rechazada: deja de contar",
+	)
+	assert_true(pending.is_empty(), "y se quita")
+
+
+func test_host_ammo_wins_when_it_says_less() -> void:
+	# El tirador cree 4 (host 5, una en el aire); el host anuncia la bala y dice 3 (otra bala suya se perdio).
+	var pending: Dictionary[int, int] = { 7: 50 }
+	assert_eq(WeaponAuthority.predict_ammo(5, pending, 55), 4)
+	pending.erase(7)
+	assert_eq(WeaponAuthority.predict_ammo(3, pending, 56), 3, "manda el host")

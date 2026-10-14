@@ -197,6 +197,8 @@ const BLAST_KIND: StringName = &"hit_heavy"
 const BLAST_COLOR: Color = Color(1.0, 0.82, 0.5)
 ## Cuando una rafaga lleva este tiempo sin sacar su bala siguiente (ticks), se da por perdida.
 const BURST_LATE_TICKS: int = 12
+## Cuanto espera el tirador el aviso del host de una bala suya antes de darla por rechazada (ticks).
+const PENDING_ROUND_TICKS: int = 240
 ## Lo mas lejos que puede estar un jugador del arma que pide, tal como los ve el host (px). El
 ## sensor llega a 60: el resto es por el retraso con que el host ve a los jugadores de otros PCs.
 const PICKUP_MAX_DISTANCE: float = 150.0
@@ -385,6 +387,25 @@ func get_weapon_state(weapon_id: int) -> int:
 func get_weapon_data(weapon_id: int) -> WeaponData:
 	var record: Record = _records.get(weapon_id)
 	return record.data if record != null else null
+
+
+## Municion que le queda segun este proceso, contando las balas que ha disparado y el host aun no ha
+## anunciado (la que se ve en el HUD es la del host; esta es la que decide si se puede disparar). Nunca
+## es mas que la del host. -1 si el arma no existe.
+func get_predicted_ammo(weapon_id: int) -> int:
+	var record: Record = _records.get(weapon_id)
+	if record == null:
+		return -1
+	return predict_ammo(record.ammo, record.pending_rounds, Engine.get_physics_frames())
+
+
+## La municion del host menos las balas pendientes de anunciar. Las que llevan mas de
+## PENDING_ROUND_TICKS sin anunciarse se dan por rechazadas por el host y dejan de contar (se quitan).
+static func predict_ammo(host_ammo: int, pending: Dictionary[int, int], now_frames: int) -> int:
+	for seq: int in pending.keys():
+		if now_frames - pending[seq] > PENDING_ROUND_TICKS:
+			pending.erase(seq)
+	return maxi(host_ammo - pending.size(), 0)
 
 
 ## Municion que le queda, o -1 si no existe.
@@ -700,7 +721,7 @@ func _step_trigger(player_id: int, stickman: Stickman, weapon_id: int) -> void:
 		return
 	if Engine.get_physics_frames() < _fire_ready_tick.get(player_id, 0):
 		return
-	if record.ammo <= 0 and not record.data.infinite_ammo:
+	if get_predicted_ammo(weapon_id) <= 0 and not record.data.infinite_ammo:
 		if pressed:
 			dry_clicks += 1
 			_play_sound(SfxLibrary.PISTOL_CLICK, stickman.get_center().x)
@@ -787,6 +808,9 @@ func _fire_pellet(
 	fire.victim_life = result.victim_life
 	_shot_seq[player_id] = fire.shot_seq
 	_own_shots[_shot_key(player_id, fire.shot_seq)] = true
+	if pellet == 0 and not record.data.infinite_ammo:
+		# Una bala mas en el aire: hasta que el host la anuncie se descuenta de la municion que se cree.
+		record.pending_rounds[fire.shot_seq] = Engine.get_physics_frames()
 	if path.is_empty():
 		_show_shot(origin, result.point, pellet == 0, result.blocked, record.data)
 	else:
@@ -801,7 +825,7 @@ func _start_burst(player_id: int, record: Record) -> void:
 	burst.weapon_id = record.weapon_id
 	burst.index = 1
 	burst.next_tick = Engine.get_physics_frames() + record.data.burst_interval_ticks
-	burst.ammo_left = record.ammo - 1
+	burst.ammo_left = get_predicted_ammo(record.weapon_id)
 	_bursts[player_id] = burst
 
 
@@ -1849,6 +1873,7 @@ func _apply_picked(picked: WeaponMessages.Picked) -> void:
 	record.holder_life = picked.life_id
 	record.ammo = picked.ammo
 	record.rest = null
+	record.pending_rounds.clear()
 	record.thrown_by = NO_PLAYER
 	record.last_position = _players.get_player_center(picked.player_id)
 	_held_by[picked.player_id] = picked.weapon_id
@@ -1892,6 +1917,7 @@ func _apply_dropped(dropped: WeaponMessages.Dropped) -> void:
 	record.state = WeaponState.LOOSE
 	record.ammo = dropped.ammo
 	record.rest = null
+	record.pending_rounds.clear()
 	record.spawn_position = dropped.position
 	record.appear_ms = dropped.time_ms
 	record.appeared_ms = NetManager.now_ms()
@@ -1956,6 +1982,8 @@ func _apply_shot(shot: WeaponMessages.Shot) -> void:
 	var own: bool = (
 		not shot.reflected and _own_shots.erase(_shot_key(shot.player_id, shot.shot_seq))
 	)
+	if own and record != null:
+		record.pending_rounds.erase(shot.shot_seq)
 	if not own:
 		var weapon: WeaponData = record.data if record != null else null
 		if shot.points.is_empty():
@@ -2163,6 +2191,8 @@ class Record:
 	## (Host) Perdigones que faltan por llegar del disparo en curso, y la municion que anuncian.
 	var pellets_left: int = 0
 	var pellet_ammo: int = 0
+	## (Tirador) Balas disparadas aqui que el host aun no ha anunciado: numero de disparo -> tick.
+	var pending_rounds: Dictionary[int, int] = { }
 	## (Host) Donde se desperto por quedarse sin apoyo (INF si no), y si ya se sabe que donde esta
 	## quieta tiene apoyo aunque los rayos no lo vean (ver _host_rest).
 	var woke_at: Vector2 = Vector2.INF
