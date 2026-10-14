@@ -117,7 +117,8 @@ func test_random_after_a_fixed_level_does_not_repeat_it() -> void:
 
 func test_a_choice_that_does_not_exist_counts_as_random() -> void:
 	var picker: LevelPicker = LevelPicker.new(3)
-	var level_id: int = picker.pick(LevelLoader.get_level_count() + 4)
+	# El 199 es un id libre: ni nivel de escena, ni mapa de un tema, ni nivel de prueba.
+	var level_id: int = picker.pick(199)
 	assert_true(LevelPicker.get_random_pool().has(level_id))
 	assert_false(LevelPicker.is_valid_choice(LevelLoader.get_level_count()))
 	assert_false(LevelPicker.is_valid_choice(-2))
@@ -182,6 +183,8 @@ func test_starts_at_random_and_the_local_host_can_change_it() -> void:
 
 func test_stepping_walks_the_choices_and_wraps() -> void:
 	_options.include_test_level = false
+	# Dentro de la lista del tema clasico: los 5 niveles de siempre.
+	_options.request_set_theme_choice(LevelTheme.Id.CLASSIC)
 	var names: PackedStringArray = PackedStringArray()
 	for index: int in 7:
 		_options.request_step_level(1)
@@ -235,9 +238,14 @@ func test_host_pick_follows_the_choice() -> void:
 	assert_eq(_options.host_pick_level(), LevelLoader.LEVEL_04, "fijo: siempre el mismo")
 	_options.request_set_level_choice(LevelPicker.RANDOM)
 	var previous: int = LevelLoader.LEVEL_04
+	var pool: PackedInt32Array = LevelPicker.get_random_pool(
+		_options.theme_choice,
+		_options.excluded_themes,
+	)
+	assert_eq(pool, LevelCatalog.get_playable_ids(), "por defecto, al azar entre todos")
 	for index: int in 30:
 		var level_id: int = _options.host_pick_level()
-		assert_true(LevelPicker.get_random_pool().has(level_id))
+		assert_true(pool.has(level_id))
 		assert_ne(level_id, previous, "al azar no repite el de la partida anterior")
 		previous = level_id
 	NetManager.mode = NetManager.Mode.CLIENT

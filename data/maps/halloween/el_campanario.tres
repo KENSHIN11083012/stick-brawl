@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 147
+theme = &"halloween"
+display_name = "El campanario"
+solids = Array[Rect2]([Rect2(-450, 0, 900, 64)])
+platforms = Array[Rect2]([Rect2(-160, -320, 320, 48), Rect2(-150, -640, 300, 48)])
+spawns = PackedVector2Array(-100, 0, 100, 0, -90, -320, 90, -320)
+pieces = Array[Dictionary]([{
+"kind": "ghost",
+"rect": Rect2(-560, -160, 220, 48)
+}, {
+"kind": "ghost",
+"rect": Rect2(340, -160, 220, 48),
+"phase_ms": 2500
+}, {
+"kind": "ghost",
+"rect": Rect2(-560, -480, 220, 48),
+"phase_ms": 2500
+}, {
+"kind": "ghost",
+"rect": Rect2(340, -480, 220, 48)
+}])

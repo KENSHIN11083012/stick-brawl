@@ -16,10 +16,13 @@ extends Node
 ##              empieza la partida con TODOS los jugadores, el eliminado incluido. Solo lo decide el
 ##              host, con el % que el lleva: ningun cliente puede pedirlo. La partida empieza con
 ##              todos al 0 % (cada aparicion lo pone a cero) y al volver a la sala, tambien.
-##   cajas      se activan a punetazos: NIVEL (solo los jugadores del anfitrion; pasa al siguiente
-##              de LobbyOptions) y COLOR (el siguiente color libre para quien pega). Lo detecta el
-##              proceso de quien pega, con la capsula del hitbox de su ataque; un ataque activa una
-##              caja como mucho una vez.
+##   cajas      se activan a punetazos: NIVEL (solo los jugadores del anfitrion) y COLOR (el
+##              siguiente color libre para quien pega). En NIVEL un golpe normal pasa a la opcion
+##              siguiente dentro de la lista de mapas elegida (automatico, cada mapa y, con un tema
+##              por lista, dejarlo fuera) y un GOLPE FUERTE (cargado) pasa a la lista siguiente
+##              (todos, en orden, cada tema: LobbyOptions). El dibujo de encima dice la lista. Lo
+##              detecta el proceso de quien pega, con la capsula del hitbox de su ataque; un ataque
+##              activa una caja como mucho una vez.
 ##   salir      mantener el boton de salir del dispositivo (DeviceJoin), o el menu (Esc o Start).
 ##   online     a la derecha de la sala LOCAL hay una puerta (LobbyDoor) que se abre empujandola
 ##              (andando contra ella) y lleva a la sala ONLINE. Alli las cajas grandes (LobbyBox) no
@@ -134,6 +137,8 @@ const TEXT_STARTING: String = "ELIMINADO"
 const TEXT_STARTING_SUB: String = "EMPIEZA LA PARTIDA"
 const TEXT_BACK_HOME: String = "HAS VUELTO A TU SALA"
 const TEXT_LEVEL: String = "NIVEL"
+## Lo que se lee bajo el dibujo del nivel: como se cambia de lista de mapas.
+const TEXT_LIST_HINT: String = "GOLPE FUERTE: OTRA LISTA"
 const TEXT_COLOR: String = "COLOR"
 const TEXT_HOST_ONLY: String = "SOLO EL\nANFITRION"
 const TEXT_NO_COLOR: String = "NO HAY\nOTRO LIBRE"
@@ -192,6 +197,8 @@ var _hosted_bind: String = LOCAL_ONLY_IP
 ## Lo que encuadra la camara ahora (va detras de lo que toca, suave).
 var _view: Rect2 = Rect2()
 var _preview: LevelPreview = null
+## Ataque (AttackData.id) del golpe que esta activando una caja: lo lee la accion de la caja.
+var _crate_attack_id: int = AttackData.NO_ID
 var _design: BackdropDesign = null
 var _crate_actions: Dictionary[StringName, Callable] = { }
 ## Ultimo ataque de cada jugador de este proceso que ya activo una caja: vida y numero de ataque.
@@ -260,6 +267,7 @@ func _ready() -> void:
 	_preview.scale = Vector2(0.72, 0.72)
 	_preview.size = LevelPreview.BOX_SIZE
 	_preview.modulate = Color(1.0, 1.0, 1.0, 0.8)
+	_preview.set_hint(TEXT_LIST_HINT)
 	var level_crate: LobbyCrate = _room.get_crate(CRATE_LEVEL)
 	_preview.position = level_crate.position + Vector2(
 		-LevelPreview.BOX_SIZE.x * 0.36,
@@ -530,7 +538,7 @@ func _host_start_match() -> void:
 	if not _flow.can_start_match():
 		_ko_player = PlayerRegistry.NO_PLAYER
 		return
-	_flow.host_start_match(_options.host_pick_level())
+	_flow.host_start_match(_options.host_pick_level(), _options.host_pick_level)
 
 
 ## (Host) Quien cambio de color aparece otra vez donde estaba, ya con el nuevo, y con el % que tenia
@@ -781,6 +789,7 @@ func _hit_crate(crate: LobbyCrate, player_id: int, hitbox: Hitbox) -> void:
 		hitbox.direction,
 	)
 	var refusals_before: int = crate.refusals
+	_crate_attack_id = hitbox.attack_id
 	var action: Callable = _crate_actions.get(crate.crate_id, Callable())
 	if action.is_valid():
 		action.call(player_id, crate)
@@ -788,13 +797,27 @@ func _hit_crate(crate: LobbyCrate, player_id: int, hitbox: Hitbox) -> void:
 	_play(SfxLibrary.UI_BACK if refused else SfxLibrary.UI_MOVE, contact.x)
 
 
-## Caja NIVEL: el siguiente de la lista. Lo elige el anfitrion (o cualquiera en la sala local).
+## Caja NIVEL. Con un golpe normal, el siguiente de la lista de mapas elegida (automatico, sus
+## niveles y, con un tema por lista, "fuera"); con un golpe fuerte, la lista siguiente (todos, en
+## orden y cada tema). Lo elige el anfitrion (o cualquiera en la sala local).
 func _on_level_crate(_player_id: int, crate: LobbyCrate) -> void:
 	if not NetManager.is_host():
 		crate.refuse(TEXT_HOST_ONLY)
 		return
 	crate.bump()
-	_options.request_step_level(1)
+	if _crate_attack_id == ContentDB.ATTACK_STRONG_PUNCH:
+		_options.request_step_theme(1)
+	else:
+		_options.request_step_map()
+
+
+## Lo que ensena el dibujo cuando no hay un nivel concreto elegido: al azar, en orden o tema fuera.
+func _get_preview_symbol() -> String:
+	if _options.is_theme_excluded(_options.theme_choice):
+		return LevelPreview.SYMBOL_EXCLUDED
+	if _options.theme_choice == LevelPicker.THEME_ORDER:
+		return LevelPreview.SYMBOL_ORDER
+	return LevelPreview.SYMBOL_RANDOM
 
 
 ## Caja COLOR: el siguiente color libre para quien la golpea.
@@ -814,6 +837,8 @@ func _refresh_crates() -> void:
 		level_crate.value = _options.get_level_choice_name()
 	if _preview != null:
 		_preview.set_choice(_options.level_choice)
+		_preview.set_caption(_options.get_theme_choice_name().to_upper())
+		_preview.set_symbol(_get_preview_symbol())
 	var color_crate: LobbyCrate = _room.get_crate(CRATE_COLOR)
 	if color_crate != null:
 		var taken: Array[bool] = []

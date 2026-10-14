@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 11
+theme = &"woods"
+display_name = "La loma"
+solids = Array[Rect2]([Rect2(-900, 0, 740, 64), Rect2(-160, -200, 320, 264), Rect2(160, 0, 740, 64)])
+platforms = Array[Rect2]([Rect2(-460, -130, 220, 48), Rect2(240, -130, 220, 48), Rect2(-760, -300, 260, 48), Rect2(500, -300, 260, 48), Rect2(-130, -380, 260, 48)])
+spawns = PackedVector2Array(-620, 0, -350, -130, 350, -130, 620, 0)

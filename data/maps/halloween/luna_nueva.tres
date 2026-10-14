@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 150
+theme = &"halloween"
+display_name = "Luna nueva"
+solids = Array[Rect2]([Rect2(-900, 0, 400, 64), Rect2(-200, 0, 400, 64), Rect2(500, 0, 400, 64)])
+platforms = Array[Rect2]([Rect2(-650, -180, 300, 48), Rect2(350, -180, 300, 48)])
+spawns = PackedVector2Array(-760, 0, -500, -180, 500, -180, 760, 0)
+pieces = Array[Dictionary]([{
+"kind": "ghost",
+"rect": Rect2(-500, 0, 300, 48),
+"solid_ms": 3000,
+"gone_ms": 1300
+}, {
+"kind": "ghost",
+"rect": Rect2(200, 0, 300, 48),
+"solid_ms": 3000,
+"gone_ms": 1300,
+"phase_ms": 2600
+}, {
+"kind": "ghost",
+"rect": Rect2(-150, -350, 300, 48),
+"phase_ms": 1250
+}])

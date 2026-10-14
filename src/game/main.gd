@@ -619,7 +619,7 @@ func _on_start_pressed() -> void:
 	if not _round_flow.can_start_match():
 		_round_flow.host_start_match()
 		return
-	_round_flow.host_start_match(_lobby_options.host_pick_level())
+	_round_flow.host_start_match(_lobby_options.host_pick_level(), _lobby_options.host_pick_level)
 
 
 ## Alguien pidio en el lobby el nivel anterior (-1) o el siguiente (1): con arriba o abajo en su

@@ -3,7 +3,11 @@ extends Node2D
 ## Raiz de un nivel. La geometria son StaticBody2D con CollisionShape2D rectangulares sin rotar;
 ## el nivel se dibuja a si mismo a partir de esas formas, plano y sobrio: los solidos como bloques
 ## lisos con una linea algo mas clara arriba y las atravesables como un liston fino y mas claro
-## (set_look pone los colores; por defecto, grises).
+## (set_look pone los colores; por defecto, grises). El dibujo de cada pieza lo hace su LevelSkin
+## (set_skin): el aspecto se cambia ahi, sin tocar el trazado.
+##
+## Un nivel es una escena hecha a mano (los del tema clasico) o sale de un mapa de datos (LevelDef,
+## con LevelBuilder); en los dos casos las piezas son las mismas y valen las mismas reglas.
 ## Un nivel nunca se mueve ni se escala despues de entrar al arbol.
 ##
 ## Piezas: solidos (capa world_solid) y plataformas atravesables (capa world_oneway, sin
@@ -48,9 +52,8 @@ const CAMERA_MARGIN_BOTTOM: float = 150.0
 const MAX_CAMERA_SIZE: Vector2 = Vector2(2844.0, 1600.0)
 const COLOR_SOLID: Color = Color(0.62, 0.62, 0.68)
 const COLOR_ONEWAY: Color = Color(0.42, 0.55, 0.72)
-## Dibujo: linea de arriba de un solido y liston de una atravesable (px), y lo poco que se ve del
-## resto del rectangulo de una atravesable (lo que choca cuando se esta encima).
-const EDGE_HEIGHT: float = 4.0
+## Medidas del dibujo plano de una atravesable (las mismas que usa LevelSkin): tambien las usan
+## las piezas que se pintan solas (MechSurface).
 const ONEWAY_SLAB_HEIGHT: float = 14.0
 const ONEWAY_BODY_ALPHA: float = 0.07
 const MARKER_FONT_SIZE: int = 22
@@ -69,10 +72,8 @@ var debug_draw_markers: bool = false:
 		debug_draw_markers = value
 		queue_redraw()
 
-## Colores del dibujo (ver set_look). Sin tema, la caja gris de siempre.
-var _fill_color: Color = COLOR_SOLID
-var _edge_color: Color = COLOR_SOLID.lightened(0.3)
-var _oneway_color: Color = COLOR_ONEWAY
+## Quien pinta la geometria (ver set_skin y set_look). Sin tema, la caja gris de siempre.
+var _skin: LevelSkin = LevelSkin.new()
 
 
 ## Un rectangulo de la geometria con lo que hace falta saber de el.
@@ -120,23 +121,28 @@ func _draw() -> void:
 ## Colores con que se dibuja el nivel: relleno y borde de los solidos y color de las plataformas
 ## atravesables. Solo cambia el dibujo. Los pone quien pinta el fondo, para que casen con el.
 func set_look(fill: Color, edge: Color, oneway: Color) -> void:
-	_fill_color = fill
-	_edge_color = edge
-	_oneway_color = oneway
+	_skin.set_colors(fill, edge, oneway)
 	queue_redraw()
 
 
-## Solido: bloque liso, con una linea fina algo mas clara arriba (es donde se pisa).
+## Cambia quien pinta la geometria (el aspecto del tema). Solo cambia el dibujo.
+func set_skin(skin: LevelSkin) -> void:
+	if skin == null:
+		return
+	_skin = skin
+	queue_redraw()
+
+
+func get_skin() -> LevelSkin:
+	return _skin
+
+
 func _draw_solid(rect: Rect2) -> void:
-	draw_rect(rect, _fill_color)
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x, EDGE_HEIGHT)), _edge_color)
+	_skin.draw_solid(self, rect)
 
 
-## Atravesable: lo que se ve es un liston fino y mas claro arriba; el resto del rectangulo (que es
-## lo que choca cuando se esta encima) casi no se ve, para que quede claro que se cruza.
 func _draw_oneway(rect: Rect2) -> void:
-	draw_rect(rect, Color(_oneway_color, ONEWAY_BODY_ALPHA))
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x, ONEWAY_SLAB_HEIGHT)), _oneway_color)
+	_skin.draw_oneway(self, rect)
 
 
 func get_spawn_points() -> Array[SpawnPoint]:

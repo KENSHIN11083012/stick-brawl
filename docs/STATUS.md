@@ -3488,3 +3488,124 @@ Ningun aviso descartado por el anfitrion salvo el falso del guion de las paredes
 | `scene_mech_pillar_s1_visual.png` (pilar a medio hundir con el jugador encima) | `mech_pillar` | 700 |
 | `scene_mech_sweep_s1_visual.png` (laser de barrido a 38 grados) | `mech_sweep` | 490 |
 | `scene_mech_pendulum_s1_visual.png` (bola de pinchos pasando por abajo) | `mech_pendulum` | 480 |
+
+## Catalogo de mapas por temas (copia `maps`, 2026-10-13; sobre `6eed9d1`, pendiente de integrar)
+
+Hecha en una copia de trabajo aparte, sobre `6eed9d1` (`main` + trampas de la Fase 8 + primera tanda de
+mecanicas). Prepara el juego para pasar de 5 niveles a unos 100 mapas agrupados por temas (los del original)
+y trae los dos primeros temas. Un commit `wip(levels): ...` por sub-fase. **`Protocol.VERSION` no se ha
+tocado**: hay que subirlo al integrar (cambia el mensaje `LOBBY_OPTIONS`, de 2 a 5 bytes, y hay ids de nivel
+nuevos). La guia para quien haga mapas es **`docs/MAPAS.md`**; el cable, en `docs/PROTOCOL.md` ("Mapas por
+temas y rotacion"); los numeros de la revision, en `docs/TUNING.md` ("Catalogo de mapas").
+
+Comprobado en la copia (2026-10-13): `Gate (sin M2): import OK | lint OK | fmt OK | gut 1569/1569 | M1 168/168 | M2 OMITIDO`, `Gate (parcial: maps): import OK | lint OK | fmt OK | gut OMITIDO | M1 1/1 | M2 1/1` y los pares de red que tocan la
+eleccion de nivel y el flujo de partida: `-Only level` M1 6/6 y M2 1/1, `-Only match_flow` M1 1/1 y M2 4/4, `-Only arena` M1 17/17 y M2 10/10. **El gate completo no se ha corrido aqui**: toca al
+integrar.
+
+- **Un mapa es un archivo de datos.** `data/maps/<tema>/<nombre>.tres` con un `LevelDef`: id, tema, nombre,
+  bloques solidos y plataformas atravesables (rectangulos), los 4 puntos de aparicion (donde se pisan), las
+  piezas (trampas y mecanicas: tipo, rectangulo y parametros) y, reservado, armas fijas. La zona de muerte se
+  calcula sola. `LevelBuilder` construye el nivel por codigo y lo que sale es lo mismo que una escena hecha a
+  mano (cuerpos, `SpawnPoint`, `HazardAnchor` con `params`), asi que trampas, camara, reglas y dibujo del
+  lobby valen igual. `LevelCatalog` lee las carpetas al arrancar: **anadir un mapa es dejar su archivo, sin
+  tocar ninguna lista**.
+- **Los 5 niveles de siempre NO se han migrado**: siguen siendo escenas (tema `classic`, ids 0-5) y conviven
+  los dos caminos (`LevelLoader.make_level`). Migrarlos pedia conservar los nombres de sus nodos, que usan
+  sus tests y las rutas de `levels_all`; no compensaba el riesgo.
+- **El aspecto sale del tema, no del mapa.** `LevelTheme` tiene, por tema, el matiz del fondo (de el salen
+  tambien los colores de las plataformas, como antes) y que `LevelSkin` pinta la geometria (hoy, el dibujo
+  plano para todos). El dia del arte definitivo se cambia eso y ningun mapa.
+- **Temas e ids** (un byte; no se cambian ni se reutilizan): clasico 0-9, bosque 10-19, desierto 20-34,
+  fabrica 35-54, castillo 55-79, invierno 80-99, laser 100-114, oeste 115-129, lava 130-144, halloween
+  145-159, jefes 160-169; 170-199 libres; 200-254 niveles de prueba.
+- **Listas y rotacion** (`LevelPicker`, `LobbyOptions`). El anfitrion elige una lista de mapas (todos al
+  azar, que es lo normal; todos en orden; o un tema) y, dentro, automatico o un mapa concreto; ademas puede
+  dejar temas fuera. Cada partida, y cada ronda de una partida por rondas, pide el mapa siguiente con esa
+  regla (`RoundFlow.host_start_match(nivel, siguiente)`); lo decide el host y viaja como siempre. Al azar no
+  repite el anterior.
+- **En la sala de entrada no hay cajas nuevas** (una tercera caia a 130 px de donde aparece el jugador 1, y
+  un test pide 250). La caja NIVEL hace las dos cosas: **golpe normal**, la opcion siguiente de la lista
+  (automatico, cada mapa y, con un tema por lista, "fuera": ese tema queda excluido; otro golpe lo vuelve a
+  meter); **golpe fuerte (cargado)**, la lista siguiente (todos, en orden, clasico, bosque, halloween...). El
+  dibujo de encima dice la lista, el mapa (con sus fantasmas y plataformas moviles en crema) o un simbolo
+  ("?" al azar, "1 2 3" en orden, "X" fuera), y debajo "GOLPE FUERTE: OTRA LISTA".
+- **Revision automatica de todo mapa** (`tests/unit/test_level_catalog.gd`, recorre el catalogo): formato,
+  reglas de `Level.validate()` y `LevelAudit` (solapes; cada pieza de verdad contra las apariciones a lo largo
+  de 23 s de ronda; zona de muerte y camara de grupo; camino a pie o saltando entre todas las apariciones, con
+  un modelo de salto prudente). `test_no_spawn_point_is_inside_or_near_a_trap` recorre ahora tambien el
+  catalogo. Los 6 niveles de escena pasan la misma revision.
+- **Escenario `maps_smoke`**: una partida de 4 jugadores con un mapa por ronda, por el camino del juego de
+  verdad. Y el par de red `maps_smoke/rotation`: cuatro partidas por rondas con cuatro reglas, mismo mapa en
+  los dos procesos.
+- **Mapas**: Bosque (4): El claro, La loma, Dos orillas, El hoyo. Halloween (7): La cripta, Paso en falso,
+  El campanario, Fuego fatuo, La red de seda, Luna nueva, El aquelarre. Trazados propios; la tabla con la
+  idea de cada uno esta en `docs/MAPAS.md`.
+
+### Lo medido (catalogo de mapas)
+
+- Test del catalogo, 11 mapas: 8-9 ms en total (0.7-0.8 ms por mapa; los mapas de fantasmas no tienen piezas
+  que hagan dano, que son las que se recorren instante a instante; el nivel de escena mas lento, con tres
+  filas de pinchos, tarda 68 ms). GUT entero: 27-30 s antes y despues.
+- `maps_smoke` (semilla 1, 11 mapas + 2 de calentamiento): 6974 ticks de simulacion, **12 s de reloj** en el
+  gate (0.9 s por mapa); carga de un mapa, 0.5 ms
+  como mucho; los cuatro de pie a 2.79 px de su altura y 0.007 rad como mucho, a 0.3 px de su punto de
+  aparicion; separacion de articulaciones 0.1 px; 0 KO, 0 golpes de trampa; 321 nodos en el arbol antes y
+  despues.
+- Par `maps_smoke/rotation` (58 s): 12 rondas en 4 partidas; la misma lista en los dos procesos (en orden,
+  10-11-12-13; Halloween al azar, 149-146-150; todos sin el bosque, 151-149-2; mapa fijo, 11-11), carga de
+  0.6 ms como mucho.
+- Modelo de salto de la revision: sube 190 px con un salto y 330 con el aereo (el de verdad, ~207 y ~420);
+  hueco al mismo nivel, 299 px.
+
+### Decisiones tomadas sin ti en el catalogo, por si quieres otras
+
+- **Elegir lista con un golpe fuerte a la caja NIVEL**, y excluir un tema como la ultima opcion de su lista.
+  Es lo minimo que cabia sin mover nada de la sala; no es evidente sin leer el rotulo de debajo del dibujo. La
+  alternativa es mover 125 px a la derecha los puntos donde caen los jugadores y poner una caja MAPAS.
+- **Por defecto, al azar entre todos los mapas** (antes, entre los 5 niveles). Los 5 de siempre son un tema
+  mas ("Clasico").
+- **"En orden" es una lista** (todos los temas no excluidos, por id), no un modo dentro de cada tema.
+- **Nombres de los temas** en pantalla: Clasico, Bosque, Desierto, Fabrica, Castillo, Invierno, Laser, Oeste,
+  Lava, Halloween, Jefes. **Nombres de los 11 mapas** (sin tildes ni enes, como el resto del juego).
+- **Matiz de cada tema** (verde oscuro el bosque, violeta Halloween...), puesto a ojo y siempre oscuro (el
+  mismo limite de luminancia que los fondos de antes).
+- **Los fantasmas cuentan como camino** al comprobar que se llega de una aparicion a otra: en "Paso en
+  falso", "La red de seda" y "El aquelarre" no hay otro (es la gracia del tema).
+- **Un mapa no puede poner apariciones a menos de 200 px de un fantasma** (la regla de siempre para
+  cualquier pieza): por eso en varios mapas se aparece en los extremos y el centro es de quien llegue.
+- En el lobby de paneles viejo (`--classic-menu`) no se puede cambiar de lista: las flechas recorren los
+  niveles de la lista que haya.
+
+### Para los otros frentes (catalogo de mapas)
+
+- `LevelLoader.make_level(id)` sustituye a `LevelLoader.get_scene(id).instantiate()` (que solo vale para los
+  niveles de escena). `LevelLoader.get_level_count()` y `LEVELS` siguen siendo solo los de escena.
+- `Level.set_skin` / `get_skin`; `Level.set_look` sigue valiendo (pone los colores en el aspecto).
+- `LevelDef.weapons` esta reservado para las armas fijas de mapa: cuando entren las armas, quien las coloque
+  al cargar el nivel lee ese campo.
+- `LevelPicker` por defecto sigue hablando del tema clasico (`get_random_pool()`, `get_choices(...)`); para
+  otra lista se le pasa.
+- Tests y escenarios de antes que se han tocado, y por que: `test_level_select` (un id "que no existe" era
+  el 10, que ahora es un mapa; el recorrido de opciones elige antes la lista clasica), `test_ability_ledger`
+  (tamano del mensaje de opciones), `sc_level_select` (elige la lista clasica al empezar), `sc_arena_lobby`
+  (dos golpes fuertes para llegar a la lista clasica, un golpe mas en el recorrido de la caja por la opcion
+  "fuera", y vuelve a la lista clasica despues del jaleo). No se ha bajado ningun umbral.
+
+### Sin probar o pendiente (catalogo de mapas)
+
+- **Nadie ha jugado ningun mapa**: capturas y numeros. En especial, si los huecos y alturas se sienten bien
+  y si los ciclos de los fantasmas dan tiempo.
+- La revision de caminos no simula: usa un modelo. No mira techos (un solido justo encima) ni paredes.
+- En un juego exportado el catalogo se lee con `DirAccess` sobre `res://data/maps` (se cuenta con los
+  archivos `.remap`); no se ha probado con un .pck (no hay plantillas de exportacion).
+- Dos copias de trabajo que anadan mapas con el mismo id no chocan en git (son archivos distintos): lo
+  detecta `test_level_catalog` al juntarlas. Cada tema tiene su rango; dentro de un tema, que lo lleve un solo
+  agente.
+- Con 100 mapas, `maps_smoke` en una sola corrida serian unos 54000 ticks (~95 s de reloj al ritmo de hoy):
+  cabe, pero es la cadena mas larga del gate. Se puede repartir por tema cambiando su linea de `gate.ps1` a
+  las semillas 101-110 (ya funcionan; ver `docs/MAPAS.md`), que corren en paralelo.
+
+### Capturas (catalogo de mapas)
+
+`tools\run_scene.ps1 -Scenario maps_smoke -Seed <1000 + id> -Visual -Seconds 20`; quedan en `.out\shots\`
+como `scene_maps_smoke_s<1000 + id>_visual.png` (1010-1013 el bosque, 1145-1151 Halloween).

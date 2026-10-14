@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 146
+theme = &"halloween"
+display_name = "Paso en falso"
+solids = Array[Rect2]([Rect2(-900, 0, 520, 64), Rect2(420, -260, 480, 64)])
+platforms = Array[Rect2]([Rect2(-160, 120, 340, 48)])
+spawns = PackedVector2Array(-780, 0, -560, 0, 560, -260, 780, -260)
+pieces = Array[Dictionary]([{
+"kind": "ghost",
+"rect": Rect2(-300, -90, 200, 48)
+}, {
+"kind": "ghost",
+"rect": Rect2(20, -180, 220, 48),
+"phase_ms": 2500
+}])

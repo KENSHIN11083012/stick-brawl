@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 12
+theme = &"woods"
+display_name = "Dos orillas"
+solids = Array[Rect2]([Rect2(-860, 40, 620, 64), Rect2(-860, -80, 260, 120), Rect2(240, -20, 620, 64), Rect2(560, -160, 300, 140)])
+platforms = Array[Rect2]([Rect2(-110, -100, 220, 48), Rect2(-520, -250, 260, 48), Rect2(180, -330, 260, 48)])
+spawns = PackedVector2Array(-730, -80, -420, 40, 400, -20, 710, -160)

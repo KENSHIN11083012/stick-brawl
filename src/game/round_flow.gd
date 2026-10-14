@@ -16,8 +16,11 @@ extends Node
 ##   MATCH_END  a los match_end_ms                            -> LOBBY (nadie queda "listo")
 ##
 ## Partidas y rondas. Una partida son `rounds_per_match` rondas (1 por defecto: el modo por rondas
-## queda fuera de v1); cada ronda carga un nivel (rotan por orden desde el primero), hace aparecer a
-## todos y se juega hasta que alguien llama a host_end_round. Este nodo no sabe quien gana: se lo
+## queda fuera de v1); cada ronda carga un nivel, hace aparecer a todos y se juega hasta que alguien
+## llama a host_end_round. El nivel de la primera ronda lo da quien empieza la partida; el de las
+## siguientes, la funcion `next_level` que se pase a host_start_match (lo normal: la regla elegida
+## en el lobby, LobbyOptions.host_pick_level) o, sin ella, el siguiente de la lista de escenas.
+## Este nodo no sabe quien gana: se lo
 ## dicen. host_end_round(ganador o -1) cierra la ronda; host_end_match(ganador o -1) cierra la
 ## partida ya, este como este. El ganador que se anuncia en MATCH_END es el de la ultima ronda, o el
 ## que se pase a host_end_match. Las reglas (vidas, tiempo: Fase 4) llaman a esas dos funciones.
@@ -56,6 +59,9 @@ var _loaded_peers: Dictionary[int, bool] = { }
 var _loading_since_ms: int = 0
 var _deadline_ms: int = 0
 var _first_level: int = LevelLoader.LEVEL_TEST
+## Quien dice el nivel de las rondas siguientes a la primera (`() -> int`); sin ella, rotan por
+## orden los de la lista de escenas (LevelLoader.get_round_level).
+var _next_level: Callable = Callable()
 var _match_winner: int = MatchState.NO_WINNER
 ## Cuenta las apariciones decididas aqui: reparte los puntos de aparicion por turnos.
 var _spawn_turn: int = 1
@@ -118,12 +124,18 @@ func can_start_match(level_id: int = LevelLoader.LEVEL_TEST) -> bool:
 
 ## (Host) Empieza una partida en el nivel `level_id`. Devuelve false (y emite start_refused) si no
 ## se puede: no se esta en LOBBY, faltan jugadores, alguno no esta listo o el nivel no existe.
-func host_start_match(level_id: int = LevelLoader.LEVEL_TEST) -> bool:
+## `next_level` (`() -> int`), si se pasa, dice el nivel de cada ronda siguiente en el momento de
+## cargarla; si devuelve uno que no existe, se repite el de la ronda anterior.
+func host_start_match(
+	level_id: int = LevelLoader.LEVEL_TEST,
+	next_level: Callable = Callable(),
+) -> bool:
 	var problem: StringName = get_start_problem(level_id)
 	if not problem.is_empty():
 		start_refused.emit(problem)
 		return false
 	_first_level = level_id
+	_next_level = next_level
 	_match_winner = MatchState.NO_WINNER
 	_spawn_turn = 1
 	_begin_loading(1)
@@ -177,6 +189,9 @@ func _begin_loading(round_number: int) -> void:
 	_loaded_peers.clear()
 	_loading_since_ms = NetManager.now_ms()
 	var level_id: int = LevelLoader.get_round_level(_first_level, round_number)
+	if round_number > 1 and _next_level.is_valid():
+		var wanted: int = _next_level.call()
+		level_id = wanted if LevelLoader.has_level(wanted) else MatchState.level_id
 	MatchState.host_announce(MatchState.Phase.LOADING, round_number, level_id)
 
 

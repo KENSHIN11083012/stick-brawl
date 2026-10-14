@@ -873,6 +873,27 @@ No es solida (no se puede subir a la cadena, como en el original). Medido (`mech
 fuera del vaiven, nada; a 60 px del eje, +20.0 % exactos y sale a (507.3, -355.2) px/s; sujeto bajo el eje,
 un golpe por pasada (cuatro en dos oscilaciones).
 
+## Catalogo de mapas: lo que da por bueno la revision automatica (`LevelAudit`)
+
+Constantes de `src/levels/level_audit.gd`. Son los limites con los que `tests/unit/test_level_catalog.gd`
+acepta un mapa de datos; las reglas de `Level.validate()` (grosor, huecos, margenes, apariciones) son las de
+siempre. Puestas con margen sobre lo que el stickman hace de verdad: **nadie ha jugado los mapas**.
+
+| Constante | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `SINGLE_JUMP_CLEARANCE` | 27 px | lo que se le quita al apice del salto (217 px con `jump_speed` 652 y gravedad 980): un escalon se da por alcanzable hasta **190 px** | con menos margen entran escalones que solo se suben clavando el salto |
+| `DOUBLE_JUMP_CLEARANCE` | 47 px | lo mismo con el salto aereo (377 px sumando los dos): hasta **330 px** | el doble salto de verdad sube ~420 apurando |
+| `AIR_SPEED` | 225 px/s | velocidad horizontal que se da por segura en el aire (corriendo son ~375): hueco al mismo nivel hasta **299 px**; subiendo 160 px, 225; bajando 200 px, 358 | a 375 px/s los huecos serian de 500 px: solo para quien no falla |
+| `DOUBLE_JUMP_REACH` | 250 px | hueco que se da por alcanzable cuando hace falta el salto aereo para subir | |
+| `GROUP_BODY_MARGIN` | 100 px | lo que la camara de grupo tiene que ver alrededor de la cadera de un jugador en cada punta del mapa, con su zoom minimo | |
+| `SWEEP_FROM_MS` / `SWEEP_TO_MS` / `SWEEP_STEP_MS` | -3000 / 20000 / 25 | la ronda que se recorre (cuenta atras incluida) para ver que ninguna pieza que haga dano toca a quien aparece | |
+| `OVERLAP_EPSILON` | 0.5 px | dos piezas se pisan si comparten mas que esto en los dos ejes | |
+
+Las piezas que hacen de suelo (`ghost`, `platform`, `conveyor`, `pillar`) cuentan como sitios donde estar de
+pie al buscar caminos, y una plataforma movil cuenta con todo lo que barre. El modelo no mira techos ni
+paredes. Los 6 niveles de escena pasan la misma revision (lo comprueba el test), asi que no es mas estricta
+que lo que ya se juega.
+
 ## Matriz del spike A/B (Fase 1d)
 
 Cada test: headless, --fixed-fps 120, 5 repeticiones con empujón inicial aleatorio de hasta 50 px/s; deben pasar las 5. A = GodotPhysics2D con solver_iterations 16 (y 32 si falla T4). B = Rapier2D 0.36.0 con num_iterations 4 (y 8 si falla T4) y length_unit_2d 100. Mismo stickman_config.tres en ambos.
@@ -1594,6 +1615,18 @@ la espada y el golpe daba con la espada aun levantada: por eso 24. Ademas, el ar
 la pose que se DIBUJA (`Stickman.get_drawn_pose`): mientras la figura esta clavada por un golpe (hit-stop) el arma
 seguia al cuerpo de verdad y, con el impulso, se salia de la mano hasta 90 px (captura
 `.out/shots/scene_weapon_shot_s7_visual.png`: antes y despues).
+
+### Armas en los mapas del catalogo (copia `merge1`)
+
+`weapon_drops` semilla 5 suelta 12 armas sobre cada uno de los 11 mapas de datos (Bosque y Halloween): todas caen
+donde dice `WeaponSpawner`, ninguna da errores, y algunas se quedan quietas sobre piezas que se mueven o
+desaparecen (plataformas moviles y fantasma: no son piezas fijas del nivel), hasta 350 px por encima del suelo.
+Un arma quieta esta congelada: sin mas, al irse la plataforma se quedaba **flotando** (comprobado quitando el
+arreglo: "nivel 146: el arma 69 flota en (109.6, -189.0)"). Ahora el host mira cada `SUPPORT_CHECK_TICKS` = 12
+ticks si cada arma quieta tiene mundo justo debajo (tres rayos, hasta `SUPPORT_PROBE` = 6 px por debajo de su
+punto mas bajo) y, si no, la vuelve a soltar donde esta (`WEAPON_DROPPED` sin dueno ni marca): cae otra vez, en
+todos los procesos. Medido en la semilla 5: 7 armas despertadas, ninguna mas de 12 ticks quieta sin apoyo (el
+escenario admite 36). Vale tambien para un arma lanzada que se pose en una caja que luego se rompe.
 
 ## Golpe con impulso, freno de borde y animacion del golpe (copia `strike`, 2026-10-13)
 

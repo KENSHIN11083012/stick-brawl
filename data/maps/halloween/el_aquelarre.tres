@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 151
+theme = &"halloween"
+display_name = "El aquelarre"
+solids = Array[Rect2]([Rect2(-880, 0, 340, 260), Rect2(-120, -200, 240, 460), Rect2(540, -80, 340, 340)])
+platforms = Array[Rect2]([Rect2(-450, 150, 250, 48), Rect2(200, 130, 250, 48), Rect2(-130, -380, 260, 48)])
+spawns = PackedVector2Array(-810, 0, -650, 0, 650, -80, 810, -80)
+pieces = Array[Dictionary]([{
+"kind": "ghost",
+"rect": Rect2(-440, -70, 200, 48)
+}, {
+"kind": "ghost",
+"rect": Rect2(240, -150, 200, 48),
+"phase_ms": 2500
+}])

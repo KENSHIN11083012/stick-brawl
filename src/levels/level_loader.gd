@@ -1,15 +1,22 @@
 class_name LevelLoader
 extends Node
-## Unico sitio que pone y quita el nivel activo. Un nivel se pide por su numero (`level_id`), que es
-## su posicion en LEVELS y viaja en los mensajes: no cambiar el orden, solo anadir al final. El nivel
-## cargado cuelga de World/LevelSlot y se llama siempre "Level"; cargar otro libera el anterior.
+## Unico sitio que pone y quita el nivel activo. Un nivel se pide por su numero (`level_id`), que
+## viaja en los mensajes (un byte) y no cambia nunca. Hay tres clases de nivel (make_level):
+##   - los de escena del tema clasico: su numero es su posicion en LEVELS (no cambiar el orden);
+##   - los mapas de datos (LevelDef en data/maps/, ids 10-199 por tema: LevelCatalog y LevelTheme),
+##     que se construyen por codigo con LevelBuilder;
+##   - los de prueba (TEST_LEVELS, 200 en adelante).
+## El nivel cargado cuelga de World/LevelSlot y se llama siempre "Level"; cargar otro libera el
+## anterior.
 ##
 ## Sigue a MatchState en cada proceso: al entrar en LOADING carga el nivel de la ronda y avisa al
 ## host con la peticion LEVEL_LOADED (ronda y nivel); al volver a LOBBY lo quita. El host espera el
 ## aviso de todos antes de fijar la hora de inicio (RoundFlow).
 ##
-## Los niveles van precargados con el script (preload): cargar uno es solo instanciarlo, sin leer
-## del disco, asi que no bloquea el proceso (un proceso parado mas de 4 s pierde la sesion, ADR-006).
+## Los niveles de escena van precargados con el script (preload) y los mapas de datos se leen todos
+## de una vez la primera vez que se consulta el catalogo (al arrancar: lo pide LobbyOptions): cargar un
+## nivel es solo instanciarlo o construirlo, sin leer del disco, asi que no bloquea el proceso (un
+## proceso parado mas de 4 s pierde la sesion, ADR-006).
 ## `get_last_load_ms()` dice lo que tardo la ultima carga.
 
 signal level_loaded(level_id: int)
@@ -74,16 +81,30 @@ func _process(_delta: float) -> void:
 
 
 static func has_level(level_id: int) -> bool:
-	return get_scene(level_id) != null
+	return get_scene(level_id) != null or LevelCatalog.has_map(level_id)
 
 
-## Escena de un nivel (de la lista o de prueba), o null si no existe.
+## Escena de un nivel de escena (de la lista o de prueba), o null si no existe o es un mapa de datos.
 static func get_scene(level_id: int) -> PackedScene:
 	if level_id >= 0 and level_id < LEVELS.size():
 		return LEVELS[level_id]
 	return TEST_LEVELS.get(level_id) as PackedScene
 
 
+## Un nivel nuevo, sin meter en el arbol: instancia su escena o lo construye desde su mapa de
+## datos. null si ese nivel no existe.
+static func make_level(level_id: int) -> Level:
+	var scene: PackedScene = get_scene(level_id)
+	if scene != null:
+		return scene.instantiate() as Level
+	var def: LevelDef = LevelCatalog.get_def(level_id)
+	if def != null:
+		return LevelBuilder.build(def)
+	return null
+
+
+## Cuantos niveles de escena hay en la lista (el de prueba y los del tema clasico). Los mapas de
+## datos no cuentan aqui: ver LevelCatalog.
 static func get_level_count() -> int:
 	return LEVELS.size()
 
@@ -96,11 +117,14 @@ static func get_round_level(first_level: int, round_number: int) -> int:
 	return (first_level + round_number - 1) % LEVELS.size()
 
 
-## Nombre del nivel para ensenar al jugador, leido de su escena sin instanciarla; "" si no existe.
+## Nombre del nivel para ensenar al jugador, leido de su mapa de datos o de su escena sin
+## instanciarla; "" si no existe.
 static func get_level_name(level_id: int) -> String:
-	if not has_level(level_id):
-		return ""
-	var state: SceneState = get_scene(level_id).get_state()
+	var scene: PackedScene = get_scene(level_id)
+	if scene == null:
+		var def: LevelDef = LevelCatalog.get_def(level_id)
+		return def.display_name if def != null else ""
+	var state: SceneState = scene.get_state()
 	for index: int in state.get_node_property_count(0):
 		if state.get_node_property_name(0, index) == &"display_name":
 			return str(state.get_node_property_value(0, index))
@@ -114,7 +138,7 @@ func load_level(level_id: int) -> bool:
 		return false
 	unload_level()
 	var started_usec: int = Time.get_ticks_usec()
-	var level: Level = get_scene(level_id).instantiate() as Level
+	var level: Level = make_level(level_id)
 	level.name = "Level"
 	_slot.add_child(level)
 	_level = level

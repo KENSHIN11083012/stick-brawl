@@ -7,7 +7,7 @@ extends RefCounted
 ## va dentro de los bytes y sube VERSION.
 
 ## Subir en cada cambio de formato de mensajes, de snapshot o de reglas que deban coincidir.
-const VERSION: int = 14
+const VERSION: int = 15
 const DEFAULT_PORT: int = 24565
 ## Un host y hasta 3 peers remotos (4 jugadores en total).
 const MAX_REMOTE_PEERS: int = 3
@@ -24,8 +24,12 @@ const MAX_PLAYERS: int = 4
 ## Bytes por jugador en la tabla del registro: ocupado (u8), peer (u32), indice local (u8), color (u8)
 ## y listo (u8).
 const REGISTRY_SLOT_BYTES: int = 8
-## Bytes del mensaje de opciones del lobby: nivel elegido (u8) y marcas (u8, ver LOBBY_FLAG_*).
-const LOBBY_OPTIONS_BYTES: int = 2
+## Bytes del mensaje de opciones del lobby: nivel elegido (u8), marcas (u8, ver LOBBY_FLAG_*), lista
+## de mapas (u8, ver LOBBY_THEME_*) y temas excluidos (u16, un bit por tema).
+const LOBBY_OPTIONS_BYTES: int = 5
+## Lista de mapas en las opciones del lobby: un tema (0-253), todos al azar o todos en orden.
+const LOBBY_THEME_ALL: int = 255
+const LOBBY_THEME_ORDER: int = 254
 ## Marca de las opciones del lobby: la partida se juega sin habilidades.
 const LOBBY_FLAG_NO_ABILITIES: int = 1
 ## Fases de partida que existen (MatchState.Phase): un mensaje con una fase mayor no vale.
@@ -80,8 +84,9 @@ enum Request {
 	## (Lobby) Cambiar el color de un jugador propio: player_id (u8) y color (u8). Si el color lo
 	## tiene otro jugador, se rechaza.
 	SET_COLOR = 6,
-	## (Lobby) Cambiar las opciones de la partida: nivel elegido (u8; NONE_BYTE = al azar). Solo vale
-	## si la envia el propio host (o la partida local): a un cliente se le rechaza (DENIED).
+	## (Lobby) Cambiar las opciones de la partida: nivel elegido (u8; NONE_BYTE = automatico), marcas
+	## (u8), lista de mapas (u8) y temas excluidos (u16). Solo vale si la envia el propio host (o la
+	## partida local): a un cliente se le rechaza (DENIED).
 	LOBBY_OPTIONS = 40,
 	## (Lobby) Marcar o desmarcar "listo" a un jugador propio: player_id (u8) y listo (u8, 0 o 1).
 	SET_READY = 7,
@@ -134,8 +139,9 @@ enum Event {
 	## Estado de la partida, entero en cada cambio: fase (u8), ronda (u8), nivel (u8), ganador (u8)
 	## y hora de red a la que empieza la ronda (u32, ms). Ver MatchState.
 	MATCH_PHASE = 6,
-	## Opciones de la partida elegidas en el lobby, enteras en cada cambio: nivel (u8; NONE_BYTE = al
-	## azar). Quien acaba de entrar las recibe tambien, sin numerar. Ver LobbyOptions.
+	## Opciones de la partida elegidas en el lobby, enteras en cada cambio: nivel (u8; NONE_BYTE =
+	## automatico), marcas (u8), lista de mapas (u8) y temas excluidos (u16). Quien acaba de entrar
+	## las recibe tambien, sin numerar. Ver LobbyOptions.
 	LOBBY_OPTIONS = 40,
 	## El host no admite (o deja de admitir) a este peer, solo para el: motivo (u8, ver Goodbye).
 	## Quien lo recibe cierra su sesion y puede mostrar el motivo.
@@ -479,27 +485,47 @@ static func decode_level_loaded(data: PackedByteArray) -> LevelLoaded:
 	return result
 
 
-## Opciones del lobby. `level_choice`: un nivel, o -1 (al azar). `abilities_enabled`: la partida se
-## juega con las habilidades de cada color.
+## Opciones del lobby. `level_choice`: un nivel, o -1 (automatico). `abilities_enabled`: la partida
+## se juega con las habilidades de cada color. `theme_choice`: la lista de mapas (un tema, -1 =
+## todos al azar, -2 = todos en orden). `excluded_themes`: temas que no entran en las listas de
+## todos (bit N = tema N).
 static func encode_lobby_options(
 	level_choice: int,
 	abilities_enabled: bool = true,
+	theme_choice: int = -1,
+	excluded_themes: int = 0,
 ) -> PackedByteArray:
-	return PackedByteArray(
-		[
-			NONE_BYTE if level_choice < 0 else level_choice & 0xFF,
-			0 if abilities_enabled else LOBBY_FLAG_NO_ABILITIES,
-		]
-	)
+	var theme_byte: int = theme_choice & 0xFF
+	if theme_choice == -1:
+		theme_byte = LOBBY_THEME_ALL
+	elif theme_choice == -2:
+		theme_byte = LOBBY_THEME_ORDER
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_u8(NONE_BYTE if level_choice < 0 else level_choice & 0xFF)
+	buffer.put_u8(0 if abilities_enabled else LOBBY_FLAG_NO_ABILITIES)
+	buffer.put_u8(theme_byte)
+	buffer.put_u16(excluded_themes & 0xFFFF)
+	return buffer.data_array
 
 
 static func decode_lobby_options(data: PackedByteArray) -> LobbyOptionsData:
 	var result: LobbyOptionsData = LobbyOptionsData.new()
 	if data.size() != LOBBY_OPTIONS_BYTES or data[1] > LOBBY_FLAG_NO_ABILITIES:
 		return result
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.data_array = data
 	result.valid = true
-	result.level_choice = -1 if data[0] == NONE_BYTE else data[0]
-	result.abilities_enabled = data[1] & LOBBY_FLAG_NO_ABILITIES == 0
+	var level_byte: int = buffer.get_u8()
+	result.level_choice = -1 if level_byte == NONE_BYTE else level_byte
+	result.abilities_enabled = buffer.get_u8() & LOBBY_FLAG_NO_ABILITIES == 0
+	var theme_byte: int = buffer.get_u8()
+	if theme_byte == LOBBY_THEME_ALL:
+		result.theme_choice = -1
+	elif theme_byte == LOBBY_THEME_ORDER:
+		result.theme_choice = -2
+	else:
+		result.theme_choice = theme_byte
+	result.excluded_themes = buffer.get_u16()
 	return result
 
 
@@ -785,10 +811,14 @@ class LevelLoaded:
 
 class LobbyOptionsData:
 	var valid: bool = false
-	## Nivel elegido, o -1 (al azar).
+	## Nivel elegido, o -1 (automatico).
 	var level_choice: int = -1
 	## La partida se juega con habilidades (lo normal).
 	var abilities_enabled: bool = true
+	## Lista de mapas: un tema (LevelTheme.Id), -1 (todos al azar) o -2 (todos en orden).
+	var theme_choice: int = -1
+	## Temas excluidos de las listas de todos: bit N = tema N.
+	var excluded_themes: int = 0
 
 
 class AddPlayer:

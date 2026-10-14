@@ -154,7 +154,11 @@ func refresh() -> void:
 	var is_host: bool = NetManager.is_host()
 	_start_button.disabled = not is_host
 	var choice: int = _options.level_choice if _options != null else LevelPicker.RANDOM
-	_level_name.text = LevelPicker.get_choice_name(choice)
+	_level_name.text = (
+		_options.get_level_choice_name()
+		if _options != null
+		else LevelPicker.get_choice_name(choice)
+	)
 	_level_preview.set_choice(choice)
 	_level_caption.text = LEVEL_CAPTION_HOST if is_host else LEVEL_CAPTION_CLIENT
 	_level_prev.disabled = not is_host

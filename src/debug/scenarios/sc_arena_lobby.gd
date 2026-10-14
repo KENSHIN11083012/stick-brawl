@@ -282,10 +282,41 @@ func _check_crates() -> void:
 	# Un punetazo lejos de las cajas no hace nada.
 	await _punch(KB2)
 	_expect(_arena.crate_hits == 0, "un golpe al aire activo una caja")
-	# NIVEL: las 6 opciones, en orden, y de vuelta a la primera.
 	await _walk_to(KB2, 1, level_crate.get_rect().get_center().x)
+	# NIVEL con un GOLPE FUERTE: la lista de mapas siguiente. De "todos" a "en orden" y de ahi al
+	# tema clasico, que es la lista con la que sigue el guion (los 5 niveles de siempre).
+	_expect(
+		options.theme_choice == LevelPicker.THEME_ALL,
+		"la lista de mapas no empieza en 'todos'",
+	)
+	var lists: PackedStringArray = PackedStringArray()
+	for wanted_list: int in [LevelPicker.THEME_ORDER, LevelTheme.Id.CLASSIC]:
+		var hits_before: int = _arena.crate_hits
+		await _return_to(KB2, 1, level_crate.get_rect().get_center().x)
+		await _strong_crate_punch(KB2)
+		lists.append(options.get_theme_choice_name())
+		_expect(
+			options.theme_choice == wanted_list,
+			"tras el golpe fuerte la lista de mapas es %d (se esperaba %d)"
+			% [options.theme_choice, wanted_list],
+		)
+		_expect(
+			_arena.crate_hits == hits_before + 1,
+			"el golpe fuerte a la caja de nivel conto %d veces" % (_arena.crate_hits - hits_before),
+		)
+		_expect(options.level_choice == LevelPicker.RANDOM, "el golpe fuerte cambio el nivel")
+	metrics["list_choices"] = " > ".join(lists)
+	_expect(
+		level_crate.value == LevelPicker.RANDOM_NAME,
+		"con la lista clasica la caja dice '%s'" % level_crate.value,
+	)
+	# NIVEL con golpes normales: las opciones de la lista, en orden. Tras el ultimo nivel el tema
+	# queda "fuera" (excluido de las listas de todos) y el golpe siguiente lo vuelve a meter.
 	var seen: PackedStringArray = PackedStringArray()
-	var wanted: PackedInt32Array = PackedInt32Array([1, 2, 3, 4, 5, LevelPicker.RANDOM])
+	var wanted: PackedInt32Array = PackedInt32Array(
+		[1, 2, 3, 4, 5, LevelPicker.RANDOM, LevelPicker.RANDOM]
+	)
+	var base_hits: int = level_crate.hits
 	for index: int in wanted.size():
 		var hits_before: int = _arena.crate_hits
 		await _punch_at(KB2, 1, level_crate.get_rect().get_center().x)
@@ -295,12 +326,25 @@ func _check_crates() -> void:
 			"tras %d golpes el nivel elegido es %d" % [index + 1, options.level_choice],
 		)
 		_expect(
-			_arena.crate_hits == hits_before + 1 and level_crate.hits == index + 1,
+			_arena.crate_hits == hits_before + 1 and level_crate.hits == base_hits + index + 1,
 			"el golpe %d a la caja de nivel conto %d veces"
 			% [index + 1, _arena.crate_hits - hits_before],
 		)
+		# El sexto golpe (despues del ultimo nivel) es el que deja el tema fuera.
+		var excluded: bool = index == 5
+		_expect(
+			options.is_theme_excluded(LevelTheme.Id.CLASSIC) == excluded,
+			"tras %d golpes el tema clasico %s"
+			% [index + 1, "no esta fuera" if excluded else "esta fuera"],
+		)
+		if excluded:
+			_expect(
+				level_crate.value == LevelPicker.EXCLUDED_NAME,
+				"con el tema fuera la caja dice '%s'" % level_crate.value,
+			)
 	metrics["level_choices"] = " ".join(seen)
 	_expect(level_crate.value == LevelPicker.RANDOM_NAME, "la caja dice '%s'" % level_crate.value)
+	_expect(options.excluded_themes == 0, "quedo algun tema fuera: %d" % options.excluded_themes)
 	# Tres mas: se queda en el nivel 3, que es el que se jugara.
 	for index: int in 3:
 		await _punch_at(KB2, 1, level_crate.get_rect().get_center().x)
@@ -519,8 +563,16 @@ func _check_nobody_leaves() -> void:
 
 ## Dos vueltas sala -> partida -> sala, empezando cada una con una eliminacion.
 func _check_matches() -> void:
-	# En el jaleo alguien pudo dar a la caja de nivel: se vuelve a dejar en el 3, a golpes.
+	# En el jaleo alguien pudo dar a la caja de nivel (y con un golpe fuerte, cambiar de lista): se
+	# vuelve a la lista clasica sin nada excluido y el nivel se deja en el 3, a golpes.
 	var options: LobbyOptions = _main.get_lobby_options()
+	for theme: int in LevelTheme.COUNT:
+		options.request_set_theme_excluded(theme, false)
+	options.request_set_theme_choice(LevelTheme.Id.CLASSIC)
+	_expect(
+		options.theme_choice == LevelTheme.Id.CLASSIC and options.excluded_themes == 0,
+		"no se pudo volver a la lista clasica",
+	)
 	var level_crate: LobbyCrate = _room.get_crate(ArenaLobby.CRATE_LEVEL)
 	await _walk_to(KB2, 1, level_crate.get_rect().get_center().x)
 	for index: int in 6:
@@ -973,12 +1025,26 @@ func _punch(device: String) -> void:
 ## Un jab a una caja desde su sitio. Cada golpe lanza al jugador hacia delante (lunge_speed), asi que
 ## si ya se paso de la marca, vuelve a ella viniendo desde atras (para mirar a la caja) antes de pegar.
 func _punch_at(device: String, player_id: int, x: float) -> void:
+	await _return_to(device, player_id, x)
+	await _punch(device)
+
+
+## Vuelve a la marca de una caja si el impulso del golpe anterior lo saco de ella. El jugador avanza
+## hacia donde mira, asi que vuelve viniendo desde atras (para quedar mirando a la caja).
+func _return_to(device: String, player_id: int, x: float) -> void:
 	var stickman: Stickman = _spawner.get_stickman(player_id)
 	if absf(_spawner.get_player_center(player_id).x - x) > CRATE_DRIFT:
-		# El jugador avanza hacia donde mira: se vuelve a la marca viniendo desde atras.
 		await _walk_to(device, player_id, x - stickman.facing * 2.0 * CRATE_DRIFT)
 		await _walk_to(device, player_id, x)
-	await _punch(device)
+
+
+## Un golpe fuerte (cargado) hacia donde mira: mantener atacar y soltar. Despues espera a que pase
+## su cooldown (72 ticks), para que el golpe siguiente cuente.
+func _strong_crate_punch(device: String) -> void:
+	_press_button(device, &"attack", true)
+	await _wait(48)
+	_press_button(device, &"attack", false)
+	await _wait(110)
 
 
 ## Coloca al atacante a tiro de la victima y mirandola.

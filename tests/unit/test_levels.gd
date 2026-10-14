@@ -87,7 +87,12 @@ func test_each_new_level_reserves_its_own_hazard_kind() -> void:
 func test_no_spawn_point_is_inside_or_near_a_trap() -> void:
 	# Las trampas de verdad (Fase 8), no solo el rectangulo que declara su HazardAnchor: todo lo que
 	# cada una llega a ocupar a lo largo del tiempo, y donde esta en cada instante de 20 s de ronda.
+	# En todos los niveles: los de escena y cada mapa de datos del catalogo (trampas y mecanicas).
+	var level_ids: Array[int] = []
 	for level_id: int in LevelLoader.get_level_count():
+		level_ids.append(level_id)
+	level_ids.append_array(LevelCatalog.get_map_ids())
+	for level_id: int in level_ids:
 		var level: Level = _make(level_id)
 		var view: Rect2 = level.get_camera_rect()
 		var traps: Array[Trap] = TrapAuthority.build_traps(level)
@@ -426,7 +431,7 @@ func test_level_without_name_or_geometry() -> void:
 
 
 func _make(level_id: int) -> Level:
-	var level: Level = LevelLoader.LEVELS[level_id].instantiate() as Level
+	var level: Level = LevelLoader.make_level(level_id)
 	add_child_autofree(level)
 	return level
 

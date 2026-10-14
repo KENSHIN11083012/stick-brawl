@@ -187,9 +187,9 @@ func test_protocol_numbers_are_reserved() -> void:
 
 
 func test_lobby_options_carry_the_abilities_flag() -> void:
-	assert_eq(Protocol.LOBBY_OPTIONS_BYTES, 2)
+	assert_eq(Protocol.LOBBY_OPTIONS_BYTES, 5)
 	var on: PackedByteArray = Protocol.encode_lobby_options(LevelLoader.LEVEL_02)
-	assert_eq(on.size(), 2)
+	assert_eq(on.size(), Protocol.LOBBY_OPTIONS_BYTES)
 	assert_true(Protocol.decode_lobby_options(on).abilities_enabled, "por defecto, con habilidades")
 	var off: PackedByteArray = Protocol.encode_lobby_options(LevelPicker.RANDOM, false)
 	var decoded: Protocol.LobbyOptionsData = Protocol.decode_lobby_options(off)
@@ -198,7 +198,8 @@ func test_lobby_options_carry_the_abilities_flag() -> void:
 	assert_eq(decoded.level_choice, LevelPicker.RANDOM)
 	assert_false(Protocol.decode_lobby_options(PackedByteArray([1])).valid, "formato viejo")
 	assert_false(Protocol.decode_lobby_options(PackedByteArray([1, 0, 0])).valid, "de mas")
-	assert_false(Protocol.decode_lobby_options(PackedByteArray([1, 7])).valid, "marca desconocida")
+	assert_false(Protocol.decode_lobby_options(PackedByteArray([1, 0])).valid, "formato de 2 bytes")
+	assert_false(Protocol.decode_lobby_options(PackedByteArray([1, 7, 255, 0, 0])).valid, "marca desconocida")
 
 # --- Contenido ---
 

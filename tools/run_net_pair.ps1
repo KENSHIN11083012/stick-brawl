@@ -783,6 +783,14 @@ $cases = @{
     'mech_pendulum/victim_client' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
         ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $trapCompare + @('mech_marks'); Show = $trapShow + $mechShow + $pendulumShow }
+    # Rotacion de mapas (catalogo de datos): el host juega cuatro partidas por rondas, cada una con una
+    # regla (en orden sin el tema clasico; al azar dentro de Halloween; al azar entre todos con el bosque
+    # fuera; un mapa concreto). En cada ronda los dos procesos cargan el nivel anunciado: la lista de
+    # niveles anunciados, la de niveles cargados de verdad y las opciones vistas deben ser iguales.
+    'maps_smoke/rotation'        = @{ Clients = 1; HostArgs = @('--level-seed=7'); ClientArgs = @()
+        HostExit = 0; ClientExit = 0; TimeoutSec = 180
+        Compare = @('level_log', 'loaded_log', 'options_log', 'registry', 'last_event_seq')
+        Show = @('level_log', 'options_log', 'rounds', 'load_ms_max') }
     # Regresion de una carrera del guion: el cliente llega 6 ticks tarde a cada cierre de paso, cuando el
     # host ya ha hecho reaparecer a la victima (su % vuelve a 0). El % de cada golpe se apunta en el instante
     # en que se confirma (TrapScenario.tenths_at_commit), asi que sale lo mismo: 30.0 % por golpe.

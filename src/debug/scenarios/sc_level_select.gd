@@ -133,6 +133,14 @@ func _run_chooser() -> void:
 		await _wait_until(_is_mode.bind(NetManager.Mode.HOSTING), WAIT_TICKS, "hostear")
 	_expect(_lobby.visible, "no se ve el lobby")
 	_expect(_lobby.describe_level() == RANDOM_NAME, "el lobby no empieza en 'Aleatorio'")
+	_expect(
+		_options.theme_choice == LevelPicker.THEME_ALL,
+		"la lista de mapas no empieza en 'todos'",
+	)
+	# El guion recorre los 5 niveles de siempre: la lista del tema clasico. (Las demas listas y el
+	# orden los prueban test_level_rotation y el par maps_smoke/rotation.)
+	_options.request_set_theme_choice(LevelTheme.Id.CLASSIC)
+	await _wait_until(_theme_is.bind(LevelTheme.Id.CLASSIC), WAIT_TICKS, "elegir la lista clasica")
 	_expect(_arrows_enabled(), "quien elige tiene las flechas del nivel apagadas")
 	# Sin jugador, arriba y abajo no eligen nada.
 	await _press(KB1, 1)
@@ -385,10 +393,14 @@ func _note_level(expected_level: int) -> void:
 		)
 		return
 	_expect(
-		LevelPicker.get_random_pool().has(level_id),
-		"al azar salio el nivel %d, que no es de juego" % level_id,
+		LevelPicker.get_random_pool(_options.theme_choice, _options.excluded_themes).has(level_id),
+		"al azar salio el nivel %d, que no es de la lista elegida" % level_id,
 	)
 	_expect(level_id != previous, "al azar salio dos veces seguidas el nivel %d" % level_id)
+
+
+func _theme_is(theme: int) -> bool:
+	return _options.theme_choice == theme
 
 # --- Lobby ---
 

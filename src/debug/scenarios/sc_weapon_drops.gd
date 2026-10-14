@@ -5,8 +5,10 @@ extends Scenario
 ## todos anotan lo mismo y tools\run_net_pair.ps1 lo compara.
 ##
 ##   sin argumentos de red   partida local con dos jugadores (KB1 y KB2). Semillas 1 a 3: el azar
-##                           del host cambia con la semilla. Semilla 4 o mas: sin partida, suelta
-##                           armas sobre los 6 niveles (ver _run_levels)
+##                           del host cambia con la semilla. Semilla 4: sin partida, suelta
+##                           armas sobre los 6 niveles (ver _run_levels). Semilla 5: lo mismo sobre
+##                           los mapas del catalogo, y vigila que ningun arma quieta se quede
+##                           flotando cuando lo que la sostiene desaparece o se va
 ##   --host / --join=...     lo mismo en red; cada proceso aporta un jugador
 ##
 ## Que se comprueba en la partida:
@@ -30,6 +32,13 @@ signal parked
 const EXIT_TIMEOUT: int = 13
 const WAIT_TICKS: int = 1200
 const LEVEL_MODE_SEED: int = 4
+## Semilla del modo de niveles que recorre los mapas del catalogo (data/maps) en vez de los 6 de escena.
+const CATALOG_MODE_SEED: int = 5
+## (Semilla 5) Despues de asentarse, cuanto se vigila cada mapa (ticks: mas que un ciclo entero de una
+## plataforma fantasma, 5 s) y cuantos ticks seguidos puede estar un arma quieta sin nada debajo antes
+## de que cuente como flotando (lo que tarda el host en mirarla y despertarla, con margen).
+const WATCH_TICKS: int = 720
+const MAX_UNSUPPORTED_TICKS: int = 3 * WeaponAuthority.SUPPORT_CHECK_TICKS
 const ROUND_ONE_MS: int = 60000
 const ROUND_TWO_MS: int = 11000
 const SHORT_PAUSE_MS: int = 1500
@@ -94,6 +103,8 @@ var _worst_rest_error: float = 0.0
 var _owned: Dictionary[String, Array] = { }
 var _mirrored: Dictionary[String, Array] = { }
 var _problems: PackedStringArray = PackedStringArray()
+## (Semilla 5) Mas ticks seguidos que un arma quieta paso sin nada debajo.
+var _worst_unsupported: int = 0
 
 
 func max_ticks() -> int:
@@ -571,13 +582,48 @@ func _wall_ms() -> float:
 # --- Los 6 niveles (sin partida) ---
 
 
+## (Semilla 5) Vigila WATCH_TICKS ticks que ningun arma quieta se quede flotando: si lo que la sostiene
+## desaparece o se va, el host la despierta y vuelve a caer (puede acabar fuera del nivel: entonces
+## desaparece, y eso vale).
+func _watch_support(level_id: int, ids: Array[int]) -> void:
+	var unsupported: Dictionary[int, int] = { }
+	var worst: int = 0
+	for tick: int in WATCH_TICKS:
+		await stepped
+		for weapon_id: int in ids:
+			var node: LooseWeapon = _weapons.get_loose_node(weapon_id)
+			if node == null or not node.is_resting() or _weapons.has_support(node):
+				unsupported[weapon_id] = 0
+				continue
+			unsupported[weapon_id] = unsupported.get(weapon_id, 0) + 1
+			worst = maxi(worst, unsupported[weapon_id])
+			if unsupported[weapon_id] == MAX_UNSUPPORTED_TICKS + 1:
+				_problems.append(
+					"nivel %d: el arma %d flota en %s (quieta y sin nada debajo %d ticks)"
+					% [level_id, weapon_id, node.get_center(), MAX_UNSUPPORTED_TICKS + 1],
+				)
+	_worst_unsupported = maxi(_worst_unsupported, worst)
+
+
+## Niveles del modo de niveles: los 6 de escena (semilla 4) o los mapas del catalogo (semilla 5).
+func _get_mode_levels() -> PackedInt32Array:
+	if seed_value == CATALOG_MODE_SEED:
+		_expect(not LevelCatalog.get_map_ids().is_empty(), "el catalogo de mapas esta vacio")
+		return LevelCatalog.get_map_ids()
+	var ids: PackedInt32Array = PackedInt32Array()
+	for level_id: int in LevelLoader.get_level_count():
+		ids.append(level_id)
+	return ids
+
+
 ## Carga cada nivel, suelta LEVEL_DROPS armas donde diga WeaponSpawner y espera a que se asienten:
 ## todas deben caer sobre suelo, quedarse quietas a tiempo sobre una pieza y ninguna salir del nivel.
 func _run_levels() -> void:
 	var spawner: WeaponSpawner = _weapons.get_spawner()
 	var settle_worst: int = 0
 	var dropped: int = 0
-	for level_id: int in LevelLoader.get_level_count():
+	var level_ids: PackedInt32Array = _get_mode_levels()
+	for level_id: int in level_ids:
 		_expect(_loader.load_level(level_id), "no se pudo cargar el nivel %d" % level_id)
 		var level: Level = _loader.get_level()
 		var pieces: Array[Level.Piece] = level.get_pieces()
@@ -605,8 +651,21 @@ func _run_levels() -> void:
 			dropped += 1
 			if _check_settled(weapon_id, node):
 				settle_worst = maxi(settle_worst, _settle_ticks[weapon_id])
-			_check_on_ground(weapon_id, node.get_center(), node.get_angle(), level)
-			_weapons.host_remove_weapon(weapon_id)
+			if seed_value == CATALOG_MODE_SEED:
+				# En los mapas del catalogo un arma puede quedarse sobre una pieza que se mueve o que
+				# desaparece (no son piezas fijas del nivel): basta con que tenga algo debajo.
+				_expect(
+					_weapons.has_support(node),
+					"nivel %d: el arma %d quedo quieta en %s sin nada debajo"
+					% [level_id, weapon_id, node.get_center()],
+				)
+			else:
+				_check_on_ground(weapon_id, node.get_center(), node.get_angle(), level)
+		if seed_value == CATALOG_MODE_SEED:
+			await _watch_support(level_id, ids)
+		for weapon_id: int in ids:
+			if _weapons.has_weapon(weapon_id):
+				_weapons.host_remove_weapon(weapon_id)
 		_expect(
 			_weapons.get_weapon_ids().is_empty(),
 			"nivel %d: quedan armas en la tabla" % level_id,
@@ -614,13 +673,15 @@ func _run_levels() -> void:
 		_loader.unload_level()
 		await _wait(2)
 		_expect(_entities.get_child_count() == 0, "nivel %d: quedan nodos en Entities" % level_id)
-	metrics["levels"] = LevelLoader.get_level_count()
+	metrics["levels"] = level_ids.size()
+	metrics["weapons_woken"] = _weapons.weapons_woken
+	metrics["worst_unsupported_ticks"] = _worst_unsupported
 	metrics["weapons_dropped"] = dropped
 	metrics["worst_settle_ticks"] = settle_worst
 	metrics["gone_log"] = " ".join(_gone_log)
 	_expect(
-		dropped == LevelLoader.get_level_count() * LEVEL_DROPS,
-		"se asentaron %d armas de %d" % [dropped, LevelLoader.get_level_count() * LEVEL_DROPS],
+		dropped == level_ids.size() * LEVEL_DROPS,
+		"se asentaron %d armas de %d" % [dropped, level_ids.size() * LEVEL_DROPS],
 	)
 	_expect(
 		_count_nodes(_world) == _world_nodes_at_start,

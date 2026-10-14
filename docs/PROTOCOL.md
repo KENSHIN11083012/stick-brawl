@@ -613,8 +613,9 @@ tiempo (u8), motivo (u8, `AbilityAuthority.Denial`), numero de uso (u16), marcas
 aceptado de ese jugador en esa vida) y la hora de red de ese ultimo uso aceptado (u32; 0 sin la marca). Un
 mensaje que no se entiende se responde con el `DENIED` generico (tipo de peticion 90).
 
-Opciones del lobby (`LOBBY_OPTIONS = 40`, peticion y evento): **2 bytes**, nivel (u8; 255 = al azar) y marcas (u8:
-b0 = sin habilidades). Un mensaje de 1 byte (formato viejo) o con una marca desconocida no vale.
+Opciones del lobby (`LOBBY_OPTIONS = 40`, peticion y evento): **5 bytes** desde el catalogo de mapas (antes 2; ver
+"Mapas por temas y rotacion"): nivel (u8; 255 = automatico), marcas (u8: b0 = sin habilidades), lista de mapas
+(u8) y temas excluidos (u16). Un mensaje de otro tamano o con una marca desconocida no vale.
 
 Reparto (plan 5.6, "habilidad de movimiento"):
 
@@ -801,6 +802,14 @@ Mejora anotada para despues de integrar las armas: `host_open_trap_hit` puede pa
 marcas). Con eso un golpe de trampa bloqueado dejaria de apuntar un castigo al "atacante" 255 (no hace nada,
 pero sobra) y `HitFeel` podria distinguirlo.
 
+### `Protocol.VERSION` = 15 (golpe con impulso + mapas por temas, sobre armas y mecanicas; copia `merge1`)
+
+Unico cambio de version al juntar el golpe (`strike`), la primera tanda de mecanicas de mapa (`mech`) y el
+catalogo de mapas (`maps`) sobre las armas (14). Lo que cambia en los bytes: el bit 7 del byte de marcas del
+snapshot (`CHARGING`, ver la tabla del snapshot; nunca junto con el bit 5 `ARMED`), `LOBBY_OPTIONS` de 2 a 5
+bytes y los ids de nivel del catalogo. Reparto final del byte de marcas: b0 en suelo, b1 mirando a la izquierda,
+b2 aturdido, b3 atacando, b4 escudo, b5 con arma, b6 invencible, b7 cargando un golpe (los 8 bits ocupados).
+
 ### Mecanicas de mapa, primera tanda (copia `mech`; `Protocol.VERSION` sin tocar: lo fija quien integra)
 
 **Hay que subir `Protocol.VERSION` al integrar**: hay un evento nuevo, tres ids de golpe de trampa nuevos y
@@ -871,6 +880,64 @@ cualquier otro `level_id` (u8).
 **Tipos de `HazardAnchor`** (se guardan en las escenas; solo se anade al final): 6 `PLATFORM`, 7 `CONVEYOR`,
 8 `GHOST`, 9 `CRUSHER`, 10 `PILLAR`, 11 `SWEEP_LASER`, 12 `PENDULUM`. El numero de trampa sigue siendo la
 posicion del ancla en la escena (todas cuentan, hagan dano o no).
+
+### Mapas por temas y rotacion (copia `maps`; `Protocol.VERSION` sin tocar: lo fija quien integra)
+
+**El id de nivel no cambia de formato**: sigue viajando en un byte en `MATCH_PHASE` y en `LEVEL_LOADED`, con
+255 = ninguno. Lo que cambia es que ahora hay mas ids validos y que estan repartidos por temas
+(`LevelTheme.FIRST_ID` / `LAST_ID`):
+
+| Ids | Que son |
+|---|---|
+| 0-9 | tema clasico: los niveles de escena (0 el de prueba, 1-5 los de juego; 6-9 sin usar) |
+| 10-19 | `woods` (bosque) |
+| 20-34 | `desert` |
+| 35-54 | `factory` |
+| 55-79 | `castle` |
+| 80-99 | `winter` |
+| 100-114 | `laser` |
+| 115-129 | `western` |
+| 130-144 | `lava` |
+| 145-159 | `halloween` |
+| 160-169 | `boss` |
+| 170-199 | libres |
+| 200-254 | niveles de prueba (`LevelLoader.TEST_LEVELS`) |
+
+Un id no se cambia ni se reutiliza nunca. Dos procesos con catalogos distintos (uno tiene un mapa que el otro
+no) no son compatibles: el que no lo tiene no puede cargarlo. Por eso **anadir mapas tambien pide subir
+`Protocol.VERSION`** al integrar, aunque no cambie ningun byte.
+
+**Unico cambio de formato: `LOBBY_OPTIONS` (40), peticion y evento, pasa de 2 a 5 bytes** (`Protocol.
+encode_lobby_options` / `decode_lobby_options`, `LOBBY_OPTIONS_BYTES`):
+
+| Byte | Campo | Valores |
+|---|---|---|
+| 0 | nivel elegido (u8) | 255 = automatico (al azar o, en la lista "en orden", el que toque); si no, un id de nivel |
+| 1 | marcas (u8) | b0 = sin habilidades (como antes) |
+| 2 | lista de mapas (u8) | 255 = todos, al azar (`LOBBY_THEME_ALL`); 254 = todos, en orden (`LOBBY_THEME_ORDER`); 0-10 = un tema (`LevelTheme.Id`) |
+| 3-4 | temas excluidos (u16, byte bajo primero) | bit N = el tema N no entra en las listas de todos |
+
+El host rechaza (`DENIED`, como siempre) una peticion con un nivel que no existe, una lista que no es 255, 254
+ni un tema, o un bit de tema que no existe; y, como antes, la de cualquiera que no sea el propio host o fuera
+del lobby. Quien entra recibe el valor entero, sin numerar.
+
+**No hay mensajes nuevos.** La rotacion no viaja: el nivel de cada ronda lo decide el host al cargarla
+(`LobbyOptions.host_pick_level`, con su `LevelPicker` y su semilla) y llega a todos en el `MATCH_PHASE` de
+`LOADING`, como siempre; cada proceso lo carga y avisa con `LEVEL_LOADED`. Los clientes no eligen ni predicen
+nada. Lo que sale de cada combinacion:
+
+| Lista | Nivel | Que se juega |
+|---|---|---|
+| todos (255) | automatico | uno al azar entre los niveles de juego de los temas no excluidos, sin repetir el anterior |
+| un tema | automatico | uno al azar de ese tema, sin repetir el anterior (si el tema esta excluido, cuenta como "todos") |
+| en orden (254) | automatico | el siguiente por id entre los de los temas no excluidos; tras el ultimo, el primero |
+| cualquiera | un id | ese nivel, siempre |
+
+Si con las exclusiones no queda ningun nivel, las exclusiones no cuentan. En una partida de varias rondas
+(`RoundFlow.rounds_per_match` > 1) cada ronda pide el suyo con la misma regla.
+
+Comprobado en red por el par `maps_smoke/rotation` (cuatro partidas por rondas con cuatro reglas: la misma
+lista de niveles anunciados, de niveles cargados y de opciones en los dos procesos).
 
 ## 5.6 - Transporte, canales y los 6 RPC (sustituye a 'Transporte' y 'Estado/Eventos' en 5.6)
 
@@ -1158,7 +1225,7 @@ ragdoll, no dentro de su paquete):
 | `Request.WEAPON_PICKUP` (80) | jugador u8, vida u8, arma u16 = 4 B | PC del jugador -> host | "mi jugador, que no lleva arma, toca esta arma suelta" (lo detecta su sensor; se envia solo) |
 | `Request.WEAPON_THROW` (81) | jugador u8, vida u8, arma u16, direccion f32 x, f32 y = 12 B | PC del que la lleva -> host | lanzar (o soltar) el arma hacia donde apunta |
 | `Event.WEAPON_PICKED` (83) | arma u16, jugador u8, vida u8, municion u16 = 6 B | host -> todos, numerado | ese jugador la lleva desde ahora: desaparece del suelo y se dibuja en su mano |
-| `Event.WEAPON_DROPPED` (84) | arma u16, jugador u8 (quien la llevaba; 255 = nadie), marcas u8 (b0 lanzada), municion u16, x f32, y f32, giro f32, vx f32, vy f32, velocidad de giro f32, hora de red u32 = 34 B | host -> todos, numerado | el arma vuelve a estar suelta con ese estado inicial. Con b0, hace dano hasta su `WEAPON_SAFE` |
+| `Event.WEAPON_DROPPED` (84) | arma u16, jugador u8 (quien la llevaba; 255 = nadie), marcas u8 (b0 lanzada), municion u16, x f32, y f32, giro f32, vx f32, vy f32, velocidad de giro f32, hora de red u32 = 34 B | host -> todos, numerado | el arma vuelve a estar suelta con ese estado inicial. Con b0, hace dano hasta su `WEAPON_SAFE`. Con jugador 255 y sin b0 sobre un arma que ya estaba suelta y quieta: el host la "despierta" porque se quedo sin apoyo (plataforma fantasma que se va, caja rota, plataforma movil que se aparta) y vuelve a caer desde donde estaba, sin velocidad; mismo formato |
 | `Event.WEAPON_SAFE` (85) | arma u16, motivo u8 = 3 B | host -> todos, numerado | el arma lanzada ya no hace dano y se puede recoger. Motivos (`WeaponMessages.SafeReason`): 1 toco el mundo, 2 dio a un jugador, 3 paso su tiempo (1.5 s) |
 
 - El host valida cada peticion y, si no vale, la descarta en silencio y cuenta el motivo

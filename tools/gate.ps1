@@ -177,7 +177,8 @@ $scenarios = @(
     @{ Name = 'trap_crates'; Seconds = 30; Seeds = @(1, 2) },
     # Armas que caen del cielo: una partida de dos rondas (60 s + 11 s) con los jugadores quietos.
     # Semillas 1 a 3: cambia el azar del host. Semilla 4: sin partida, 12 armas sobre cada uno de los 6 niveles.
-    @{ Name = 'weapon_drops'; Seconds = 110; Seeds = @(1, 2, 3, 4) },
+    # Semilla 5: lo mismo sobre los mapas del catalogo, y que ningun arma quieta se quede flotando.
+    @{ Name = 'weapon_drops'; Seconds = 260; Seeds = @(1, 2, 3, 4, 5) },
     # Recoger, soltar y lanzar armas con tres jugadores de este PC: una sola arma para dos que la piden,
     # arma lanzada (9 %), escudo, 8 direcciones, reaparicion del que la lleva y peticiones falsas.
     # Semilla par: el que lanza a la derecha (todo espejado).
@@ -228,7 +229,13 @@ $scenarios = @(
     # Bola de pinchos en pendulo: donde esta la bola en cada marca de 100 ms sale del reloj de la ronda;
     # fuera del vaiven no da; a 60 px del eje, +20.0 % y lanzado hacia donde va la bola; bajo el eje, un
     # golpe por pasada (cuatro en dos oscilaciones). Semilla par: al otro lado.
-    @{ Name = 'mech_pendulum'; Seconds = 45; Seeds = @(1, 2) }
+    @{ Name = 'mech_pendulum'; Seconds = 45; Seeds = @(1, 2) },
+    # Todo el catalogo de mapas de datos (data/maps), un mapa por ronda de una partida de 4 jugadores:
+    # carga rapida del nivel anunciado, los cuatro de pie en puntos de aparicion distintos tras la
+    # cuenta atras, a la vista de la camara de grupo, sin dano, sin KO y sin golpes de trampa, el fondo
+    # del tema, y los mismos nodos en el arbol al volver al lobby. Semilla 1: todos los mapas.
+    # (Semilla 100 + N: solo el tema N, para repartirlo cuando el catalogo crezca; 1000 + id: captura.)
+    @{ Name = 'maps_smoke'; Seconds = 120; Seeds = @(1) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -406,6 +413,10 @@ $netPairs = @(
     # misma hora de red, mismos golpes y mismo %.
     @{ Scenario = 'mech_pendulum'; Case = 'victim_host' },
     @{ Scenario = 'mech_pendulum'; Case = 'victim_client' },
+    # Rotacion de mapas: cuatro partidas por rondas con cuatro reglas (en orden, al azar en un tema, al
+    # azar entre todos con un tema fuera y un mapa concreto); host y cliente cargan el mismo mapa en
+    # cada ronda y ven las mismas opciones.
+    @{ Scenario = 'maps_smoke'; Case = 'rotation' },
     # Paredes con el cliente llegando tarde a cada cierre de paso (el host ya hizo reaparecer a la victima):
     # las medidas de % no dependen de cuando se miren.
     @{ Scenario = 'mech_crusher'; Case = 'victim_host_late' }

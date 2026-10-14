@@ -191,6 +191,15 @@ const THROW_START_OFFSET: float = 12.0
 ## Por debajo de esta velocidad horizontal (px/s), un arma lanzada empuja a su victima hacia el
 ## lado contrario al que la lanzo, no hacia donde va el arma.
 const THROW_SIDE_MIN_SPEED: float = 30.0
+## (Host) Cada cuantos ticks se mira si un arma quieta sigue apoyada en algo, y hasta donde por debajo
+## de su punto mas bajo se busca el apoyo (px). Un arma quieta esta congelada: si lo que la sostenia
+## desaparece (una plataforma fantasma, una caja rota) o se va (una plataforma movil), se despierta
+## y vuelve a caer (ver _host_wake_unsupported).
+const SUPPORT_CHECK_TICKS: int = 12
+const SUPPORT_PROBE: float = 6.0
+## Si se despierta y vuelve a quedarse quieta a menos de esto (px) de donde se desperto, el apoyo no se
+## ve con los rayos pero existe: no se vuelve a mirar (asi no se despierta una y otra vez).
+const WAKE_SAME_SPOT: float = 2.0
 
 ## El host suelta armas durante la ronda. Ver la cabecera.
 var spawning_enabled: bool = true
@@ -210,6 +219,8 @@ var reflected_seen: int = 0
 ## (Host) Golpes abiertos por disparos y por balas devueltas.
 var shot_hits_opened: int = 0
 var reflected_hits_opened: int = 0
+## (Host) Armas quietas que se despertaron porque se quedaron sin apoyo.
+var weapons_woken: int = 0
 ## (Host) Intentos de soltar un arma y cuantos no soltaron nada por estar ya el maximo.
 var spawn_attempts: int = 0
 var spawns_skipped: int = 0
@@ -1293,6 +1304,7 @@ func _host_step_weapons(delta: float) -> void:
 		var node: LooseWeapon = record.node
 		node.host_step(delta)
 		if node.is_resting():
+			_host_wake_unsupported(record)
 			continue
 		if level != null and not level.blast_rect.has_point(node.get_center()):
 			host_remove_weapon(weapon_id, WeaponMessages.GoneReason.OUT_OF_BOUNDS)
@@ -1307,8 +1319,49 @@ func _host_step_weapons(delta: float) -> void:
 	_host_send_state(moving, kink)
 
 
+## (Host) Si un arma quieta ya no tiene nada debajo, la vuelve a soltar donde esta, parada: todos la
+## ven caer otra vez. Se mira cada SUPPORT_CHECK_TICKS ticks (repartidas por numero de arma).
+func _host_wake_unsupported(record: Record) -> void:
+	if record.support_known or record.thrown_by != NO_PLAYER:
+		return
+	if (Engine.get_physics_frames() + record.weapon_id) % SUPPORT_CHECK_TICKS != 0:
+		return
+	var node: LooseWeapon = record.node
+	if not node.is_inside_tree() or has_support(node):
+		return
+	record.woke_at = node.get_center()
+	weapons_woken += 1
+	_host_broadcast_drop(record, node.get_center(), node.get_angle(), Vector2.ZERO, 0.0, false)
+
+
+## Verdadero si un arma suelta tiene mundo (solido o atravesable) justo debajo: tres rayos hacia abajo,
+## desde su centro y desde cerca de cada punta, hasta SUPPORT_PROBE px por debajo de su punto mas bajo.
+func has_support(node: LooseWeapon) -> bool:
+	var space: PhysicsDirectSpaceState2D = node.get_world_2d().direct_space_state
+	var angle: float = node.get_angle()
+	var half: Vector2 = node.data.body_size * 0.5
+	var below: float = absf(sin(angle)) * half.x + absf(cos(angle)) * half.y + SUPPORT_PROBE
+	var axis: Vector2 = Vector2.RIGHT.rotated(angle)
+	var center: Vector2 = node.get_center()
+	for along: float in [-0.8, 0.0, 0.8]:
+		var from: Vector2 = center + axis * half.x * along
+		var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
+			from,
+			Vector2(from.x, center.y + below),
+			Layers.WORLD,
+		)
+		if not space.intersect_ray(query).is_empty():
+			return true
+	return false
+
+
 ## Congela el arma y avisa a todos de donde quedo.
 func _host_rest(record: Record) -> void:
+	# Si se desperto y se ha quedado en el mismo sitio, lo que la sostiene no se ve con los rayos:
+	# no se vuelve a mirar.
+	if record.woke_at.is_finite():
+		record.support_known = record.node.get_center().distance_to(record.woke_at) < WAKE_SAME_SPOT
+		record.woke_at = Vector2.INF
 	record.node.host_freeze()
 	var rest: WeaponMessages.Rest = WeaponMessages.Rest.new()
 	rest.weapon_id = record.weapon_id
@@ -1435,14 +1488,26 @@ func _apply_picked(picked: WeaponMessages.Picked) -> void:
 	weapon_picked.emit(picked.weapon_id, picked.player_id)
 
 
-## Un arma deja la mano de quien la llevaba y vuelve a estar suelta, lanzada o no.
+## Un arma deja la mano de quien la llevaba y vuelve a estar suelta, lanzada o no. Tambien, sin
+## dueno (-1) y sin lanzar, un arma suelta que estaba quieta y se quedo sin apoyo: el host la
+## despierta (_host_wake_unsupported) y vuelve a caer desde donde estaba.
 func _apply_dropped(dropped: WeaponMessages.Dropped) -> void:
 	var record: Record = _records.get(dropped.weapon_id) if dropped.valid else null
-	if record == null or record.state != WeaponState.HELD:
+	var wake: bool = (
+		record != null and record.state == WeaponState.LOOSE
+		and dropped.player_id < 0 and not dropped.thrown
+	)
+	if record == null or (record.state != WeaponState.HELD and not wake):
 		ignored_events += 1
 		return
 	var holder_id: int = record.holder_id
 	_release_holder(record)
+	if wake:
+		_free_node(record)
+	else:
+		# Suelta de una mano (lanzada o no): donde quede quieta se volvera a mirar su apoyo.
+		record.support_known = false
+		record.woke_at = Vector2.INF
 	record.state = WeaponState.LOOSE
 	record.ammo = dropped.ammo
 	record.rest = null
@@ -1706,6 +1771,10 @@ class Record:
 	## (Host) Perdigones que faltan por llegar del disparo en curso, y la municion que anuncian.
 	var pellets_left: int = 0
 	var pellet_ammo: int = 0
+	## (Host) Donde se desperto por quedarse sin apoyo (INF si no), y si ya se sabe que donde esta
+	## quieta tiene apoyo aunque los rayos no lo vean (ver _host_rest).
+	var woke_at: Vector2 = Vector2.INF
+	var support_known: bool = false
 
 
 ## (Host) Un disparo que dio a alguien, mientras su golpe no se cierra (por si el escudo lo devuelve).

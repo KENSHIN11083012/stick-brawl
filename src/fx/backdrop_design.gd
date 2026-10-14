@@ -9,6 +9,8 @@ extends RefCounted
 ## Lo que cambia de un nivel a otro es poco a proposito: el matiz del fondo (gris azulado, azul,
 ## verde azulado, violeta, calido, verdoso) y, apenas, donde cae la zona clara de la vineta y lo
 ## ancha que es. Un id fuera de 0-5 reutiliza los seis matices por orden (id % 6), con otra vineta.
+## Los mapas de datos (ids de un tema que no es el clasico) llevan el matiz de su TEMA
+## (LevelTheme.CENTER y EDGE): todos los mapas de un tema comparten color y cada uno tiene su vineta.
 ##
 ## El fondo es oscuro en todas partes: los cuatro colores de jugador se ven sobre cualquier punto con
 ## un contraste de luminancia de 3:1 o mas (contrast_ratio, como WCAG). MAX_LUMINANCE es la
@@ -94,6 +96,10 @@ static func build(p_level_id: int) -> BackdropDesign:
 	design.level_id = p_level_id
 	design.center_color = CENTER[slot]
 	design.edge_color = EDGE[slot]
+	var theme: int = LevelTheme.get_of_level(p_level_id)
+	if theme > LevelTheme.Id.CLASSIC:
+		design.center_color = LevelTheme.get_center_color(theme)
+		design.edge_color = LevelTheme.get_edge_color(theme)
 	design.platform_fill = design.center_color.lightened(PLATFORM_LIGHTEN)
 	design.platform_edge = design.center_color.lightened(PLATFORM_EDGE_LIGHTEN)
 	design.oneway_color = design.center_color.lightened(ONEWAY_LIGHTEN)

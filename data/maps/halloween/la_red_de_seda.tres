@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 149
+theme = &"halloween"
+display_name = "La red de seda"
+solids = Array[Rect2]([Rect2(-180, -100, 360, 64), Rect2(-860, 80, 300, 64), Rect2(560, 80, 300, 64)])
+platforms = Array[Rect2]([Rect2(-760, -330, 240, 48), Rect2(520, -330, 240, 48)])
+spawns = PackedVector2Array(-710, 80, -640, -330, 640, -330, 710, 80)
+pieces = Array[Dictionary]([{
+"kind": "ghost",
+"rect": Rect2(-470, 0, 220, 48)
+}, {
+"kind": "ghost",
+"rect": Rect2(250, 0, 220, 48),
+"phase_ms": 2500
+}, {
+"kind": "ghost",
+"rect": Rect2(-450, -220, 220, 48),
+"phase_ms": 2500
+}, {
+"kind": "ghost",
+"rect": Rect2(230, -220, 220, 48)
+}])

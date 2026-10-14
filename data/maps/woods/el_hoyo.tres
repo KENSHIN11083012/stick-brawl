@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 13
+theme = &"woods"
+display_name = "El hoyo"
+solids = Array[Rect2]([Rect2(-900, 0, 640, 64), Rect2(260, 0, 640, 64), Rect2(-150, 150, 300, 56)])
+platforms = Array[Rect2]([Rect2(-680, -170, 460, 48), Rect2(220, -170, 460, 48), Rect2(-120, -330, 240, 48)])
+spawns = PackedVector2Array(-790, 0, -450, -170, 450, -170, 790, 0)
