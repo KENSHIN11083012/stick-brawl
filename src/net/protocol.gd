@@ -123,6 +123,10 @@ enum Request {
 	## Un jugador propio dispara el arma que lleva: de donde sale la bala, hacia donde y a quien
 	## dice que da. El host comprueba dueno, municion, cadencia, origen y linea de tiro.
 	WEAPON_FIRE = 82,
+	## (Proyectiles, 6d: del 87 al 94 menos el 90 y el 91, que son de las habilidades; los bytes
+	## estan en ProjectileMessages.) Un jugador propio dispara el lanzador que lleva: de donde sale
+	## el proyectil y hacia donde. El host comprueba dueno, municion, cadencia y origen.
+	WEAPON_LAUNCH = 87,
 }
 
 ## Eventos del host (canal de eventos, fiable). Los numerados forman un unico flujo ordenado.
@@ -200,6 +204,19 @@ enum Event {
 	## Un disparo aceptado por el host (o una bala devuelta por un escudo): quien, de donde a donde
 	## y la municion ABSOLUTA que le queda al arma.
 	WEAPON_SHOT = 86,
+	## (Proyectiles, 6d: 87, 88, 89 y 92; los bytes estan en ProjectileMessages.) Un proyectil sale:
+	## quien, con que arma, de donde, con que velocidad y a que hora de red (el primer tramo de su
+	## trayectoria), y la municion ABSOLUTA que le queda al arma.
+	PROJECTILE_FIRED = 87,
+	## Un tramo nuevo de la trayectoria de un proyectil (un rebote): de donde, con que velocidad y a
+	## que hora de red.
+	PROJECTILE_BOUNCE = 88,
+	## Un proyectil deja de existir: donde, a que hora y por que. Si explota, ahi es la explosion
+	## (los golpes a quien alcanza van aparte, como eventos HIT de origen EXPLOSION).
+	PROJECTILE_END = 89,
+	## Un proyectil se queda pegado a un jugador (al que empuja) o al mundo, hasta la hora de red a
+	## la que explota.
+	PROJECTILE_STUCK = 92,
 }
 
 ## De donde viene un golpe (HitEvent.source). Decide que significan `attack_id` y `attack_seq` del
@@ -214,6 +231,10 @@ enum HitSource {
 	SHOT = 2,
 	## Un disparo devuelto por un escudo: el "atacante" es quien lo devolvio. No se devuelve otra vez.
 	REFLECTED_SHOT = 3,
+	## Una explosion: `attack_id` es el tipo de arma y `attack_seq` el numero del proyectil. El punto
+	## de impacto es el centro de la explosion (de ahi viene el golpe, para el escudo). El atacante
+	## es quien disparo, o nadie si la victima es el mismo. La abre el host.
+	EXPLOSION = 4,
 }
 
 ## Por que decidio el host un KO.

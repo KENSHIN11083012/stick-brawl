@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1_weapon"]
+[ext_resource type="Script" path="res://src/weapons/projectile_data.gd" id="2_shell"]
+
+[sub_resource type="Resource" id="shell"]
+script = ExtResource("2_shell")
+look = 0
+color = Color(0.92, 0.92, 0.88, 1)
+speed = 1300.0
+gravity_scale = 0.0
+radius = 5.0
+fuse_ticks = 360
+contact = 0
+hits_players = true
+blast_radius = 170.0
+blast_inner_radius = 36.0
+edge_damage = 6.0
+edge_knockback_scale = 0.45
+lift = 0.35
+crate_damage = 20.0
+
+[resource]
+script = ExtResource("1_weapon")
+id = 20
+display_name = "Lanzacohetes"
+kind = 2
+spawn_weight = 0.5
+ammo = 3
+damage = 16.0
+base_knockback = 85.0
+knockback_growth = 125.0
+angle_degrees = 45.0
+fire_cooldown_ticks = 120
+auto_fire = false
+recoil_degrees = 30.0
+projectile = SubResource("shell")
+throw_damage = 9.0
+throw_base_knockback = 25.0
+throw_knockback_growth = 60.0
+throw_angle_degrees = 35.0
+throw_speed = 800.0
+throw_spin = 6.0
+body_size = Vector2(78, 24)
+body_mass = 2.5
+look = 20
+color = Color(0.42, 0.5, 0.36, 1)
+muzzle_offset = Vector2(46, -9)
+body_center = Vector2(8, -5.5)
+hold_bend_degrees = 6.0

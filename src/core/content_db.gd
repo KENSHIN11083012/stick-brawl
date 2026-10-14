@@ -50,6 +50,10 @@ const WEAPON_SPEAR: int = 3
 const WEAPON_UZI: int = 4
 const WEAPON_SHOTGUN: int = 5
 const WEAPON_SNIPER: int = 6
+## Explosivas (6d): del 20 al 29.
+const WEAPON_ROCKET_LAUNCHER: int = 20
+const WEAPON_GRENADE_LAUNCHER: int = 21
+const WEAPON_THRUSTER: int = 22
 
 ## Todos los ids de arma declarados arriba: cada uno debe tener su recurso en WEAPONS, y al reves.
 const WEAPON_IDS: Array[int] = [
@@ -59,6 +63,9 @@ const WEAPON_IDS: Array[int] = [
 	WEAPON_UZI,
 	WEAPON_SHOTGUN,
 	WEAPON_SNIPER,
+	WEAPON_ROCKET_LAUNCHER,
+	WEAPON_GRENADE_LAUNCHER,
+	WEAPON_THRUSTER,
 ]
 const WEAPONS: Array[WeaponData] = [
 	preload("res://data/weapons/pistol.tres"),
@@ -67,6 +74,9 @@ const WEAPONS: Array[WeaponData] = [
 	preload("res://data/weapons/uzi.tres"),
 	preload("res://data/weapons/shotgun.tres"),
 	preload("res://data/weapons/sniper.tres"),
+	preload("res://data/weapons/rocket_launcher.tres"),
+	preload("res://data/weapons/grenade_launcher.tres"),
+	preload("res://data/weapons/thruster.tres"),
 ]
 
 

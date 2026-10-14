@@ -3246,6 +3246,103 @@ Sobre `9e24065` (armas 6a-6c + arreglos de lava y `ko_stocks` + mecanicas, `Prot
   `stable` (lectura a destiempo del guion, no tocados): `weapon_pickup/client_throws` ("A: el arma quitada sigue
   en la tabla"; repetido aparte: verde) y `trap_spikes/victim_host` ("dos avisos seguidos a 499 ms (cooldown
   500)"; repetido aparte: el mismo fallo). En `weapon` y `trap` todo lo demas paso (M1 17/17 y 10/10).
+### 6d — explosivas: lanzacohetes, lanzagranadas y propulsor (copia `explosives`, 2026-10-13; pendiente de integrar)
+
+Hecho sobre `99ee906` (`main` + armas 6a-6c, `Protocol.VERSION = 14`, **sin subir**: el número lo pone quien
+integre). Seis commits `wip(weapons)` (hay que reescribirlos como `feat` al integrar). Números en
+`docs/TUNING.md` ("Explosivas (6d)") y mensajes en `docs/PROTOCOL.md` ("6d: proyectiles y explosiones").
+
+- **Qué hay:** tres armas que caen como las demás y se disparan con atacar.
+  - **Lanzacohetes** (3 cohetes): cohete recto y rápido que explota al tocar el mundo o a un jugador. Un impacto
+    directo son 16 % y un lanzamiento muy fuerte (más del doble que el golpe fuerte). Disparando al suelo que
+    pisas sales hacia arriba 113 px (y te llevas 15 %): el salto con cohete.
+  - **Lanzagranadas** (5 granadas): la granada sale en arco, **rebota** en suelo y paredes, **atraviesa a los
+    jugadores** y explota a los 1.5 s justos de salir (180 ticks), esté donde esté. 16 % en el centro.
+  - **Propulsor** (20, automática): dardos que **se pegan** a un jugador o al mundo. Pegado a un jugador lo
+    empuja hacia donde iba el dardo durante 1.25 s y luego explota con 2 %. Uno arrastra a quien no se resiste
+    137-234 px; dos por debajo lo levantan; cuatro seguidos lo sacan del nivel.
+- **La explosión:** daña y empuja a **todos** los que alcanza, también a quien disparó. El daño y el empuje son
+  los del centro hasta un radio interior y bajan en línea recta hasta el borde (cohete: 16 % → 6 % a 170 px);
+  fuera, nada. Sale por la cadena de golpes del anfitrión (un golpe por jugador), así que el %, las vidas, la
+  invencibilidad y el KO son los de cualquier golpe.
+- **Quién decide:** el anfitrión. El proyectil no tiene cuerpo ni viaja tick a tick: su camino es una fórmula
+  (de dónde salió, con qué velocidad y a qué hora de red), y cada PC lo dibuja con la misma cuenta. El anfitrión
+  anuncia cada rebote, cada pegada y cada explosión.
+- **Rebotes iguales en todos los PCs:** los choques se buscan en pasos fijos de 1/120 s contados desde el inicio
+  de cada tramo, no "cuando le toca el tick" a cada PC. Mismo tramo y misma geometría dan el mismo rebote. El
+  cliente lo calcula por adelantado y lo compara con el aviso del anfitrión: en los tres pares de red de la
+  granada, **18 rebotes de 18 idénticos** (0.000 px, 0 ms), también con mala red.
+- **Piezas nuevas:** `src/weapons/projectile_data.gd` (números del proyectil, dentro del `.tres` del arma),
+  `projectile_path.gd` (la trayectoria como cuenta), `explosion.gd` (alcance, daño y dirección),
+  `projectile_messages.gd` (bytes), `projectile_authority.gd` (nodo hijo de `WeaponAuthority`: vuelo, choques,
+  explosiones, empuje) y `projectile_fx.gd` (dibujo). Datos: `data/weapons/rocket_launcher.tres`,
+  `grenade_launcher.tres`, `thruster.tres` (armas 20, 21 y 22). Escenarios `rocket`, `grenade`, `thruster` y
+  `explosive_levels` sobre la base `src/debug/explosive_scenario.gd`; tests `test_projectiles.gd` (27) y
+  `test_launchers.gd` (19).
+- **Tocado en archivos compartidos** (poco y en zonas propias):
+  - `protocol.gd`: al final de cada lista, `Request.WEAPON_LAUNCH = 87`, `Event.PROJECTILE_FIRED = 87`,
+    `PROJECTILE_BOUNCE = 88`, `PROJECTILE_END = 89`, `PROJECTILE_STUCK = 92` y `HitSource.EXPLOSION = 4`.
+    **El 90 y el 91 ya eran de las habilidades**: no se usan; el 93 y el 94 quedan libres.
+  - `weapon_authority.gd`: sección nueva "Lanzadores (6d)" detrás de `get_record_for_tests` (`get_projectiles`,
+    `_has_trigger`, `_launch`, `host_accept_launch`, `apply_launch_ammo`); una línea en `_ready` (crea el nodo de
+    proyectiles), una en `_step_trigger` (el gatillo vale también para un lanzador) y tres en `_fire` (desvío a
+    `_launch`); cuatro líneas en la cabecera y una variable. Sin motivos de descarte nuevos.
+  - `weapon_data.gd`: campo `projectile` (grupo "Lanzador"), tres dibujos al final de `Look` **con número
+    puesto (20, 21, 22)** para no chocar con los que añada otro tramo, la validación del lanzador y
+    `Look.values().has(look)` en vez de `look < Look.size()`.
+  - `weapon_view.gd`: los tres dibujos, al final de `build_polygons`, y `_box()`.
+  - `content_db.gd`: ids 20, 21 y 22 y sus tres `preload`, al final de las listas.
+  - `combat_authority.gd`: tres líneas en `_get_attacker_point` (una explosión viene de su centro, para el escudo).
+  - `tools/gate.ps1` y `tools/run_net_pair.ps1`: escenarios, variables de comparación y casos nuevos, al final.
+  - **No** se ha tocado `weapon_messages.gd`, `main.tscn`, `stickman.gd` ni `hud.gd`.
+- **Capturas** (`.out/shots/`, con ventana): `explosives_rocket_flight.png` (el lanzacohetes al hombro y el
+  cohete a punto de dar), `explosives_rocket_explosion_v1.png` (el primer destello, más grande: se bajó),
+  `explosives_grenade_flight.png` (lanzagranadas y granada botando), `explosives_grenade_explosion.png` (el
+  destello tal como queda: un disco claro pequeño y un anillo fino hasta el radio),
+  `explosives_thruster_stuck.png` y `explosives_thruster_stack.png` (dardos con su llama, pegados a la víctima).
+  Una captura tomada en plena mecha para el proceso ~117 ms y esa corrida mide 174 ticks en vez de 180: es la
+  captura, no el juego (sin `-ShotTick` en la mecha, 180 siempre).
+- **Decisiones tomadas sin ti, por si quieres otras:**
+  - *El escudo para una explosión si mira hacia su centro* (bloqueada: ni daño ni empuje, sin castigo para
+    nadie); de espaldas entra entera. Una explosión no se devuelve.
+  - *Una pared tapa la explosión:* si entre el centro y la cabeza, el pecho y la cadera de alguien hay mundo
+    sólido, no recibe nada. Las plataformas atravesables no tapan (como con las balas).
+  - *Las plataformas atravesables paran un proyectil solo si le cae encima* (como a un jugador): desde abajo o
+    de lado las cruza. Así se puede saltar con cohete sobre una plataforma. Las balas siguen cruzándolas siempre.
+  - *A quien disparó, su propia explosión no se la acredita nadie:* si se mata solo, es un KO sin autor.
+  - *Las explosiones rompen las cajas:* cohete y granada, de un golpe (20 de aguante); el propulsor quita 3.
+    Una granada posada sobre una caja cae cuando la caja se rompe.
+  - *El cohete no toca a quien lo dispara* (la explosión sí). *La granada no toca a nadie*: solo la mecha.
+  - *El salto con cohete deja aturdido 0.8 s* (es un golpe como otro cualquiera): sales volando sin control.
+    Se puede acortar el aturdimiento de los golpes a uno mismo si quieres que sirva para moverse.
+  - *Propulsor:* 800 px/s² durante 1.25 s. Con 1600 uno solo sacaba del nivel a un jugador quieto. Con 800, uno
+    por debajo no te levanta (hacen falta dos) y corriendo en contra se aguanta.
+  - *Sin retroceso al tirador* en ninguna de las tres (el original lo tiene en el RPG). Los proyectiles y las
+    explosiones **no** empujan las armas sueltas.
+  - *Caen menos que las demás:* peso 0.5 el lanzacohetes y 0.7 las otras dos (las demás, 1).
+- **Sin hacer o sin probar:**
+  - El propulsor **no se pega a las armas sueltas** (en el original las empuja); sí al mundo y a las cajas.
+  - Un cliente no ve que un cohete o un dardo toca a un jugador hasta que llega el aviso: con 60 ms de retraso el
+    cohete dibujado se pasa hasta 86 px antes de desaparecer y explotar en su sitio.
+  - El proyectil toca a los jugadores con un rayo fino por su centro (como una bala), no con su grosor.
+  - Sin sonidos propios (reutiliza disparo, golpe fuerte y aterrizaje) y sin sacudida de cámara propia.
+  - Nadie lo ha jugado: todo por guion y por 127.0.0.1. Radios, velocidades y empujes son a ojo.
+- **Gate** (sobre `e8b972a`, `-Jobs 2`, cada uno con el candado `_heavy`):
+  `Gate (sin M2): import OK | lint OK | fmt OK | gut 1629/1629 | M1 185/185 | M2 OMITIDO`;
+  `Gate (parcial: rocket): import OK | lint OK | fmt OK | gut OMITIDO | M1 3/3 | M2 3/3`;
+  `Gate (parcial: grenade): … | M1 3/3 | M2 3/3`; `Gate (parcial: thruster): … | M1 3/3 | M2 3/3`;
+  `Gate (parcial: explosive_levels): … | M1 5/5 | M2 1/1`. Y lo de antes, para ver que no se rompe:
+  `Gate (parcial: pistol): … | M1 3/3 | M2 4/4`; `Gate (parcial: guns): … | M1 3/3 | M2 3/3`;
+  `Gate (parcial: weapon): … | M1 15/15 | M2 12/12` **a la segunda**: la primera dio
+  `FAIL en M2 weapon_pickup/client_throws` (solo en el cliente, paso A: "el arma no la lleva ninguno de los dos"
+  y "el arma quitada sigue en la tabla"; los registros de los dos procesos eran idénticos). Ese paso comprueba la
+  tabla de armas del cliente en el mismo ms de red (+2700 y +3000) en que el anfitrión quita un arma y suelta la
+  siguiente, sin margen: con el reloj del cliente unos ms por detrás del anfitrión, el aviso llega "antes de
+  hora". Es del guion de 6a2, no de las explosivas; no se ha tocado. El gate completo con todo M2 lo corre quien
+  integra.
+  Antes de eso, los 10 pares sueltos: 9 en verde y `thruster/client_shoots` en rojo por cómo medía el guion lo que
+  sube la víctima (solo mientras ese proceso veía pegados los propulsores; al títere se le ve ~130 ms tarde):
+  arreglada la medida en `e8b972a`, sin tocar el umbral de 150 px.
 
 ## Tests en cuarentena
 

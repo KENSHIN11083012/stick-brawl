@@ -1671,3 +1671,111 @@ El jab lleva `strike_chest_degrees` a 0 a proposito: con 5 o mas, el escenario `
 de 1.5 px de la distancia fijada (el seguimiento del pecho mueve el centro de masas entre toques; medido 61.5-61.9
 con 5-10, 61.2 con 0). El brazo que golpea no viaja por la red: el titere lo deduce de la pose
 (`FxRig.is_pose_striking_far`: el puno del brazo de compensacion va siempre detras del hombro).
+### Explosivas (6d): lanzacohetes, lanzagranadas y propulsor
+
+**Todo a ojo, por afinar jugando.** Del plan salen la municion (3 y 5), el 16 % radial y la mecha de 1.5 s; del
+original, que el propulsor trae 20 y hace poco dano. Lo demas (radios, velocidades, knockback, empuje) no estaba
+en ningun sitio: son valores razonables puestos en `data/weapons/rocket_launcher.tres`, `grenade_launcher.tres` y
+`thruster.tres` (el proyectil y su explosion van en el sub-recurso `projectile`, un `ProjectileData`).
+
+| Que | Lanzacohetes | Lanzagranadas | Propulsor | Donde |
+|---|---|---|---|---|
+| Municion | 3 | 5 | 20 | `ammo` |
+| Dano en el centro / en el borde | 16 % / 6 % | 16 % / 6 % | 2 % / 1 % | `damage`, `projectile.edge_damage` |
+| Radio de la explosion / radio interior (dano entero) | 170 px / 36 px | 180 px / 36 px | 70 px / 20 px | `blast_radius`, `blast_inner_radius` |
+| Knockback en el centro | bkb 85, kbg 125 | bkb 70, kbg 105 | bkb 10, kbg 15 | `base_knockback`, `knockback_growth` |
+| Knockback que queda en el borde | 45 % | 45 % | 50 % | `edge_knockback_scale` |
+| Cuanto "levanta" la explosion | 0.35 | 0.35 | 0.2 | `lift` |
+| Velocidad del proyectil | 1300 px/s | 760 px/s | 1000 px/s | `speed` |
+| Gravedad que nota | 0 (recto) | 1 (arco) | 0.15 | `gravity_scale` |
+| Radio del proyectil | 5 px | 6 px | 4 px | `radius` |
+| Mecha (explota solo, toque lo que toque antes) | 360 ticks (3 s) | **180 ticks (1.5 s)** | 150 ticks (1.25 s) en vuelo | `fuse_ticks` |
+| Al tocar el mundo | explota | rebota: conserva 0.45 contra la superficie y 0.7 a lo largo | se pega | `contact`, `restitution`, `friction_keep` |
+| Al tocar a un jugador (que no sea el tirador) | explota | lo atraviesa | se le pega | `hits_players` |
+| Empuje pegado a un jugador | - | - | 800 px/s^2 durante 150 ticks (1.25 s); despues explota | `push_acceleration`, `push_ticks` |
+| Cadencia | 120 ticks (1 s) | 60 ticks (0.5 s) | 14 ticks (0.117 s), automatica | `fire_cooldown_ticks`, `auto_fire` |
+| Retroceso del brazo | 30 grados | 18 grados | 6 grados | `recoil_degrees` |
+| Aguante que quita a una caja rompible (de 20) | 20 | 20 | 3 | `crate_damage` |
+| Peso al caer del cielo (las demas armas: 1) | 0.5 | 0.7 | 0.7 | `spawn_weight` |
+| Lanzada | 9 %, como una pistola | igual | igual | `throw_*` |
+
+Como cae el dano con la distancia (`Explosion`): la distancia que cuenta es la del centro de la explosion al punto
+mas cercano del cuerpo (centro de la cabeza, del pecho o de la cadera). Hasta el radio interior, el dano y el
+knockback del centro; de ahi al borde bajan en linea recta; mas alla, nada. El dano se redondea a decimas.
+Lanzacohetes: 16.0 % hasta 36 px, 11.2 % a 100 px, 6.6 % a 162 px, 6.0 % a 170 px, 0 a 171 px.
+
+Knockback (`Knockback.compute` con los numeros ya rebajados por la distancia):
+
+| Golpe | KB al 0 % | Velocidad de lanzamiento | Aturdimiento |
+|---|---|---|---|
+| Cohete, impacto directo (16 %) | 133 | 517 px/s | 0.88 s |
+| Cohete, impacto directo con la victima al 60 % | 227 | 886 px/s | 1.2 s (el tope) |
+| Cohete, en el borde (6 %) | 50 | 196 px/s | 0.33 s |
+| Granada, en el centro (16 %) | 110 | 429 px/s | 0.73 s |
+| Propulsor, su explosion (2 %) | 13 | no lanza (flinch) | 0.1 s |
+| Para comparar: golpe fuerte (13 %) | 62 | 240 px/s | 0.41 s |
+
+**Medido** (escenarios `rocket`, `grenade` y `thruster`, 3 semillas cada uno; la par es todo espejado):
+
+| Medida | Valor | Umbral |
+|---|---|---|
+| Explosion en la cadera de la victima | 16.0 % exacto | exacto |
+| A 8 px del borde (162 px) | 6.6 % | entre 6.0 y 7.0 %, y el dano exacto de la distancia que mide el host |
+| 12 px mas alla del radio | 0 golpes, 0 % | 0 |
+| Con una pared en medio / sin ella (100 px) | 0 % / 11.2 % | 0 / entre 10.8 y 11.7 % |
+| Junto al tirador (60 px) | 14.2 %, golpe sin atacante | entre 13.8 y 14.7 % |
+| Escudo hacia la explosion / de espaldas | `PARRIED`, 0 % / `HIT`, 11.2 % | exacto / la ventana de 100 px |
+| Cohete, impacto directo | 16.0 % exacto (el host mide 8-9 px del punto de impacto al centro del pecho) | exacto |
+| Cohete al suelo a 70 px de la victima | 12.2-12.3 % (85-86 px) | entre 9.5 y 13.9 % |
+| **Salto con cohete** (disparar al suelo que se pisa) | la cadera del tirador sube **113.1 px**; recibe 15.0 % (la explosion queda a 49 px) | >= 60 px |
+| Vuelo de un cohete a 204 px | 157 ms | - |
+| **Mecha de la granada**, del disparo a la explosion | **180 ticks** en las 5 granadas de las 3 semillas; 1500 ms exactos en el evento | 180 +- 2 |
+| Rebotes de una granada a ras de suelo | 3 (suelo, suelo, y echa a rodar) | >= 2 |
+| Granada contra la victima | la atraviesa: pasa a 23-25 px de su cadera y no le hace nada | <= 30 px, 0 % |
+| Granada soltada a 60 px de la victima | bota 3 veces en el sitio; 13.1-13.2 % (77 px) | entre 12.6 y 13.5 % |
+| Granada hacia arriba | le explota a 102 px al tirador: 11.4 % | >= 8.1 % |
+| Lo dibujado frente a la trayectoria anunciada, misma hora de red (un proceso) | cohetes y propulsores: 0.0-0.3 px; granadas: media 0.02, p95 0.00, **max 8.6 px** (el tick del rebote) | <= 16 px |
+| Un propulsor a una victima que no se resiste | la arrastra **137-234 px** en 1.25 s y explota: 2.0 % | >= 100 px |
+| Dos propulsores clavados por debajo | la levantan **290 px** (el host los quita cuando la ve 180 px arriba y sigue subiendo por inercia; enteros la subirian unos 800) | >= 150 px |
+| Cuatro propulsores seguidos, a 150 px del borde | los cuatro pegados a la vez; la sacan del nivel (811 px antes del KO) y desaparecen con ella | pierde 1 vida, 0 explosiones |
+
+**En red** (pares `host_shoots`, `client_shoots` y `lag` = `--net-sim=50,10,3` de cada escenario, y
+`explosive_levels/crates`; dos corridas del 2026-10-13, la segunda dentro de `gate.ps1 -Only`). El %, la
+municion y los registros de disparos, rebotes, pegados, finales y golpes salen iguales en los dos procesos en los
+10 pares. Lo que se mide ademas:
+
+| Medida | Host | Cliente | Cliente con mala red |
+|---|---|---|---|
+| Cohete: lo dibujado frente a la trayectoria anunciada, a la misma hora de red | 0.00 px (254 muestras) | 0.00 px (252-253) | 0.00 px (216) |
+| Granada: lo mismo (1620 muestras por proceso) | media 0.02-0.03, p95 0.00, max 7.5-9.3 px | media 0.02-0.03, p95 0.00, max 8.4-8.9 px | media 0.04, p95 0.00, max 10.0 px |
+| Rebotes que el cliente calculo antes de que llegara el aviso del host | - | 18 de 18, los 18 identicos (0.000 px, 0 ms) | 18 de 18, identicos |
+| Lo que "se pasa" el proyectil dibujado mientras viaja el aviso de que acabo | 10.4 px (un tick de cohete) | 5.3-7.5 px | **86.2 px** (un cohete que da a un jugador: 66 ms a 1300 px/s) |
+| Mecha de la granada, en ticks de cada proceso (umbral del host: 180 +- 2) | 179-181 (lo mas apartado: 180 180 180 179 179, con mala red) | 180-181 | 180-182 |
+| Salto con cohete, lo que sube el tirador | 111.2-113.5 px | 111.0-113.2 px (lo ve como titere o lo simula) | 113.2 px |
+| Un propulsor arrastra a la victima | 239-356 px | 259-265 px | 380-390 px |
+| Dos propulsores por debajo la levantan (con la inercia de despues de quitarlos) | 290-375 px | 290-375 px | 291 px |
+| Lo que se pasa un dardo dibujado antes de saberse pegado | 15-17 px | 20-21 px | 82 px |
+| Granada sobre una caja que se rompe (`explosive_levels/crates`) | - | 4 tramos calculados: 3 identicos y **1 corregido** con el del host (la caida al romperse la caja: alli la caja deja de ser solida unos ms despues) | - |
+
+El maximo de las granadas (7-10 px) es el tick del rebote: entre el instante exacto del choque y el tick en que
+el proceso lo calcula, la granada se dibuja parada en el punto de choque (como mucho 1/120 s a 760 px/s = 6.3 px,
+mas lo que ya traia). No es desacuerdo entre procesos: el host mide lo mismo contra su propia trayectoria.
+El unico desacuerdo visible es el de la ultima fila con retraso: lo que solo decide el host (que un cohete toque
+a un jugador) el cliente lo ve cuando llega el aviso, y hasta entonces el cohete sigue volando en su pantalla.
+
+Cuentas de la trayectoria (`ProjectilePath`): pasos de 1/120 s contados desde el inicio de cada tramo; por
+debajo de 90 px/s de rebote contra el suelo la granada ya no bota y rueda (`REST_SPEED`), frenandose a 4 /s
+(`REST_DRAG`: recorre velocidad / 4 px); mira 4 px por debajo para saber si sigue apoyada (`SUPPORT_REACH`); 32
+tramos como mucho (`MAX_LEGS`). Un cliente espera 500 ms a que el host confirme un choque que el ya ve
+(`ProjectileAuthority.PREDICTION_WAIT_MS`).
+
+Lo que se ve y se oye: el destello dura 0.18 s (un disco que nace al 22 % del radio y acaba al 42 %, color
+(1.4, 1.28, 1.0) al 85 %, y un anillo de 3 px que llega al radio): `ProjectileFx.FLASH_*`, `COLOR_FLASH`,
+`COLOR_RING`. Sonidos reutilizados (habra una tanda despues): disparo = `pistol_shot`, explosion = `hit_heavy`
+(8 dB mas bajo si el radio es menor de 100 px), rebote = `land` a -10 dB y solo por encima de 150 px/s.
+
+El empuje del propulsor frente al control del jugador: un jugador en el suelo que no hace nada frena con una
+fuerza proporcional a su velocidad, asi que 800 px/s^2 lo arrastran (137-234 px segun hacia donde mire). Con
+1600 px/s^2 (el primer valor probado) un solo propulsor lo sacaba del nivel desde 150 px del centro (812 px), y
+uno solo por debajo lo levantaba unos 800 px: por eso se bajo a 800, que por debajo NO levanta (menos que la
+gravedad, 980) y hacen falta dos.

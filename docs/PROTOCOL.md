@@ -1310,3 +1310,59 @@ ragdoll, no dentro de su paquete):
   abre golpe y sigue su camino.
 - La municion que ensena el HUD sale de `WEAPON_SPAWN` / `WEAPON_PICKED` / `WEAPON_SHOT` (absoluta): no viaja
   nada nuevo.
+
+### 6d: proyectiles y explosiones (lanzacohetes, lanzagranadas y propulsor)
+
+**`Protocol.VERSION` no se ha tocado en la copia de trabajo (sigue en 14): hay que subirla al integrar.** Lo que
+cambia en red: una peticion y cuatro eventos nuevos, un origen de golpe nuevo y tres ids de arma. Sus bytes estan
+en `src/weapons/projectile_messages.gd` (`ProjectileMessages`). El rango pedido era 87-94, pero **el 90 y el 91
+ya son de las habilidades** (`Request.ABILITY`, `Event.ABILITY` y `Event.ABILITY_DENIED`): se usan 87, 88, 89 y
+92; el 93 y el 94 quedan libres.
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| `Request.WEAPON_LAUNCH` (87) | jugador u8, vida u8, arma u16, numero de disparo u16, origen f32 x, f32 y, direccion f32 x, f32 y = 22 B | PC del tirador -> host | "disparo el lanzador que llevo desde aqui, hacia alla" |
+| `Event.PROJECTILE_FIRED` (87) | proyectil u16, arma u16, tipo de arma u8, jugador u8 (255 = nadie), numero de disparo u16, municion que queda u16 (ABSOLUTA), origen f32 x, f32 y, velocidad f32 x, f32 y, hora de red u32 = 30 B | host -> todos, numerado | sale un proyectil: es el primer tramo de su trayectoria. Todos fijan la municion y lo crean |
+| `Event.PROJECTILE_BOUNCE` (88) | proyectil u16, indice del tramo u8 (1 = primer rebote; como mucho 31), marcas u8 (b0 rueda), origen f32 x, f32 y, velocidad f32 x, f32 y, hora de red u32 = 24 B | host -> todos, numerado | un tramo nuevo de su trayectoria: un rebote, echar a rodar o caerse de donde rodaba |
+| `Event.PROJECTILE_END` (89) | proyectil u16, tipo de arma u8, motivo u8, x f32, y f32, hora de red u32 = 16 B | host -> todos, numerado | el proyectil deja de existir. Motivos (`ProjectileMessages.EndReason`): 1 choco con el mundo, 2 con un jugador, 3 se acabo la mecha, 4 se acabo su tiempo pegado (los cuatro **explotan** ahi); 5 se salio de la zona de muerte, 6 desaparecio el jugador al que iba pegado, 7 lo quito el host (sin explosion) |
+| `Event.PROJECTILE_STUCK` (92) | proyectil u16, jugador u8 (a quien se pega; 255 = al mundo), vida u8, x f32, y f32, direccion f32 x, f32 y, hora de red u32 a la que se pego, hora de red u32 a la que explota = 28 B | host -> todos, numerado | el proyectil (propulsor) se queda pegado y empuja hacia `direccion` hasta esa hora |
+
+- **Origen de golpe 4, `HitSource.EXPLOSION`** (en los 3 bits de marcas del evento `HIT`, que sigue midiendo
+  29 B): `attack_id` = tipo de arma, `attack_seq` = numero del proyectil, punto de impacto = centro de la
+  explosion. El atacante es quien disparo, o **nadie (255) si la victima es el propio tirador** (el host no abre
+  golpes de un jugador a si mismo, y asi nadie se acredita su propio KO). El resultado `REFLECTED` no vale para
+  este origen: un escudo que mira al centro responde `PARRIED` (sin castigo para nadie).
+- **Ids de arma nuevos** (`ContentDB`): 20 lanzacohetes, 21 lanzagranadas, 22 propulsor. Viajan en
+  `WEAPON_SPAWN` y en los mensajes de arriba. `WeaponData.Look` 20, 21 y 22 (no viajan).
+- **La trayectoria no viaja tick a tick.** Es una cadena de tramos (`ProjectilePath`): cada tramo es un origen,
+  una velocidad, una gravedad y la hora de red a la que empieza, y la posicion a cualquier hora posterior sale
+  de una formula (parabola; rodando, un frenado exponencial). Por red solo van el primer tramo
+  (`PROJECTILE_FIRED`), cada tramo nuevo (`PROJECTILE_BOUNCE`) y el final (`PROJECTILE_END`): una granada que
+  rebota tres veces son 30 + 3 x 24 + 16 = 118 B en total, todos por el canal fiable.
+- **Como sale el mismo rebote en todos los procesos.** Los choques con el mundo no se buscan "en el tick de cada
+  uno" sino en pasos fijos de 1/120 s contados desde el inicio del tramo (el paso k va de k/120 s a (k+1)/120 s);
+  en cada paso, un rayo de donde estaba a donde estaria, contra el mundo solido y contra las plataformas
+  atravesables solo si cae sobre ellas. Cada proceso da los pasos que ya han vencido a su hora de red. Mismo
+  tramo + misma geometria + mismos pasos = mismo punto, misma velocidad de salida y misma hora (en ms enteros),
+  lleguen como lleguen los ticks de cada uno (test `test_stepping_a_grenade_bounces_the_same_however_the_steps_are_taken`).
+  El host anuncia cada tramo; el cliente lo calcula por su cuenta antes de que llegue el aviso (para no dibujar
+  la granada atravesando el suelo mientras viaja el mensaje) y, al llegar, lo compara: si coincide (0.5 px, 1 ms)
+  sigue con el suyo; si no (una caja que alli aun no se habia roto), se queda con el del host.
+- **Lo que solo decide el host:** tocar a un jugador (cada proceso ve a los demas con retraso), pegarse, explotar,
+  salirse del nivel y a quien alcanza cada explosion. Para un cliente, un choque que haria explotar al proyectil
+  solo lo deja quieto en ese punto hasta que llega el `PROJECTILE_END` (500 ms como mucho; despues sigue lo que
+  diga el host).
+- **Validacion de `WEAPON_LAUNCH`** (descartes de `WeaponAuthority.Discard`, sin motivos nuevos): lo comun
+  (`MALFORMED`, `PHASE`, `NOT_OWNER`, `PLAYER_LIFE`), `NOT_HOLDER`, `BAD_DIRECTION`, `NOT_A_GUN` (lo que lleva no
+  es un lanzador; y al reves, un `WEAPON_FIRE` con un lanzador), `NO_AMMO`, `FIRE_RATE` y `ORIGIN` (a mas de
+  150 px de su mano). La velocidad la pone el host (direccion normalizada x `speed` del arma) y la hora de
+  salida es la del host al aceptar la peticion.
+- **Explosion:** al difundir un `PROJECTILE_END` de los que explotan, el host abre un golpe por jugador dentro
+  del radio y a la vista (`CombatAuthority.host_open_hit`), en orden de `player_id`, y despues difunde
+  `TRAP_STATE` (el evento de siempre) por cada caja rompible dentro del radio. Contra un invencible, o fuera de
+  `PLAYING`, la explosion se ve pero no abre golpe.
+- **Pegado:** el empuje lo aplica el proceso que simula al jugador que lo lleva, en cada tick mientras la hora
+  de red sea menor que la del evento y siga en esa vida. No viaja nada mas: el movimiento llega por los
+  snapshots de siempre.
+- Al entrar en `LOADING` o en `LOBBY`, y al empezar o acabar una sesion, cada proceso borra sus proyectiles
+  (sin eventos).

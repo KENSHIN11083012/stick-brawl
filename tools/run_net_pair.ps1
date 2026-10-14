@@ -138,6 +138,23 @@ $pillarShow = @('pillar_changes_sent', 'mech_worst_step_px', 'a_change_late_ms',
 $sweepShow = @('launches', 'a_out_tenths', 'a_back_tenths', 'b_hits', 'b_tenths', 'b_first_pure_ms',
     'b_first_touch_late_ms')
 $pendulumShow = @('a_hits', 'a_tenths', 'b_hits', 'b_tenths', 'b_first_pure_ms', 'b_first_touch_late_ms')
+# Las armas explosivas (6d): %, municion y registros de disparos, finales de proyectil (explosiones) y
+# golpes, iguales en todos. Lo que se dibuja frente a la trayectoria que anuncia el host, se ensena.
+$rocketCompare = @('percents', 'commit_log', 'ammo_log', 'fired_log', 'end_log', 'weapons', 'registry',
+    'player_nodes', 'last_event_seq', 'explosions_seen', 'flashes_shown')
+$explosiveShow = @('edge_percent', 'mid_percent', 'self_percent', 'ground_percent', 'jump_percent', 'jump_rise_px',
+    'path_error_px', 'end_overshoot_max_px', 'predicted_legs', 'predictions_confirmed', 'predictions_corrected',
+    'prediction_error_max_px', 'prediction_error_max_ms', 'launches_requested', 'dry_clicks', 'discards',
+    'forged_sent', 'blast_log')
+$grenadeCompare = @('percents', 'commit_log', 'ammo_log', 'fired_log', 'bounce_log', 'end_log', 'weapons',
+    'registry', 'player_nodes', 'last_event_seq', 'explosions_seen', 'flashes_shown', 'bounces_seen')
+$grenadeShow = $explosiveShow + @('fuse_ticks_seen', 'first_shot_bounces', 'through_closest_px', 'drop_percent')
+$thrusterCompare = @('percents', 'commit_log', 'ammo_log', 'fired_log', 'stuck_log', 'end_log', 'weapons',
+    'registry', 'player_nodes', 'last_event_seq', 'explosions_seen', 'flashes_shown', 'stuck_seen', 'stocks')
+$thrusterShow = $explosiveShow + @('one_percent', 'push_one_px', 'lift_rise_px', 'stack_push_px', 'stack_most_stuck')
+$explosiveCrateCompare = @('level', 'crates', 'crate_log', 'fired_log', 'end_log', 'registry', 'player_nodes',
+    'last_event_seq', 'explosions_seen', 'flashes_shown')
+$explosiveCrateShow = $explosiveShow + @('grenade_end_y', 'crates_damaged')
 $cases = @{
     # Golpes validados por el host. Atacante en el cliente y victima en el host: 5 jabs = 25.0 % en los
     # dos procesos, mismos golpes confirmados en el mismo orden, y las peticiones falsas descartadas.
@@ -819,6 +836,48 @@ $cases = @{
     'mech_crusher/victim_host_late' = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6'); HostExit = 0
         ClientExit = 0; TimeoutSec = 100; Compare = $trapCompare + @('mech_marks')
         Show = $trapShow + $mechShow + $crusherShow }
+    # El marco de proyectiles, la explosion y el lanzacohetes (6d). Dispara el jugador del host al del
+    # cliente: explosion en el centro (16.0 %), en el borde y fuera del radio, pared, el tirador tambien
+    # recibe, escudo, impacto directo, salto con cohete y peticiones falsas.
+    'rocket/host_shoots'           = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 200; Compare = $rocketCompare; Show = $explosiveShow }
+    # Al reves: dispara el jugador del cliente al del host.
+    'rocket/client_shoots'         = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0')
+        ClientArgs = @('--shooter=1', '--victim=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 200; Compare = $rocketCompare; Show = $explosiveShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido) y el tirador en el cliente.
+    'rocket/lag'                   = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', $lagSim)
+        ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 240; Compare = $rocketCompare; Show = $explosiveShow }
+    # El lanzagranadas (6d). Dispara el jugador del host: la granada rebota, atraviesa al del cliente y
+    # explota al acabar la mecha (180 +- 2 ticks en el host); dano segun la distancia y al propio tirador.
+    'grenade/host_shoots'          = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 200; Compare = $grenadeCompare; Show = $grenadeShow }
+    # Al reves: dispara el jugador del cliente.
+    'grenade/client_shoots'        = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0')
+        ClientArgs = @('--shooter=1', '--victim=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 200; Compare = $grenadeCompare; Show = $grenadeShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido) y el tirador en el cliente: los rebotes
+    # los calcula el cliente antes de que llegue el aviso del host, y deben coincidir.
+    'grenade/lag'                  = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', $lagSim)
+        ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 240; Compare = $grenadeCompare; Show = $grenadeShow }
+    # El propulsor (6d). Dispara el jugador del host al del cliente: se le pega, lo empuja y explota (2 %);
+    # al suelo; por debajo de una plataforma lo levanta; cuatro seguidos lo sacan del nivel.
+    'thruster/host_shoots'         = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 180; Compare = $thrusterCompare; Show = $thrusterShow }
+    # Al reves: dispara el jugador del cliente al del host.
+    'thruster/client_shoots'       = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0')
+        ClientArgs = @('--shooter=1', '--victim=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 180; Compare = $thrusterCompare; Show = $thrusterShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido) y el tirador en el cliente.
+    'thruster/lag'                 = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', $lagSim)
+        ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 220; Compare = $thrusterCompare; Show = $thrusterShow }
+    # Las explosivas contra las cajas rompibles del nivel 1 (6d): un cohete rompe una caja, la granada
+    # posada sobre otra cae cuando se rompe y un propulsor le quita aguante a la tercera.
+    'explosive_levels/crates'      = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = $explosiveCrateCompare; Show = $explosiveCrateShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }
