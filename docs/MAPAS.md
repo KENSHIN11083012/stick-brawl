@@ -122,6 +122,11 @@ que hacen dano suman % y lanzan.
 | `laser` | Laser fijo que se enciende y se apaga (10 % cada 0.25 s) | la columna | ninguno (ciclo fijo de 4 s) |
 | `saw` | Sierra que sube y baja 210 px (14 %) | un cuadrado; la sierra asoma 60 px por encima de su centro y baja 150 | ninguno (recorrido fijo) |
 | `crates` | Caja rompible a golpes (no hace dano) | la caja (64 x 64) | ninguno |
+| `boxes` | Cajas fisicas (Desierto): se apilan, vuelcan con golpes, balas y explosiones, caen y se pisan. No hacen dano | el hueco que llenan: con `box_size`, una rejilla de cajas (filas desde abajo); sin el, una sola caja del tamano del rectangulo | `box_size` (Vector2(0, 0) = una caja), `density` (1.0), `friction` (0.8), `bounce` (0.0), `hit_speed` (45 px/s por punto de dano), `bullet_speed` (12), `blast_speed` (900) |
+| `barrel` | Barril explosivo (Oeste): cualquier golpe, bala o explosion lo enciende; parpadea y explota (25 % en el centro, 8 % en el borde, y enciende a los barriles cercanos) | el barril (48 x 64 va bien) | `fuse_ms` (1200), `chain_fuse_ms` (250), `blast_radius` (170), `blast_inner_radius` (56), `center_damage` (25), `edge_damage` (8), `base_knockback` (80), `knockback_growth` (115), `edge_knockback_scale` (0.45), `lift` (0.45) |
+| `ice` | Hielo rompible (Invierno): un bloque solido que se rompe con balas, golpes fuertes y explosiones; quien esta encima cae | el bloque | `toughness` (26), `min_strike_damage` (8: el jab no cuenta), `strike_factor` (1), `bullet_factor` (1), `blast_factor` (3) |
+| `chain_platform` | Plataforma colgada de cadenas (Castillo, Lava): se balancea un poco cuando alguien cae encima y cae (con quien este encima) cuando se rompen todas sus cadenas a tiros, golpes fuertes o explosiones | la plataforma; las cadenas suben `chain_length` desde su parte de arriba | `chains` (2; 1 = en el centro), `chain_length` (260), `oneway` (true), `toughness` (12 por cadena), `min_strike_damage` (8), `blast_factor` (2), `sway_px` (8), `sway_ms` (1800) |
+| `chain` | Cadena suelta rompible: cuelga del centro del lado de arriba al de abajo; no se pisa; las balas que la cruzan le quitan aguante | la columna de la cadena (48 de ancho como minimo) | `toughness` (12), `min_strike_damage` (8), `blast_factor` (2) |
 
 `phase_ms` desfasa el ciclo: dos fantasmas con medio ciclo de diferencia se alternan (con el ciclo por defecto,
 5000 ms: `phase_ms = 2500`); tres en fila con 1666 y 3333 hacen una ola.
@@ -129,8 +134,26 @@ que hacen dano suman % y lanzan.
 Un fantasma, una cinta o un pilar **pegados a una pieza fija y a su misma altura** valen (alargan el suelo: un
 suelo que se abre). Lo que no vale es meterlos dentro de la geometria ni dejarlos a 8-60 px.
 
-Lo que aun NO existe (otros mapas del original lo necesitan): cajas fisicas apilables, hielo destruible,
-barriles, cadenas, armas fijas, jefes. Si un tema las necesita, no lo simules con otra pieza: avisa.
+Las piezas con estado (`boxes`, `barrel`, `ice`, `chain_platform`, `chain`) las decide el anfitrion y se ven
+igual en todos los PCs. Cosas a saber al trazar con ellas:
+
+- **Cajas** (`boxes`): se apoyan solo en la geometria fija y en otras cajas (no en hielo, fantasmas,
+  pilares ni plataformas moviles: los atraviesan). Una pieza es un rectangulo lleno de cajas: una pila de
+  6 es `{"kind": "boxes", "rect": Rect2(-32, -384, 64, 384), "box_size": Vector2(64, 64)}`; una caja larga,
+  `{"kind": "boxes", "rect": Rect2(-96, -48, 192, 48)}`. **Como mucho 64 cajas por mapa.** Quietas son
+  solidas (paredes y suelo); mientras se mueven se atraviesan (se pisan por arriba), para no aplastar a
+  nadie. Los jugadores no las empujan andando: solo golpes, balas y explosiones.
+- **Barriles** (`barrel`): solidos hasta que explotan; no vuelven en la ronda. Ponlos a mas de 170 px de
+  las apariciones (la revision ya lo exige: 200 px de cualquier pieza). Dos barriles a menos de 170 px
+  explotan en cadena.
+- **Hielo** (`ice`): cuenta como suelo para la revision de caminos (como un pilar). Las apariciones nunca
+  sobre hielo (solo sobre geometria fija).
+- **Plataforma colgada** (`chain_platform`): cuenta como suelo (atravesable por defecto). Al caer se posa
+  en la geometria fija que tenga justo debajo, o se va del mapa si no hay nada: lo tipico es lava, pinchos
+  o vacio debajo.
+
+Lo que aun NO existe: armas fijas por mapa, barriles de serpientes, jefes. Si un tema las necesita, no lo
+simules con otra pieza: avisa.
 
 ## 4. Como se valida
 
@@ -178,13 +201,13 @@ tenia el original (objetivo: unos 100 mapas).
 |---|---|---|---|---|---|---|---|
 | 0 | `classic` | Clasico | 0-9 | los 5 niveles de siempre, hechos a mano (escenas): no admite mapas de datos | 5 | 5 | 0 |
 | 1 | `woods` | Bosque | 10-19 | solo plataformas fijas a varias alturas | 4 | 4 | 0 |
-| 2 | `desert` | Desierto | 20-34 | cajas fisicas que se derrumban (**no existen aun**) | 0 | 10 | 10 |
+| 2 | `desert` | Desierto | 20-34 | `boxes` (pilas, torres, cajas largas y grandes), plataformas fijas | 0 | 10 | 10 |
 | 3 | `factory` | Fabrica | 35-54 | `platform` (moviles, ascensores, giratorias), `conveyor`, `spikes`, `laser`, `crates` | 0 | 12 | 12 |
-| 4 | `castle` | Castillo | 55-79 | `pendulum`, `crusher`, `platform` giratoria, `saw` (cadenas: **no existen aun**) | 0 | 18 | 18 |
-| 5 | `winter` | Invierno | 80-99 | hielo destruible (**no existe aun**) | 0 | 13 | 13 |
+| 4 | `castle` | Castillo | 55-79 | `pendulum`, `crusher`, `platform` giratoria, `saw`, `chain_platform`, `chain` | 0 | 18 | 18 |
+| 5 | `winter` | Invierno | 80-99 | `ice` (bloques y losas que se rompen) | 0 | 13 | 13 |
 | 6 | `laser` | Laser | 100-114 | `laser`, `sweep_laser`, `platform` | 0 | 8 | 8 |
-| 7 | `western` | Oeste | 115-129 | barriles explosivos y armas iniciales (**no existen aun**), `crates` | 0 | 10 | 10 |
-| 8 | `lava` | Lava | 130-144 | `lava`, `spikes`, `pillar` (cadenas: **no existen aun**) | 0 | 10 | 10 |
+| 7 | `western` | Oeste | 115-129 | `barrel`, `crates`, `boxes` (armas iniciales: **no existen aun**) | 0 | 10 | 10 |
+| 8 | `lava` | Lava | 130-144 | `lava`, `spikes`, `pillar`, `chain_platform`, `chain` | 0 | 10 | 10 |
 | 9 | `halloween` | Halloween | 145-159 | `ghost` | 7 | 7 | 0 |
 | 10 | `boss` | Jefes | 160-169 | jefes (**no existen aun**) | 0 | 4 | 4 |
 
@@ -220,6 +243,12 @@ Mapas hechos:
 | `src/game/level_picker.gd`, `lobby_options.gd` | Listas de mapas, rotacion y temas excluidos |
 | `tests/unit/test_level_catalog.gd` | El test que recorre el catalogo |
 | `src/debug/scenarios/sc_maps_smoke.gd` | El humo, la captura y la rotacion en red |
+
+Las piezas de la segunda tanda: `src/levels/mechanics/mech_boxes.gd` + `box_authority.gd` (cajas),
+`mech_prop.gd` + `prop_authority.gd` (lo comun de barriles, hielo y cadenas), `mech_barrel.gd`,
+`mech_ice.gd`, `mech_chain.gd`, `mech_hang.gd` y sus datos (`mech_stack.gd`, `mech_keg.gd`,
+`mech_frost.gd`, `mech_link.gd`). Nivel de prueba: `src/levels/level_mech2.tscn` (201,
+`play.cmd --quick --level=201`).
 
 **Cambiar el aspecto sin tocar los mapas**: los colores de cada tema estan en `LevelTheme.CENTER` y `EDGE` (de
 ahi salen el fondo y los colores de las plataformas); el dibujo de las piezas fijas, en `LevelSkin`

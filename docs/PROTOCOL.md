@@ -897,6 +897,47 @@ cualquier otro `level_id` (u8).
 8 `GHOST`, 9 `CRUSHER`, 10 `PILLAR`, 11 `SWEEP_LASER`, 12 `PENDULUM`. El numero de trampa sigue siendo la
 posicion del ancla en la escena (todas cuentan, hagan dano o no).
 
+### Mecanicas de mapa, segunda tanda (copia `mech2`; `Protocol.VERSION` sin tocar: lo fija quien integra)
+
+**Hay que subir `Protocol.VERSION` al integrar**: una marca nueva del canal de estado, dos peticiones y tres
+eventos nuevos, ids de `HazardAnchor.Kind` nuevos y reglas que deben coincidir en todos. Ids de mensaje
+reservados para esta tanda: **150-169** (peticiones y eventos por separado).
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| Canal de estado, marca `Protocol.STATE_PACKET_BOXES` = 0xF1 | u8 marca, u16 hora de red (16 bits bajos), u8 (b0-b6: n; b7: alguna choco desde el paquete anterior, si no el cliente sigue la caida libre entre poses), n x (caja u8, s16 x, s16 y, s16 giro) = 4 + 7n B (40 cajas: 284 B) | host -> cada cliente, no fiable, cada 8 ticks (15/s) y **solo mientras alguna caja esta despierta** | pose de las cajas fisicas que se mueven (cuartos de px y 1/32767 de media vuelta, como el snapshot). `RagdollRelay` y `WeaponAuthority` lo ignoran |
+| `Request.BOX_STRIKE` = 150 | jugador u8, vida u8, caja u8, id de ataque u8, numero de ataque u16, punto f32 x2, direccion f32 x2 = 22 B | PC del que pega -> host | el ataque en curso de un jugador propio toca una caja. Validacion como `TRAP_STRIKE` (MALFORMED, PHASE, NOT_OWNER, LIFE, UNKNOWN_ATTACK, UNKNOWN_BOX, DUPLICATE, COOLDOWN, DISTANCE). Si vale, el host empuja la caja (dano x `hit_speed`, en la direccion del golpe y en el punto donde toca) |
+| `Event.BOX_REST` = 150 | caja u8, hora de red u32, x f32, y f32, giro f32 = 17 B | host -> todos, numerado | la caja se quedo quieta: pose exacta. Es la ultima palabra: con todo quieto, todos los procesos tienen cada caja en la misma pose (diferencia medida: 0.003 px, el giro viaja en f32) |
+| `Event.BOX_GONE` = 151 | caja u8 = 1 B | host -> todos, numerado | la caja salio de la zona de muerte y deja de existir |
+| `Request.PROP_STRIKE` = 151 | jugador u8, vida u8, trampa u8, parte u8, id de ataque u8, numero de ataque u16 = 7 B | PC del que pega -> host | el ataque toca una parte de una pieza con estado (barril, hielo, cadena). Misma validacion (UNKNOWN_PROP, BROKEN en vez de UNKNOWN_BOX). Si vale y a esa pieza ese ataque le hace algo (el jab no rompe hielo ni cadenas), el host difunde `PROP_STATE` |
+| `Event.PROP_STATE` = 152 | trampa u8, parte u8, aguante ABSOLUTO u8, quien u8 (255 = nadie), hora de red u32 = 8 B | host -> todos, numerado | estado de una parte. Barril: aguante 0 = encendido y la hora es **la hora de red a la que explota** (todos lo hacen explotar a esa hora con su reloj; el host, ademas, abre los golpes; otro `PROP_STATE` con una hora anterior lo adelanta). Hielo y cadenas: aguante que queda (0 = roto). Plataforma colgada: la parte 254 (`MechHang.SWAY_PART`) es "alguien cayo encima a esta hora" (vaiven) |
+
+**Cajas fisicas (`BoxAuthority`).** El host las simula en un mundo de fisica aparte (`World2D` propio, sin
+nodos: `PhysicsServer2D`), con solo la geometria fija del nivel y las cajas. Cada proceso tiene por caja un
+cuerpo cinematico (`AnimatableBody2D` + `MechSurface`) que copia la pose: la del host en el host (1 tick
+despues), la recibida en los clientes (mezclando las dos que rodean la hora que se ensena, como las armas
+sueltas: `LooseWeapon.Track`; unos 100 ms por detras). Al cargar el nivel las cajas estan quietas donde dice
+el mapa en todos los procesos, sin mensajes. Una caja quieta esta congelada (cuerpo fijo); se despierta (con
+todas las congeladas que toca) con un golpe, una bala, una explosion, una caja que llega deprisa o si
+desaparece una que tocaba. Las despiertas que llevan 0.2 s casi quietas, junto con las que tocan, se
+congelan y se anuncian (`BOX_REST`). Los clientes ignoran el estado anterior a un reposo; un estado posterior
+la despierta (arranca de la pose quieta 67 ms antes).
+
+**Balas y explosiones.** Ninguna peticion nueva: el host ya las conoce. `WeaponAuthority` (disparo aceptado)
+llama a `TrapAuthority.host_notice_bullet(recorrido, dano, tirador, acaba_en_el_mundo)` y
+`ProjectileAuthority` (explosion de un proyectil) a `host_notice_blast(centro, radio, dano, dueno)`; de ahi a
+`BoxAuthority` y `PropAuthority`. Una caja o un bloque reciben la bala si el recorrido acaba en ellos; una
+cadena, si el recorrido la cruza (las balas atraviesan las cadenas).
+
+**Explosion de un barril.** Como la de un cohete (`Explosion.host_open_hits`): golpe de origen `EXPLOSION`,
+`attack_id` = 60 (`PropAuthority.BARREL_SOURCE_ID`, fuera de los ids de arma), `attack_seq` = numero de la
+trampa, punto de impacto = centro del barril, atacante = quien lo encendio (nadie si se lo hizo el mismo).
+Despues avisa a `host_notice_blast`: otros barriles se encienden con la mecha corta, las cajas salen
+volando, el hielo y las cadenas pierden aguante.
+
+**Tipos de `HazardAnchor`** nuevos (solo se anade al final): 13 `BOXES`, 14 `BARREL`, 15 `ICE`, 16 `CHAIN`,
+17 `CHAIN_PLATFORM`. Nivel de prueba nuevo: `LevelLoader.LEVEL_MECH2` = 201.
+
 ### Mapas por temas y rotacion (copia `maps`; `Protocol.VERSION` sin tocar: lo fija quien integra)
 
 **El id de nivel no cambia de formato**: sigue viajando en un byte en `MATCH_PHASE` y en `LEVEL_LOADED`, con
