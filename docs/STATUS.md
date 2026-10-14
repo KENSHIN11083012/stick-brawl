@@ -3455,7 +3455,17 @@ Los tres tramos se hicieron a la vez sobre `99ee906` y chocaban entre sí. Aquí
 | 21 | Lanzagranadas | 31 | 0.7 | lanzador |
 | 22 | Propulsor | 32 | 0.7 | lanzador |
 
-- **Gate:** GATE_MERGE_PLACEHOLDER
+- **Gate** (sobre `1c6d7c3`, `-Jobs 2`, cada uno con el candado `_heavy`):
+  `Gate (sin M2): import OK | lint OK | fmt OK | gut 1693/1693 | M1 208/208 | M2 OMITIDO`; por `-Only`: `rocket` M1 3/3
+  M2 3/3; `grenade` 3/3 y 3/3; `thruster` 3/3 y 3/3; `explosive_levels` 5/5 y 1/1; `guns` (incluye `guns2`) 6/6 y
+  6/6; `pistol` 3/3 y 4/4; `weapon` 17/17 y 12/12; `melee` 3/3 y 4/4; `director` 18/18 y 2/2; `decision` 6/6 y 2/2.
+  **`trap`: M1 10/10 y FAIL en M2 `trap_spikes/victim_host`, dos veces seguidas** ("dos avisos seguidos a 492 ms" y
+  "a 491 ms (cooldown 500)"); `trap_spikes/victim_client` falla igual (492 ms) y los otros 9 pares de trampas pasan.
+  No es de las armas: ni el código de las trampas ni sus escenarios cambian respecto a `06f10e5`, y el anfitrión
+  acepta los avisos separados 501-514 ms (siempre por encima del cooldown). Lo que baja de 500 es la medida del
+  guion: `TrapScenario` apunta la hora de cada aviso en su `step` siguiente, con el reloj de la máquina, y algunos
+  avisos se apuntan 12-15 ms tarde (pasa también en `06f10e5`: allí, en la corrida de prueba, los huecos salieron
+  500 y 500 justos). El umbral (`gap >= cooldown`) no tiene margen por abajo. No se ha tocado.
 
 ## Tests en cuarentena
 
