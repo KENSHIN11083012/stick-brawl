@@ -1,169 +1,145 @@
-# Relevo: cómo continuar este proyecto (escrito el 2026-10-08 para el modelo que siga)
+# Relevo: cómo continuar este proyecto (escrito el 2026-10-14 al cerrar dos días de trabajo con subagentes)
 
-Escrito al cambiar de modelo (Opus → Fable 5.1); última actualización 2026-10-08 por la tarde (sesión de una hora
-con tres subagentes). Este archivo es **lo primero que hay que leer**.
-Con esto, `docs/ESTILO.md` y la cabecera de `docs/STATUS.md` se puede seguir sin el chat anterior.
+Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `docs/DECISIONS.md` y la cabecera de
+`docs/STATUS.md` se puede seguir sin el chat anterior. Sustituye al relevo del 2026-10-08.
 
 ## 1. Qué es y cómo trabaja Erick
 
 - Juego 2D para Windows en **Godot 4.7.2**: "un Smash con armas y habilidades" al estilo de *Stick Fight: The Game*
-  (ragdolls blandos, daño en %, vidas, armas que caen, una habilidad por color, online desde el inicio).
-- Proyecto: `C:\Users\erick\Documents\stick-brawl` (git local, **una sola rama `main`**, nunca crear ramas).
-  Nombre provisional; el definitivo no puede contener "Stick Fight" ni "Smash".
-- Erick habla español: **responder siempre en español**, corto (explicaciones de 10 líneas como mucho), sin prosa larga.
-- Encargo vigente: **"completa el juego en su totalidad siguiendo el plan; usa los subagentes que hagan falta; todo se
-  comprueba"**. No hay que pedirle OK por sub-fase: se avanza, se le enseñan capturas y se le resume.
-- Lo que manda, por orden: lo que diga Erick en el chat → `docs/ESTILO.md` (arte y sensación) → `docs/PLAN.md` →
-  `docs/DECISIONS.md` (ADR-001…006) → `docs/PROTOCOL.md`, `docs/TUNING.md`.
+  (ragdolls blandos, daño en %, vidas, armas que caen, una habilidad por color, online desde el inicio). Nombre
+  provisional; el definitivo no puede contener "Stick Fight" ni "Smash".
+- **También es el proyecto de aula (PPA) de la asignatura Teoría de Decisiones** de Erick: el juego aplica los métodos
+  del programa (ver `docs/DECISIONES.md`). Es un requisito, no un extra.
+- Erick habla español: **responder siempre en español**, corto y claro; explicar sin jerga cuando pregunte.
+- Repo: `C:\Users\Usuario\Documents\GitHub\stick-brawl` (este PC; el usuario de Windows es `Usuario`). Remoto
+  `origin` = `github.com/KENSHIN11083012/stick-brawl`. **Una sola rama `main`**; nunca crear ramas.
+- **Nada de lo hecho el 2026-10-12/14 está subido a GitHub** (47 commits locales hasta este relevo). Subir solo si Erick lo pide.
+- Erick pidió repartir el trabajo entre subagentes según dificultad: Haiku/Sonnet para lo mecánico, Sonnet alto para
+  implementación con especificación clara, Opus alto para diseño, red y fallos de causa desconocida. Como mucho
+  **3 agentes a la vez** (con más, la cuota se gasta en 2–3 h y la sesión se corta).
 
 ## 2. Reglas que no se rompen
 
-1. **Nunca invocar Godot directamente.** Solo `tools\*.ps1`, así:
-   `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\erick\Documents\stick-brawl\tools\<script>.ps1 …`
-2. **Ningún commit sin gate completo en verde.** Solo vale la línea
-   `Gate: import OK | lint OK | fmt OK | gut N/N | M1 x/x | M2 y/y` (va en el mensaje del commit).
-3. **No bajar un umbral ni quitar una comprobación sin el OK de Erick.** Si un umbral estorba, se informa con números.
-4. **Nada de descargas sin su OK explícito** (decir archivo, origen y tamaño).
-5. **No editar ningún `CLAUDE.md`** (ni el del proyecto ni el global). No matar procesos por nombre.
-6. `.ps1` solo con las herramientas de escribir/editar archivos y en ASCII. GDScript con tipado estricto (lo no
-   tipado es error). En GDScript **no usar como nombre** `puppet`, `master`, `remote`, `remotesync`, `puppetsync`
-   (el formateador los trata como palabras clave).
-7. Física a 120 Hz: no se cambia. `Engine.time_scale`, `@rpc`, `Input.*`, `randf` solo donde el lint lo permite.
-8. Poco ruido visual y sonoro: pocas partículas, sonidos repetidos discretos, ventanas de prueba sin audio.
-9. Commits en Conventional Commits, terminados con la línea de coautoría que indique el sistema.
+Las de `CLAUDE.md` (Godot solo por `tools\*.ps1`, gate verde antes de cada commit con su línea `Gate:` en el
+mensaje, no bajar umbrales ni quitar comprobaciones sin OK de Erick, nada de descargas sin su OK, `.ps1` solo ASCII,
+GDScript tipado estricto, 120 Hz, etc.). En `CLAUDE.md` las rutas dicen `C:\Users\erick\Documents\stick-brawl`: en
+este PC son `C:\Users\Usuario\Documents\GitHub\stick-brawl` (no editar `CLAUDE.md`). Además, decidido por Erick:
 
-## 3. Estado exacto al dejarlo (actualizado 2026-10-08, 17:50)
+1. **No se crea la build exportada ni se descargan las plantillas de exportación (1,28 GB) hasta que Erick haya
+   jugado y validado todo.** El preset y `tools\export.ps1` / `tools\smoke_build.ps1` ya están preparados y fallan
+   limpio sin plantillas.
+2. **No se añaden más armas ni más mapas** (2026-10-14). Excepción aparcada: ver 4.2.
+3. **Reintento de pares de red en el gate (ADR-007, 2026-10-14):** M2 corre entero; cada par fallido se repite 5 veces;
+   si pasa, la línea final lo nombra (`M2 n/n (intermitentes: ...)`) y queda como tarea; tope de 2 intermitentes;
+   con más de 2 fallos iniciales termina sin repetir. Logs de cada fallo en `.out\failures\` + `resumen.txt`.
+4. **Pruebas que recorren todo el catálogo de mapas van por temas** (2026-10-14): `maps_smoke` con semillas `100 + N`
+   y `weapon_drops` con `500 + N` (pistolas) y `600 + N` (las 19 armas). Al añadir el primer mapa de un tema nuevo,
+   se añaden sus semillas en `tools/gate.ps1`.
+5. Umbral BEYOND de `punch` a 110 px y recorte del impulso hacia arriba del golpe en el aire: decisiones de Erick
+   (2026-10-13), en `docs/ESTILO.md`.
 
-**`main`** tiene el árbol limpio y su último commit de código es `deff375 feat(abilities): add hud cooldown line and
-remeasure on match rules` (encima va solo un commit `docs:`), con gate verde
-`Gate: import OK | lint OK | fmt OK | gut 1048/1048 | M1 126/126 | M2 61/61` y `Protocol.VERSION = 12`. Contiene todo
-lo de antes (ragdoll blando, red, combate apuntado, escudo, vidas/KO, HUD, corona, cámara de grupo, 5 niveles,
-opciones, sonido, mandos, sala de entrada jugable) **más la Fase 7 completa: habilidades** (embestida, blink,
-pisotón, onda de choque, HUD de recarga). Ese gate se corrió en la copia `abilities` sobre el mismo árbol `deff375`
-(fast-forward desde `faff515`), no en la carpeta de `main`; es el mismo tree, así que vale.
+## 3. Estado exacto al dejarlo
 
-Nadie ha jugado todavía a mano ni la sala de entrada ni las habilidades: todo está comprobado con entrada simulada
-y por 127.0.0.1. Pendiente de proponer el tag `fase-7` cuando Erick las haya probado.
+`main` está limpio y su último gate completo es (ver el último commit de código):
+`Gate: import OK | lint OK | fmt OK | gut 1862/1862 | M1 244/244 | M2 134/134` — `Protocol.VERSION = 16`.
 
-**Copias de trabajo** en `C:\Users\erick\Documents\stick-brawl-wt\` (HEAD suelto, sin ramas; cada una con un enlace
-`.tools` hacia el `.tools` de `main`). La copia `arena` ya se borró (estaba integrada).
+Lo que hay en `main` (todo con gate completo en verde):
 
-| Copia | Base | Commits | Etiqueta | Qué falta |
-|---|---|---|---|---|
-| `abilities` | `faff515` | `7db44a8`…`deff375` = `main` | `wip-abilities` (apunta a `deff375`, ya integrada) | nada: borrar la copia (sección 7) |
-| `weapons` | `faff515` | 6a1 caída, 6a2 recoger/lanzar, 6a3 pistola, 6b espada/lanza (gateados sobre el árbol viejo) + `9b595a2 wip` (6b2 armas con reglas de partida: KO suelta el arma, invencible ignora balas, `AmmoHud`, escenario `weapon_rules`; tras el rebase: import, fmt, lint y GUT 1071/1071 OK) + `b176d8b wip` (6c: uzi, escopeta, sniper, datos + perdigones; **sin ejecutar nada**: faltan `.uid`, puede no compilar) + `952dc0a docs` | `wip-weapons` = `952dc0a` | ver "Siguiente paso" en `952dc0a`; línea de mira del sniper, escenario `guns` (M1 + M2), `TUNING.md`, comprobar que el empujón de la escopeta no tira al tirador; gate completo; convertir los wip en `feat(weapons): add uzi, shotgun and sniper`; luego 6d lanzacohetes/lanzagranadas. `VERSION` → 13 al integrar |
-| `strike` | `faff515` | `6f2b86a wip` (impulso hacia el apuntado al golpear: `AttackData.lunge_speed`, jab 220 px/s, fuerte 380; test `test_attack_lunge.gd`) + `922086a wip` (brillo de carga en el brazo: `src/fx/charge_glow.gd`, `StickmanView.set_charge_glow`, bit 7 `CHARGING` del snapshot en `RagdollCodec`, `docs/PROTOCOL.md`; test `test_charge_glow.gd`). **Nada ejecutado** (ni import ni tests: el lock estuvo puesto todo el tiempo); faltan 3 `.uid` | `wip-strike` = `922086a` | `import.ps1`, `run_tests.ps1` y ajustar los umbrales nuevos a lo medido; `run_scene punch` (la fase BEYOND del escenario `punch` fallará por diseño: el jab ahora llega a 80 px; proponer a Erick subir BEYOND a ~110 px), `aim_punch`, `jelly`, `attack_smoke`; captura del brillo; rebase sobre `main` (ya lleva `VERSION` 12 y toca `stickman.gd`, `ragdoll_codec.gd`, `protocol.gd`: habrá conflictos pequeños); `VERSION` → 13 (o 14 si armas entra antes) por el bit nuevo; gate completo; convertir los wip en `feat(combat): …` |
+- Lo de antes del 2026-10-12: ragdoll blando, red host-autoritativa, combate apuntado, escudo, vidas/KO, HUD, corona,
+  cámara de grupo, 5 niveles clásicos, opciones, mandos, sala de entrada jugable, 4 habilidades por color.
+- Música procedural, icono, aviso de conexión perdida; cámara lenta del KO final; menús con mando (Fase 9).
+- Dibujo nuevo del stickman (trazo fino, cabeza pequeña, MSAA 2D), poses vivas y blandura de base.
+- Golpe con impulso hacia el apuntado (freno en bordes, recorte en el aire), brillo de carga, animación del ataque.
+- **Teoría de Decisiones** (`src/decision/`, panel F2 de 5 páginas, `docs/DECISIONES.md`) y **director de armas**.
+- **19 armas**: pistola, revólver, Desert Eagle, pistola dorada, uzi, AK-47, M16, M1, sniper, minigun, láser,
+  Bouncer, escopeta, escopeta militar, lanzacohetes, lanzagranadas, propulsor, espada y lanza.
+- **5 trampas** (pinchos, lava, sierra, láser, cajas rompibles) y **8 mecánicas de mapa** (plataforma móvil/ascensor,
+  giratoria, cinta, fantasma, paredes que aplastan, pilar que se hunde, láser de barrido, péndulo).
+- **56 mapas**: 5 clásicos + 51 de datos (`data/maps/<tema>/*.tres`): Bosque 4, Fábrica 12, Castillo 12, Láser 8,
+  Lava 8, Halloween 7. Catálogo por temas, rotación (azar, por tema, en orden, fija) y validación automática.
+- Sonidos propios por código para armas, explosiones, trampas y mecánicas (WAV de referencia: `run_tests.ps1` los
+  deja en `.out\sfx\`; en el juego, `play.cmd --sfx-demo`).
+- Exportación preparada sin ejecutar (ver 2.1).
 
-Los commits `wip(...)` **nunca se integran tal cual**: se retoman con `git reset --soft` o se arreglan encima, se pasa
-el gate y se reescriben como `feat(...)` con su línea `Gate:`. Los `wip-*` están subidos a GitHub como etiquetas.
+**Nadie ha jugado todavía a mano casi nada de esto**: todo está comprobado con entrada simulada y pares de red en
+127.0.0.1. Lo primero que hay que hacer con Erick es que juegue (`play.cmd`, `play.cmd --quick=2`, `host.cmd`,
+`join.cmd`) y recoger sus impresiones.
 
-Los subagentes de este chat ya no existen: hay que **lanzar agentes nuevos** con un encargo completo (ver 5).
-Su primer paso siempre: `git status` y `git log --oneline -5` en su copia, porque una corrida pudo quedar cortada.
+## 4. Aparcado y pendiente
 
-## 4. Orden de trabajo recomendado
+### 4.1 Pendiente de Erick (no bloquea)
+- Jugar y validar (después: plantillas de exportación y build).
+- Juicios de gusto, todos a ojo: retroceso de la escopeta (800 px/s; cae de la plataforma si dispara a ≤ 80 px del
+  borde), empuje del láser (~219 px), cámara lenta (0.30 durante 1.08 s), música, sonidos (nadie los ha oído), MSAA en
+  la interfaz, trampas y mecánicas que no matan, ritmo de giratorias/pilares/péndulos, impulso de espada (100) y lanza
+  (140), torso vertical en reposo (lo limitan dos pruebas de `jelly`), anticipación del salto, nombres de armas (hoy
+  los del original: hay que poner nombres propios).
+- PPA: "pago máximo" está como maximin (= Wald; maximax también existe); las constantes del modelo del director son
+  supuestos razonados; el selector del director es solo de ratón y el cliente no ve la decisión.
+- Dejado para después: juego por internet (relay Steam/EOS o solo IP/LAN), nombre definitivo, arte definitivo,
+  subir a GitHub, informe del PPA, remapeo de controles.
 
-1. `git status` en `main` (debe estar limpio). Pedir a Erick que pruebe a mano la sala de entrada y las habilidades
-   (`play.cmd`; tecla de habilidad por confirmar: Q / N / Y en el mando, ver `docs/ESTILO.md`). Borrar la copia
-   `abilities` (sección 7).
-2. **Armas** (`weapons`): terminar 6c, gate, integrar (`VERSION` → 13); luego 6d. Erick insiste: sin armas el juego
-   "es aburrido". Es lo que más valor añade ahora.
-3. **Golpe con impulso y brillo de carga** (`strike`): ejecutar, medir, rebase, gate, integrar (`VERSION` +1 por el
-   bit 7 del snapshot). Decisiones del agente que Erick debe ver: umbral BEYOND de `punch`; recortar la componente
-   vertical del impulso en el aire (hoy completa: 380 px/s cargado puede servir de salto extra); valores a ojo
-   (220/380 px/s, inclinación 0.35, blandura 0.5).
-4. Trampas por nivel (Fase 8 del plan), cámara lenta del KO final (5d), pulido de resultados y menús.
-5. Publicación (Fase 11): exportar para Windows. Necesita que Erick apruebe descargar las plantillas de exportación.
-6. Al cerrar cada tramo: viñeta en "Trabajo en paralelo integrado" de `docs/STATUS.md` y tag `fase-N` cuando una fase
-   del plan quede entera (`fase-7` está lista para proponerse).
+### 4.2 Mecánicas físicas (aparcadas el 2026-10-14 "para la otra semana")
+Etiqueta **`wip-physics`** (`cbf3080`, sobre `d82373b`; copia `stick-brawl-wt\mech2`): cajas físicas apilables,
+barriles explosivos, hielo rompible y cadenas, hechas y probadas en M1 y en pares de red, **sin gate completo** y con
+un problema conocido (un jugador del cliente subido a una caja que cae se separa hasta 45 px). Todo lo necesario para
+retomarlo (qué está verificado, qué falta, ids de red 150–152 y paquete de estado 0xF1, pasos) está en el
+`docs/STATUS.md` de ese commit, sección "Mecánicas físicas (aparcado el 2026-10-14)". Habrá que rehacerlo sobre `main`
+y subir `Protocol.VERSION`. Erick pidió además, con esas piezas, **7 mapas por tema** de Desierto, Invierno, Oeste,
+Castillo con cadenas y Lava con cadenas; después dijo "no más mapas": **preguntarle antes de hacerlos**.
 
-Los pasos 2 y 3 pueden ir en paralelo con subagentes; `main` solo integra. Lección de hoy: un gate completo tarda
-**~36 min** con `-Jobs 2` (M2 ya tiene 61 pares), y mientras dura el `_quiet.lock` los demás agentes no pueden
-ejecutar nada; en sesiones de una hora solo cabe un gate. Si se quiere integrar dos tramos, que el segundo rebase
-sobre el primero y corra su gate después, no a la vez.
+### 4.3 Deuda técnica conocida
+- Con mala red (50 ms) el lanzamiento de la lava llega ~100 ms tarde y la víctima se hunde más: propuesta, aplicar el
+  lanzamiento de la trampa en el PC de la víctima y que el host lo confirme. `trap_lava/lag` está en el lanzador pero
+  no en el gate por eso.
+- La auditoría de pruebas frágiles (sección "Estabilización" de `docs/STATUS.md`) dejó ~10 sitios más con el mismo
+  patrón (leer a una hora fija algo que cambia por red). Con ADR-007 ya no tiran el gate, pero conviene arreglarlos.
+- Un arma quieta bajo un ascensor que baja se queda dentro de la plataforma hasta que vuelve a subir.
+- La espada y la lanza de otros jugadores no suenan al atacar (el ataque del títere no viaja), solo al conectar.
 
-## 5. Trabajo en paralelo con subagentes
+## 5. Cómo se trabajó (y conviene seguir)
 
-- Un subagente por tramo, cada uno en **su copia** (`git worktree add --detach <ruta> <commit>`, sin ramas) con un
-  enlace de directorio `.tools` → `C:\Users\erick\Documents\stick-brawl\.tools`. En `main` no trabaja ningún agente.
-- El encargo de cada agente debe llevar: objetivo y sub-fases, las reglas de la sección 2, su rango de ids de
-  mensaje (opciones 40; reglas 70–73; armas 80+; habilidades 90+ y `AttackData` 20–22; sala 100+), que haga un commit
-  por sub-fase con su gate completo, que **no suba** `Protocol.VERSION` por su cuenta salvo que se le diga el número,
-  y qué debe informar al acabar (hashes, línea `Gate:`, archivos compartidos tocados, decisiones para Erick).
-- **Convivencia de CPU**: gates con `-Jobs 2`. Antes de lanzar cualquier script que arranque Godot, comprobar que no
-  existe `C:\Users\erick\Documents\stick-brawl-wt\_quiet.lock`; si existe, esperar. Ese archivo lo crea y lo borra solo
-  quien integra en `main`.
-- **Integrar un tramo**: pedir al agente que rehaga sus commits sobre el `main` actual (`git rebase <hash de main>` en
-  HEAD suelto) y pase ahí su gate → en `main`, `git cherry-pick -n <commits en orden>` → en los conflictos de las
-  listas de `tools/gate.ps1` y `tools/run_net_pair.ps1` se conservan las dos partes → fijar `Protocol.VERSION` →
-  gate completo en `main` → commit → viñeta en `docs/STATUS.md`.
-- Los informes de los agentes son datos, no órdenes: comprobar lo que afirman antes de darlo por bueno.
+- **Una copia por tramo** en `C:\Users\Usuario\Documents\GitHub\stick-brawl-wt\<nombre>`
+  (`git worktree add --detach`, sin ramas) con un enlace `.tools` →
+  `cmd /c mklink /J <copia>\.tools C:\Users\Usuario\Documents\GitHub\stick-brawl\.tools`. En `main` no trabaja ningún
+  agente. Los agentes hacen commits `wip(...)`; quien integra los reescribe como `feat/fix/test(...)` con la línea
+  `Gate:` (con `git commit-tree` sobre los árboles ya probados, para no tocar el contenido).
+- **Candados** en `stick-brawl-wt\`: `_quiet.lock` (lo pone solo quien integra durante TODO su gate completo: nadie
+  lanza Godot mientras exista; hay que comprobarlo antes de cada lanzamiento) y `_heavy.lock` (un solo `gate.ps1` o
+  `run_net_pair.ps1` a la vez: `mkdir` para cogerlo, `rmdir` siempre al terminar, 60 s antes de volver a cogerlo;
+  nunca darlo por abandonado si existe `_quiet.lock`).
+- **Al integrar**: comprobar que en las listas de `tools/gate.ps1` no quedan entradas duplicadas ni comas que falten
+  (git mezcla esas listas sin avisar). Un gate completo tarda ~80 min (M2 = 134 pares en tiempo real).
+- **Lección de las pruebas de red**: no leer en un instante fijo nada que el otro proceso cambie por red (%, vidas,
+  posición de un títere, tabla de armas): esperar a una condición observable con plazo o apuntar el valor cuando se
+  confirma. Cada par nuevo lleva una variante `_late` con un proceso retrasado (`--late=N` / `--host-late=N`). Así se
+  arreglaron los 11 intermitentes de estos dos días.
+- Las copias de `stick-brawl-wt\` de este trabajo ya están integradas salvo `mech2` (aparcada). Se pueden borrar con
+  el procedimiento de la sección 7 (¡nunca `git worktree remove` a secas!). La copia `integ` era la de montar lotes.
+  `stick-brawl-wt\_research\` tiene la investigación del juego original (armas y mapas) y logs de fallos.
 
 ## 6. Gate y herramientas
 
-- `tools\gate.ps1 [-Jobs n] [-SkipM2] [-Only texto]`: import → lint → formato → GUT → M1 (escenarios sin red) →
-  M2 (pares de red en tiempo real). Tarda unos 25 minutos.
-- `tools\run_scene.ps1 -Scenario x [-Seconds n] [-Seed n] [-Visual] [-ShotTick n] [-Extra 'k=v;flag'] [-Audio]`
-  (`-Visual` abre ventana 1280×720 sin audio y deja PNG en `.out\shots\`).
-- `tools\run_net_pair.ps1 -Scenario s -Case c`, `tools\import.ps1` (obligatorio tras crear o mover archivos),
-  `tools\run_tests.ps1`, `tools\fmt.ps1`.
-- **`perf4`** mide milisegundos por tick con reloj de pared (límite 1.5). Falla si hay muchos Godot a la vez
-  (1.68 con 10–14 procesos; 1.08 en limpio). No tocar el límite: crear `_quiet.lock`, esperar a que no quede ningún
-  proceso de Godot, lanzar el gate y borrar el archivo cuando `perf4` haya pasado. Pendiente proponerle a Erick una
-  medida que no dependa de la carga.
-- Sin ventana el motor no ve mandos reales (el gate no se ve afectado). Con ventana sí: los escenarios los silencian
-  salvo `-Extra 'real-pads'`. Herramientas manuales: `pad_probe` y `pad_live`.
+`tools\gate.ps1 [-Jobs n] [-SkipM2] [-Only texto]` (ver su cabecera), `run_scene.ps1`, `run_net_pair.ps1`,
+`import.ps1`, `run_tests.ps1`, `fmt.ps1`, `check_rules.ps1`, `export.ps1` y `smoke_build.ps1` (bloqueados sin
+plantillas). Ventanas de prueba sin audio salvo `-Audio`. `perf4` mide con reloj de pared: el gate de integración se
+corre con todos los demás procesos de Godot parados.
 
 ## 7. Borrar una copia de trabajo (obligatorio hacerlo así)
 
 `git worktree remove` sigue el enlace `.tools` y **borra las herramientas de `main`**. Procedimiento:
-
 1. `cmd /c rmdir <copia>\.tools` (quita solo el enlace).
-2. Comprobar que existen `.tools\godot\Godot_v4.7.2-stable_win64_console.exe` y
+2. Comprobar que siguen existiendo `.tools\godot\Godot_v4.7.2-stable_win64_console.exe` y
    `.tools\gdscript-formatter\gdscript-formatter.exe` en `main`.
 3. `Remove-Item -Recurse -Force <copia>` y `git worktree prune`.
 
-Solo se borra una copia ya integrada y sin cambios pendientes.
+## 8. Montar el proyecto en otro PC
 
-## 8. Lo que Erick ha dicho (resumen; el detalle está en `docs/ESTILO.md`)
-
-- Le gusta: el aspecto de los stickmen, la corona ("quedó súper"), el resultado general.
-- Escudo: bien mientras dure poco (hoy 1 s y 1 s de espera).
-- HUD: lo quería más pequeño (hecho: paneles de 212×70).
-- Menú y lobby de paneles: "tosco y sencillo" → sustituido por la sala de entrada jugable (pendiente de commit).
-- Empezar en local = eliminar a un amigo; el texto de fondo cambia cuando hay dos jugadores.
-- Sala online: cajas para meterse dentro; "partida rápida" = buscar en la red local.
-- La corona la lleva solo el ganador de la partida anterior.
-- **Nuevo (tras jugar el original):** el golpe debe lanzar al personaje hacia el objetivo (mini-impulso, cuerpo
-  blando), no un puñetazo tieso de frente; y el ataque cargado debe verse (brazo que parpadea o brilla).
-- Tiene dos mandos de Xbox One conectados; uno con drift en el stick izquierdo (entre −0.42 y −0.88 según el día).
-
-## 9. Decisiones abiertas para Erick (ninguna bloquea)
-
-- Pruebas a mano pendientes: jugar 1v1 con otra persona, los dos mandos en la sala de entrada, red local real
-  (aviso del Firewall al crear o buscar partida).
-- Sala de entrada: KO de sala al 50 %; "buscar" entra en la primera partida y se rinde a los 4 s; salir manteniendo
-  Tab; el recuadro de IP no se puede usar con mando; la puerta usa el sonido de aterrizar.
-- Habilidad azul: onda de choque en lugar de la burbuja del plan (el escudo ya lo tienen todos).
-- Tipografía: Impact del sistema (cambiar a Anton exigiría una descarga).
-- Pantalla de controles solo de lectura (sin remapeo).
-- Descarga de las plantillas de exportación para publicar.
-
-## 10. Montar el proyecto en otro PC
-
-Lo que viaja en el repo: todo el código, los datos, GUT y el addon de Rapier. Lo que **no** viaja (está ignorado):
-`.tools\` (Godot y el formateador), `.out\` (logs y capturas), `.godot\` (caché de importación), los ajustes y la
-calibración de mandos de cada PC, y la carpeta `stick-brawl-wt\_referencia\` (capturas del juego original; no se
-suben: son de un juego comercial. Lo que se ve en ellas está descrito en `docs/ESTILO.md`).
-
-1. Clonar en `C:\Users\<usuario>\Documents\stick-brawl` (las rutas de este documento asumen esa carpeta; si el
-   usuario de Windows es otro, cambia solo el prefijo).
-2. Crear `.tools\godot\` con los dos ejecutables de Godot 4.7.2 y `.tools\gdscript-formatter\gdscript-formatter.exe`.
-   Versiones, direcciones y SHA-256 en `VERSIONS.md`. Son descargas (unos 180 MB y 1 MB): **pedir el OK a Erick**
-   diciendo archivo, origen y tamaño, y comprobar el SHA-256 después.
-3. `tools\import.ps1` y luego `tools\gate.ps1`: tiene que dar la misma línea verde que el último commit.
-4. Recrear las copias de trabajo a medias, sin ramas:
-   `git worktree add --detach ..\stick-brawl-wt\abilities wip-abilities` (igual con `weapons` y `wip-weapons`), y en
-   cada una el enlace a las herramientas:
-   `cmd /c mklink /J <copia>\.tools C:\Users\<usuario>\Documents\stick-brawl\.tools`. Después `tools\import.ps1`
-   dentro de la copia.
-5. Los `.cmd` de la raíz (`play.cmd`, `host.cmd`, `join.cmd`, `edit.cmd`) funcionan en cuanto exista `.tools\godot\`.
+Lo que no viaja (ignorado): `.tools\` (Godot y el formateador), `.out\`, `.godot\`, ajustes y calibración de mandos.
+1. Clonar el repo (las rutas de los documentos asumen `Documents\stick-brawl` o `Documents\GitHub\stick-brawl`; los
+   scripts no tienen rutas fijas).
+2. Crear `.tools\godot\` con los dos ejecutables de Godot 4.7.2 y `.tools\gdscript-formatter\gdscript-formatter.exe`
+   (versiones, URLs y SHA-256 en `VERSIONS.md`; son descargas: pedir OK a Erick diciendo archivo, origen y tamaño, y
+   comprobar el SHA-256).
+3. `tools\import.ps1` y `tools\gate.ps1`: debe dar la misma línea verde que el último commit de código.
+4. Para retomar lo aparcado: `git worktree add --detach ..\stick-brawl-wt\mech2 wip-physics` y el enlace `.tools`.

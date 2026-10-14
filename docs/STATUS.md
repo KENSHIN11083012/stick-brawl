@@ -1,8 +1,9 @@
-> **LEE PRIMERO `docs/HANDOFF.md`** (relevo del 2026-10-08): estado exacto, cambios sin commit en `main`, copias de
-> trabajo a medias, orden de trabajo, reglas y cómo usar subagentes. Luego `docs/ESTILO.md`.
-> Estado real (2026-10-08, tarde): `main` limpio, con la sala de entrada jugable y la **Fase 7 (habilidades) integradas**
-> (gate `gut 1048/1048 | M1 126/126 | M2 61/61`, `Protocol.VERSION` 12). Siguiente: armas 6c/6d (`wip-weapons`) y golpe
-> con impulso + brillo de carga (`wip-strike`). Las líneas de abajo sobre la "sub-fase actual" son históricas.
+> **LEE PRIMERO `docs/HANDOFF.md`** (relevo del 2026-10-14): estado exacto, decisiones de Erick, lo aparcado, la deuda
+> conocida y cómo trabajar con subagentes y candados. Luego `docs/ESTILO.md` y `docs/DECISIONES.md` (PPA).
+> Estado real (2026-10-14): `main` limpio con 19 armas, director de armas, teoría de decisiones, 5 trampas, 8 mecánicas
+> de mapa, 56 mapas, golpe con impulso, dibujo y poses nuevos, sonidos propios y exportación preparada sin ejecutar
+> (gate `gut 1862/1862 | M1 244/244 | M2 134/134`, `Protocol.VERSION` 16). Aparcado: mecánicas físicas (`wip-physics`).
+> Siguiente: que Erick juegue y valide. Las secciones de abajo son el historial de cada tramo, en orden.
 
 **Fases 0 a 4 cerradas (tags `fase-0` … `fase-4`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
