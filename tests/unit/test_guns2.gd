@@ -221,50 +221,6 @@ func test_laser_hardly_hurts_but_throws_far_and_pushes_objects() -> void:
 			assert_eq(weapon.object_push, 0.0, weapon.display_name)
 
 
-func test_wake_message_round_trips_and_rejects_garbage() -> void:
-	var bytes: PackedByteArray = WeaponMessages.encode_wake(7, Vector2(700.0, -35.5))
-	assert_eq(bytes.size(), WeaponMessages.WAKE_BYTES)
-	var wake: WeaponMessages.Wake = WeaponMessages.decode_wake(bytes)
-	assert_true(wake.valid)
-	assert_eq([wake.weapon_id, wake.velocity], [7, Vector2(700.0, -35.5)])
-	assert_false(WeaponMessages.decode_wake(bytes.slice(0, 9)).valid, "corto")
-	assert_false(WeaponMessages.decode_wake(WeaponMessages.encode_wake(0, Vector2.ONE)).valid, "arma 0")
-	assert_false(WeaponMessages.decode_wake(WeaponMessages.encode_wake(3, Vector2(NAN, 0.0))).valid, "no finita")
-	assert_eq(Protocol.Event.WEAPON_WAKE, 95)
-
-
-func test_loose_weapon_wakes_when_pushed() -> void:
-	var data: WeaponData = _gun(ContentDB.WEAPON_PISTOL)
-	var floor_body: StaticBody2D = _add_wall(Vector2(0.0, 40.0), Vector2(800.0, 20.0))
-	var loose: LooseWeapon = LooseWeapon.create_simulated(
-		50,
-		data,
-		Vector2(0.0, 20.0),
-		0.0,
-		Vector2.ZERO,
-		0.0,
-	)
-	floor_body.add_child(loose)
-	await wait_physics_frames(5)
-	loose.host_freeze()
-	assert_true(loose.is_resting())
-	loose.host_wake(Vector2(400.0, 0.0))
-	assert_false(loose.is_resting(), "ya no esta quieta")
-	assert_almost_eq(loose.get_linear_velocity().x, 400.0, 1.0)
-	await wait_physics_frames(10)
-	assert_gt(loose.get_center().x, 10.0, "se movio")
-	var mirror: LooseWeapon = LooseWeapon.create_mirrored(50, data, 100, Vector2.ZERO, 0.0)
-	add_child_autofree(mirror)
-	mirror.push_rest(200, Vector2(5.0, 0.0), 0.0)
-	mirror.show_at(300)
-	assert_true(mirror.is_resting(), "queda quieta en el rastro")
-	mirror.reopen()
-	assert_false(mirror.is_resting())
-	mirror.push_state(400, Vector2(60.0, 0.0), 0.0)
-	mirror.show_at(450)
-	assert_gt(mirror.get_shown_center().x, 5.0, "tras despertar sigue las posiciones nuevas")
-
-
 func test_bouncer_bullet_bounces_six_times() -> void:
 	var bouncer: WeaponData = _gun(ContentDB.WEAPON_BOUNCER)
 	assert_eq(bouncer.ammo, 30)

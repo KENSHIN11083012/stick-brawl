@@ -802,6 +802,22 @@ Mejora anotada para despues de integrar las armas: `host_open_trap_hit` puede pa
 marcas). Con eso un golpe de trampa bloqueado dejaria de apuntar un castigo al "atacante" 255 (no hace nada,
 pero sobra) y `HitFeel` podria distinguirlo.
 
+### `Protocol.VERSION` = 16 (armas explosivas, segunda tanda de armas de fuego y director; copia `merge2`)
+
+Encima de la 15 entran tres tramos de armas a la vez: las explosivas (6d), la segunda tanda de armas de fuego y el
+director de armas. Lo que cambia en red respecto a la 15:
+
+- Mensajes nuevos de las explosivas: `Request.WEAPON_LAUNCH` 87; `Event.PROJECTILE_FIRED` 87,
+  `PROJECTILE_BOUNCE` 88, `PROJECTILE_END` 89, `PROJECTILE_STUCK` 92 (seccion "6d"). Origen de golpe nuevo
+  `HitSource.EXPLOSION` = 4 (lo usan tambien la bala de la pistola dorada).
+- Segunda tanda: `WEAPON_FIRE` con el orden de rafaga (b15) y `WEAPON_SHOT` con los rebotes (b3), seccion
+  "Armas de fuego, segunda tanda". **Sin `WEAPON_WAKE`** (95): la copia `guns2` lo traia para que el laser
+  despertara un arma posada, pero `main` ya despierta las armas sin apoyo con un `WEAPON_DROPPED` sin dueno
+  (`_host_wake_unsupported`). Se deja un solo mecanismo: `WEAPON_DROPPED` sin dueno y sin la marca de lanzada =
+  "esta arma suelta vuelve a ponerse en marcha desde aqui, con esta velocidad", por cualquiera de las dos causas
+  (sin apoyo: velocidad cero; empujada por una bala: su velocidad mas el empujon). El 95 queda libre.
+- Ids de arma nuevos: 10-19 (fuego) y 20-22 (explosivas). El director no manda nada nuevo.
+
 ### `Protocol.VERSION` = 15 (golpe con impulso + mapas por temas, sobre armas y mecanicas; copia `merge1`)
 
 Unico cambio de version al juntar el golpe (`strike`), la primera tanda de mecanicas de mapa (`mech`) y el
@@ -1333,7 +1349,7 @@ ya son de las habilidades** (`Request.ABILITY`, `Event.ABILITY` y `Event.ABILITY
   golpes de un jugador a si mismo, y asi nadie se acredita su propio KO). El resultado `REFLECTED` no vale para
   este origen: un escudo que mira al centro responde `PARRIED` (sin castigo para nadie).
 - **Ids de arma nuevos** (`ContentDB`): 20 lanzacohetes, 21 lanzagranadas, 22 propulsor. Viajan en
-  `WEAPON_SPAWN` y en los mensajes de arriba. `WeaponData.Look` 20, 21 y 22 (no viajan).
+  `WEAPON_SPAWN` y en los mensajes de arriba. `WeaponData.Look` 30, 31 y 32 (no viajan; al juntarlo con la segunda tanda de armas de fuego, que usa 20-29, pasaron de 20-22 a 30-32).
 - **La trayectoria no viaja tick a tick.** Es una cadena de tramos (`ProjectilePath`): cada tramo es un origen,
   una velocidad, una gravedad y la hora de red a la que empieza, y la posicion a cualquier hora posterior sale
   de una formula (parabola; rodando, un frenado exponencial). Por red solo van el primer tramo
@@ -1377,7 +1393,7 @@ cambiar el tamano de ningun mensaje que ya existia:**
 |---|---|
 | `Request.WEAPON_FIRE` (82), 30 B | El campo u16 que era el numero de perdigon (`WeaponMessages.Fire.pellet`) es ahora el "orden" de la bala: **sin la marca b15 vale tal cual** (numero de perdigon, 0 a 15), como siempre. **Con b15** (solo una bala de rafaga de orden 1 en adelante): b8-b14 = orden de la bala dentro de la rafaga (`Fire.burst`, 1 o 2 en el M16) y b0-b7 = perdigon. La primera bala de una rafaga va con b15 apagada y pasa por municion y cadencia como cualquier disparo |
 | `Event.WEAPON_SHOT` (86), 29 B o 30 + 8n B | Marca nueva **b3** (`SHOT_FLAG_PATH`): detras de los 29 bytes de siempre van n u8 (1 a 8) y n puntos (f32 x, f32 y): los rebotes de la bala y, el ultimo, donde acaba. `distancia` es el recorrido entero y `direccion`, la del primer tramo. Sin b3 el mensaje es identico al de antes. Un 29 B con b3, o un 30 + 8n con n distinto del que dice, no vale (`Shot.valid = false`) |
-| `Event.WEAPON_WAKE` (95), 10 B **nuevo** | arma u16, vx f32, vy f32. El host da un empujon a un arma suelta con una bala (laser): todos los procesos la sacan de "quieta" (`LooseWeapon.reopen`) y el host (`host_wake`) le suma esa velocidad y vuelve a enviar su estado; al pararse otra vez llega un `WEAPON_REST`. Numerado, fiable, como los demas eventos de armas |
+| ~~`Event.WEAPON_WAKE` (95)~~ | **Quitado en la version 16** (ver abajo): el empujon del laser a un arma suelta viaja ahora como un `WEAPON_DROPPED` sin dueno, el mismo mensaje con el que el host despierta un arma que se quedo sin apoyo. El 95 queda libre |
 
 - **Rafaga (M16, `GunHost`).** Cada pulsacion saca 3 balas con 4 ticks entre ellas; cada una es un disparo entero
   (su `WEAPON_FIRE`, su `WEAPON_SHOT` con municion absoluta, fogonazo y sonido). El host acepta la bala de orden
@@ -1388,10 +1404,13 @@ cambiar el tamano de ningun mensaje que ya existia:**
 - **Municion infinita (pistola dorada).** `WeaponData.infinite_ammo`: el host no resta (`WEAPON_SHOT.municion`
   es la misma) y no exige balas (`NO_AMMO` no aplica). El HUD escribe `INF`.
 - **Explosion de la bala (pistola dorada).** Sin mensaje propio: cuando un disparo con `blast_radius` acaba en algo
-  (mundo o jugador), el host abre un golpe de origen `SHOT` (`attack_id` = tipo de arma, `attack_seq` = numero de
-  disparo) a cada jugador a 70 px o menos del punto final (la cadera, tal como la ve el host), salvo a quien ya
-  recibio la bala. Al propio tirador se le abre **sin atacante** (`attacker_id` = -1, como las trampas). Los
-  procesos dibujan la chispa al llegar `WEAPON_SHOT` (marca b1, el arma tiene explosion).
+  (mundo o jugador), el host abre un golpe de origen **`EXPLOSION`** (4; `attack_id` = tipo de arma, `attack_seq` =
+  numero de disparo) a cada jugador a 70 px o menos del punto final (del punto de su cuerpo mas cercano: cabeza,
+  pecho o cadera, tal como lo ve el host) y sin pared de por medio, salvo a quien ya recibio la bala. Al propio
+  tirador se le abre **sin atacante** (`attacker_id` = -1, como las trampas). Es la misma cuenta que la explosion
+  de un proyectil (`Explosion.host_open_hits`), con el dano igual en todo el radio y el angulo de salida fijo del
+  arma. (Hasta la integracion con las explosivas era de origen `SHOT`, contaba solo la cadera y no miraba paredes.)
+  Los procesos dibujan la chispa al llegar `WEAPON_SHOT` (marca b1, el arma tiene explosion).
 - **Bala que rebota (Bouncer, `BulletPath`).** El tirador calcula el recorrido contra el mundo solido y los
   hurtbox (el primer tramo se salta los propios; los siguientes no), manda en `WEAPON_FIRE` el recorrido entero
   como `distancia` y a quien da. **El host recalcula el recorrido solo con el mundo solido** y: descarta con

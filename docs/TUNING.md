@@ -1615,7 +1615,7 @@ siguen en 1.0. Con todas, la pistola dorada es el 1.9 % de las que caen (0.25 de
 | Minigun apuntando abajo desde el suelo | **sube 151.0 px** en 150 ticks (60 con el boton mantenido, 16 balas) | **>= 100 px** |
 | Minigun, imprecision | la bala mas desviada se aparta 7.00 grados (el tope) | <= 7.05 y >= 2.8 |
 | Laser, una bala | 2.5 %; la victima sale lanzada **286.2 y 359.7 px** (semillas 2 y 1) | **>= 150 px** |
-| Laser sobre un arma suelta en el suelo | se mueve **134.7 y 135.4 px** y se vuelve a parar (`WEAPON_WAKE`) | **>= 80 px** |
+| Laser sobre un arma suelta en el suelo | se mueve **134.7 y 135.4 px** y se vuelve a parar (desde la version 16, con un `WEAPON_DROPPED` sin dueno) | **>= 80 px** |
 | Bouncer entre dos paredes a 20 grados (caras en x = +-170) | **6 rebotes**, 7 puntos, recorrido 2383 px; el recorrido del tirador y el del host difieren **0.00 px** | 6 rebotes, <= 1 px |
 | Bouncer de frente a una pared | vuelve por la misma linea y da al tirador: 8.5 %, golpe sin atacante | exacto |
 | Bouncer rebotando en el suelo | da a la victima (reflejo de su pecho respecto al suelo): 8.5 % | exacto |

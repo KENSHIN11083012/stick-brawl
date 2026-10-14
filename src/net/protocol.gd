@@ -7,7 +7,7 @@ extends RefCounted
 ## va dentro de los bytes y sube VERSION.
 
 ## Subir en cada cambio de formato de mensajes, de snapshot o de reglas que deban coincidir.
-const VERSION: int = 15
+const VERSION: int = 16
 const DEFAULT_PORT: int = 24565
 ## Un host y hasta 3 peers remotos (4 jugadores en total).
 const MAX_REMOTE_PEERS: int = 3
@@ -217,9 +217,6 @@ enum Event {
 	## Un proyectil se queda pegado a un jugador (al que empuja) o al mundo, hasta la hora de red a
 	## la que explota.
 	PROJECTILE_STUCK = 92,
-	## (Armas, segunda tanda; del 95 al 99.) El host empuja un arma suelta con una bala (laser): numero
-	## de arma y la velocidad que se le da. Si estaba quieta vuelve a moverse en todos los procesos.
-	WEAPON_WAKE = 95,
 }
 
 ## De donde viene un golpe (HitEvent.source). Decide que significan `attack_id` y `attack_seq` del

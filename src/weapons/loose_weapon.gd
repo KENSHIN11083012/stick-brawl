@@ -268,22 +268,6 @@ func host_freeze() -> void:
 	_place_view()
 
 
-## (Host, segunda tanda) Una bala empuja el arma: si estaba quieta la despierta, y le suma esa
-## velocidad. Desde ahora vuelve a simularse, a enviarse su estado y, al pararse, a congelarse.
-func host_wake(velocity: Vector2) -> void:
-	if _body == null:
-		return
-	if _resting:
-		_resting = false
-		_still_ticks = 0
-		_rest_tick = -1
-		_body.freeze = false
-	_body.linear_velocity += velocity
-	_last_velocity = _body.linear_velocity
-	# Es un cambio brusco: que viaje ya.
-	_kink = true
-
-
 ## (Host) La marca como lanzada por ese jugador (su sensor empieza a detectar) o, con NO_PLAYER,
 ## como un arma suelta cualquiera.
 func host_set_thrown(player_id: int) -> void:
@@ -339,13 +323,6 @@ func push_rest(time_ms: int, center: Vector2, angle: float) -> void:
 	if _track == null:
 		return
 	_track.finish(time_ms, center, angle)
-
-
-## (No host) El host la despierta: la posicion definitiva anterior deja de valer y se espera el estado.
-func reopen() -> void:
-	if _track != null:
-		_track.reopen()
-	_resting = false
 
 
 ## (No host) Dibuja el arma donde estaba a la hora de red `render_ms`. Devuelve false si a esa
@@ -439,11 +416,6 @@ class Track:
 			_remove_at(_times.size() - 1)
 		_final_ms = time_ms
 		_insert(time_ms, center, angle, true)
-
-
-	## Deja de ser definitiva la ultima posicion: el arma vuelve a moverse.
-	func reopen() -> void:
-		_final_ms = -1
 
 
 	func get_newest_time_ms() -> int:
