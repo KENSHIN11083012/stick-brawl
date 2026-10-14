@@ -75,6 +75,13 @@ func push(snapshot: RagdollCodec.Snapshot) -> bool:
 	return true
 
 
+## Pose del ultimo snapshot que llego de su dueno, o una vacia si aun no llego ninguno. Es donde el
+## dueno estaba hace un momento, no donde se dibuja el titere (eso va un retraso entero por detras):
+## sirve para comprobar lo que el dueno dice de si mismo (de donde sale su disparo).
+func get_newest_pose() -> PackedFloat32Array:
+	return _buffer.get_newest_pose()
+
+
 ## Porcentaje de los frames dibujados en los que faltaban datos (0 si aun no se dibujo ninguno).
 func get_underrun_percent() -> float:
 	if rendered_frames == 0:

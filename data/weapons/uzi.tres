@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = 4
+display_name = "Uzi"
+kind = 0
+spawn_weight = 1.0
+ammo = 40
+damage = 2.5
+base_knockback = 8.0
+knockback_growth = 12.0
+angle_degrees = 15.0
+fire_cooldown_ticks = 12
+auto_fire = true
+max_range = 2200.0
+recoil_degrees = 5.0
+throw_damage = 9.0
+throw_base_knockback = 25.0
+throw_knockback_growth = 60.0
+throw_angle_degrees = 35.0
+throw_speed = 900.0
+body_size = Vector2(30, 20)
+body_mass = 1.2
+look = 3
+color = Color(0.35, 0.37, 0.4, 1)
+muzzle_offset = Vector2(24, -8)
+body_center = Vector2(8, -1)
+hold_bend_degrees = 10.0

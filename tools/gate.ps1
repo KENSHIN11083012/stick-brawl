@@ -174,7 +174,30 @@ $scenarios = @(
     # Cajas rompibles (nivel 1): solidas (correr contra una no la atraviesa); cuatro jabs la rompen (15,
     # 10, 5, 0 de aguante, decidido por el host) y entonces se pasa; avisos falsos descartados; nadie
     # recibe dano. Semilla par: espejado (la caja de la izquierda).
-    @{ Name = 'trap_crates'; Seconds = 30; Seeds = @(1, 2) }
+    @{ Name = 'trap_crates'; Seconds = 30; Seeds = @(1, 2) },
+    # Armas que caen del cielo: una partida de dos rondas (60 s + 11 s) con los jugadores quietos.
+    # Semillas 1 a 3: cambia el azar del host. Semilla 4: sin partida, 12 armas sobre cada uno de los 6 niveles.
+    @{ Name = 'weapon_drops'; Seconds = 110; Seeds = @(1, 2, 3, 4) },
+    # Recoger, soltar y lanzar armas con tres jugadores de este PC: una sola arma para dos que la piden,
+    # arma lanzada (9 %), escudo, 8 direcciones, reaparicion del que la lleva y peticiones falsas.
+    # Semilla par: el que lanza a la derecha (todo espejado).
+    @{ Name = 'weapon_pickup'; Seconds = 60; Seeds = @(1, 2, 3) },
+    # La pistola con tres jugadores de este PC: cargador de 15, 6 % por disparo, cadencia, punteria en 8
+    # direcciones, pared, escudo que devuelve la bala y peticiones falsas. Semilla par: todo espejado.
+    @{ Name = 'pistol'; Seconds = 75; Seeds = @(1, 2, 3) },
+    # Las capturas de las armas, sin ventana: solo que la escena se monta (se miran con -Visual).
+    @{ Name = 'weapon_shot'; Seconds = 15; Seeds = @(1, 2, 4, 5) },
+    # La espada y la lanza con tres jugadores de este PC: dano exacto de cada una (12 % y 8 %), alcance
+    # (a 125 px la lanza llega y la espada no), lanzadas (14 % y 9 %), escudo con castigo y peticiones
+    # falsas (el ataque de un arma sin llevarla). Semilla par: todo espejado.
+    @{ Name = 'melee_weapons'; Seconds = 45; Seeds = @(1, 2, 3) },
+    # Las armas con las reglas de partida: un KO de verdad suelta el arma, contra un jugador invencible
+    # ni la bala ni el arma lanzada cuentan, y quien queda eliminado no se queda con ella.
+    @{ Name = 'weapon_rules'; Seconds = 45; Seeds = @(1) },
+    # La uzi, la escopeta y el sniper con tres jugadores de este PC: uzi a 10 disparos por segundo o mas,
+    # cartucho de escopeta = 6 perdigones y 18 %, empujon de la escopeta al tirador (80 px o mas), sniper
+    # 18 % y su linea de mira cortada por una pared. Semilla par: todo espejado.
+    @{ Name = 'guns'; Seconds = 90; Seeds = @(1, 2, 3) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -286,7 +309,38 @@ $netPairs = @(
     # Cajas rompibles: quien pega en el host y en el cliente; el aguante lo decide el host y los dos
     # procesos acaban con la misma lista de cambios y las mismas cajas rotas.
     @{ Scenario = 'trap_crates'; Case = 'puncher_host' },
-    @{ Scenario = 'trap_crates'; Case = 'puncher_client' }
+    @{ Scenario = 'trap_crates'; Case = 'puncher_client' },
+    # Armas sueltas en red: las suelta y las simula el host; el cliente las dibuja con lo que le llega.
+    # Mismo registro de apariciones en los dos, y el arma dibujada sigue al cuerpo del host. Y con mala red.
+    @{ Scenario = 'weapon_drops'; Case = 'basic' },
+    @{ Scenario = 'weapon_drops'; Case = 'lag' },
+    # Recoger y lanzar armas en red: el que lanza en el host, en el cliente, y 2 + 1 (M3). Mismo dueno
+    # de cada arma, mismo % y mismos registros en todos los procesos.
+    @{ Scenario = 'weapon_pickup'; Case = 'host_throws' },
+    @{ Scenario = 'weapon_pickup'; Case = 'client_throws' },
+    @{ Scenario = 'weapon_pickup'; Case = 'm3' },
+    # La pistola en red: el tirador en el host, en el cliente, 2 + 1 (M3) y con mala red. Misma municion,
+    # mismo % y mismos registros de disparos y golpes en todos los procesos.
+    @{ Scenario = 'pistol'; Case = 'host_shoots' },
+    @{ Scenario = 'pistol'; Case = 'client_shoots' },
+    @{ Scenario = 'pistol'; Case = 'm3' },
+    @{ Scenario = 'pistol'; Case = 'lag' },
+    # La espada y la lanza en red: el atacante en el host, en el cliente, 2 + 1 (M3) y con mala red.
+    # Mismo % y mismos registros de golpes en todos los procesos.
+    @{ Scenario = 'melee_weapons'; Case = 'host_attacks' },
+    @{ Scenario = 'melee_weapons'; Case = 'client_attacks' },
+    @{ Scenario = 'melee_weapons'; Case = 'm3' },
+    @{ Scenario = 'melee_weapons'; Case = 'lag' },
+    # Las armas con las reglas de partida, en red: quien pierde las vidas en el host, en el cliente, y
+    # con mala red.
+    @{ Scenario = 'weapon_rules'; Case = 'host_holder' },
+    @{ Scenario = 'weapon_rules'; Case = 'client_holder' },
+    @{ Scenario = 'weapon_rules'; Case = 'lag' },
+    # La uzi, la escopeta y el sniper en red: el tirador en el host, en el cliente y con mala red. Misma
+    # municion, mismo % y mismos registros de disparos (un perdigon es un disparo) y golpes en todos.
+    @{ Scenario = 'guns'; Case = 'host_shoots' },
+    @{ Scenario = 'guns'; Case = 'client_shoots' },
+    @{ Scenario = 'guns'; Case = 'lag' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

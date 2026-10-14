@@ -7,7 +7,7 @@ extends RefCounted
 ## va dentro de los bytes y sube VERSION.
 
 ## Subir en cada cambio de formato de mensajes, de snapshot o de reglas que deban coincidir.
-const VERSION: int = 13
+const VERSION: int = 14
 const DEFAULT_PORT: int = 24565
 ## Un host y hasta 3 peers remotos (4 jugadores en total).
 const MAX_REMOTE_PEERS: int = 3
@@ -56,6 +56,13 @@ const MAX_STOCKS: int = 99
 ## Lo mas que puede ocupar el nombre de una peticion SET_NAME antes de limpiarlo: lo que escribe
 ## alguien con prisa (espacios de mas incluidos), no un archivo.
 const MAX_NAME_REQUEST_BYTES: int = 256
+## Bits 2 a 4 de las marcas de un golpe: de donde viene (HitSource). 0 = un ataque sin arma, que es
+## lo que eran todos los golpes antes de las armas.
+const HIT_FLAG_SOURCE_SHIFT: int = 2
+const HIT_FLAG_SOURCE_MASK: int = 0x07
+## Primer byte de un paquete del canal de estado que lleva armas sueltas y no snapshots de ragdoll
+## (ver WeaponMessages). Como cuenta de snapshots seria imposible: nunca hay mas de MAX_PLAYERS.
+const STATE_PACKET_WEAPONS: int = 0xF0
 
 ## Peticiones de un peer al host (canal de eventos, fiable).
 enum Request {
@@ -102,6 +109,15 @@ enum Request {
 	## llegar al segundo). Ver AbilityMessage. El dueno ya se ha movido: el host valida y difunde el
 	## evento ABILITY, o responde ABILITY_DENIED solo a quien la pidio.
 	ABILITY = 90,
+	## (Armas; los bytes de cada una estan en WeaponMessages.) Un jugador propio sin arma toca un
+	## arma suelta y la pide. El host se la da a la primera peticion valida; si no vale, la descarta
+	## en silencio.
+	WEAPON_PICKUP = 80,
+	## Un jugador propio lanza (o suelta) el arma que lleva, hacia donde apunta.
+	WEAPON_THROW = 81,
+	## Un jugador propio dispara el arma que lleva: de donde sale la bala, hacia donde y a quien
+	## dice que da. El host comprueba dueno, municion, cadencia, origen y linea de tiro.
+	WEAPON_FIRE = 82,
 }
 
 ## Eventos del host (canal de eventos, fiable). Los numerados forman un unico flujo ordenado.
@@ -156,6 +172,38 @@ enum Event {
 	## Uso de habilidad rechazado, solo para quien lo pidio (ver AbilityMessage.Denial): motivo y la
 	## hora del ultimo uso que el host si acepto, para que el dueno corrija su cooldown.
 	ABILITY_DENIED = 91,
+	## (Armas; los bytes de cada uno estan en WeaponMessages.) El host anuncia un arma nueva: numero,
+	## tipo, municion, donde y a que hora de red aparece.
+	WEAPON_SPAWN = 80,
+	## Un arma suelta se quedo quieta: su posicion definitiva.
+	WEAPON_REST = 81,
+	## Un arma deja de existir.
+	WEAPON_GONE = 82,
+	## Un jugador recoge un arma suelta: desde ahora la lleva en la mano.
+	WEAPON_PICKED = 83,
+	## Un arma deja la mano de quien la llevaba y vuelve a estar suelta: lanzada, o caida al
+	## desaparecer su dueno.
+	WEAPON_DROPPED = 84,
+	## Un arma lanzada deja de hacer dano (toco el suelo, dio a alguien o paso su tiempo): ya es un
+	## arma suelta cualquiera y se puede recoger.
+	WEAPON_SAFE = 85,
+	## Un disparo aceptado por el host (o una bala devuelta por un escudo): quien, de donde a donde
+	## y la municion ABSOLUTA que le queda al arma.
+	WEAPON_SHOT = 86,
+}
+
+## De donde viene un golpe (HitEvent.source). Decide que significan `attack_id` y `attack_seq` del
+## golpe y como se defiende uno de el. Viaja en 3 bits: como mucho 8 valores.
+enum HitSource {
+	## Un ataque sin arma: `attack_id` es el ataque (ContentDB) y `attack_seq` su numero.
+	ATTACK = 0,
+	## Un arma lanzada: `attack_id` es el tipo de arma (ContentDB) y `attack_seq` el numero del arma.
+	## Lo detecta el host.
+	THROWN_WEAPON = 1,
+	## Un disparo: `attack_id` es el tipo de arma y `attack_seq` el numero de disparo del tirador.
+	SHOT = 2,
+	## Un disparo devuelto por un escudo: el "atacante" es quien lo devolvio. No se devuelve otra vez.
+	REFLECTED_SHOT = 3,
 }
 
 ## Por que decidio el host un KO.
@@ -531,6 +579,7 @@ static func encode_hit_event(hit: HitEvent) -> PackedByteArray:
 	var flags: int = HIT_FLAG_FLINCH if hit.flinch else 0
 	if hit.facing < 0:
 		flags |= HIT_FLAG_FACING_LEFT
+	flags |= (hit.source & HIT_FLAG_SOURCE_MASK) << HIT_FLAG_SOURCE_SHIFT
 	buffer.put_u8(flags)
 	buffer.put_u16(clampi(hit.damage_tenths, 0, MAX_PERCENT_TENTHS))
 	buffer.put_u16(clampi(hit.hitstun_ticks, 0, MAX_SEQ_16))
@@ -560,6 +609,7 @@ static func decode_hit_event(data: PackedByteArray) -> HitEvent:
 	var flags: int = buffer.get_u8()
 	result.flinch = flags & HIT_FLAG_FLINCH != 0
 	result.facing = -1 if flags & HIT_FLAG_FACING_LEFT != 0 else 1
+	result.source = (flags >> HIT_FLAG_SOURCE_SHIFT) & HIT_FLAG_SOURCE_MASK
 	result.damage_tenths = buffer.get_u16()
 	result.hitstun_ticks = buffer.get_u16()
 	result.velocity = Vector2(buffer.get_float(), buffer.get_float())
@@ -567,6 +617,7 @@ static func decode_hit_event(data: PackedByteArray) -> HitEvent:
 	result.valid = (
 		result.hit_id > 0 and result.damage_tenths <= MAX_PERCENT_TENTHS
 		and result.velocity.is_finite() and result.hit_position.is_finite()
+		and result.source < HitSource.size()
 	)
 	return result
 
@@ -676,6 +727,8 @@ class HitEvent:
 	var victim_life: int = 0
 	var attack_id: int = 0
 	var attack_seq: int = 0
+	## De donde viene el golpe (HitSource): dice que son `attack_id` y `attack_seq`.
+	var source: int = HitSource.ATTACK
 	## El golpe no lanza (KB bajo): velocidad cero y aturdimiento minimo.
 	var flinch: bool = false
 	var facing: int = 1

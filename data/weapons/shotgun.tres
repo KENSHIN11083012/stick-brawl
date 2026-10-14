@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = 5
+display_name = "Escopeta"
+kind = 0
+spawn_weight = 1.0
+ammo = 6
+damage = 3.0
+base_knockback = 14.0
+knockback_growth = 24.0
+angle_degrees = 25.0
+fire_cooldown_ticks = 72
+auto_fire = false
+max_range = 520.0
+recoil_degrees = 30.0
+pellets = 6
+spread_degrees = 18.0
+recoil_push = 800.0
+throw_damage = 9.0
+throw_base_knockback = 25.0
+throw_knockback_growth = 60.0
+throw_angle_degrees = 35.0
+throw_speed = 800.0
+body_size = Vector2(52, 12)
+body_mass = 2.0
+look = 4
+color = Color(0.55, 0.38, 0.22, 1)
+muzzle_offset = Vector2(46, -8)
+body_center = Vector2(18, -5)
+hold_bend_degrees = 6.0

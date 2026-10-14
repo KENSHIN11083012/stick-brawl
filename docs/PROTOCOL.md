@@ -1028,3 +1028,147 @@ Desconexiones:
 14. Criterio de la Fase 11: 'ningun archivo fuera de src/net/ y ui/lobby cambia al anadir el transporte'.
 
 
+
+## Armas (sub-fases 6a a 6c; `Protocol.VERSION` = 14)
+
+Lo implementado en las sub-fases 6a1 a 6a3, tal cual esta en el codigo (sustituye, donde difiera, al apartado
+ARMAS de la especificacion de arriba). **La version de protocolo no se subio en la copia de trabajo: hay que
+subirla al integrar.** Numeros de mensaje nuevos, todos del 80 en adelante (`Protocol.Request` y
+`Protocol.Event`); sus bytes estan en `src/weapons/weapon_messages.gd` (`WeaponMessages`).
+
+### 6a1: armas sueltas
+
+Todo en `WeaponAuthority` (nodo `Main/WeaponAuthority`), igual en local, en el host y en los clientes. Cada arma
+tiene un numero (`weapon_id`, u16 desde 1, sin repetirse en la sesion) y un tipo (el id de su `WeaponData` en
+`ContentDB`; 1 = pistola). La tabla de armas de cada proceso solo cambia al aplicar eventos del host.
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| `Event.WEAPON_SPAWN` (80) | arma u16, tipo u8, municion u16, x f32, y f32, hora de red u32 = 17 B | host -> todos, numerado | anuncia un arma nueva y la hora de red a la que aparece (el centro de su caja). El host lo envia `SPAWN_LEAD_MS` = 400 ms antes; cada proceso la crea al llegar esa hora |
+| `Event.WEAPON_REST` (81) | arma u16, hora de red u32, x f32, y f32, giro f32 = 18 B | host -> todos, numerado | el arma se quedo quieta ahi (el host la congela). Posicion definitiva y exacta |
+| `Event.WEAPON_GONE` (82) | arma u16, motivo u8 = 3 B | host -> todos, numerado | el arma deja de existir. Motivos (`WeaponMessages.GoneReason`): 1 se salio de la zona de muerte, 2 la quito el host |
+
+Paquete de estado de armas (canal de estado, no fiable, host -> cada cliente; va aparte de los snapshots de
+ragdoll, no dentro de su paquete):
+
+| Offset | Campo |
+|---|---|
+| 0 | u8 marca `Protocol.STATE_PACKET_WEAPONS` = 0xF0 (como cuenta de snapshots seria imposible: asi `RagdollRelay` sabe que no es suyo y lo ignora) |
+| 1-2 | u16 hora de red del tick (16 bits bajos, como en el snapshot) |
+| 3 | u8: bits 0-6 = n (hasta 100); bit 7 = alguna de estas armas acaba de chocar con algo |
+| 4... | n x (arma u16, s16 x, s16 y, s16 giro): posicion en cuartos de pixel y giro en 1/32767 de media vuelta |
+
+- Sale cada 8 ticks de fisica (15 Hz) y solo lleva las armas sueltas que se mueven; con todas quietas no sale
+  ningun paquete. Ademas sale uno fuera de turno en el tick en que un arma choca (cambio brusco de velocidad),
+  con el bit 7 puesto: quien la dibuja tiene asi una posicion justo en el choque y no "corta la esquina".
+  1 arma = 12 B; 100 armas = 804 B (tope `MAX_UNRELIABLE_BYTES` = 1000).
+- Quien no es el host dibuja cada arma suelta en `now_ms() - retraso`, mezclando las dos posiciones que rodean
+  esa hora (`LooseWeapon.Track`). El retraso lo lleva un `InterpDelay` comun a todas las armas, alimentado con la
+  edad de cada paquete + 34 ms (el estado de armas llega cada 66 ms y no cada 33): 100 ms en una red buena,
+  ~137 ms con `--net-sim=50,10,3`.
+- Si se pierde un paquete en plena caida, el arma no se queda parada: se sigue su caida hasta 100 ms con la
+  velocidad de sus dos ultimas posiciones y la gravedad del juego. Solo mientras no haya llegado ninguna
+  posicion "de choque" (bit 7) de esa arma: despues rueda o resbala y la gravedad sola no dice donde estara.
+  Y nunca a traves del mundo: quien la dibuja lanza un rayo de la ultima posicion conocida a la adelantada y
+  la deja apoyada en el primer suelo o pared (el paquete perdido puede ser justo el del aterrizaje). Es la
+  unica diferencia con los titeres, que nunca extrapolan.
+- La posicion inicial (hora y sitio del `WEAPON_SPAWN`) y la final (`WEAPON_REST`) entran en la misma lista que
+  las del canal de estado. Un `WEAPON_REST` descarta lo que hubiera con hora posterior.
+- Una posicion de un arma que en ese proceso aun no esta suelta (su evento, que va por otro canal, no ha
+  llegado) no es un error: se guardan hasta 8 por arma y se aplican cuando llega el evento.
+- Al entrar en `LOADING` o en `LOBBY`, y al empezar o acabar una sesion, cada proceso borra sus armas por su
+  cuenta (sin eventos). El contador de numeros de arma solo vuelve a 1 al cambiar de sesion.
+- No hay union a mitad de partida, asi que no hace falta enviar la tabla de armas a quien entra.
+
+### 6a2: recoger, soltar y lanzar
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| `Request.WEAPON_PICKUP` (80) | jugador u8, vida u8, arma u16 = 4 B | PC del jugador -> host | "mi jugador, que no lleva arma, toca esta arma suelta" (lo detecta su sensor; se envia solo) |
+| `Request.WEAPON_THROW` (81) | jugador u8, vida u8, arma u16, direccion f32 x, f32 y = 12 B | PC del que la lleva -> host | lanzar (o soltar) el arma hacia donde apunta |
+| `Event.WEAPON_PICKED` (83) | arma u16, jugador u8, vida u8, municion u16 = 6 B | host -> todos, numerado | ese jugador la lleva desde ahora: desaparece del suelo y se dibuja en su mano |
+| `Event.WEAPON_DROPPED` (84) | arma u16, jugador u8 (quien la llevaba; 255 = nadie), marcas u8 (b0 lanzada), municion u16, x f32, y f32, giro f32, vx f32, vy f32, velocidad de giro f32, hora de red u32 = 34 B | host -> todos, numerado | el arma vuelve a estar suelta con ese estado inicial. Con b0, hace dano hasta su `WEAPON_SAFE` |
+| `Event.WEAPON_SAFE` (85) | arma u16, motivo u8 = 3 B | host -> todos, numerado | el arma lanzada ya no hace dano y se puede recoger. Motivos (`WeaponMessages.SafeReason`): 1 toco el mundo, 2 dio a un jugador, 3 paso su tiempo (1.5 s) |
+
+- El host valida cada peticion y, si no vale, la descarta en silencio y cuenta el motivo
+  (`WeaponAuthority.Discard`, en este orden): `MALFORMED`, `PHASE` (solo valen en PLAYING y ROUND_END),
+  `NOT_OWNER` (el jugador no es de quien la envia), `PLAYER_LIFE` (no esta en juego o es otra vida),
+  `ALREADY_ARMED`, `NOT_LOOSE` (el arma no existe, no ha aparecido o la lleva alguien), `FLYING` (va lanzada),
+  `DISTANCE` (jugador y arma, tal como los ve el host, a mas de 150 px), `NOT_HOLDER` (lanzar un arma que no
+  lleva) y `BAD_DIRECTION`. No hay `DENIED`: quien pide vuelve a intentarlo a los 300 ms si sigue tocandola.
+- Dos peticiones por la misma arma: gana la primera que llega al host; la otra se descarta con `NOT_LOOSE`. Si
+  los dos jugadores son del mismo proceso, salen igualmente las dos peticiones (se decide lo que quiere cada
+  uno antes de enviar ninguna).
+- Lanzar: el host crea el arma suelta 12 px por delante de la mano del que la lleva tal como EL lo ve
+  (stickman o titere), con velocidad `direccion x throw_speed` y girando. Si entre el centro del jugador y ese
+  punto hay mundo solido, sale del centro del jugador.
+- Golpe del arma lanzada: lo detecta el host (un sensor del arma, mascara `hurtbox`, encendido solo mientras
+  va lanzada) y lo abre con `CombatAuthority.host_open_hit`: mismo evento `HIT`, misma respuesta del dueno de
+  la victima (`HIT`, `PARRIED` si su escudo cubre el punto de impacto, `VOID`) y mismo `HIT_COMMIT`.
+  Un arma lanzada da como mucho a un jugador por lanzamiento y nunca a quien la lanzo.
+- **Origen de un golpe** (`Protocol.HitSource`, en los bits 2-4 del byte de marcas del evento `HIT`; el evento
+  sigue midiendo 29 B): 0 ataque sin arma (`attack_id` = ataque, `attack_seq` = numero de ataque), 1 arma
+  lanzada (`attack_id` = tipo de arma, `attack_seq` = numero del arma), 2 disparo y 3 disparo devuelto (6a3).
+  El castigo por golpe bloqueado (0.5 s sin atacar) solo se aplica con origen 0.
+- Quien lleva un arma desaparece (reaparicion, baja, desconexion): en su siguiente tick el host difunde
+  `WEAPON_DROPPED` sin marca, en el ultimo sitio donde vio su mano y sin velocidad.
+- Snapshot: la marca `ARMED` (b5) va encendida mientras el jugador lleva un arma. El arma en la mano no viaja:
+  cada proceso la dibuja con la pose del jugador (la punta del antebrazo cercano y su direccion).
+
+### 6a3: pistola (disparos)
+
+| Mensaje | Bytes | Quien | Para que |
+|---|---|---|---|
+| `Request.WEAPON_FIRE` (82) | jugador u8, vida u8, arma u16, numero de disparo u16, semilla u16 (para armas con dispersion; la pistola no la usa), origen f32 x, f32 y, direccion f32 x, f32 y, distancia f32 (donde acaba la bala segun el tirador), victima u8 (255 = nadie), vida de la victima u8 = 30 B | PC del tirador -> host | "he disparado desde aqui, hacia alla, y en mi pantalla da a este" |
+| `Event.WEAPON_SHOT` (86) | arma u16, jugador u8 (quien dispara, o quien devuelve la bala), marcas u8 (b0 bala devuelta, b1 dio en algo), numero de disparo u16, municion que queda u16 (ABSOLUTA), origen f32 x, f32 y, direccion f32 x, f32 y, distancia f32, victima u8 (255 = nadie) = 29 B | host -> todos, numerado | el disparo vale: todos fijan la municion y dibujan el trazo (el proceso del tirador ya lo dibujo al apretar el gatillo y lo reconoce por su numero de disparo) |
+
+- El tirador lanza el rayo en su proceso (`Hitscan.cast`): mascara mundo solido + hurtbox, con areas; se salta
+  sus propios hurtbox; lo primero que toca gana. Las plataformas atravesables (capa `world_oneway`) no paran
+  la bala. Antes, del pecho a la boca del canon: si ahi hay mundo solido, la bala se queda en el origen.
+- El host descarta y cuenta (`WeaponAuthority.Discard`): lo comun (`MALFORMED`, `PHASE`, `NOT_OWNER`,
+  `PLAYER_LIFE`), `NOT_HOLDER`, `BAD_DIRECTION`, `NOT_A_GUN`, `NO_AMMO`, `FIRE_RATE` (llega antes de la cadencia
+  del arma menos 100 ms de tolerancia; la hora permitida avanza una cadencia por disparo aceptado, asi que a
+  la larga nadie dispara mas deprisa que el arma), `ORIGIN` (origen a mas de 150 px de la mano del tirador: la
+  que el host dibuja y, si el tirador es de otro PC, tambien la de su ultimo snapshot; al titere se le dibuja
+  con 0.1 s de retraso o mas y tras un blink de 200 px su mano dibujada ya no vale), `VICTIM_FAR` (la cadera de la victima que dice, tal como la ve el host, a mas de 160 px de la
+  linea de tiro o de la distancia que dice; o la victima es el propio tirador o no existe) y `BLOCKED` (mundo
+  solido entre el origen y donde dice que dio, con 24 px de tolerancia). Una victima que ya no esta en la vida
+  que dice el tirador no invalida el disparo: la bala sale y no da a nadie.
+- Si vale: municion - 1, `WEAPON_SHOT` y, si hay victima, `CombatAuthority.host_open_hit` con origen 2
+  (`SHOT`; `attack_id` = tipo de arma, `attack_seq` = numero de disparo). El % sube en el `HIT_COMMIT`, como en
+  cualquier golpe.
+- **Escudo y `REFLECTED`:** el PC que simula a la victima responde `REFLECTED` (ya estaba en el formato) si su
+  escudo cubre al tirador; el host solo acepta ese resultado para golpes de origen `SHOT`. Al confirmarlo
+  (`HIT_COMMIT` con `REFLECTED`, % sin cambios), el host lanza en su siguiente tick un rayo desde el punto de
+  impacto por la misma linea hacia atras, saltandose los hurtbox de quien la devuelve. Difunde `WEAPON_SHOT`
+  con b0 (jugador = quien la devuelve; la municion no cambia) y, si el rayo toca a un jugador, abre un golpe
+  de origen 3 (`REFLECTED_SHOT`, atacante = quien la devolvio) con el mismo dano. **Un golpe de origen 3
+  nunca se responde con `REFLECTED`** (contra un escudo es `PARRIED`): una bala rebota como mucho una vez y no
+  hay bucle posible entre dos escudos.
+- Sin balas el tirador no envia nada (clic en seco local). Lanzar un arma vacia vale.
+
+### 6b: espada y lanza (sin mensajes nuevos)
+
+- El golpe de un arma cuerpo a cuerpo es un `Request.HIT` normal (origen 0, `ATTACK`) con el `attack_id` del
+  ataque del arma: 3 (espadazo) o 4 (lanzazo). Pasa por los 4 pasos de siempre; el escudo lo para (`PARRIED`) y
+  el host castiga al atacante como con un punetazo.
+- Descarte nuevo en `CombatAuthority.Discard`, al final: `WRONG_WEAPON`. El host pregunta a `WeaponAuthority`
+  (`CombatAuthority.attack_gate` -> `host_can_use_attack(player_id, attack_id)`): el ataque de un arma solo vale
+  si el atacante lleva esa arma; con cualquier arma en la mano no valen los punetazos. Se comprueba despues de
+  la vida del atacante y antes de todo lo demas (victima, numero de ataque, cadencia, distancia).
+- Ids nuevos que viajan por la red: ataques 3 y 4 (`ContentDB.ATTACK_SWORD`, `ATTACK_SPEAR`), armas 2 y 3
+  (`WEAPON_SWORD`, `WEAPON_SPEAR`). Un proceso de una version anterior no los conoce: otro motivo para subir
+  `Protocol.VERSION` al integrar.
+
+### Sobre main (`2492a21`): `Protocol.VERSION = 11`
+
+- Las armas van encima de la version 10 (reglas de partida: peticiones `KO` 70 y `SET_NAME` 71; eventos `KO` 70,
+  `MATCH_STOCKS` 71, `INVINCIBLE` 72, `CROWN` 73). Los numeros de armas no cambian: peticiones 80 a 82 y
+  eventos 80 a 86. La version sube a 11 (el numero final lo pone quien integre).
+- Sin mensajes nuevos para convivir con las reglas: un KO o una eliminacion despawnea al jugador
+  (`DESPAWN_PLAYER`) y el host suelta su arma en el tick siguiente (`WEAPON_DROPPED`, sin lanzar, donde vio su
+  mano por ultima vez; si es fuera de la zona de muerte, `WEAPON_GONE` con motivo 1 acto seguido). Contra una
+  victima invencible, `WEAPON_SHOT` se difunde igual (la bala se gasta) pero no hay `HIT`; un arma lanzada no
+  abre golpe y sigue su camino.
+- La municion que ensena el HUD sale de `WEAPON_SPAWN` / `WEAPON_PICKED` / `WEAPON_SHOT` (absoluta): no viaja
+  nada nuevo.

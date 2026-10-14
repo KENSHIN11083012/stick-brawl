@@ -1191,3 +1191,165 @@ tira con la camara mas cerca. Guardadas en `.out\shots\motion\before_s*.png` y `
 - Anticipacion antes de saltar: no se ha hecho. Agacharse antes de despegar retrasa el salto, y el tiempo de
   salto no se puede tocar. El salto sale de las rodillas ya flexionadas del reposo y se estira al despegar.
 - Blandura de base 0.15 al correr con brazos: mismos problemas que con 0.3 (braceo de 2.1 rad).
+## Armas (copia `weapons`, 2026-10-08) - valores para revisar jugando
+
+### Caida y reposo de las armas sueltas (6a1)
+
+| Que | Valor | Donde |
+|---|---|---|
+| Primera arma de la ronda | 8 s | `WeaponSpawner.FIRST_DELAY_MS` |
+| Entre intentos | 8-12 s al azar | `WeaponSpawner.MIN_INTERVAL_MS`, `MAX_INTERVAL_MS` |
+| Armas sueltas a la vez | 3 | `WeaponAuthority.MAX_LOOSE` |
+| Altura desde la que caen | 450 px sobre la pieza mas alta del nivel | `WeaponSpawner.DROP_HEIGHT` |
+| Distancia minima a cualquier canto | 40 px | `WeaponSpawner.EDGE_MARGIN` |
+| Caja de la pistola suelta | 28 x 18 px, masa 1 | `data/weapons/pistol.tres` |
+| Rozamiento, rebote, freno de giro | 0.9, 0.05, 3.0 | `LooseWeapon.FRICTION`, `BOUNCE`, `ANGULAR_DAMP` |
+| "Quieta" | menos de 5 px/s y 0.3 rad/s durante 24 ticks (0.2 s) | `LooseWeapon.REST_SPEED`, `REST_SPIN`, `REST_TICKS` |
+| Estado por red | cada 8 ticks (15 Hz) + uno al chocar | `WeaponAuthority.STATE_INTERVAL_TICKS`, `LooseWeapon.KINK_SPEED` |
+
+Medido en el nivel de prueba: una pistola tarda 117 ticks (0.98 s) en llegar a una plataforma alta y 137
+(1.14 s) al suelo, llega a 925-1100 px/s, y queda congelada 28-38 ticks despues de tocar. Con giro inicial
+(probado: hasta 4 rad/s) rebotaba de canto, recorria hasta 114 px de lado y tardaba hasta 425 ticks en parar:
+por eso caen planas.
+
+### Recoger y lanzar (6a2)
+
+| Que | Valor | Donde |
+|---|---|---|
+| Radio de la zona de un arma / del sensor del jugador | 20 px / 40 px | `PickupArea.RADIUS`, `SENSOR_RADIUS` |
+| Distancia maxima que acepta el host al recoger | 150 px | `WeaponAuthority.PICKUP_MAX_DISTANCE` |
+| Reintento de la misma peticion | 300 ms | `WeaponAuthority.PICKUP_RETRY_MS` |
+| Velocidad de lanzamiento | 900 px/s | `throw_speed` en `data/weapons/pistol.tres` |
+| Giro al lanzar | 10 rad/s | `throw_spin` en `pistol.tres` (desde 6b, cada arma el suyo) |
+| Dano y knockback del arma lanzada | 9 %, bkb 25, kbg 60, 35 grados | `throw_*` en `pistol.tres` |
+| Tiempo maximo "lanzada" sin tocar nada | 1.5 s | `WeaponAuthority.THROWN_MAX_MS` |
+| Rebote al dar a alguien | un cuarto de su velocidad hacia atras y 140 px/s hacia arriba | `LooseWeapon.BOUNCE_BACK`, `BOUNCE_UP_SPEED` |
+| Freno desde el primer choque | 3 /s | `LooseWeapon.GROUND_DAMP` |
+| Codo del brazo que sostiene la pistola | 8 grados | `hold_bend_degrees` en `pistol.tres` |
+
+Con el sensor a la altura de la cadera (56 px sobre el suelo) y un arma posada (centro a 9 px), se recoge al
+pasar a menos de unos 37 px en horizontal; saltando por encima, no. El arma lanzada en horizontal desde la
+mano de un jugador de pie toca el suelo a unos 300 px; a 230 px da en el pecho o la cadera de un rival de pie.
+Al 0 % la lanza con KB 40 (144 px/s): la victima se mueve unos 52 px. Sin el freno, una pistola lanzada a ras
+de suelo resbalaba mas de 400 px (medido: se salio de la plataforma de 1200 px lanzada desde su centro).
+
+### Pistola (6a3)
+
+| Que | Valor | Donde |
+|---|---|---|
+| Balas | 15 | `ammo` en `data/weapons/pistol.tres` |
+| Dano y knockback | 6 %, bkb 15, kbg 30, 20 grados | `damage`, `base_knockback`, `knockback_growth`, `angle_degrees` |
+| Cadencia | 30 ticks (0.25 s), semiautomatica | `fire_cooldown_ticks`, `auto_fire` |
+| Alcance | 2600 px | `max_range` |
+| Retroceso del brazo | 14 grados; baja 1.5 grados por tick | `recoil_degrees`, `Stickman.ARM_KICK_RECOVER_DEGREES_PER_TICK` |
+| Boca del canon respecto a la empunadura | (22, -7.5) px | `muzzle_offset` |
+| Tolerancias del host | origen 150 px (de la mano dibujada o de la del ultimo snapshot del tirador), victima 160 px, pared 24 px, cadencia 100 ms | `WeaponAuthority.FIRE_ORIGIN_TOLERANCE`, `SHOT_VICTIM_TOLERANCE`, `SHOT_WALL_TOLERANCE`, `FIRE_RATE_TOLERANCE_MS` |
+| Trazo y fogonazo | 80 ms y 2 px; 50 ms y 13 px | `ShotFx.TRACER_SECONDS`, `TRACER_WIDTH`, `FLASH_SECONDS`, `FLASH_LENGTH` |
+| Sonidos | disparo 70 ms a pico 0.5; clic 30 ms a pico 0.3 | `SfxLibrary._pistol_shot`, `_pistol_click` |
+
+KB de un disparo = 20.4 + 0.168 x % (ya con el dano sumado): por debajo del 57 % es un flinch (KB < 30); al
+100 % lanza a 134 px/s y al 200 % a 194 px/s. Quince balas son 90 %: la pistola desgasta, no remata.
+Un arma lanzada (9 %, bkb 25, kbg 60) lanza siempre: KB 40 al 9 %, 144 px/s.
+
+### Espada y lanza (6b)
+
+| Que | Espada | Lanza | Donde |
+|---|---|---|---|
+| Dano del golpe | 12 % | 8 % | `damage` en `data/attacks/sword_slash.tres` / `spear_thrust.tres` |
+| Knockback del golpe | bkb 30, kbg 90, 35 grados | bkb 20, kbg 140, 25 grados | `base_knockback`, `knockback_growth`, `angle_degrees` |
+| Alcance y medio grosor del hitbox | 90 px, 16 px | 140 px, 12 px | `reach`, `hitbox_radius` |
+| Preparacion / activo / recuperacion | 10 / 6 / 20 ticks | 12 / 6 / 24 ticks | `startup_ticks`, `active_ticks`, `recovery_ticks` |
+| Uno cada | 48 ticks (0.4 s) | 60 ticks (0.5 s) | `cooldown_ticks` |
+| Lanzada | 14 %, bkb 30, kbg 70, 35 grados | 9 %, bkb 25, kbg 60, 35 grados | `throw_*` en `data/weapons/sword.tres` / `spear.tres` |
+| Giro al lanzarla | 14 rad/s | 0 (vuela recta) | `throw_spin` (pistola: 10) |
+| Caja cuando esta suelta | 60 x 14 px | 130 x 10 px | `body_size` |
+| Margen a los bordes al caer | 40 px | 75 px (media arma + 10) | `WeaponSpawner.get_drop_margin`, `LONG_WEAPON_CLEARANCE` |
+
+KB del espadazo = 46.2 + 0.882 x % (ya con el dano sumado): 57 al 12 % (204 px/s), 134 al 100 % (484 px/s).
+KB del lanzazo = 45.2 + 0.98 x %: 53 al 8 % (191 px/s), 143 al 100 % (516 px/s). El jab, para comparar:
+27.2 + 0.196 x % (no lanza hasta el 15 %). Contra un rival de pie la espada conecta hasta unos 98 px y la lanza
+hasta unos 148 (el alcance mas el radio del cuerpo del rival); medido: a 125 px la lanza da y la espada no.
+
+### Uzi, escopeta y sniper (6c)
+
+| Que | Uzi | Escopeta | Sniper | Donde |
+|---|---|---|---|---|
+| Balas | 40 | 6 cartuchos | 5 | `ammo` en `data/weapons/*.tres` |
+| Dano | 2.5 % | 6 perdigones de 3 % (18 % pegado) | 18 % | `damage`, `pellets` |
+| Knockback | bkb 8, kbg 12, 15 grados | bkb 14, kbg 24, 25 grados (cada perdigon) | bkb 60, kbg 70, 20 grados | `base_knockback`, `knockback_growth`, `angle_degrees` |
+| Cadencia | 12 ticks (10/s), automatica | 72 ticks (0.6 s) | 150 ticks (1.25 s) | `fire_cooldown_ticks`, `auto_fire` |
+| Alcance | 2200 px | 520 px | 5000 px | `max_range` |
+| Retroceso del brazo | 5 grados | 30 grados | 36 grados | `recoil_degrees` |
+| Abanico / empujon al tirador | - | 18 grados fijos / **800 px/s** hacia atras (era 620; ver abajo) | - | `spread_degrees`, `recoil_push` |
+| Linea de mira | - | - | si | `laser_sight` |
+
+**Medido (escenario `guns`, 3 semillas y 3 casos de red; iguales en todas):**
+
+| Medida | Valor | Umbral |
+|---|---|---|
+| Uzi, racha de 36 disparos con el boton mantenido | 10.00 disparos/s; intervalo mas corto 12 ticks (en el proceso del tirador, por ticks) | >= 10 |
+| Uzi, lo que ve el otro proceso | 30 avisos en 3 s (10.00/s); con mala red 35 en 3.5 s (9.94-9.98/s) | >= 30 en 3 s (3.5 s con mala red) |
+| Escopeta pegada al rival (130 px) | 6 de 6 perdigones dan: 18.0 % exacto por cartucho, 1 municion, 1 fogonazo y 1 sonido | 6 golpes, 18.0 % |
+| Escopeta fuera de alcance | 0 golpes; el ultimo perdigon acaba a 520 px | 0 golpes |
+| Sniper a 960 px | 18.0 % exacto, 1 municion | 18.0 % |
+| Linea de mira del sniper contra una pared a 182.7 px | dibuja 182.7 px (tolerancia 30); sin pared llega al tope de 2600 px | +-30 px |
+| Empujon de la escopeta al tirador, desde el suelo | **87.6-87.8 px** con 800 px/s (3 semillas); en red 87.6 (`host_shoots`), 91.0 (`client_shoots`) y 85.2 (`lag`) | >= 80 |
+
+Empujon (`apply_knockback(-aim x 620, 0)`) desde una plataforma, con el borde de dentro detras del tirador (que
+apunta hacia fuera; el empujon lo lleva hacia el centro, y si cae lo hace al suelo): a 25 y 55 px del borde **cae**
+(se aleja 150 y 77 px antes de perder la altura de la plataforma); a 80, 105 y 130 px **se queda** (65, 62 y 63
+px). El borde de seguridad esta, pues, entre 55 y 80 px (unos 62 px, lo que mide en el suelo). Desde el suelo el
+tirador no sale del nivel: 61 px y se para. Dos cosas sin decidir (Erick): si 620 px/s es el valor (da 61 px, no 80), y si el empujon vale tambien en el
+aire (hoy si, sin limite).
+
+**Que valor haria falta para 80 px** (medido con `run_scene -Scenario guns -Extra 'min-push-px=0;recoil-push=N'`,
+que cambia el valor solo en memoria; los `.tres` no se han tocado). La distancia crece mas deprisa que la
+velocidad (friccion del suelo):
+
+| `recoil_push` (px/s) | Empujon desde el suelo | Desde la plataforma (cae a / se queda a) |
+|---|---|---|
+| 620 (hoy) | 60.6 px | cae a 25 y 55 px del borde; se queda a 80, 105, 130 |
+| 700 | 76.2 px | cae casi a toda distancia (salvo 105 px) |
+| 720 | **80.4 px** (el minimo justo) | cae a 25-105 px; se queda a 130 |
+| 740 | 84.7 px | cae a 25, 55, 80, 130 px |
+| 820 | 103.2 px | cae a todas las distancias medidas (hasta 130 px) |
+| 920 | 129.0 px | cae a todas; sale despedido 160-300 px |
+
+Es decir: llegar a 80 px (>= 720-740 px/s) hace que el tirador salga de una plataforma casi siempre que dispara a
+menos de ~130 px de su borde. Con 620 px/s solo cae si
+esta a menos de ~62 px del borde.
+
+**Decidido (2026-10-13): `recoil_push` = 800 px/s.** Erick pidio 740 (84.7 px sobre el arbol viejo), pero con el pase
+de poses y blandura (`pose_motion.gd`, cambios en `balance.gd`) el mismo empujon recorre menos: los parrafos y la
+tabla de arriba son del arbol viejo (`1ae7521`). Vuelto a medir sobre `b744e62` (`run_scene -Scenario guns -Extra
+'min-push-px=0;recoil-push=N'`, semilla 1; 770 y 780 tambien con las semillas 2 y 3):
+
+| `recoil_push` (px/s) | Empujon desde el suelo | Desde la plataforma, a 25 / 55 / 80 / 105 / 130 px del borde |
+|---|---|---|
+| 620 | 54.8 px | cae / 53 / 50 / 51 / 58 px |
+| 740 | 76.0 px (no llega a 80) | cae / cae / 72 / 70 / 80 px |
+| 760 | 79.3 px | cae / cae / 78 / 74 / 84 px |
+| 770 | 81.4-81.8 px | cae / cae / 79 / 76 / 86 px |
+| 780 | 83.8 px (igual en las 3 semillas) | cae / cae / 81-82 / 78 / 88 px |
+| **800** | **87.6-87.8 px** (3 semillas) | **cae / cae / cae / 81 / 92-93 px** |
+
+780 es el minimo (de 10 en 10) que da >= 82 px en una corrida de un proceso, pero **el empujon depende de como
+este el cuerpo al disparar** (fase de la respiracion, balanceo): con 780, en los pares de red se midio 83.6 px
+(`guns/host_shoots`), 87.3 (`client_shoots`) y **80.8 (`lag`)**, a 0.8 px del umbral. Por eso se deja en **800**: 87.6-87.8 px en un proceso y 87.6, 91.0 y 85.2 px en los tres pares de red.
+Con 800 el tirador **se cae de una plataforma si dispara a 80 px o menos de su borde y se queda a 105 px o mas**
+(con el borde detras; en red el resultado a 80-130 px cambia de una corrida a otra). El umbral del escenario,
+`SHOTGUN_MIN_PUSH_PX` = 80, no se ha tocado.
+
+Linea de mira: 1 px, rojo (1.0, 0.4, 0.35) al 30 % de opacidad, de la boca del canon a donde daria la bala (mundo
+solido y jugadores, no las plataformas atravesables), tope 2600 px (`WeaponView.SIGHT_WIDTH`, `SIGHT_COLOR`,
+`HeldWeapon.SIGHT_MAX_LENGTH`).
+
+### Municion en el HUD y trazo (sobre main)
+
+| Que | Valor | Donde |
+|---|---|---|
+| Numero de municion junto al panel | 20 px de letra, gris al 70 %; rojo con 0 | `AmmoHud.FONT_SIZE`, `COLOR`, `COLOR_EMPTY` |
+| Donde va | acaba a 8 px del borde derecho del panel y 6 px por encima | `AmmoHud.RIGHT_INSET`, `RISE` |
+| Bala delante del numero | 4 x 12 px | `AmmoHud.BULLET_SIZE` |
+| Color del trazo / del fogonazo | (1.35, 1.3, 1.1) / (1.6, 1.5, 1.2) | `ShotFx.COLOR_TRACER`, `COLOR_FLASH` |
+| Seguir la caida entre dos posiciones recibidas | si la siguiente esta a menos de 16 px de esa caida | `LooseWeapon.Track.FALL_MAX_OFF` |

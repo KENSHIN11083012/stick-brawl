@@ -56,8 +56,8 @@ func test_play_counts_requests_by_name() -> void:
 	for sound: StringName in SfxLibrary.NAMES:
 		var expected: int = 3 if sound == SfxLibrary.JUMP else 1
 		assert_eq(_sfx.get_request_count(sound), expected, "peticiones de %s" % sound)
-	assert_eq(_sfx.get_total_requests(), 16)
-	assert_eq(_heard.size(), 16, "una senal por peticion")
+	assert_eq(_sfx.get_total_requests(), 18)
+	assert_eq(_heard.size(), 18, "una senal por peticion")
 	assert_eq(_heard[_heard.size() - 1], "jump")
 	assert_string_contains(_sfx.describe_requests(), "jump=3 air_jump=1")
 
@@ -218,11 +218,11 @@ func test_demo_plays_every_sound_in_order_with_its_name() -> void:
 	for index: int in SfxLibrary.NAMES.size():
 		_sfx.advance_demo()
 		var sound: StringName = SfxLibrary.NAMES[index]
-		assert_string_contains(_sfx.get_demo_text(), "SFX %d/14: %s " % [index + 1, sound])
+		assert_string_contains(_sfx.get_demo_text(), "SFX %d/16: %s " % [index + 1, sound])
 		assert_eq(_sfx.get_request_count(sound), 1)
 	_sfx.advance_demo()
-	assert_string_contains(_sfx.get_demo_text(), "SFX 1/14: jump ", "al acabar vuelve a empezar")
-	assert_eq(_sfx.get_total_requests(), 15)
+	assert_string_contains(_sfx.get_demo_text(), "SFX 1/16: jump ", "al acabar vuelve a empezar")
+	assert_eq(_sfx.get_total_requests(), 17)
 
 
 ## Da de alta un jugador de este proceso y lo hace aparecer (SpawnManager avisa a SfxPlayer).

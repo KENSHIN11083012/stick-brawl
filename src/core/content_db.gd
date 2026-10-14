@@ -17,12 +17,17 @@ extends RefCounted
 ## Ataques sin arma.
 const ATTACK_JAB: int = 1
 const ATTACK_STRONG_PUNCH: int = 2
+## Ataques de las armas cuerpo a cuerpo (solo valen con esa arma en la mano).
+const ATTACK_SWORD: int = 3
+const ATTACK_SPEAR: int = 4
 
 ## Todos los ids de ataque declarados arriba: cada uno debe tener su recurso en ATTACKS, y al reves.
-const ATTACK_IDS: Array[int] = [ATTACK_JAB, ATTACK_STRONG_PUNCH]
+const ATTACK_IDS: Array[int] = [ATTACK_JAB, ATTACK_STRONG_PUNCH, ATTACK_SWORD, ATTACK_SPEAR]
 const ATTACKS: Array[AttackData] = [
 	preload("res://data/attacks/jab.tres"),
 	preload("res://data/attacks/strong_punch.tres"),
+	preload("res://data/attacks/sword_slash.tres"),
+	preload("res://data/attacks/spear_thrust.tres"),
 ]
 ## Golpes de las habilidades de color (Fase 7): ids del 20 en adelante (del 3 al 19 son de las
 ## armas). Los recursos estan en data/abilities/, junto a su habilidad (ver AbilityDB).
@@ -37,6 +42,32 @@ const ABILITY_ATTACKS: Array[AttackData] = [
 ]
 ## Numeros del escudo: tiempos, cobertura y castigo al atacante (ver ShieldData).
 const SHIELD: ShieldData = preload("res://data/shield.tres")
+
+## Armas. El id es el "tipo" que viaja en los mensajes de armas (WeaponMessages).
+const WEAPON_PISTOL: int = 1
+const WEAPON_SWORD: int = 2
+const WEAPON_SPEAR: int = 3
+const WEAPON_UZI: int = 4
+const WEAPON_SHOTGUN: int = 5
+const WEAPON_SNIPER: int = 6
+
+## Todos los ids de arma declarados arriba: cada uno debe tener su recurso en WEAPONS, y al reves.
+const WEAPON_IDS: Array[int] = [
+	WEAPON_PISTOL,
+	WEAPON_SWORD,
+	WEAPON_SPEAR,
+	WEAPON_UZI,
+	WEAPON_SHOTGUN,
+	WEAPON_SNIPER,
+]
+const WEAPONS: Array[WeaponData] = [
+	preload("res://data/weapons/pistol.tres"),
+	preload("res://data/weapons/sword.tres"),
+	preload("res://data/weapons/spear.tres"),
+	preload("res://data/weapons/uzi.tres"),
+	preload("res://data/weapons/shotgun.tres"),
+	preload("res://data/weapons/sniper.tres"),
+]
 
 
 ## Ataque con ese id, o null si no existe (un id desconocido no es un error: puede venir de la red).
@@ -63,6 +94,37 @@ static func get_shield() -> ShieldData:
 	return SHIELD
 
 
+## Arma con ese id, o null si no existe (un id desconocido no es un error: puede venir de la red).
+static func get_weapon(id: int) -> WeaponData:
+	for weapon: WeaponData in WEAPONS:
+		if weapon.id == id:
+			return weapon
+	return null
+
+
+static func has_weapon(id: int) -> bool:
+	return get_weapon(id) != null
+
+
+static func get_weapons() -> Array[WeaponData]:
+	return WEAPONS
+
+
+## El ataque que se da con esa arma cuerpo a cuerpo, o null si el arma no golpea asi.
+static func get_weapon_attack(weapon: WeaponData) -> AttackData:
+	if weapon == null or weapon.kind != WeaponData.Kind.MELEE:
+		return null
+	return get_attack(weapon.melee_attack_id)
+
+
+## Verdadero si ese ataque es el de alguna arma (y por tanto no se puede dar sin ella).
+static func is_weapon_attack(attack_id: int) -> bool:
+	for weapon: WeaponData in WEAPONS:
+		if weapon.kind == WeaponData.Kind.MELEE and weapon.melee_attack_id == attack_id:
+			return true
+	return false
+
+
 ## Lista de problemas de todo el contenido; vacia si esta bien.
 static func validate() -> PackedStringArray:
 	var problems: PackedStringArray = validate_attacks(ATTACKS, ATTACK_IDS)
@@ -75,6 +137,7 @@ static func validate() -> PackedStringArray:
 	else:
 		for problem: String in SHIELD.validate():
 			problems.append("escudo: %s" % problem)
+	problems.append_array(validate_weapons(WEAPONS, WEAPON_IDS))
 	return problems
 
 
@@ -113,4 +176,40 @@ static func validate_attacks(
 			problems.append("el id de ataque %d esta declarado pero no tiene recurso" % id)
 		if declared_ids.count(id) > 1:
 			problems.append("el id de ataque %d esta declarado mas de una vez" % id)
+	return problems
+
+
+## Problemas de una lista de armas frente a los ids que se esperan: los mismos casos que con los
+## ataques (recurso que falta, numeros sin sentido, id repetido, sin declarar o sin recurso).
+static func validate_weapons(
+	weapons: Array[WeaponData],
+	declared_ids: Array[int],
+) -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	var seen: Dictionary[int, String] = { }
+	for index: int in weapons.size():
+		var weapon: WeaponData = weapons[index]
+		if weapon == null:
+			problems.append("el arma %d de la lista no se pudo cargar" % index)
+			continue
+		var label: String = "arma '%s' (id %d)" % [weapon.display_name, weapon.id]
+		for problem: String in weapon.validate():
+			problems.append("%s: %s" % [label, problem])
+		if seen.has(weapon.id):
+			problems.append("%s: id repetido, ya lo usa '%s'" % [label, seen[weapon.id]])
+		else:
+			seen[weapon.id] = weapon.display_name
+		if not declared_ids.has(weapon.id):
+			problems.append("%s: su id no esta declarado en ContentDB" % label)
+		if weapon.kind == WeaponData.Kind.MELEE:
+			var attack: AttackData = get_attack(weapon.melee_attack_id)
+			if attack == null:
+				problems.append("%s: su ataque %d no existe" % [label, weapon.melee_attack_id])
+			elif not is_equal_approx(attack.damage, weapon.damage):
+				problems.append("%s: su dano no es el de su ataque" % label)
+	for id: int in declared_ids:
+		if not seen.has(id):
+			problems.append("el id de arma %d esta declarado pero no tiene recurso" % id)
+		if declared_ids.count(id) > 1:
+			problems.append("el id de arma %d esta declarado mas de una vez" % id)
 	return problems

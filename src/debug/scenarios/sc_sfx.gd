@@ -2,7 +2,7 @@ extends Scenario
 ## Efectos de sonido en una partida local de principio a fin, con teclas simuladas. Sin salida de
 ## audio (--headless) no se oye nada: se comprueba QUE se pide y CUANDO, con los contadores de
 ## SfxPlayer. Como suenan lo juzga una persona (play.cmd --sfx-demo).
-##   - los 14 sonidos existen, con su formato, su duracion, sin saturar y sin clic, y generarlos
+##   - los 16 sonidos existen, con su formato, su duracion, sin saturar y sin clic, y generarlos
 ##     todos al arrancar tardo menos de 500 ms;
 ##   - menu y opciones: mover el foco, aceptar, cambiar un valor y volver suenan una vez cada uno;
 ##   - lobby: entrar, cambiar de color y marcarse listo;
@@ -94,7 +94,7 @@ func _run() -> void:
 # --- Partes ---
 
 
-## Los 14 sonidos, medidos, y lo que tardo en generarse la libreria al arrancar.
+## Los 16 sonidos, medidos, y lo que tardo en generarse la libreria al arrancar.
 func _check_library() -> void:
 	metrics["render_ms_at_startup"] = snappedf(_sfx.get_render_ms(), 0.1)
 	_expect(
@@ -128,7 +128,7 @@ func _check_library() -> void:
 		)
 	metrics["sounds"] = table.size()
 	metrics["sound_table"] = " | ".join(table)
-	_expect(table.size() == 14, "hay %d sonidos" % table.size())
+	_expect(table.size() == 16, "hay %d sonidos" % table.size())
 	for bus_name: StringName in SfxPlayer.PAN_BUSES:
 		_expect(AudioServer.get_bus_index(bus_name) >= 0, "no existe el bus %s" % bus_name)
 

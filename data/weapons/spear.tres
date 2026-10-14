@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = 3
+display_name = "Lanza"
+kind = 1
+spawn_weight = 1.0
+ammo = 0
+damage = 8.0
+base_knockback = 20.0
+knockback_growth = 140.0
+angle_degrees = 25.0
+fire_cooldown_ticks = 60
+auto_fire = false
+max_range = 0.0
+recoil_degrees = 0.0
+melee_attack_id = 4
+throw_damage = 9.0
+throw_base_knockback = 25.0
+throw_knockback_growth = 60.0
+throw_angle_degrees = 35.0
+throw_speed = 900.0
+throw_spin = 0.0
+body_size = Vector2(130, 10)
+body_mass = 1.0
+look = 2
+color = Color(0.86, 0.88, 0.92, 1)
+muzzle_offset = Vector2(98, 0)
+body_center = Vector2(34, 0)
+hold_bend_degrees = 8.0

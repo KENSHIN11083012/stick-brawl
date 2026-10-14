@@ -51,6 +51,12 @@ func get_newest_time_ms() -> int:
 	return _times[-1] if not _times.is_empty() else -1
 
 
+## Pose del snapshot mas reciente (la ultima que mando su dueno, sin retraso de interpolacion), o
+## una vacia si no hay ninguno.
+func get_newest_pose() -> PackedFloat32Array:
+	return _snapshots[-1].pose if not _snapshots.is_empty() else PackedFloat32Array()
+
+
 ## Pose que corresponde a la hora de red `render_ms`.
 func sample(render_ms: int) -> Sample:
 	var result: Sample = Sample.new()

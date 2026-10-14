@@ -124,6 +124,14 @@ func update(input: PlayerInput, blocked: bool) -> void:
 	_was_held = held
 
 
+## Corta el ataque en curso y olvida lo cargado: cambia lo que el stickman lleva en la mano (el
+## ataque que estaba dando ya no es el suyo). El cooldown y el castigo siguen contando.
+func cancel() -> void:
+	_end_attack()
+	_held_ticks = 0
+	_was_held = false
+
+
 ## Verdadero durante todo el ataque: preparacion, activo y recuperacion.
 func is_attacking() -> bool:
 	return phase != Phase.IDLE

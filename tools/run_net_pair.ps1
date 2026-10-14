@@ -24,6 +24,34 @@ $lagSim = '--net-sim=50,10,3'
 # Los frames sin datos (<= 5 %, lo comprueba el escenario) se cuentan desde el primer frame de cada
 # titere, sin calentamiento.
 $lagRelayLimits = @{ MaxMean = 4.0; MaxP95 = 15.0; MaxDelay = 150.0; MaxDelayRelayed = 250.0; MinSamples = 300 }
+# Un arma suelta dibujada en un cliente frente al cuerpo del host, a la misma hora de red y solo mientras
+# cae (una caida dura alrededor de 1 s: pocas muestras por arma). Su estado viaja 15 veces por segundo,
+# la mitad que el de los jugadores, asi que se dibuja un intervalo mas atras: con mala red el retraso
+# es mayor que el de un titere.
+$weaponLimits = @{ MaxMean = 4.0; MaxP95 = 12.0; MaxDelay = 150.0; MinSamples = 40 }
+$weaponLagLimits = @{ MaxMean = 4.0; MaxP95 = 12.0; MaxDelay = 250.0; MinSamples = 40 }
+# Armas en la mano: lo que decide el host (quien lleva cada arma, el %, los golpes) igual en todos.
+$weaponCompare = @('percents', 'commit_log', 'holder_log', 'drop_log', 'safe_log', 'weapons', 'registry',
+    'player_nodes', 'last_event_seq')
+$weaponShow = @('contest_holder', 'held_aim_error_deg', 'armed_flag_ms', 'grip_worst_px', 'grip_frames',
+    'thrown_hit_move_px', 'orphan_distance_px', 'discards', 'pickups_requested', 'throws_requested',
+    'weapons_after_peers_left')
+# La pistola: municion, % y registros de disparos y golpes, iguales en todos.
+$pistolCompare = @('percent_after_hits', 'percents', 'commit_log', 'ammo_log', 'shot_log', 'directions',
+    'weapons', 'registry', 'player_nodes', 'last_event_seq')
+$pistolShow = @('directions', 'aim_off_nominal_deg', 'tracer_delay_ms', 'mash_shots_per_second',
+    'mash_shortest_interval_ticks', 'shots_triggered', 'dry_clicks', 'tracers_shown', 'discards', 'forged_sent')
+# La uzi, la escopeta y el sniper: municion, % y registros de disparos (cada perdigon es uno) y golpes,
+# iguales en todos.
+$gunsCompare = @('percents', 'commit_log', 'ammo_log', 'shot_log', 'weapons', 'registry', 'player_nodes',
+    'last_event_seq', 'cartridges', 'bullets', 'tracers_shown', 'flashes_shown', 'sniper_percent')
+$gunsShow = @('burst_shots_per_second', 'burst_shortest_interval_ticks', 'burst_seen_per_second',
+    'burst_seen_in_window', 'push_floor_px', 'push_platform', 'sight_wall_px', 'sight_wall_expected_px',
+    'sight_open_px', 'shots_triggered', 'discards', 'forged_sent')
+# La espada y la lanza: % y registros de golpes y de armas, iguales en todos.
+$meleeCompare = @('percents', 'commit_log', 'holder_log', 'safe_log', 'weapons', 'registry', 'player_nodes',
+    'last_event_seq')
+$meleeShow = @('attack_ids', 'standing_error_px', 'combat_discards', 'forged_sent')
 
 # Lo que tarda en estar todo en marcha antes de matar a un proceso (segundos desde el ultimo lanzado).
 $killAfterSec = 4
@@ -40,6 +68,11 @@ $hudCompare = @('names_final', 'hud_log', 'hud_final', 'winners', 'results_log',
 $hudShow = @('names', 'lobby_slots', 'timer_shown_s', 'timer_expected_s', 'timer_texts', 'crown_samples',
     'crown_max_error_px', 'crown_wearer_move_px', 'crown_wearer_rise_px', 'crown_after_leave',
     'percent_width_needed_px', 'percent_width_room_px', 'screen', 'hud_checks', 'title_font')
+# Las armas con las reglas de partida (KO, invencibilidad): mismos registros en todos.
+$rulesCompare = @('commit_log', 'holder_log', 'drop_log', 'gone_log', 'safe_log', 'shot_log', 'ko_log',
+    'stocks', 'winner', 'registry')
+$rulesShow = @('sword_after_ko', 'hits_refused_while_invincible', 'invincible_until_offset_ms',
+    'weapons_at_round_end', 'weapons_in_lobby')
 
 # Casos por escenario: argumentos extra de host y cliente, numero de clientes y codigo de salida esperado.
 # Compare (opcional): medidas del escenario que deben valer lo mismo en todos los procesos.
@@ -536,6 +569,96 @@ $cases = @{
     'trap_crates/puncher_client' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
         ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $crateCompare; Show = $crateShow }
+    # Armas que caen del cielo (6a1): dos rondas (60 s y 11 s). El host las suelta y las simula; el
+    # cliente las dibuja con el estado que le llega. Mismo registro de apariciones (hora, numero,
+    # tipo, x) y de reposos en los dos; el arma dibujada, a la misma hora de red, donde el cuerpo del host.
+    'weapon_drops/basic'         = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Traces = $weaponLimits
+        Compare = @('spawn_log', 'rest_log', 'gone_log', 'weapons_in_lobby', 'registry', 'last_event_seq', 'world_nodes')
+        Show = @('appear_error_ms', 'attempts_ms', 'settle_ticks', 'state_packets_sent', 'kink_packets_sent',
+            'packets_while_all_resting', 'worst_rest_error_px', 'mirror_underrun_percent', 'mirror_delay_ms',
+            'state_entries_early') }
+    # Lo mismo con mala red (50 ms, +-10, 3 % de perdida en cada sentido).
+    'weapon_drops/lag'           = @{ Clients = 1; HostArgs = @($lagSim); ClientArgs = @($lagSim)
+        HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Traces = $weaponLagLimits
+        Compare = @('spawn_log', 'rest_log', 'gone_log', 'weapons_in_lobby', 'registry', 'last_event_seq', 'world_nodes')
+        Show = @('appear_error_ms', 'attempts_ms', 'settle_ticks', 'state_packets_sent', 'kink_packets_sent',
+            'packets_while_all_resting', 'worst_rest_error_px', 'mirror_underrun_percent', 'mirror_delay_ms',
+            'state_entries_early') }
+    # Recoger, soltar y lanzar (6a2). Lanza el jugador del host y recibe el del cliente: un solo dueno
+    # cuando los dos piden la misma arma, +9.0 % por el arma lanzada, escudo, 8 direcciones, reaparicion
+    # del que la lleva, peticiones falsas, y el cliente se va con un arma en la mano.
+    'weapon_pickup/host_throws'  = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $weaponCompare; Show = $weaponShow }
+    # Al reves: lanza el jugador del cliente y recibe el del host.
+    'weapon_pickup/client_throws' = @{ Clients = 1; HostArgs = @('--thrower=1', '--victim=0')
+        ClientArgs = @('--thrower=1', '--victim=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $weaponCompare; Show = $weaponShow }
+    # M3: el host con 2 jugadores y un cliente con 1. Lanza el segundo jugador del host al del cliente.
+    'weapon_pickup/m3'           = @{ Clients = 1; HostArgs = @('--local-players=2', '--thrower=1', '--victim=2')
+        ClientArgs = @('--thrower=1', '--victim=2'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $weaponCompare; Show = $weaponShow }
+    # La pistola (6a3). Dispara el jugador del host al del cliente: 15 disparos vacian el cargador en los
+    # dos procesos, 6.0 % por disparo que da, punteria en 8 direcciones, pared, escudo que devuelve la
+    # bala al tirador y peticiones falsas descartadas.
+    'pistol/host_shoots'         = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Compare = $pistolCompare; Show = $pistolShow }
+    # Al reves: dispara el jugador del cliente al del host.
+    'pistol/client_shoots'       = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0')
+        ClientArgs = @('--shooter=1', '--victim=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Compare = $pistolCompare; Show = $pistolShow }
+    # M3: el host con 2 jugadores y un cliente con 1. Dispara el segundo jugador del host al del cliente.
+    'pistol/m3'                  = @{ Clients = 1; HostArgs = @('--local-players=2', '--shooter=1', '--victim=2')
+        ClientArgs = @('--shooter=1', '--victim=2'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Compare = $pistolCompare; Show = $pistolShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido) y el tirador en el cliente. Al rival
+    # se le ve mas tarde: se espera mas tras recolocarlo antes de dispararle (--settle-ms).
+    'pistol/lag'                 = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', $lagSim)
+        ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 180; Compare = $pistolCompare; Show = $pistolShow }
+    # La uzi, la escopeta y el sniper (6c). Dispara el jugador del host al del cliente: racha de uzi de al
+    # menos 10 disparos por segundo, un cartucho de escopeta son 6 perdigones y 18.0 %, empujon de al menos
+    # 80 px al tirador, sniper 18.0 % y su linea de mira cortada por una pared.
+    'guns/host_shoots'           = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 200; Compare = $gunsCompare; Show = $gunsShow }
+    # Al reves: dispara el jugador del cliente al del host.
+    'guns/client_shoots'         = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0')
+        ClientArgs = @('--shooter=1', '--victim=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 200; Compare = $gunsCompare; Show = $gunsShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido) y el tirador en el cliente. Al rival se le
+    # ve mas tarde (--settle-ms) y los avisos de la uzi llegan a rachas (--rate-slack-ms).
+    'guns/lag'                   = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', $lagSim)
+        ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 240; Compare = $gunsCompare; Show = $gunsShow }
+    # La espada y la lanza (6b). Golpea el jugador del host al del cliente: 12.0 % y 8.0 % exactos, la
+    # lanza llega a 125 px y la espada no, lanzadas 14.0 % y 9.0 %, escudo y peticiones falsas.
+    'melee_weapons/host_attacks'   = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $meleeCompare; Show = $meleeShow }
+    # Al reves: golpea el jugador del cliente al del host.
+    'melee_weapons/client_attacks' = @{ Clients = 1; HostArgs = @('--attacker=1', '--victim=0')
+        ClientArgs = @('--attacker=1', '--victim=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $meleeCompare; Show = $meleeShow }
+    # M3: el host con 2 jugadores y un cliente con 1. Golpea el segundo jugador del host al del cliente.
+    'melee_weapons/m3'             = @{ Clients = 1; HostArgs = @('--local-players=2', '--attacker=1', '--victim=2')
+        ClientArgs = @('--attacker=1', '--victim=2'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $meleeCompare; Show = $meleeShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido) y el atacante en el cliente.
+    'melee_weapons/lag'            = @{ Clients = 1; HostArgs = @('--attacker=1', '--victim=0', '--settle-ms=450', $lagSim)
+        ClientArgs = @('--attacker=1', '--victim=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Compare = $meleeCompare; Show = $meleeShow }
+    # Las armas con las reglas de partida: H pierde sus 2 vidas con un arma en la mano (se le cae las dos
+    # veces) y, mientras es invencible, ni el disparo ni la pistola lanzada de S cuentan. H en el host.
+    'weapon_rules/host_holder'     = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $rulesCompare; Show = $rulesShow }
+    # H en el cliente.
+    'weapon_rules/client_holder'   = @{ Clients = 1; HostArgs = @('--holder=1', '--shooter=0')
+        ClientArgs = @('--holder=1', '--shooter=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $rulesCompare; Show = $rulesShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido), H en el cliente.
+    'weapon_rules/lag'             = @{ Clients = 1; HostArgs = @('--holder=1', '--shooter=0', '--settle-ms=450', $lagSim)
+        ClientArgs = @('--holder=1', '--shooter=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Compare = $rulesCompare; Show = $rulesShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

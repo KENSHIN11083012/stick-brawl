@@ -2604,6 +2604,73 @@ editor reescribe el archivo; revisar el diff**).
 - Con `script_export_mode=2` los scripts van como tokens binarios comprimidos: un error de parseo que el
   editor tolera puede aparecer solo en la build.
 - `Settings`/`user://` de la build usan la misma carpeta de usuario que el proyecto (`stick-brawl`).
+## Armas (copia `weapons`, 2026-10-08; pendiente de integrar)
+
+Hecho en una copia de trabajo aparte, como lo de "Trabajo en paralelo integrado". Desde el 2026-10-08 esta copia
+va **encima de main (`2492a21`, reglas de partida) con `Protocol.VERSION = 11`** (ver "Sobre main" al final de
+esta sección; el número definitivo lo pone quien integre): hay eventos nuevos (del 80 en adelante) y un paquete
+nuevo en el canal de estado. Lógica en archivos nuevos (`src/weapons/`, `data/weapons/`); lo tocado en archivos compartidos
+está listado en cada sub-fase.
+
+### 6a1 — armas que caen del cielo, del host y sincronizadas
+
+- **Qué hay:** durante la ronda el anfitrión suelta armas desde arriba: la primera a los 8 s de empezar y después
+  un intento cada 8-12 s (al azar), **nunca más de 3 sueltas a la vez**; si al tocar un intento ya hay 3, ese
+  intento no suelta nada. Caen planas sobre una x al azar con suelo debajo (nunca sobre un hueco ni rozando el
+  canto de una plataforma), se posan y se quedan quietas. Solo existe la pistola (aún no se puede coger: eso es
+  6a2). Al cargar otra ronda y al volver al lobby desaparecen todas.
+- **Con `--scenario` no caen solas** (los escenarios de antes no las esperan y una pistola cayendo sobre un
+  jugador les cambiaría el guion): el escenario que las quiere pone `WeaponAuthority.spawning_enabled = true`.
+  En una partida normal caen siempre; `--no-weapons` las quita (para probar solo puños).
+- **Piezas** (todas nuevas): `WeaponData` (`src/weapons/weapon_data.gd`, los números de un arma) y
+  `data/weapons/pistol.tres`; `WeaponAuthority` (nodo `Main/WeaponAuthority`: la tabla de armas, igual en todos
+  los procesos porque solo cambia al aplicar eventos del host); `WeaponSpawner` (cuándo, cuál y dónde: lógica
+  pura con semilla); `LooseWeapon` (el arma suelta: con cuerpo en el host, dibujada con lo que llega por red en
+  los demás); `WeaponView` (el dibujo, formas planas por código); `WeaponMessages` (los bytes).
+- **Tocado en archivos compartidos:** `protocol.gd` (3 eventos, `WEAPON_SPAWN = 80`, `WEAPON_REST = 81`,
+  `WEAPON_GONE = 82`, y la constante `STATE_PACKET_WEAPONS`), `ragdoll_relay.gd` (3 líneas al principio de
+  `receive`: un paquete de armas no es suyo), `content_db.gd` (`WEAPON_PISTOL`, `WEAPONS`, `get_weapon`,
+  `get_weapons`, `validate_weapons`, y una línea en `validate`), `main.tscn` (el nodo `WeaponAuthority`),
+  `tools/gate.ps1` y `tools/run_net_pair.ps1` (escenario y casos nuevos, al final de cada lista).
+- **Cómo se sincroniza:** el anfitrión anuncia cada arma 0.4 s antes con la hora de red a la que aparece, y cada
+  PC la hace aparecer a esa hora. Mientras cae, el anfitrión envía dónde está 15 veces por segundo (y una vez
+  más en el instante en que choca con algo); los demás la dibujan como a los títeres, con la posición de hace un
+  momento. Cuando se queda quieta el anfitrión la congela y manda la posición final por el canal fiable: desde
+  ahí no viaja nada más de esa arma.
+- **Lo medido** (`weapon_drops`: local con 3 semillas, en red 1+1 y con mala red `50,10,3`; partida de dos
+  rondas, 60 s y 11 s):
+
+  | Qué | Local | Red | Mala red | Límite |
+  |---|---|---|---|---|
+  | Primera arma de cada ronda | a los 8000 ms | 8000 ms en los dos | 8000 ms en los dos | 8000 exactos (hora anunciada) |
+  | Aparece en pantalla respecto a su hora | 0-7 ms | 0-8 ms | 0-7 ms | 100 ms |
+  | Registro de apariciones (hora, número, tipo, x) | 5 armas | idéntico en los dos | idéntico | igual en todos |
+  | Entre un intento y el siguiente | 8.0-11.5 s | lo mismo | lo mismo | 8-12 s |
+  | Armas sueltas a la vez, como mucho | 3 | 3 en los dos | 3 | 3, mirado en cada tick y frame |
+  | Del primer choque a quedarse quieta | 28-38 ticks | 28-33 | 28-33 | 360 ticks (3 s) |
+  | Arma dibujada frente al cuerpo del host, cayendo | | media 0.28-0.35 px, p95 0.55-0.73 | media 0.3-0.6, p95 0.6-2.0, máximo 8.6 (5 corridas) | media 4, p95 12 |
+  | Ya quieta, frente a donde dijo el host | 0.0 px | 0.0 px | 0.0 px | 2 px |
+  | Paquetes de estado con todas quietas | 0 | 0 | 0 | 0 |
+  | Retraso con el que se ve caer | | 103 ms | 136-143 ms | 150 / 250 ms |
+
+  Cada caída son unos 20 paquetes de estado de 12 bytes (más uno al chocar). En los 6 niveles (72 armas, 12 por
+  nivel, donde diga `WeaponSpawner`): todas sobre suelo, ninguna atraviesa nada ni sale del nivel, quietas a
+  los 28-38 ticks de tocar.
+- **Decisiones tomadas sin ti, por si quieres otras:**
+  - *Caen planas y sin girar.* Girando se ven más vivas, pero al tocar el suelo de canto salían despedidas de
+    lado más de 100 px (medido: una cayó en x = -221 y acabó en x = -335) y alguna se iba al hueco.
+  - *No caen a menos de 40 px del canto de ninguna plataforma* (ni de la que la recibe ni de una más alta por la
+    que pasa rozando).
+  - *Si hay 3 sueltas, el intento se pierde* y el siguiente llega 8-12 s después (no se queda "esperando sitio").
+  - *Las armas chocan con las plataformas atravesables por los dos lados* (un arma lanzada desde abajo rebota en
+    ellas). Y no chocan entre sí ni con los jugadores.
+  - *Un arma que se sale de la zona de muerte desaparece.*
+  - *La pistola se dibuja* como tres formas planas gris claro (corredera, empuñadura, guardamonte), de 28 x 18 px.
+- **Para seguir (6a2 en adelante):** `WeaponAuthority.host_spawn_weapon(tipo, centro, hora)`,
+  `host_remove_weapon(número)`, `get_weapon_ids()`, `get_weapon_state()`, `get_loose_node()`, `get_ammo()`,
+  `describe()` (la tabla en texto, para comparar procesos) y las señales `weapon_announced`, `weapon_appeared`,
+  `weapon_rested`, `weapon_gone`. Un arma nueva es un `.tres` en `data/weapons/`, su id en `ContentDB` y, si
+  hace falta, su dibujo en `WeaponView.build_polygons`; `spawn_weight` decide cuánto sale.
 
 ## Teoría de decisiones (copia `decision`, 2026-10-12; sobre `2f3b5d9`, pendiente de integrar)
 
@@ -2791,6 +2858,365 @@ corrido aqui**: toca al integrar.
   cuerpo + 250 px, por el retraso con que ve a los demas) es mayor que el recorrido de la sierra (210 px). Un
   cliente tramposo solo podria danar a sus propios jugadores.
 - Las armas (cuando existan en `main`) no interactuan con las trampas: una bala no las activa ni las rompe.
+- **Corregido después (va en el commit de 6a3):** con mala red, la semilla 1 del simulador pierde justo los
+  primeros paquetes de la cuarta arma y esa caída llegó a dar p95 13.2-13.6 px (límite 12) en 2 de 4 corridas;
+  la primera versión solo "seguía la caída" de un arma que ya fuera rápida y, al principio de la caída, se
+  quedaba parada. Ahora la sigue desde el primer paquete mientras no haya tocado nada, y no la dibuja nunca a
+  través del suelo. Con eso, 5 corridas seguidas: p95 0.6-2.0 px.
+
+### 6a2 — recoger, soltar y lanzar
+
+- **Qué hay:** un jugador sin arma que toca una suelta **la recoge solo** (sin pulsar nada); el arma aparece en su
+  mano en todos los PCs y su brazo apunta hacia donde apunta el jugador. Con el botón de **lanzar** (F / B / RB) la
+  lanza hacia donde apunta: sale a 900 px/s girando, con gravedad, y **al primer rival que toca le hace 9 % y lo
+  lanza**. A quien la lanzó no le hace nada. Deja de hacer daño al dar a alguien, al tocar el suelo o una pared, o
+  a los 1.5 s; hasta entonces nadie puede recogerla, y después es un arma suelta cualquiera. Un escudo levantado
+  hacia el arma la para (0 %, y al que la lanzó no se le castiga). Lanzar es también la manera de soltarla. Si quien
+  la lleva desaparece (reaparece, se va de la partida), el arma queda suelta donde estaba su mano.
+- **Con un arma en la mano no se dan puñetazos:** el botón de atacar no hace nada hasta 6a3 (disparar).
+- **Quién decide:** el PC de cada jugador solo detecta que su jugador toca un arma y la pide; el anfitrión se la da
+  a la primera petición válida y avisa a todos. Lanzar: lo pide el que la lleva y el anfitrión crea el arma suelta
+  en su mano tal como él la ve. El golpe del arma lanzada lo detecta el anfitrión y pasa por los mismos 4 pasos de
+  cualquier golpe (`CombatAuthority`), con el origen "arma lanzada".
+- **Piezas nuevas:** `HeldWeapon` (`src/weapons/held_weapon.gd`: el arma en la mano, solo dibujo, colocada con la
+  pose que muestra su jugador, sea stickman o títere), `PickupArea` (`src/weapons/pickup_area.gd`: la zona de un
+  arma suelta y el sensor que lleva en la cadera cada stickman simulado). `WeaponAuthority`, `LooseWeapon` y
+  `WeaponMessages` crecen con todo lo demás.
+- **Tocado en archivos compartidos:**
+  - `protocol.gd`: peticiones `WEAPON_PICKUP = 80` y `WEAPON_THROW = 81`; eventos `WEAPON_PICKED = 83`,
+    `WEAPON_DROPPED = 84`, `WEAPON_SAFE = 85`; enum `HitSource` y el campo `HitEvent.source`, que viaja en los
+    bits 2-4 del byte de marcas del evento `HIT` (**el evento sigue midiendo 29 bytes**; un golpe sin arma lleva 0,
+    como antes).
+  - `combat_authority.gd`: `host_open_hit(spec)` (un golpe que abre el propio anfitrión) y la clase `HitSpec`;
+    `_build_hit` reparte su cuenta con `_build_hit_from(spec)` y `_host_broadcast_hit` (mismos números que antes);
+    señal `host_hit_closed(golpe, resultado)`; contadores `host_hits_opened` / `host_hits_refused`; el castigo por
+    golpe bloqueado solo se aplica a los golpes sin arma (dos condiciones y el diccionario `_sources`);
+    `_get_attacker_point` usa el punto de impacto para un arma lanzada.
+  - `stickman.gd`: `set_held_weapon`, `get_held_weapon`, `is_armed`, `get_aim_direction`, `kick_arm`,
+    `_update_armed_facing`, `_get_muscle_scales` (funciones nuevas); una línea en `_physics_process` (el orden de
+    siempre, con dos llamadas nuevas), una en `_update_attack` (armado no pega) y el principio de
+    `_drive_striking_arm` (armado, el brazo sigue al apuntado todo el rato).
+  - `ragdoll_codec.gd`: la marca `ARMED` del snapshot (2 líneas en `capture`).
+  - `tools/gate.ps1`, `tools/run_net_pair.ps1`: escenario y casos nuevos, al final.
+- **Lo medido** (`weapon_pickup`: local con 3 jugadores y 3 semillas; en red con el que lanza en el host, en el
+  cliente, y 2 + 1):
+
+  | Qué | Local | Red (los 3 casos) | Límite |
+  |---|---|---|---|
+  | Dos piden la misma arma a la vez | 1 dueño; el otro, descartado (`NOT_LOOSE:1`) | 1 dueño, el mismo en todos los procesos | exactamente 1 |
+  | Arma lanzada que da a un rival | +9.0 %, `HIT`; la víctima se mueve 52 px, aturdida | +9.0 % en todos; 52 px en el PC de la víctima | 9.0 exacto; ≥ 8 px |
+  | % del que lanza | 0.0 | 0.0 | 0 |
+  | Arma lanzada que no da a nadie | ningún golpe, mismo %, se recoge otra vez | igual | 0 golpes |
+  | Escudo hacia el arma | `PARRIED`, 0 % de más, sin castigo al que lanza | igual | `PARRIED` |
+  | Velocidad inicial frente al apuntado (8 direcciones) | 0.0° | 0.0° | 5° |
+  | Arma en la mano frente al apuntado (8 direcciones) | 0.0-0.8° | 0.0-0.8° (0.6° en el títere) | 12° |
+  | Mano a empuñadura, corriendo y saltando (264 frames) | 0.0 px | 0.0 px, dueño y títere | 6 px |
+  | La marca "con arma" en el títere tras recogerla | | 91-125 ms (retraso 100) | retraso + 100 ms |
+  | El arma se ve en la mano tras el evento de recogida | en el acto | en el acto, en todos | retraso + 100 ms |
+  | Reaparece el que la lleva: dónde queda el arma | a 3.6 px de su mano | 3.3-5.4 px | 60 px |
+  | Un cliente se va con un arma en la mano | | queda suelta a 0.5 px de su mano | 60 px |
+  | Peticiones falsas | 7 descartadas, 1 por motivo | 8 (también `NOT_OWNER`), tabla sin cambios | 1 exacta por motivo |
+
+  Peticiones falsas probadas: recoger un arma que lleva otro (`NOT_LOOSE`), recoger desde 860 px (`DISTANCE`),
+  lanzar el arma de otro (`NOT_HOLDER`), recoger con otra vida (`PLAYER_LIFE`), bytes sueltos (`MALFORMED`),
+  recoger para un jugador de otro PC (`NOT_OWNER`, solo en red), recoger llevando ya un arma (`ALREADY_ARMED`) y
+  lanzar sin dirección (`BAD_DIRECTION`). `FLYING` (recoger un arma lanzada) y `PHASE` están en los tests.
+  "Mano a empuñadura" sale 0.0 por construcción: el arma se coloca en cada frame con la misma pose que se dibuja.
+- **Decisiones tomadas sin ti, por si quieres otras:**
+  - *Recoger es automático* al tocarla sin arma (como pedía el encargo). No se puede cambiar un arma por otra sin
+    lanzar antes la que se lleva.
+  - *El arma lanzada sale por donde apuntas con 900 px/s exactos*, sin sumar la velocidad que lleves.
+  - *Tras dar a alguien, el arma rebota hacia atrás* (un cuarto de su velocidad) y cae cerca.
+  - *Un arma que ya tocó algo se frena deprisa* (antes resbalaba más de 400 px y se salía del nivel).
+  - *Se ve en la mano en el instante en que el anfitrión lo confirma*, también en los demás PCs: como al rival se
+    le ve con 0.1 s de retraso, ahí el arma "salta" a su mano un momento antes de que se le vea llegar a ella.
+  - *En tu propio PC, si no eres el anfitrión, el arma sale de tu mano cuando el anfitrión lo confirma*: con 50 ms
+    de latencia, 0.1 s después de pulsar. Hay que ver si se nota.
+  - *Un jugador aturdido ni recoge ni lanza.* Con el menú de la partida abierto tampoco se lanza.
+  - *El arma en la mano no choca con nada* y no cambia el equilibrio (el brazo lo lleva el mismo mecanismo de los
+    golpes apuntados, que no empuja al cuerpo).
+- **Sin probar o pendiente:** nadie lo ha visto moverse (capturas, con 6a3); el KO de verdad (vidas) es de la copia
+  de reglas: aquí se probó con reaparición y con un cliente que se va; el caso con mala red no se pedía y no está.
+
+### 6a3 — pistola
+
+- **Qué hay:** con una pistola en la mano, **atacar dispara** (clic izquierdo / C / X) hacia donde se apunta: 15
+  balas, **6 % cada una**, una por pulsación y como mucho una cada 0.25 s. La bala es instantánea (un rayo desde la
+  boca del cañón): da en lo primero que toca, sea un rival o el mundo. Al que recibe lo sacude (a % bajo es un
+  "flinch"; desde el 57 % lo desplaza un poco); al que dispara solo se le levanta el brazo un momento. Sin balas, el
+  gatillo hace un clic y solo queda lanzarla. Sobre la cabeza de quien la lleva se ve un número pequeño con las
+  balas que le quedan (rojo cuando es 0): es lo mínimo hasta que exista el HUD.
+- **Escudo:** un disparo contra un escudo que mira al tirador **vuelve por donde vino** y, si el tirador sigue ahí
+  y no hay nada en medio, **le da a él** (6 %). Por la espalda del escudo entra normal. Una bala devuelta ya no se
+  devuelve otra vez: contra otro escudo se queda ahí (así dos escudos no se la pasan sin fin).
+- **Qué para una bala:** el suelo y las paredes (mundo sólido). **Las plataformas atravesables no** (los listones
+  por los que se sube y se baja): se dispara a través de ellas, en los dos sentidos.
+- **Quién decide:** el PC del tirador lanza el rayo en su pantalla y enseña el trazo al instante; el anfitrión
+  comprueba que lleva esa arma, que le quedan balas, la cadencia, que el disparo sale de cerca de su mano, que la
+  víctima que dice está cerca de la línea de tiro tal como él la ve y que no hay pared en medio; entonces resta
+  la bala, lo anuncia a todos (con las balas que quedan, en absoluto) y el golpe pasa por los 4 pasos de siempre.
+  La bala devuelta la lanza el anfitrión.
+- **Piezas nuevas:** `Hitscan` (`src/weapons/hitscan.gd`: el rayo y sus cuentas), `ShotFx`
+  (`src/weapons/shot_fx.gd`: trazo y fogonazo, un solo nodo hijo de `WeaponAuthority`); sonidos `pistol_shot` y
+  `pistol_click` en `SfxLibrary`.
+- **Tocado en archivos compartidos:**
+  - `protocol.gd`: petición `WEAPON_FIRE = 82` y evento `WEAPON_SHOT = 86`.
+  - `combat_authority.gd`: `_decide` responde `REFLECTED` a un disparo parado por el escudo; `_is_result_enabled`
+    recibe el origen del golpe (solo acepta `REFLECTED` para un disparo); `_resolve_own_hits` trata `REFLECTED`
+    como `PARRIED` en el PC del que se defiende. Tres retoques pequeños.
+  - `sfx_library.gd`: dos sonidos al final de `NAMES` (los índices de los 14 anteriores no cambian) y sus recetas.
+    **Por eso cambian tres pruebas que llevaban el 14 escrito** (`test_sfx_synth`, `test_sfx_player`, `sc_sfx`:
+    ahora 16; las cuentas derivadas, 18 y 17).
+  - `tools/gate.ps1`, `tools/run_net_pair.ps1`: escenarios y casos nuevos, al final.
+  - `sc_weapon_pickup` (de 6a2): comprobaba que con un arma en la mano el botón de atacar "no hace nada"; desde
+    6a3 dispara, así que ese toque apunta ahora al aire y se sigue comprobando lo mismo (que no da un puñetazo).
+    El primer gate de 6a3 falló justo ahí: el disparo le daba 6 % a la víctima.
+- **Lo medido** (`pistol`: local con 3 jugadores y 3 semillas; en red con el tirador en el host, en el cliente,
+  2 + 1 y con mala red `50,10,3`):
+
+  | Qué | Local | Red (3 casos) | Mala red | Límite |
+  |---|---|---|---|---|
+  | 15 disparos: balas que quedan tras cada uno | 14, 13 ... 0 | idéntico en todos | idéntico | exacto |
+  | El disparo 16 | 0 disparos, 1 clic en el PC del tirador | 0 en todos; 1 clic solo en el del tirador | igual | 0 y 1 |
+  | 5 disparos que dan | 30.0 % | 30.0 % en todos | 30.0 % | exacto |
+  | Disparos al aire | no cambian nada | igual | igual | 0 |
+  | Machacando el botón (cada 8 ticks) | uno cada 32 ticks: 3.75 por segundo | igual | igual | ≤ 4 por segundo (cadencia de 30 ticks) |
+  | A 300 px en 8 direcciones | da en las 8 | da en las 8 | da en las 8 | 8 de 8 |
+  | Desviado 15° | falla en las 8 | falla en las 8 | falla en las 8 | 8 de 8 |
+  | Pared entre los dos | la bala se queda en la pared, 0 % | igual | igual | 0 % |
+  | A través de una plataforma atravesable | +6.0 % | +6.0 % | +6.0 % | da |
+  | Escudo hacia el tirador | `REFLECTED`, 0 % al del escudo y 6.0 % al tirador | igual en todos | igual | exacto |
+  | Escudo de espaldas | `HIT`, +6.0 % | igual | igual | exacto |
+  | Aturdido / con el menú abierto | no dispara (y después sí) | igual | igual | 0 disparos |
+  | Peticiones falsas | 8 descartadas | 9 (también `NOT_OWNER`) | 9 | 1 exacta por motivo (2 por cadencia) |
+  | Trazos dibujados en cada proceso | 39 (38 disparos + 1 bala devuelta) | 39 en todos | 39 | uno por disparo |
+  | Del gatillo al trazo en el otro PC | | 5-13 ms | **43-77 ms** | (se pedía medirlo) |
+
+  Peticiones falsas probadas: sin balas (`NO_AMMO`), quien no la lleva (`NOT_HOLDER`), origen a 300 px del tirador
+  (`ORIGIN`), víctima lejos de la línea de tiro (`VICTIM_FAR`), a través de una pared (`BLOCKED`), tres disparos
+  pegados (1 vale, `FIRE_RATE:2`), sin dirección (`BAD_DIRECTION`), bytes sueltos (`MALFORMED`) y jugador de otro
+  PC (`NOT_OWNER`). Para apuntar a 300 px en cada dirección el guion sube al tirador o a la víctima y dispara
+  antes de que caigan: la dirección real del disparo se desvía de la nominal 1.0-4.8° (hasta 15° con mala red,
+  donde hay que esperar 0.45 s a ver al rival en su sitio).
+- **Capturas** (con ventana, solo teclados; `.out\shots\`):
+  - `scene_weapon_shot_s1_visual.png` (de cerca): la pistola se lee como pistola (corredera, empuñadura inclinada,
+    guardamonte), gris claro plano, en la mano con el brazo recto hacia arriba a la derecha; otra posada sobre la
+    plataforma con la empuñadura hacia abajo; el "15" gris sobre la cabeza. A este tamaño se ve algo grande
+    respecto al brazo (28 px de pistola, 40 de brazo).
+  - `scene_weapon_shot_s2_visual.png` (de cerca, trazo congelado en su primer frame): línea fina blanca cálida del
+    cañón al pecho del rival con un halo corto, fogonazo pequeño en el origen y chispas blancas en el impacto. El
+    brazo ya ha subido por el retroceso, así que el trazo nace un poco por debajo del cañón.
+  - `scene_weapon_shot_s3_visual.png` (todo el nivel): la pistola mide unos 20 px en pantalla; se reconoce la
+    silueta en "L", no los detalles. El número de balas se lee.
+- **Decisiones tomadas sin ti, por si quieres otras:**
+  - *Semiautomática y sin "guardar" la pulsación:* pulsar durante la cadencia no hace nada.
+  - *Con el escudo levantado no se dispara.* Aturdido tampoco.
+  - *La bala sale de la boca del cañón, no del centro del jugador:* la línea de tiro queda unos 10-30 px desplazada
+    respecto a la del ratón. Si entre el pecho y la boca del cañón hay pared, la bala se queda en la pared.
+  - *Alcance 2600 px* (más que cualquier nivel). *Retroceso:* el brazo sube 14° y baja en unos 10 ticks.
+  - *El trazo* dura 80 ms y el fogonazo 50; son blanco cálido con poco halo. El sonido es un "pop" de 70 ms a
+    pico 0.5 y el clic, 30 ms a 0.3. **Nadie los ha oído**: `play.cmd --sfx-demo`.
+  - *El tirador ve su trazo al instante aunque el anfitrión luego no acepte el disparo* (solo pasa haciendo
+    trampas o con más de 0.1 s de desajuste).
+  - *Golpe del disparo:* bkb 15, kbg 30, 20°: por debajo del 57 % solo sacude ("flinch"); al 100 % lanza a
+    134 px/s (KB 37), muy poco. La pistola hace daño, no mata sola.
+- **Sin probar o pendiente:** ráfagas de varias armas a la vez; el HUD de verdad (munición) es de la copia de
+  reglas; `--sfx-demo` enseña ya los 16 sonidos; la mezcla con los efectos de golpe de la copia `hitfeel` (hoy el
+  impacto pide `hit_light` a `FxRig` directamente).
+
+### 6b — espada y lanza
+
+- **Qué hay:** dos armas cuerpo a cuerpo que caen como la pistola. Con una en la mano, **atacar da el golpe del
+  arma** (un toque; no hay golpe cargado) hacia donde se apunta: el brazo se recoge y sale estirado con el arma,
+  como el puñetazo apuntado. No gastan munición ni enseñan número.
+  - **Espada:** 12 % por golpe, alcance 90 px (el jab llega a 60), sale en 10 ticks y se puede repetir cada 0.4 s.
+    Lanzada hace **14 %** (las demás armas, 9 %) y gira en el aire.
+  - **Lanza:** 8 % por golpe, alcance **140 px** (1.56 veces la espada), sale en 12 ticks y se repite cada 0.5 s.
+    Pega poco pero empuja cada vez más (crecimiento 140: al 100 % lanza más fuerte que la espada). Lanzada hace
+    9 % y vuela recta, sin girar.
+- **Escudo:** un golpe de espada o de lanza contra el escudo queda bloqueado y **castiga al atacante** (0.5 s sin
+  poder atacar), igual que un puñetazo. Lanzadas no castigan (como cualquier arma lanzada).
+- **Quién decide:** es un golpe normal de los de siempre (lo detecta el PC del atacante, el anfitrión lo valida y
+  el PC de la víctima responde). Lo nuevo: el anfitrión **solo acepta el ataque de un arma a quien la lleva**, y a
+  quien lleva un arma no le acepta puñetazos (`WRONG_WEAPON`).
+- **Piezas nuevas:** `data/attacks/sword_slash.tres` y `spear_thrust.tres` (ataques 3 y 4), `data/weapons/sword.tres`
+  y `spear.tres` (armas 2 y 3); dibujos `SWORD` y `SPEAR` en `WeaponView`. Sin mensajes de red nuevos.
+- **Tocado en archivos compartidos:**
+  - `content_db.gd`: los 2 ataques y las 2 armas, `get_weapon_attack()`, `is_weapon_attack()` y dos
+    comprobaciones en `validate_weapons` (el ataque existe y su daño es el que dice el arma).
+  - `stickman.gd`: `set_held_weapon` cambia el ataque del botón (el del arma, o jab / golpe fuerte) y corta el
+    ataque en curso si cambia lo que lleva; con un arma el golpe siempre va apuntado; solo las armas que no golpean
+    bloquean el botón de atacar. `attack_controller.gd`: `cancel()` (8 líneas).
+  - `combat_authority.gd`: `attack_gate` (un `Callable` que pone `WeaponAuthority`) y el descarte `WRONG_WEAPON`,
+    al final de la lista.
+  - `tools/gate.ps1`, `tools/run_net_pair.ps1`: escenario y casos nuevos, al final; `weapon_shot` corre también
+    las semillas 4 y 5.
+  - **Dos pruebas de antes cambian** (`test_content_db`): el id 3 ya no es "desconocido" (ahora prueba el 99) y
+    "los tiempos del puñetazo" mira solo el jab y el golpe fuerte (antes recorría todos los ataques, y los de las
+    armas tienen los suyos).
+- **Otros retoques en lo de armas:** cada arma dice cuánto gira al lanzarla (`throw_spin`: pistola 10, espada 14,
+  lanza 0; antes era una constante); un arma larga cae más lejos de los bordes de las piezas (media arma + 10 px:
+  la lanza, a 75 px); las armas que caen solas son ya tres, a partes iguales.
+- **Lo medido** (`melee_weapons`: local con 3 jugadores y 3 semillas; en red con el atacante en el host, en el
+  cliente, 2 + 1 y con mala red `50,10,3`). Idéntico en todos los casos y en todos los procesos:
+
+  | Qué | Resultado | Límite |
+  |---|---|---|
+  | Puñetazo sin arma | +5.0 % | exacto |
+  | Espada a 125 px de un rival de pie (su cadera a 0.7 px de su altura) | no llega: 0 golpes | 0 |
+  | Lanza a los mismos 125 px | llega: +8.0 % | exacto |
+  | Espadazo contra el escudo | `PARRIED`, 0 %, atacante castigado | exacto |
+  | Lanza lanzada a 230 px | +9.0 % | exacto |
+  | Espadazo a 40 px | +12.0 % | exacto |
+  | Espada lanzada a 230 px | +14.0 % | exacto |
+  | Total de la víctima / del atacante | 48.0 % / 0.0 % | exacto |
+  | Ataque que sale de cada toque | jab, espada, espada, lanza, espada, jab | exacto |
+  | Peticiones falsas | 4 descartadas (`WRONG_WEAPON:4`), ningún otro descarte | 4 |
+
+  Peticiones falsas probadas: espadazo sin llevar espada, lanzazo sin llevar lanza (lo pide el otro jugador), y
+  con la espada en la mano, un puñetazo y un lanzazo.
+- **Fallo encontrado por el camino:** en la primera versión del guion el arma caía con el rival a 40 px y, en red,
+  la recogía el jugador del anfitrión (su petición llega antes). No era un fallo del juego: dos jugadores pegados
+  compiten por el arma y gana la petición que llega primero al anfitrión. El guion ahora los separa al repartir.
+- **Capturas** (`.out/shots/`, con ventana, sin audio, solo teclados):
+  - `scene_weapon_shot_s4_visual.png`: la espada en alto se lee como espada (hoja, guarda y mango) y la lanza
+    posada en la plataforma, fina y larga con la punta en rombo.
+  - `scene_weapon_shot_s5_visual.png`: un lanzazo a medio golpe; la lanza atraviesa al rival (8.0 %) y la espada
+    queda posada en la plataforma. Sale el humo del golpe en la mano, como en un puñetazo.
+  - `scene_weapon_shot_s6_visual.png`: lo mismo que la 4 con todo el nivel.
+- **Decisiones tomadas sin ti, por si quieres otras:**
+  - *El golpe del arma es una estocada* (el brazo se recoge y sale recto con el arma), no un tajo en arco: reutiliza
+    el golpe apuntado que ya existe. Un tajo de verdad pediría una pose nueva.
+  - *Sin golpe cargado con arma:* mantener el botón solo recoge el brazo; al soltar sale el mismo golpe.
+  - *Tiempos:* espada 10 + 6 + 20 ticks (preparación, activo, recuperación), una cada 48; lanza 12 + 6 + 24, una
+    cada 60. Algo más lentas que el jab (8 + 6 + 18, cada 36).
+  - *Knockback:* espada bkb 30, kbg 90, 35° (KB 57 al 12 %: lanza a 204 px/s; al 100 %, 484 px/s); lanza bkb 20,
+    kbg 140, 25° (KB 53 al 8 %: 191 px/s; al 100 %, 516 px/s). Las dos lanzan ya al 0 %.
+  - *Cambiar lo que llevas corta el golpe que estabas dando* (recoger un arma a medio puñetazo, o lanzar la espada
+    a medio espadazo): si no, el anfitrión lo descartaría igual por `WRONG_WEAPON`.
+- **Sin probar o pendiente:** nadie lo ha jugado; el texto de ayuda en pantalla sigue diciendo "jab" para el clic
+  izquierdo; un puñetazo que conecta en el mismo instante en que el anfitrión te da un arma (antes de que tu PC
+  se entere) se descarta: se pierde ese golpe.
+
+### Sobre main (`2492a21`): reglas de partida, HUD y versión 11
+
+Los cuatro commits de armas (6a1 a 6b) se pusieron encima de main cuando entraron las reglas de partida (KO, vidas,
+reaparición con invencibilidad, HUD, nombres, corona), los cuerpos de gelatina y los efectos de golpe. Las líneas
+`Gate:` de esos cuatro commits son las de antes de moverlos; la de después está en el commit de este apartado.
+
+- **Conflictos al moverlos** (resueltos conservando las dos partes): las listas de `tools/gate.ps1` y
+  `tools/run_net_pair.ps1`, los `enum` y constantes de `protocol.gd`, y `docs/`. En `stickman.gd`, una línea: los
+  músculos reciben ahora `_get_muscle_scales()` (la versión que suelta el brazo del arma) dentro del bloque nuevo
+  de la gelatina. `Protocol.VERSION` pasa de 10 a **11**.
+- **KO de verdad con un arma en la mano:** al salir de la zona de muerte, el arma deja la mano en todos los
+  procesos (queda suelta donde el anfitrión vio su mano por última vez; si eso ya era fuera del nivel, desaparece
+  enseguida) y el jugador **reaparece sin arma**. Quien se queda sin vidas tampoco se la queda. No hizo falta
+  tocar nada: `WeaponAuthority` ya soltaba el arma cuando su dueño desaparece.
+- **Invencible al reaparecer (2 s):** un disparo contra él **sale y gasta la bala, pero no le hace nada** (0 %, sin
+  golpe); un arma lanzada **pasa de largo**. Tampoco hizo falta tocar nada: el árbitro avisa a `CombatAuthority`
+  (`host_set_invincible_until`) y `host_open_hit` rechaza el golpe.
+- **Munición en el HUD:** el número que iba sobre la cabeza (chocaba con la corona) ya no existe. Ahora es un
+  número pequeño y apagado **justo encima de la esquina derecha del panel de cada jugador**, con una bala diminuta
+  delante; rojo cuando quedan 0; solo mientras lleva un arma con munición. Es un nodo aparte (`AmmoHud`,
+  `src/weapons/ammo_hud.gd`) que lee del HUD dónde está cada panel (`Hud.get_panel_ids` / `get_panel_rects`):
+  **`hud.gd` no se ha tocado**. Lo crea `WeaponAuthority` como hermano del HUD.
+- **El arma en la mano con los cuerpos blandos:** se ve bien en las capturas (brazo recto hacia donde se apunta,
+  empuñadura en la mano). Con el retroceso el brazo sube más que antes de la gelatina y tarda algo más en volver.
+- **El trazo y el fogonazo** brillaban bastante más sobre main (más halo): bajados de (1.7, 1.6, 1.3) a
+  (1.35, 1.3, 1.1) y de (2.0, 1.85, 1.4) a (1.6, 1.5, 1.2).
+- **Fallo arreglado (armas sueltas con mala red):** al mover los commits, `weapon_drops/lag` falló una vez (un arma
+  con p95 13.1 px, máximo 27.6). Causa: se pierde justo el paquete del choque contra el suelo y el siguiente llega
+  hasta 67 ms después; mientras tanto el cliente iba en línea recta y a velocidad constante hacia esa posición, más
+  despacio que la caída de verdad. Arreglo en `LooseWeapon.Track`: entre dos posiciones, si el arma aún volaba
+  libre, **sigue su caída** (misma cuenta que al adelantar un paquete perdido) y se queda en la siguiente en cuanto
+  llega. Medido después, 3 corridas con mala red: p95 0.47-1.20 px, máximo 7.5 (antes del arreglo, en las buenas:
+  0.6-2.0). Sin mala red: p95 0.55-0.78.
+- **Escenario nuevo `weapon_rules`** (local con 2 jugadores; en red con quien pierde las vidas en el host, en el
+  cliente y con mala red). Partida a 2 vidas, igual en todos los procesos:
+
+  | Qué | Resultado |
+  |---|---|
+  | KO con la espada en la mano | la espada deja su mano; reaparece sin arma, con 1 vida |
+  | Disparo a un invencible | 1 disparo anunciado, 14 balas, 0 %, ningún golpe |
+  | Pistola lanzada a un invencible | pasa de largo y cae al suelo (`LANDED`), 0 % |
+  | Golpes rechazados por el anfitrión mientras es invencible | 2 (el disparo y el arma lanzada) |
+  | Disparo al acabar la invencibilidad | +6.0 % |
+  | Segundo KO con la lanza en la mano | la lanza deja su mano, queda eliminado y gana el otro |
+  | Armas al volver al lobby | ninguna |
+
+- **Tocado en archivos compartidos en este paso:** `protocol.gd` (solo `VERSION = 11`), `tools/gate.ps1` y
+  `tools/run_net_pair.ps1` (escenario y casos nuevos, al final). Nada en `main.gd`, `hud.gd`, `match_referee.gd`
+  ni `spawn_manager.gd`.
+- **Para decidir Erick:** si el número de munición se lee bien ahí (es pequeño a propósito) o lo quiere dentro
+  del panel; si un arma debe caer al morir donde estaba su dueño (hoy: sí, y si es fuera del nivel se pierde) o
+  volver al centro; y el brillo del trazo.
+
+### 6c — uzi, escopeta y sniper (HECHO; cerrado el 2026-10-13, ver "Cierre de 6a-6c" más abajo)
+
+Rehecho primero sobre `main` `1ae7521` (habilidades) y, al cerrar, sobre `916f900` (dibujo nuevo, poses y blandura,
+decisiones y trampas; `Protocol.VERSION = 13`, sin subir: el número lo pone quien integre).
+
+- **Datos** (`data/weapons/uzi.tres`, `shotgun.tres`, `sniper.tres`; ids 4, 5 y 6 en `ContentDB`): uzi 40 × 2.5 %,
+  automática, 12 ticks (10 disparos/s), retroceso 5°; escopeta 6 cartuchos × 6 perdigones de 3 %, abanico de 18°,
+  alcance 520 px, retroceso 30° y **empujón al tirador de 800 px/s** hacia atrás (era 620); sniper 5 × 18 %, bkb 60 / kbg 70,
+  150 ticks (1.25 s), alcance 5000 px, retroceso 36°. Números medidos en `docs/TUNING.md` ("Uzi, escopeta y sniper").
+- **`WeaponData`**: `pellets`, `spread_degrees`, `recoil_push`, `laser_sight` y `get_pellet_direction(aim, i)`
+  (abanico fijo, sin azar). **Perdigones por la red sin mensajes nuevos**: cada perdigón es una petición
+  `WEAPON_FIRE` con el campo `pellet`; el host gasta munición y abre la cadencia solo con el perdigón 0
+  (`Discard.PELLET` para los demás); `WEAPON_SHOT` lleva `FOLLOW_UP` para que solo el primero haga fogonazo y sonido.
+- **Línea de mira del sniper** (`HeldWeapon` + `WeaponView.set_sight_length`): 1 px, rojo al 30 %, de la boca del
+  canon hasta donde daría la bala (mundo sólido y jugadores), tope 2600 px, recalculada en cada tick de física.
+  Tests en `tests/unit/test_guns.gd` (solo el sniper la tiene, se apaga con largos no válidos, se corta en una pared).
+- **Escenario `guns`** (`sc_guns.gd`; M1 semillas 1-3; M2 `host_shoots`, `client_shoots`, `lag`): uzi (4 disparos
+  de 2.5 % y racha de 36 con el botón mantenido), escopeta (cartucho pegado = 6 golpes y 18.0 % exacto, 1 munición,
+  1 fogonazo y 1 sonido; fuera de alcance no da; un perdigón suelto se descarta), empujón de la escopeta (suelo y
+  plataforma, se mide) y sniper (línea de mira contra una pared y 18.0 % a 960 px). Mismo registro en host y cliente.
+- **Arreglos al rehacer sobre habilidades/armas** (no compilaba): `PELLET` faltaba en `WeaponAuthority.DISCARD_NAMES`
+  (rompía `describe_discards()` y dos tests) y `CombatAuthority._build_hit_from` usaba `request` (de las
+  habilidades) sin tenerlo: ahora es un argumento opcional, `null` en los golpes que abre el host.
+
+**Medido:** uzi 10.00 disparos/s (12 ticks entre disparos); escopeta pegada 6/6 perdigones = 18.0 %; sniper 18.0 %;
+**empujón de la escopeta al tirador: 87.6-87.8 px desde el suelo** (umbral del escenario: ≥ 80, sin tocar), y desde
+una plataforma el tirador **cae** si dispara a 25, 55 u 80 px del borde y **se queda** a 105 y 130 px.
+
+**Para decidir Erick:** si la escopeta debe abrir un solo golpe sumado (18 % de una vez, más KB) en vez de 6 golpes de
+3 %; y si el empujón de la escopeta vale también en el aire (hoy: sí, es un "salto" hacia atrás).
+
+### Cierre de 6a-6c (2026-10-13)
+
+- **Rehecho sobre `916f900`** (`git rebase --onto 916f900 b744e62`). Conflicto real solo en `stickman.gd` (se
+  conservan las dos partes: tras la animación de poses va `_update_armed_facing`). Git mezcló mal las listas de
+  `tools/gate.ps1` (duplicó dos entradas sin coma): corregido a mano. El arma en la mano se ve bien colocada con el
+  dibujo fino y las poses nuevas (`.out/shots/scene_weapon_shot_s1_visual.png`, `_s2_`, `_s5_`).
+- **Empujón de la escopeta: `recoil_push` = 800 px/s** (Erick pidió 740, que sobre el árbol viejo daba 84.7 px; con
+  las poses y la blandura nuevas el mismo valor da 76.0 px). 780 daba 83.8 px en un proceso pero solo 80.8 px en
+  `guns/lag` (el empujón depende de cómo está el cuerpo al disparar), a 0.8 px del umbral; con 800: **87.6-87.8 px**
+  en las 3 semillas y 87.6 / 91.0 / 85.2 px en los pares `host_shoots` / `client_shoots` / `lag`. Tabla en `docs/TUNING.md`.
+- **`pistol/m3` (fallaba siempre): causa y arreglo.** El paso B del escenario teletransporta a la víctima y dispara
+  150 ms después, a ciegas. El otro PC ve ese teletransporte entre 128 y 149 ms más tarde (100 ms de interpolación
+  del títere + hasta 33 ms entre snapshots + los frames), y en `m3` el disparo caía justo en el tick en que el títere
+  saltaba: el tirador apunta a la pose nueva, pero los hurtbox del títere llegan al motor de físicas un tick después
+  que la pose, así que el rayo no encontraba a nadie a 45° y 135° (a 90° daba en el sitio viejo, que queda en la
+  misma vertical). Medido con sondas (ya quitadas): `PROBE AIM tick=2427` en el mismo tick que el salto y
+  `PROBE FIRE … victim=-1 … hb=(…)(server=0)`. No era la carga de la máquina ni el tercer jugador.
+  - *Escenario* (`sc_pistol.gd`, `_until_shot`): el tirador dispara cuando ha visto a la víctima donde la pusieron
+    (a 40 px o menos) y 3 ticks después, nunca antes de la hora prevista; si en 150 ms más no la ve, falla. No se ha
+    quitado ni aflojado ninguna comprobación.
+  - *Juego* (`WeaponAuthority._is_near_hand`): el host comprobaba el origen del disparo contra la mano del títere
+    tal como la dibuja (con 0.1 s de retraso o más). Tras un teletransporte del tirador (un blink son 200 px y la
+    tolerancia 150) descartaba un disparo bueno con `ORIGIN`; medido en `client_shoots`: el host ve el salto del
+    tirador 128-145 ms después y la petición llegaba 1-3 ticks más tarde. Ahora vale también la mano del último
+    snapshot recibido (`PuppetDriver.get_newest_pose`). Test: `test_a_remote_shooter_is_checked_against_its_newest_snapshot`.
+  - `pistol` en red, los 4 casos, **3 veces seguidas en verde** tras el arreglo.
+- **Armas y cajas rompibles (nivel 1).** Al rehacer sobre las trampas, `weapon_drops` semilla 4 falló: las armas
+  caían sobre las cajas (sólidas, pero no son suelo del nivel) y quedaban a 64 px del suelo. `WeaponSpawner` ya no
+  suelta armas sobre el sitio de una caja (`get_crate_rects`, test `test_never_drops_over_a_breakable_crate`).
+  **Queda sin resolver:** un arma *lanzada* que se pose sobre una caja se queda congelada en el aire si la caja se
+  rompe (un arma quieta no se simula). Hace falta "despertarla" al romperse la caja: es trabajo nuevo, no se ha hecho.
+- **Gate** (sobre `916f900` + armas, `-Jobs 2`): `Gate (sin M2): import OK | lint OK | fmt OK | gut 1583/1583 | M1 171/171 | M2 OMITIDO`;
+  `Gate (parcial: weapon): … M1 15/15 | M2 12/12`; `Gate (parcial: pistol): … M1 3/3 | M2 4/4`;
+  `Gate (parcial: melee): … M1 3/3 | M2 4/4`; `Gate (parcial: guns): … M1 3/3 | M2 3/3`;
+  `Gate (parcial: trap): … M1 10/10 | M2 10/10`. El gate completo con todo M2 lo corre quien integra.
 
 ## Tests en cuarentena
 

@@ -12,7 +12,8 @@ extends Node
 ##      aplica el lanzamiento EN ESE MOMENTO y responde HIT; si no, responde VOID y no aplica nada.
 ##      Si la victima tiene el escudo levantado y el atacante esta del lado que cubre, no le aplica
 ##      nada y responde PARRIED: la defensa se decide en la pantalla del que se defiende (ver
-##      _decide). REFLECTED llegara con los proyectiles (Fase 6).
+##      _decide). Si lo que llega es un disparo, responde REFLECTED: el host devuelve la bala
+##      (WeaponAuthority) como un golpe nuevo, que ya no se puede devolver otra vez.
 ##   4. El host, con la respuesta -o a los RESULT_TIMEOUT_MS sin ella, dando por bueno HIT- difunde
 ##      HIT_COMMIT con el resultado y el % ABSOLUTO de la victima. Solo entonces cambia el % en todos
 ##      (MatchState). Si para entonces la victima ya no esta en esa vida, el resultado es VOID.
@@ -64,6 +65,9 @@ enum Discard {
 	PARRY_LOCKOUT,
 	## Golpe con el ataque de una habilidad sin un uso de esa habilidad aceptado hace poco.
 	ABILITY_UNUSED,
+	## Ese ataque no se puede dar con lo que el atacante lleva en la mano (el de un arma sin
+	## llevarla, o un punetazo llevando un arma). Lo dice `attack_gate`.
+	WRONG_WEAPON,
 }
 
 ## Un stickman de este proceso ha tocado a otro jugador con un ataque (paso 1, antes de enviarlo).
@@ -78,6 +82,10 @@ signal hit_parried(hit: Protocol.HitEvent)
 signal hit_committed(commit: Protocol.HitCommit)
 ## (Host) Se descarto una peticion de golpe.
 signal hit_discarded(reason: Discard)
+## (Host) El resultado definitivo de un golpe con el golpe entero (origen, punto de impacto...), que
+## en el HIT_COMMIT no viaja. Sale justo antes de difundir el HIT_COMMIT: quien lo escuche no debe
+## difundir nada desde dentro (que lo apunte y lo atienda en su _physics_process).
+signal host_hit_closed(hit: Protocol.HitEvent, result: int)
 
 const DISCARD_NAMES: PackedStringArray = [
 	"MALFORMED",
@@ -94,6 +102,7 @@ const DISCARD_NAMES: PackedStringArray = [
 	"DISTANCE",
 	"PARRY_LOCKOUT",
 	"ABILITY_UNUSED",
+	"WRONG_WEAPON",
 ]
 ## Sin respuesta del dueno de la victima en este tiempo (ms de red), el host da el golpe por bueno.
 const RESULT_TIMEOUT_MS: int = 400
@@ -123,6 +132,10 @@ var timeout_commits: int = 0
 var ignored_answers: int = 0
 ## (Host) Ms de red que tardo en cerrarse cada golpe, del paso 2 al 4, en orden.
 var commit_delays_ms: PackedInt32Array = PackedInt32Array()
+## (Host) Golpes abiertos por el propio host (host_open_hit: armas lanzadas, disparos) y cuantos no
+## se abrieron por no valer (fase, victima fuera de juego o de otra vida, invencible, a si mismo).
+var host_hits_opened: int = 0
+var host_hits_refused: int = 0
 ## Solo para pruebas: este proceso no atiende el paso 3 de los golpes a sus jugadores (ni aplica ni
 ## responde), como un PC que se ha quedado colgado. El paso 4 si lo atiende.
 var debug_never_answer: bool = false
@@ -133,6 +146,10 @@ var lobby_hits_enabled: bool = false
 ## (Habilidades, Fase 7) Quien decide si vale un golpe hecho con el ataque de una habilidad y hacia
 ## donde lanza. Lo pone AbilityAuthority al arrancar; sin el, esos ataques son como cualquier otro.
 var ability_gate: AbilityAuthority = null
+## (Host) Si esta puesta, dice si un jugador puede dar ahora ese ataque: (player_id, attack_id) ->
+## bool. La pone WeaponAuthority (los ataques de un arma solo valen con esa arma en la mano, y con
+## un arma no hay punetazos). Sin ella vale cualquier ataque que exista.
+var attack_gate: Callable = Callable()
 
 var _discards: PackedInt32Array = PackedInt32Array()
 var _ledger: AttackLedger = AttackLedger.new()
@@ -143,6 +160,9 @@ var _pending: Dictionary[int, PendingHit] = { }
 var _invincible_until_ms: Dictionary[int, int] = { }
 ## (Host) Hora de red hasta la que no valen los golpes de cada atacante (le bloquearon uno).
 var _parry_lock_until_ms: Dictionary[int, int] = { }
+## Origen (Protocol.HitSource) de cada golpe difundido y aun sin cerrar: numero de golpe -> origen.
+## En todos los procesos (el HIT_COMMIT no lo lleva).
+var _sources: Dictionary[int, int] = { }
 ## Propuestas de este tick, a la espera del _physics_process de este nodo.
 var _outbox: Array[HitProposal] = []
 ## Golpes a jugadores de este proceso que aun no estan cerrados: numero de golpe -> datos.
@@ -323,12 +343,39 @@ func _host_handle_hit(sender: int, data: PackedByteArray) -> void:
 		roundi(attack.get_cooldown_seconds() * 1000.0),
 		now_ms,
 	)
-	var pending: PendingHit = PendingHit.new()
-	pending.hit = _build_hit(request, attack)
-	pending.created_ms = now_ms
-	_pending[pending.hit.hit_id] = pending
 	hits_accepted += 1
-	NetManager.broadcast_event(Protocol.Event.HIT, Protocol.encode_hit_event(pending.hit))
+	_host_broadcast_hit(_build_hit(request, attack), now_ms)
+
+
+## (Host) Abre un golpe que no viene de la peticion HIT de un atacante: lo detecto el propio host
+## (un arma lanzada) o lo valido otro nodo del host (un disparo). Pasa por los mismos pasos 2 a 4
+## que cualquier golpe: el dueno de la victima decide (escudo incluido) y el host confirma el %.
+## Devuelve el numero de golpe, o 0 si no se abre: no es el host, la partida no esta en PLAYING, la
+## victima no esta en juego o es de otra vida, es invencible, o es el propio "atacante".
+func host_open_hit(spec: HitSpec) -> int:
+	var now_ms: int = NetManager.now_ms()
+	var victim_life: int = _spawner.get_life_id(spec.victim_id)
+	var valid: bool = (
+		NetManager.is_host() and MatchState.phase == MatchState.Phase.PLAYING
+		and spec.attacker_id != spec.victim_id and victim_life != SpawnManager.NO_LIFE
+		and victim_life == spec.victim_life and not is_invincible(spec.victim_id, now_ms)
+	)
+	if not valid:
+		host_hits_refused += 1
+		return 0
+	host_hits_opened += 1
+	var hit: Protocol.HitEvent = _build_hit_from(spec)
+	_host_broadcast_hit(hit, now_ms)
+	return hit.hit_id
+
+
+## (Host) Apunta el golpe como pendiente de respuesta y lo difunde (paso 2).
+func _host_broadcast_hit(hit: Protocol.HitEvent, now_ms: int) -> void:
+	var pending: PendingHit = PendingHit.new()
+	pending.hit = hit
+	pending.created_ms = now_ms
+	_pending[hit.hit_id] = pending
+	NetManager.broadcast_event(Protocol.Event.HIT, Protocol.encode_hit_event(hit))
 
 
 ## Por que no vale esta peticion (Discard), o NO_DISCARD si vale. No cambia nada.
@@ -346,6 +393,10 @@ func _find_discard_reason(sender: int, request: Protocol.HitRequest, now_ms: int
 		return Discard.UNKNOWN_ATTACK
 	if _spawner.get_life_id(request.attacker_id) != request.attacker_life:
 		return Discard.ATTACKER_LIFE
+	if attack_gate.is_valid():
+		var allowed: bool = attack_gate.call(request.attacker_id, request.attack_id)
+		if not allowed:
+			return Discard.WRONG_WEAPON
 	var victim_life: int = _spawner.get_life_id(request.victim_id)
 	if victim_life == SpawnManager.NO_LIFE:
 		return Discard.VICTIM_GONE
@@ -394,37 +445,64 @@ func _is_lobby_brawl() -> bool:
 	return lobby_hits_enabled and MatchState.phase == MatchState.Phase.LOBBY
 
 
-## El golpe con sus numeros ya calculados. El KB usa el % que tendra la victima con este golpe y con
-## los que aun esperan respuesta (como si todos fueran a contar).
+## El golpe de un ataque sin arma, con sus numeros ya calculados.
 func _build_hit(request: Protocol.HitRequest, attack: AttackData) -> Protocol.HitEvent:
+	var spec: HitSpec = HitSpec.new()
+	spec.attacker_id = request.attacker_id
+	spec.victim_id = request.victim_id
+	spec.victim_life = request.victim_life
+	spec.source = Protocol.HitSource.ATTACK
+	spec.source_id = request.attack_id
+	spec.seq = request.attack_seq
+	spec.facing = request.facing
+	spec.hit_position = request.hit_position
+	spec.damage = attack.damage
+	spec.base_knockback = attack.base_knockback
+	spec.knockback_growth = attack.knockback_growth
+	spec.angle_degrees = attack.angle_degrees
+	return _build_hit_from(spec, request)
+
+
+## Un golpe con sus numeros ya calculados, venga de donde venga. El KB usa el % que tendra la
+## victima con este golpe y con los que aun esperan respuesta (como si todos fueran a contar).
+## `request`: la peticion del atacante si es un ataque sin arma (una habilidad puede cambiar hacia
+## donde lanza); null en los golpes que abre el host (disparos y armas lanzadas).
+func _build_hit_from(spec: HitSpec, request: Protocol.HitRequest = null) -> Protocol.HitEvent:
 	var hit: Protocol.HitEvent = Protocol.HitEvent.new()
 	hit.valid = true
 	hit.hit_id = _next_hit_id
 	_next_hit_id = _next_hit_id % Protocol.MAX_SEQ_16 + 1
-	hit.attacker_id = request.attacker_id
-	hit.victim_id = request.victim_id
-	hit.victim_life = request.victim_life
-	hit.attack_id = request.attack_id
-	hit.attack_seq = request.attack_seq
-	hit.facing = request.facing
-	hit.hit_position = request.hit_position
-	hit.damage_tenths = Protocol.percent_to_tenths(attack.damage)
-	var before_tenths: int = MatchState.get_percent_tenths(request.victim_id)
+	hit.attacker_id = spec.attacker_id
+	hit.victim_id = spec.victim_id
+	hit.victim_life = spec.victim_life
+	hit.source = spec.source
+	hit.attack_id = spec.source_id
+	hit.attack_seq = spec.seq
+	hit.facing = spec.facing
+	hit.hit_position = spec.hit_position
+	hit.damage_tenths = Protocol.percent_to_tenths(spec.damage)
+	var before_tenths: int = MatchState.get_percent_tenths(spec.victim_id)
 	for other: PendingHit in _pending.values():
-		if other.hit.victim_id == request.victim_id:
+		if other.hit.victim_id == spec.victim_id:
 			before_tenths += other.hit.damage_tenths
 	var after_tenths: int = mini(before_tenths + hit.damage_tenths, Protocol.MAX_PERCENT_TENTHS)
 	var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
 	var result: Knockback.Result = Knockback.resolve(
-		attack.compute_knockback(Protocol.tenths_to_percent(after_tenths)),
-		attack.angle_degrees,
-		request.facing,
+		Knockback.compute(
+			Protocol.tenths_to_percent(after_tenths),
+			spec.damage,
+			Knockback.DEFAULT_WEIGHT,
+			spec.knockback_growth,
+			spec.base_knockback,
+		),
+		spec.angle_degrees,
+		spec.facing,
 		SpawnManager.CONFIG.max_launch_speed,
 		gravity,
 	)
 	hit.flinch = result.flinch
 	hit.velocity = result.velocity
-	if ability_gate != null and not result.flinch:
+	if ability_gate != null and request != null and not result.flinch:
 		# Una habilidad puede decidir hacia donde lanza su golpe (la onda: hacia donde se apunto).
 		hit.velocity = ability_gate.host_get_launch(request, result.velocity)
 	hit.hitstun_ticks = roundi(result.hitstun_seconds * Engine.physics_ticks_per_second)
@@ -436,7 +514,7 @@ func _host_handle_answer(sender: int, data: PackedByteArray) -> void:
 	var pending: PendingHit = _pending.get(answer.hit_id) if answer.valid else null
 	var accepted: bool = (
 		pending != null and PlayerRegistry.get_owner_peer(pending.hit.victim_id) == sender
-		and _is_result_enabled(answer.result)
+		and _is_result_enabled(answer.result, pending.hit.source)
 	)
 	if not accepted:
 		# El plazo decidira (o ya decidio) por ese golpe.
@@ -445,8 +523,11 @@ func _host_handle_answer(sender: int, data: PackedByteArray) -> void:
 	_host_commit(answer.hit_id, answer.result, NetManager.now_ms())
 
 
-## Resultados que el dueno de una victima puede dar hoy. REFLECTED entrara con los proyectiles.
-func _is_result_enabled(result: int) -> bool:
+## Resultados que el dueno de una victima puede dar a un golpe de ese origen. REFLECTED solo vale
+## para un disparo: es el unico golpe que un escudo devuelve.
+func _is_result_enabled(result: int, source: int) -> bool:
+	if result == Protocol.HitResult.REFLECTED:
+		return source == Protocol.HitSource.SHOT
 	return (
 		result == Protocol.HitResult.HIT or result == Protocol.HitResult.VOID
 		or result == Protocol.HitResult.PARRIED
@@ -471,8 +552,9 @@ func _host_commit(hit_id: int, result: int, now_ms: int) -> void:
 	var hit: Protocol.HitEvent = pending.hit
 	if _spawner.get_life_id(hit.victim_id) != hit.victim_life:
 		result = Protocol.HitResult.VOID
-	if result == Protocol.HitResult.PARRIED:
-		# Castigo al atacante: el host no le acepta golpes hasta que pase.
+	if result == Protocol.HitResult.PARRIED and hit.source == Protocol.HitSource.ATTACK:
+		# Castigo al atacante: el host no le acepta golpes hasta que pase. Solo cuerpo a cuerpo:
+		# a quien le paran un arma lanzada o un disparo no se le castiga.
 		var lockout_ms: int = ContentDB.get_shield().get_attacker_lockout_ms()
 		_parry_lock_until_ms[hit.attacker_id] = now_ms + lockout_ms
 	var commit: Protocol.HitCommit = Protocol.HitCommit.new()
@@ -488,6 +570,7 @@ func _host_commit(hit_id: int, result: int, now_ms: int) -> void:
 			Protocol.MAX_PERCENT_TENTHS,
 		)
 	commit_delays_ms.append(now_ms - pending.created_ms)
+	host_hit_closed.emit(hit, result)
 	NetManager.broadcast_event(Protocol.Event.HIT_COMMIT, Protocol.encode_hit_commit(commit))
 
 # --- Paso 3 (y cierre del 4): el PC que simula a la victima ---
@@ -498,6 +581,7 @@ func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:
 		var hit: Protocol.HitEvent = Protocol.decode_hit_event(data)
 		if not hit.valid:
 			return
+		_sources[hit.hit_id] = hit.source
 		if PlayerRegistry.is_local(hit.victim_id):
 			var own: OwnHit = OwnHit.new()
 			own.hit = hit
@@ -513,7 +597,9 @@ func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:
 			own.commit_result = commit.result
 			if not _todo.has(commit.hit_id):
 				_todo.append(commit.hit_id)
-		if commit.result == Protocol.HitResult.PARRIED:
+		var source: int = _sources.get(commit.hit_id, Protocol.HitSource.ATTACK)
+		_sources.erase(commit.hit_id)
+		if commit.result == Protocol.HitResult.PARRIED and source == Protocol.HitSource.ATTACK:
 			_lock_attacker(commit.attacker_id)
 		hit_committed.emit(commit)
 
@@ -542,7 +628,7 @@ func _resolve_own_hits() -> void:
 			var result: int = _decide(own.hit)
 			if result == Protocol.HitResult.HIT:
 				_apply(own)
-			elif result == Protocol.HitResult.PARRIED:
+			elif result == Protocol.HitResult.PARRIED or result == Protocol.HitResult.REFLECTED:
 				_parry(own)
 			# En el host o en local la respuesta se atiende en el acto y el HIT_COMMIT llega antes de
 			# volver de esta llamada.
@@ -571,13 +657,21 @@ func _decide(hit: Protocol.HitEvent) -> int:
 	if victim == null:
 		return Protocol.HitResult.VOID
 	if victim.is_shield_blocking(_get_attacker_point(hit)):
+		# Un disparo no se para: el escudo lo devuelve (REFLECTED) y el host lanza la bala de vuelta
+		# como un golpe nuevo de origen REFLECTED_SHOT. Ese ya no se devuelve (aqui daria PARRIED):
+		# una bala rebota como mucho una vez y dos escudos no se la pasan sin fin.
+		if hit.source == Protocol.HitSource.SHOT:
+			return Protocol.HitResult.REFLECTED
 		return Protocol.HitResult.PARRIED
 	return Protocol.HitResult.HIT
 
 
 ## De donde viene un golpe, para el escudo: el centro del atacante tal como lo ve este proceso
-## (stickman o titere) o, si no hay atacante en juego, el punto de impacto.
+## (stickman o titere) o, si no hay atacante en juego, el punto de impacto. Un arma lanzada viene de
+## donde ella esta al tocar (el punto de impacto), no de quien la lanzo.
 func _get_attacker_point(hit: Protocol.HitEvent) -> Vector2:
+	if hit.source == Protocol.HitSource.THROWN_WEAPON:
+		return hit.hit_position
 	if _spawner.get_player_node(hit.attacker_id) != null:
 		return _spawner.get_player_center(hit.attacker_id)
 	return hit.hit_position
@@ -636,6 +730,8 @@ func _on_session_changed(_what: Variant) -> void:
 	hits_parried = 0
 	lockouts_applied = 0
 	hits_accepted = 0
+	host_hits_opened = 0
+	host_hits_refused = 0
 	timeout_commits = 0
 	ignored_answers = 0
 	commit_delays_ms.clear()
@@ -646,6 +742,7 @@ func _forget_hits() -> void:
 	_own.clear()
 	_todo.clear()
 	_pending.clear()
+	_sources.clear()
 	_ledger.clear()
 	_invincible_until_ms.clear()
 	_parry_lock_until_ms.clear()
@@ -655,6 +752,26 @@ class PendingHit:
 	var hit: Protocol.HitEvent = null
 	## Hora de red a la que el host difundio el golpe.
 	var created_ms: int = 0
+
+
+## Lo que hace falta para abrir un golpe desde el host (host_open_hit).
+class HitSpec:
+	## Quien lo causa, o -1 (nadie).
+	var attacker_id: int = -1
+	var victim_id: int = 0
+	var victim_life: int = 0
+	## Protocol.HitSource, y lo que viaja en `attack_id` y `attack_seq` del golpe (ver HitSource).
+	var source: int = Protocol.HitSource.ATTACK
+	var source_id: int = 0
+	var seq: int = 0
+	## Hacia donde sale la victima: +1 derecha, -1 izquierda.
+	var facing: int = 1
+	var hit_position: Vector2 = Vector2.ZERO
+	## Dano en puntos de % y numeros del knockback (ver Knockback).
+	var damage: float = 0.0
+	var base_knockback: float = 0.0
+	var knockback_growth: float = 0.0
+	var angle_degrees: float = 0.0
 
 
 class OwnHit:

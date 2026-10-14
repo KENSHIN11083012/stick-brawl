@@ -22,7 +22,7 @@ const PURE_TONES: Array[StringName] = [
 
 
 func test_library_has_the_fourteen_sounds() -> void:
-	assert_eq(SfxLibrary.NAMES.size(), 14)
+	assert_eq(SfxLibrary.NAMES.size(), 16)
 	var expected: PackedStringArray = [
 		"jump",
 		"air_jump",
@@ -112,9 +112,9 @@ func test_rendering_the_whole_library_is_fast() -> void:
 		var started: int = Time.get_ticks_usec()
 		var streams: Dictionary[StringName, AudioStreamWAV] = SfxLibrary.render_all()
 		best_ms = minf(best_ms, float(Time.get_ticks_usec() - started) / 1000.0)
-		assert_eq(streams.size(), 14)
+		assert_eq(streams.size(), 16)
 	gut.p("render_all: %.1f ms (mejor de 3)" % best_ms)
-	assert_lt(best_ms, MAX_RENDER_ALL_MS, "generar los 14 sonidos tarda menos de 500 ms")
+	assert_lt(best_ms, MAX_RENDER_ALL_MS, "generar los 16 sonidos tarda menos de 500 ms")
 
 
 func test_same_recipe_and_seed_give_identical_samples() -> void:

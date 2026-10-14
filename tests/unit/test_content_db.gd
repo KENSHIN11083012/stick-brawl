@@ -25,7 +25,7 @@ func test_lookup_by_id_returns_the_same_resource() -> void:
 
 
 func test_unknown_id_returns_null_without_error() -> void:
-	for id: int in [0, -1, 3, 200, 255, 256, 70000]:
+	for id: int in [0, -1, 99, 200, 255, 256, 70000]:
 		assert_null(ContentDB.get_attack(id), "id %d" % id)
 		assert_false(ContentDB.has_attack(id))
 
@@ -67,7 +67,9 @@ func test_strong_punch_has_exactly_the_plan_numbers() -> void:
 
 
 func test_punch_timing_follows_the_plan() -> void:
-	for attack: AttackData in ContentDB.get_attacks():
+	# Solo los punetazos: los ataques de las armas (6b) tienen sus propios tiempos.
+	for id: int in [ContentDB.ATTACK_JAB, ContentDB.ATTACK_STRONG_PUNCH]:
+		var attack: AttackData = ContentDB.get_attack(id)
 		# 0.07 s de preparacion, 0.10 s de pose de golpe y 0.15 s de recuperacion, en ticks de 120 Hz.
 		assert_eq(attack.startup_ticks, 8, "%s" % attack.display_name)
 		assert_eq(attack.strike_pose_ticks, 12, "%s" % attack.display_name)
