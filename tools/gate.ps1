@@ -178,7 +178,8 @@ $scenarios = @(
     # Armas que caen del cielo: una partida de dos rondas (60 s + 11 s) con los jugadores quietos.
     # Semillas 1 a 3: cambia el azar del host. Semilla 4: sin partida, 12 armas sobre cada uno de los 6 niveles.
     # Semilla 5: lo mismo sobre los mapas del catalogo, y que ningun arma quieta se quede flotando.
-    @{ Name = 'weapon_drops'; Seconds = 260; Seeds = @(1, 2, 3, 4, 5) },
+    # Semilla 6: los mapas del catalogo con todas las armas del juego, una tras otra (no solo pistolas).
+    @{ Name = 'weapon_drops'; Seconds = 260; Seeds = @(1, 2, 3, 4, 5, 6) },
     # Recoger, soltar y lanzar armas con tres jugadores de este PC: una sola arma para dos que la piden,
     # arma lanzada (9 %), escudo, 8 direcciones, reaparicion del que la lleva y peticiones falsas.
     # Semilla par: el que lanza a la derecha (todo espejado).

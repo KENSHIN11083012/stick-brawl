@@ -8,7 +8,9 @@ extends Scenario
 ##                           del host cambia con la semilla. Semilla 4: sin partida, suelta
 ##                           armas sobre los 6 niveles (ver _run_levels). Semilla 5: lo mismo sobre
 ##                           los mapas del catalogo, y vigila que ningun arma quieta se quede
-##                           flotando cuando lo que la sostiene desaparece o se va
+##                           flotando cuando lo que la sostiene desaparece o se va. Semilla 6: lo
+##                           mismo que la 5 con todas las armas del juego, una tras otra (cada una
+##                           con su margen a los bordes), en vez de solo pistolas
 ##   --host / --join=...     lo mismo en red; cada proceso aporta un jugador
 ##
 ## Que se comprueba en la partida:
@@ -34,6 +36,8 @@ const WAIT_TICKS: int = 1200
 const LEVEL_MODE_SEED: int = 4
 ## Semilla del modo de niveles que recorre los mapas del catalogo (data/maps) en vez de los 6 de escena.
 const CATALOG_MODE_SEED: int = 5
+## Semilla del modo de catalogo que suelta todas las armas del juego, una tras otra.
+const ALL_WEAPONS_SEED: int = 6
 ## (Semilla 5) Despues de asentarse, cuanto se vigila cada mapa (ticks: mas que un ciclo entero de una
 ## plataforma fantasma, 5 s) y cuantos ticks seguidos puede estar un arma quieta sin nada debajo antes
 ## de que cuente como flotando (lo que tarda el host en mirarla y despertarla, con margen).
@@ -605,9 +609,23 @@ func _watch_support(level_id: int, ids: Array[int]) -> void:
 	_worst_unsupported = maxi(_worst_unsupported, worst)
 
 
-## Niveles del modo de niveles: los 6 de escena (semilla 4) o los mapas del catalogo (semilla 5).
+## Semillas que recorren los mapas del catalogo (5: pistolas; 6: todas las armas).
+func _is_catalog_mode() -> bool:
+	return seed_value == CATALOG_MODE_SEED or seed_value == ALL_WEAPONS_SEED
+
+
+## El arma que toca soltar la `count`-esima vez (desde 0): una pistola, o con ALL_WEAPONS_SEED
+## todas las del juego por turno.
+func _get_drop_kind(count: int) -> WeaponData:
+	if seed_value != ALL_WEAPONS_SEED:
+		return ContentDB.get_weapon(ContentDB.WEAPON_PISTOL)
+	var weapons: Array[WeaponData] = ContentDB.get_weapons()
+	return weapons[count % weapons.size()]
+
+
+## Niveles del modo de niveles: los 6 de escena (semilla 4) o los mapas del catalogo (semillas 5 y 6).
 func _get_mode_levels() -> PackedInt32Array:
-	if seed_value == CATALOG_MODE_SEED:
+	if _is_catalog_mode():
 		_expect(not LevelCatalog.get_map_ids().is_empty(), "el catalogo de mapas esta vacio")
 		return LevelCatalog.get_map_ids()
 	var ids: PackedInt32Array = PackedInt32Array()
@@ -629,7 +647,11 @@ func _run_levels() -> void:
 		var pieces: Array[Level.Piece] = level.get_pieces()
 		var ids: Array[int] = []
 		for index: int in LEVEL_DROPS:
-			var center: Vector2 = spawner.pick_drop_position(level)
+			var kind: WeaponData = _get_drop_kind(dropped + ids.size())
+			var center: Vector2 = spawner.pick_drop_position(
+				level,
+				WeaponSpawner.get_drop_margin(kind),
+			)
 			_expect(
 				WeaponSpawner.is_over_ground(pieces, center.x, WeaponSpawner.EDGE_MARGIN - 0.01),
 				"nivel %d: x = %.1f no tiene suelo debajo" % [level_id, center.x],
@@ -638,9 +660,7 @@ func _run_levels() -> void:
 				level.blast_rect.has_point(center),
 				"nivel %d: el arma apareceria fuera de la zona de muerte" % level_id,
 			)
-			ids.append(
-				_weapons.host_spawn_weapon(ContentDB.WEAPON_PISTOL, center, NetManager.now_ms())
-			)
+			ids.append(_weapons.host_spawn_weapon(kind.id, center, NetManager.now_ms()))
 			await _wait(LEVEL_DROP_SPACING_TICKS)
 		await _wait_until(_all_resting.bind(ids), LEVEL_WAIT_TICKS, "que se asienten las armas")
 		for weapon_id: int in ids:
@@ -651,7 +671,7 @@ func _run_levels() -> void:
 			dropped += 1
 			if _check_settled(weapon_id, node):
 				settle_worst = maxi(settle_worst, _settle_ticks[weapon_id])
-			if seed_value == CATALOG_MODE_SEED:
+			if _is_catalog_mode():
 				# En los mapas del catalogo un arma puede quedarse sobre una pieza que se mueve o que
 				# desaparece (no son piezas fijas del nivel): basta con que tenga algo debajo.
 				_expect(
@@ -661,7 +681,7 @@ func _run_levels() -> void:
 				)
 			else:
 				_check_on_ground(weapon_id, node.get_center(), node.get_angle(), level)
-		if seed_value == CATALOG_MODE_SEED:
+		if _is_catalog_mode():
 			await _watch_support(level_id, ids)
 		for weapon_id: int in ids:
 			if _weapons.has_weapon(weapon_id):
