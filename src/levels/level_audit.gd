@@ -49,6 +49,7 @@ const SURFACE_KINDS: Array[int] = [
 	HazardAnchor.Kind.PILLAR,
 	HazardAnchor.Kind.BOXES,
 	HazardAnchor.Kind.ICE,
+	HazardAnchor.Kind.CHAIN_PLATFORM,
 ]
 ## De esos, los que son solidos (no se atraviesan desde abajo).
 const SOLID_SURFACE_KINDS: Array[int] = [
@@ -113,6 +114,9 @@ static func get_surfaces(level: Level) -> Array[Surface]:
 		var belt: MechBelt = anchor.params as MechBelt
 		if belt != null:
 			surface.oneway = belt.oneway
+		var link: MechLink = anchor.params as MechLink
+		if link != null and anchor.kind == HazardAnchor.Kind.CHAIN_PLATFORM:
+			surface.oneway = link.oneway
 		surfaces.append(surface)
 	return surfaces
 

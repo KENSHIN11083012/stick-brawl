@@ -24,6 +24,8 @@ enum Kind {
 	BOXES,
 	BARREL,
 	ICE,
+	CHAIN,
+	CHAIN_PLATFORM,
 }
 
 const KIND_NAMES: Array[String] = [
@@ -43,6 +45,8 @@ const KIND_NAMES: Array[String] = [
 	"cajas fisicas",
 	"barril",
 	"hielo",
+	"cadena",
+	"plataforma colgada",
 ]
 const COLORS: Array[Color] = [
 	Color(1.0, 1.0, 1.0),
@@ -61,6 +65,8 @@ const COLORS: Array[Color] = [
 	Color(0.66, 0.5, 0.31),
 	Color(0.7, 0.17, 0.12),
 	Color(0.68, 0.86, 0.97),
+	Color(0.62, 0.62, 0.68),
+	Color(0.5, 0.66, 0.86),
 ]
 
 @export var kind: Kind = Kind.NONE
@@ -69,7 +75,8 @@ const COLORS: Array[Color] = [
 ## Parametros propios de este tipo (recorrido, periodo, fase...): un recurso de datos de
 ## src/levels/mechanics/ (MechPath para PLATFORM, MechBelt para CONVEYOR, MechBlink para GHOST, MechCrush para
 ## CRUSHER, MechSink para PILLAR, MechSweep para SWEEP_LASER, MechSwing para PENDULUM, MechStack para
-## BOXES, MechKeg para BARREL, MechFrost para ICE).
+## BOXES, MechKeg para BARREL, MechFrost para ICE, MechLink para
+## CHAIN y CHAIN_PLATFORM).
 ## Sin el, los de por defecto del tipo.
 @export var params: Resource = null
 

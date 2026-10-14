@@ -282,7 +282,11 @@ $scenarios = @(
     # Hielo rompible (nivel de prueba 201): un jab no le hace nada; dos golpes fuertes rompen la losa
     # (26 de aguante: 13 y 0) y quien esta encima cae; cinco balas de pistola rompen el bloque del suelo
     # (20, 14, 8, 2 y 0).
-    @{ Name = 'mech_ice'; Seconds = 40; Seeds = @(1, 2) }
+    @{ Name = 'mech_ice'; Seconds = 40; Seeds = @(1, 2) },
+    # Cadenas (nivel de prueba 201): quien cae sobre la plataforma colgada la balancea un poco y se para;
+    # dos balas por cadena (12 de aguante): con una rota sigue colgada, con las dos cae con quien esta
+    # encima y se posa en el suelo; dos balas rompen la cadena suelta.
+    @{ Name = 'mech_chains'; Seconds = 45; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -518,7 +522,13 @@ $netPairs = @(
     @{ Scenario = 'mech_ice'; Case = 'breaker_host' },
     @{ Scenario = 'mech_ice'; Case = 'breaker_client' },
     @{ Scenario = 'mech_ice'; Case = 'lag' },
-    @{ Scenario = 'mech_ice'; Case = 'breaker_host_late' }
+    @{ Scenario = 'mech_ice'; Case = 'breaker_host_late' },
+    # Cadenas en red: quien dispara en el host, en el cliente, con mala red y con el cliente llegando tarde.
+    # Los mismos cambios (cadenas y vaiven) y la plataforma en el mismo sitio en cada marca.
+    @{ Scenario = 'mech_chains'; Case = 'shooter_host' },
+    @{ Scenario = 'mech_chains'; Case = 'shooter_client' },
+    @{ Scenario = 'mech_chains'; Case = 'lag' },
+    @{ Scenario = 'mech_chains'; Case = 'shooter_host_late' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

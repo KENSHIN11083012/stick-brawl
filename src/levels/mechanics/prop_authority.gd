@@ -66,6 +66,8 @@ const SEQ_HALF: int = 0x8000
 const BLAST_VOLUME_DB: float = 0.0
 const BREAK_VOLUME_DB: float = -4.0
 const STRIKE_VOLUME_DB: float = -10.0
+## (Plataformas colgadas) Lo que espera el host antes de anunciar otra vez que alguien cayo encima (ms).
+const SWAY_COOLDOWN_MS: int = 300
 
 ## Avisos enviados por este proceso.
 var strikes_sent: int = 0
@@ -87,6 +89,9 @@ var _props: Array[MechProp] = []
 var _discards: PackedInt32Array = PackedInt32Array()
 var _marks: Dictionary[int, int] = { }
 var _last: Dictionary[int, CrateAuthority.Accepted] = { }
+## (Host) Si habia alguien encima de cada plataforma colgada y cuando se anuncio el ultimo vaiven.
+var _riders: Dictionary[int, bool] = { }
+var _last_sway_ms: Dictionary[int, int] = { }
 ## (Host) Hora de red de la explosion de barril que se esta repartiendo, o -1: los barriles que
 ## enciende cuentan su mecha desde ella (asi una cadena va siempre a `chain_fuse_ms` justos).
 var _blast_ms: int = -1
@@ -118,6 +123,8 @@ func _physics_process(_delta: float) -> void:
 	step_barrels(now_ms)
 	if MatchState.phase == MatchState.Phase.PLAYING:
 		watch_own_attacks()
+		if NetManager.is_host():
+			_host_watch_hangs(now_ms)
 
 
 ## El reloj de los barriles encendidos a la hora de red `now_ms`: los que ya tocan explotan. Lo
@@ -239,6 +246,8 @@ func _forget() -> void:
 	_level = null
 	_marks.clear()
 	_last.clear()
+	_riders.clear()
+	_last_sway_ms.clear()
 
 # --- Host: decidir ---
 
@@ -299,6 +308,48 @@ func host_notice_blast(center: Vector2, radius: float, damage: float, owner_id: 
 				continue
 			var factor: float = 1.0 - gap / radius
 			host_damage(prop, part, prop.get_blast_loss(part, factor, damage), owner_id, true)
+
+
+## (Host) Cuando alguien cae encima de una plataforma colgada (antes no habia nadie y ahora si), lo
+## anuncia con la hora: todos la balancean igual desde ahi (MechHang.SWAY_PART).
+func _host_watch_hangs(now_ms: int) -> void:
+	for prop: MechProp in _props:
+		var hang: MechHang = prop as MechHang
+		if hang == null or hang.is_falling():
+			continue
+		var rider: int = _find_rider(hang.get_surface())
+		var was: bool = _riders.get(hang.trap_id, false)
+		_riders[hang.trap_id] = rider >= 0
+		if rider < 0 or was:
+			continue
+		if now_ms - _last_sway_ms.get(hang.trap_id, now_ms - SWAY_COOLDOWN_MS) < SWAY_COOLDOWN_MS:
+			continue
+		_last_sway_ms[hang.trap_id] = now_ms
+		var state: State = State.new()
+		state.trap_id = hang.trap_id
+		state.part = MechHang.SWAY_PART
+		state.by = rider
+		state.time_ms = now_ms
+		NetManager.broadcast_event(Protocol.Event.PROP_STATE, encode_state(state))
+
+
+## Un jugador que este proceso ve de pie sobre esa superficie (sus stickmen, por su Balance; los
+## titeres, en el suelo y con ella bajo la cadera), o -1. Como PillarAuthority.is_someone_on.
+func _find_rider(surface: MechSurface) -> int:
+	if _spawner == null:
+		return -1
+	for player_id: int in _spawner.get_spawned_ids():
+		var node: Node2D = _spawner.get_player_node(player_id)
+		var stickman: Stickman = node as Stickman
+		if stickman != null:
+			if stickman.get_ground_surface() == surface:
+				return player_id
+			continue
+		var puppet_node: StickmanPuppet = node as StickmanPuppet
+		if puppet_node != null and puppet_node.has_flag(RagdollCodec.Flag.GROUNDED) \
+				and surface.is_under(puppet_node.get_center()):
+			return player_id
+	return -1
 
 
 ## Un barril acaba de explotar en este proceso (a la hora que dijo el host).

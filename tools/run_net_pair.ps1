@@ -184,6 +184,7 @@ $barrelShow = @('a_explode_after_strike_ms', 'a_seen_lit_to_explode_ms', 'a_tent
     'peak_separation_px')
 $iceShow = @('a_fall_ms', 'a_drop_px', 'b_block_toughness', 'slab_log', 'prop_strikes_accepted',
     'prop_strikes_without_effect', 'prop_discards', 'peak_separation_px')
+$chainShow = @('a_sway_px', 'b_drop_px', 'chain_log', 'hang_show_error_px', 'prop_discards', 'peak_separation_px')
 $cases = @{
     # Golpes validados por el host. Atacante en el cliente y victima en el host: 5 jabs = 25.0 % en los
     # dos procesos, mismos golpes confirmados en el mismo orden, y las peticiones falsas descartadas.
@@ -970,6 +971,20 @@ $cases = @{
     # El cliente llega 6 ticks tarde a cada paso.
     'mech_ice/breaker_host_late' = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6'); HostExit = 0
         ClientExit = 0; TimeoutSec = 90; Compare = $propCompare + @('slab_log'); Show = $iceShow }
+    # Cadenas (nivel de prueba 201): quien dispara es del host; quien va en la plataforma, del cliente.
+    'mech_chains/shooter_host'   = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 100; Compare = $propCompare + @('chain_log', 'mech_marks'); Show = $chainShow }
+    # Al reves: dispara el jugador del cliente; quien va en la plataforma es del host.
+    'mech_chains/shooter_client' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 100
+        Compare = $propCompare + @('chain_log', 'mech_marks'); Show = $chainShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido), quien dispara en el cliente.
+    'mech_chains/lag'            = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0', $lagSim)
+        ClientArgs = @('--user=1', '--rival=0', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 100
+        Compare = $propCompare + @('chain_log', 'mech_marks'); Show = $chainShow }
+    # El cliente llega 6 ticks tarde a cada paso.
+    'mech_chains/shooter_host_late' = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6'); HostExit = 0
+        ClientExit = 0; TimeoutSec = 100; Compare = $propCompare + @('chain_log', 'mech_marks'); Show = $chainShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }
