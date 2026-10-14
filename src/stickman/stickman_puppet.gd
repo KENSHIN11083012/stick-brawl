@@ -28,6 +28,17 @@ var _shield_view: ShieldView = null
 var _shield_byte: int = 0
 ## Segundos que lleva viendose el escudo levantado (para apagarlo poco a poco).
 var _shield_seconds: float = 0.0
+## Cuanto mas adelante tiene que llevar el puno un brazo que el otro para fiarse de la pose.
+const ARM_SURE_PX: float = 20.0
+## Poses seguidas que tienen que contradecir la cuenta de brazos para cambiarla.
+const ARM_VOTES: int = 8
+## Brazo que da (o dara) el ataque que se ve y si habia un ataque o carga a la vista en el ultimo
+## snapshot (ver is_striking_far).
+var _far_arm: bool = false
+var _was_attack_active: bool = false
+var _arm_votes: int = 0
+## Segundos que lleva viendose la marca CHARGING (el brillo del brazo sube con ellos).
+var _charge_seconds: float = 0.0
 
 
 ## Crea un titere de pie con la cadera en `hip_position`. Hay que anadirlo al arbol despues.
@@ -67,6 +78,7 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_shield_seconds = _shield_seconds + delta if is_shielding() else 0.0
+	_charge_seconds = _charge_seconds + delta if is_charging() else 0.0
 	_refresh_shield_view()
 
 
@@ -76,15 +88,65 @@ func set_pose(pose: PackedFloat32Array) -> void:
 	_pose = pose
 	_view.set_pose(pose)
 	_hurtboxes_dirty = true
+	_vote_striking_arm()
 
 
 func get_pose() -> PackedFloat32Array:
 	return _pose
 
 
+## Pose que se esta DIBUJANDO: la de get_pose(), salvo mientras la vista la tiene clavada por un golpe
+## (StickmanView.hold_for) o vuelve de ahi. Lo que va pegado al dibujo (el arma en la mano) se coloca
+## con esta: si no, mientras la figura esta clavada el arma seguiria al cuerpo de verdad y se saldria
+## de la mano (con el impulso del golpe, decenas de px).
+func get_drawn_pose() -> PackedFloat32Array:
+	if _view != null and _view.is_catching_up():
+		var drawn: PackedFloat32Array = _view.get_drawn_pose()
+		if drawn.size() == StickmanView.POSE_FLOATS:
+			return drawn
+	return get_pose()
+
+
 ## Marcas (RagdollCodec.Flag) de la pose que se muestra. Las pone PuppetDriver con cada pose.
 func set_flags(flags: int) -> void:
 	_flags = flags
+	if has_flag(RagdollCodec.Flag.ARMED):
+		# Con un arma en la mano el brazo que golpea es siempre el cercano (el del arma), y al
+		# soltarla su dueno empieza otra vez por ese brazo (Stickman.set_held_weapon).
+		_far_arm = false
+		_arm_votes = 0
+		_was_attack_active = false
+		return
+	# Un ataque (o su carga) acaba de terminar: el siguiente lo da el otro brazo.
+	var active: bool = has_flag(RagdollCodec.Flag.ATTACKING | RagdollCodec.Flag.CHARGING)
+	if _was_attack_active and not active and _attacks_alternate():
+		_far_arm = not _far_arm
+	_was_attack_active = active
+
+
+## Compara la cuenta con lo que dice la pose (FxRig.get_pose_arm_lead): mientras la pose, con claridad
+## (ARM_SURE_PX), dice otro brazo ARM_VOTES poses seguidas con la marca de ataque o carga puesta, se
+## cambia. Una pose a medio swing puede decir cualquier cosa un momento: un solo voto no cambia nada.
+func _vote_striking_arm() -> void:
+	if has_flag(RagdollCodec.Flag.ARMED):
+		return
+	if not has_flag(RagdollCodec.Flag.ATTACKING | RagdollCodec.Flag.CHARGING):
+		_arm_votes = 0
+		return
+	var lead: float = FxRig.get_pose_arm_lead(_pose, has_flag(RagdollCodec.Flag.FACING_LEFT))
+	if absf(lead) < ARM_SURE_PX or (lead > 0.0) == _far_arm:
+		_arm_votes = 0
+		return
+	_arm_votes += 1
+	if _arm_votes >= ARM_VOTES:
+		_far_arm = lead > 0.0
+		_arm_votes = 0
+
+
+## Si los ataques de toque alternan de brazo (AttackData.alternate_arms del jab).
+static func _attacks_alternate() -> bool:
+	var jab: AttackData = ContentDB.get_attack(ContentDB.ATTACK_JAB)
+	return jab != null and jab.alternate_arms
 
 
 func has_flag(flag: int) -> bool:
@@ -101,6 +163,24 @@ func is_stunned() -> bool:
 ## con el que se dibuja el titere.
 func is_shielding() -> bool:
 	return has_flag(RagdollCodec.Flag.BLOCKING)
+
+
+## Verdadero mientras su dueno mantiene el boton de atacar sin golpe en curso (marca CHARGING).
+func is_charging() -> bool:
+	return has_flag(RagdollCodec.Flag.CHARGING)
+
+
+## Verdadero si el brazo que golpea (o que carga) es el lejano. No viaja en el snapshot: se sigue la
+## cuenta (los ataques alternan de brazo y cada vez que uno acaba, al apagarse la marca ATTACKING o
+## CHARGING, toca el otro) y la pose la corrige: ver _vote_striking_arm.
+func is_striking_far() -> bool:
+	return _far_arm
+
+
+## Segundos que lleva viendose cargar (0 si no carga). Es una estimacion local: cuanto lleva
+## cargando no viaja en el snapshot.
+func get_charge_seconds() -> float:
+	return _charge_seconds if is_charging() else 0.0
 
 
 ## Direccion del escudo del snapshot que se muestra (0-255). La pone PuppetDriver despues de la pose

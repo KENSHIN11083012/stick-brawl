@@ -2,7 +2,7 @@ extends Scenario
 ## Punetazos sin arma: quien detecta, cuantas veces y a quien. Un stickman atacante, manejado por un
 ## guion de entrada (el mismo camino que el teclado), golpea a un rival en varias situaciones:
 ##   near          rival simulado a 60 px, de frente: 10 jabs = 10 propuestas, una por ataque
-##   beyond        rival a 80 px (alcance del jab + 20): 0 propuestas
+##   beyond        rival a 110 px (alcance del jab + 50, con su impulso): 0 propuestas
 ##   far           rival a 300 px: 10 jabs = 0 propuestas
 ##   away          rival a 60 px pero a la espalda: 0 propuestas
 ##   strong        mantener 0.33 s y soltar a 70 px: 1 propuesta del golpe fuerte
@@ -16,8 +16,9 @@ extends Scenario
 ##                 sube el % en lo que hace de dano el jab
 ## Hasta `solo` los stickmen los crea el escenario y nadie aplica los golpes: solo se cuentan las
 ## propuestas. Un stickman recien aparecido tarda unos 5 s en asentarse (se desplaza ~12 px), y cada
-## jab adelanta al atacante algo menos de 1 px: por eso se espera al principio y, antes de cada
-## pulsacion, se recoloca al rival a la distancia exacta. Las semillas cambian la posicion, el
+## jab lanza al atacante hacia el rival (lunge_speed: ~36 px el jab, ~74 el fuerte): por eso se
+## espera al principio y, antes de cada pulsacion, se recoloca al rival a la distancia exacta.
+## Las semillas cambian la posicion, el
 ## empujon con el que aparecen, lo que dura cada toque y lo que se espera entre toques; las pares,
 ## ademas, el lado (atacante a la derecha mirando a la izquierda).
 
@@ -64,9 +65,11 @@ const DUMMY_COLOR: Color = Color(0.3, 0.6, 1.0)
 ## Lo que tarda en asentarse un stickman recien aparecido (medido: deja de desplazarse a los ~600 ticks).
 const SETTLE_TICKS: int = 600
 const NEAR_DISTANCE: float = 60.0
-## El jab (alcance 60) conecta hasta ~68 px entre caderas: el dato mas el radio del cuerpo del rival
-## y lo que se adelanta el centro de masas del atacante al estirar el brazo.
-const BEYOND_MARGIN: float = 20.0
+## El jab (alcance 60) conecta hasta ~68 px entre caderas sin impulso: el dato mas el radio del cuerpo
+## del rival y lo que se adelanta el centro de masas del atacante al estirar el brazo. Con el impulso
+## del golpe (AttackData.lunge_speed) llega a ~88 px; el fuerte, a ~116. BEYOND esta a 110 px (margen
+## 50; era 20 con 80 px): lo subio Erick el 2026-10-13, ver docs/ESTILO.md.
+const BEYOND_MARGIN: float = 50.0
 const FAR_DISTANCE: float = 300.0
 const STRONG_DISTANCE: float = 70.0
 const PARK_DISTANCE: float = 1200.0
@@ -207,7 +210,11 @@ func step(tick: int) -> void:
 	_stage_tick += 1
 	if _stage == Stage.WIRING and not _step_wiring_setup():
 		return
-	if _stage_tick == 1 or _press_ticks.has(_stage_tick + ALIGN_LEAD):
+	# En `cooldown` se machaca el boton sin pulsaciones contadas: como cada golpe lanza al atacante hacia
+	# el rival (lunge_speed), se recoloca al rival a la distancia de la fase mientras el atacante no
+	# golpea, para que cada jab siga saliendo a la distancia de siempre.
+	var keep_distance: bool = _stage == Stage.COOLDOWN and not _attacker.is_attacking()
+	if _stage_tick == 1 or _press_ticks.has(_stage_tick + ALIGN_LEAD) or keep_distance:
 		_align_rival()
 	_attacker_input.end_tick()
 	_script.poll(_attacker_input, _stage_tick)
@@ -421,9 +428,8 @@ func _measure() -> void:
 	var hitbox: Hitbox = _attacker.get_hitbox()
 	if hitbox.monitoring:
 		_monitor_ticks[hitbox.attack_seq] = _monitor_ticks.get(hitbox.attack_seq, 0) + 1
-		var forearm: Segment = _attacker.segments[Segment.Id.FOREARM_NEAR]
-		var half: float = CONFIG.bone_lengths[Segment.Id.FOREARM_NEAR] * 0.5
-		var fist: Vector2 = forearm.to_global(Vector2(0.0, half))
+		# El puno del brazo que golpea (los toques alternan de brazo).
+		var fist: Vector2 = _attacker.get_fist_position()
 		var forward: float = (fist.x - _attacker.get_center().x) * _attacker.facing
 		var best: float = -INF
 		if _fist_reach.has(hitbox.attack_seq):

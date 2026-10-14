@@ -544,7 +544,9 @@ func _check_puppet_puff(at: Vector2, direction: Vector2) -> void:
 		_problems.append("el atacante no es un titere en el cliente")
 		return
 	_puppet_delays.append(driver.get_delay_ms())
-	var fist_error: float = at.distance_to(FxRig.get_pose_fist(shown.get_pose()))
+	var fist_error: float = at.distance_to(
+		FxRig.get_pose_fist(shown.get_pose(), shown.is_striking_far())
+	)
 	_worst_fist_error = maxf(_worst_fist_error, fist_error)
 	_expect(
 		fist_error <= MAX_FIST_ERROR,

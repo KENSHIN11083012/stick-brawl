@@ -106,12 +106,13 @@ static func get_sight_length(
 	return minf(result.distance, SIGHT_MAX_LENGTH)
 
 
-## Pose (33 numeros) que muestra un nodo de jugador; vacia si no es ni Stickman ni StickmanPuppet.
+## Pose (33 numeros) que DIBUJA un nodo de jugador (la suya, o la que su vista tiene clavada por un
+## golpe); vacia si no es ni Stickman ni StickmanPuppet.
 static func get_pose_of(holder: Node) -> PackedFloat32Array:
 	if holder is Stickman:
-		return (holder as Stickman).get_pose()
+		return (holder as Stickman).get_drawn_pose()
 	if holder is StickmanPuppet:
-		return (holder as StickmanPuppet).get_pose()
+		return (holder as StickmanPuppet).get_drawn_pose()
 	return PackedFloat32Array()
 
 

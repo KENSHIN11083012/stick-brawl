@@ -9,11 +9,24 @@ var _strong: AttackData
 
 
 func before_each() -> void:
-	_jab = ContentDB.get_attack(ContentDB.ATTACK_JAB)
-	_strong = ContentDB.get_attack(ContentDB.ATTACK_STRONG_PUNCH)
+	# Aqui se prueba la logica de fases y poses base: los ataques van sin la animacion del golpe
+	# (AttackData "Animacion"), que se prueba en test_attack_style.gd.
+	_jab = _plain(ContentDB.get_attack(ContentDB.ATTACK_JAB))
+	_strong = _plain(ContentDB.get_attack(ContentDB.ATTACK_STRONG_PUNCH))
 	_controller = AttackController.new()
 	_controller.setup(_jab, _strong)
 	_input = PlayerInput.new()
+
+
+func _plain(attack: AttackData) -> AttackData:
+	var copy: AttackData = attack.duplicate() as AttackData
+	copy.windup_chest_degrees = 0.0
+	copy.strike_chest_degrees = 0.0
+	copy.swing_arc_degrees = 0.0
+	copy.counter_arm_degrees = 0.0
+	copy.air_leg_degrees = 0.0
+	copy.alternate_arms = false
+	return copy
 
 
 func test_nothing_happens_without_pressing() -> void:

@@ -36,6 +36,9 @@ extends Node
 ## Salio la bocanada de humo del ataque de un jugador: donde (el puno) y hacia donde (unitaria).
 signal attack_smoke_emitted(player_id: int, at: Vector2, direction: Vector2)
 
+## Lo que el puno del brazo lejano tiene que ir mas adelante que el del cercano para dar por hecho que
+## es el lejano el que golpea (is_pose_striking_far).
+const FAR_ARM_MARGIN: float = 8.0
 const ARG_NO_GLOW: String = "no-glow"
 const OVERLAY_LAYER: int = 2
 ## Ultima capa de canvas que entra en el glow: el fondo (-10), el mundo (0), la interfaz (1) y la
@@ -346,8 +349,9 @@ func _step_puppet_attack(player_id: int, shown: StickmanPuppet, tracker: PuppetT
 	tracker.smoke_wait -= 1
 	if tracker.smoke_wait == 0:
 		var pose: PackedFloat32Array = shown.get_pose()
-		var fist: Vector2 = get_pose_fist(pose)
-		_attack_smoke(player_id, fist, (fist - get_pose_shoulder(pose)).normalized())
+		var far: bool = shown.is_striking_far()
+		var fist: Vector2 = get_pose_fist(pose, far)
+		_attack_smoke(player_id, fist, (fist - get_pose_shoulder(pose, far)).normalized())
 
 
 ## Lo estirado que esta el brazo que golpea hacia donde va el ataque: lo que el puno se adelanta al
@@ -360,14 +364,36 @@ static func get_arm_reach(stickman: Stickman) -> float:
 	return span.dot(stickman.get_attack_direction()) / arm
 
 
-## El puno que golpea (la punta del antebrazo cercano) en una pose de 33 numeros.
-static func get_pose_fist(pose: PackedFloat32Array) -> Vector2:
-	return _pose_bone_end(pose, Segment.Id.FOREARM_NEAR, 1.0)
+## El puno que golpea (la punta de su antebrazo; cercano salvo con `far`) en una pose de 33 numeros.
+static func get_pose_fist(pose: PackedFloat32Array, far: bool = false) -> Vector2:
+	return _pose_bone_end(pose, Segment.Id.FOREARM_FAR if far else Segment.Id.FOREARM_NEAR, 1.0)
 
 
-## El hombro del brazo que golpea (el extremo de arriba del brazo cercano) en una pose.
-static func get_pose_shoulder(pose: PackedFloat32Array) -> Vector2:
-	return _pose_bone_end(pose, Segment.Id.UPPER_ARM_NEAR, -1.0)
+## El hombro del brazo que golpea (el extremo de arriba de su brazo) en una pose.
+static func get_pose_shoulder(pose: PackedFloat32Array, far: bool = false) -> Vector2:
+	return _pose_bone_end(
+		pose,
+		Segment.Id.UPPER_ARM_FAR if far else Segment.Id.UPPER_ARM_NEAR,
+		-1.0,
+	)
+
+
+## Cuanto mas adelante lleva el puno el brazo lejano que el cercano en una pose de ataque o de carga
+## (px; positivo = el lejano). Es lo que delata el brazo que golpea, que no viaja en el snapshot: el
+## que golpea, o esta recogido para hacerlo, lleva el puno por delante de su hombro y el de
+## compensacion va siempre detras (ver PoseLibrary.apply_counter_arm). `facing_left`: mira a la
+## izquierda.
+static func get_pose_arm_lead(pose: PackedFloat32Array, facing_left: bool) -> float:
+	var sign_x: float = -1.0 if facing_left else 1.0
+	var near: float = (get_pose_fist(pose, false) - get_pose_shoulder(pose, false)).x * sign_x
+	var far: float = (get_pose_fist(pose, true) - get_pose_shoulder(pose, true)).x * sign_x
+	return far - near
+
+
+## Cual de los dos brazos golpea en una pose de un ataque (verdadero = el lejano), si la pose lo dice
+## con FAR_ARM_MARGIN px de diferencia; si no, el cercano.
+static func is_pose_striking_far(pose: PackedFloat32Array, facing_left: bool) -> bool:
+	return get_pose_arm_lead(pose, facing_left) > FAR_ARM_MARGIN
 
 
 ## Extremo de un hueso en una pose: `side` +1 el de abajo (con rotacion 0), -1 el de arriba.

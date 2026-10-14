@@ -274,11 +274,27 @@ func _update_ground_frame(hip: Segment) -> void:
 		).limit_length(MAX_GROUND_ACCELERATION)
 
 
+## Cuanto puede avanzar la cadera en horizontal hacia `direction` (+1 derecha, -1 izquierda) antes de
+## que el suelo se acabe bajo ella, mirando hasta `max_distance` de `step` en `step` px (el mismo
+## barrido del suelo, desplazado). Devuelve `max_distance` si el suelo no se acaba en ese tramo.
+## Lo usa Stickman para frenar el impulso de un golpe en el borde de una plataforma.
+func get_ground_run(direction: float, max_distance: float, step: float) -> float:
+	var hip: Segment = _segments[Segment.Id.HIP]
+	var reached: float = 0.0
+	while reached < max_distance:
+		var probe: float = minf(reached + step, max_distance)
+		var offset: Vector2 = Vector2(signf(direction) * probe, 0.0)
+		if _measure(hip, hip.collision_mask, _config.ground_cast_length, offset) == NO_GROUND:
+			return reached
+		reached = probe
+	return max_distance
+
+
 ## Barre un circulo hacia abajo desde la cadera y devuelve la distancia de la cadera a lo primero que
 ## toca con esa mascara, o NO_GROUND. Las plataformas atravesables que no son solidas para el stickman
 ## (set_excluded) no cuentan: el barrido ve el mismo mundo con el que chocan sus cuerpos.
-func _measure(hip: Segment, mask: int, length: float) -> float:
-	_query.transform = Transform2D(0.0, hip.global_position)
+func _measure(hip: Segment, mask: int, length: float, offset: Vector2 = Vector2.ZERO) -> float:
+	_query.transform = Transform2D(0.0, hip.global_position + offset)
 	_query.collision_mask = mask
 	_query.motion = Vector2(0.0, length)
 	var result: PackedFloat32Array = hip.get_world_2d().direct_space_state.cast_motion(_query)

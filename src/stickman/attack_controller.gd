@@ -87,6 +87,10 @@ var _held_ticks: int = 0
 var _was_held: bool = false
 ## El ataque en curso ya paso de recoger el brazo a estirarlo (no vuelve atras).
 var _thrusting: bool = false
+## Brazo que dara el proximo ataque (false = el cercano, true = el lejano) y el del que esta en curso.
+## Con `alternate_arms` cada ataque que sale cambia el del siguiente.
+var _far_next: bool = false
+var _attack_far: bool = false
 
 
 ## `tap_attack`: el que sale con un toque. `hold_attack`: el que sale al soltar tras mantener
@@ -130,6 +134,13 @@ func cancel() -> void:
 	_end_attack()
 	_held_ticks = 0
 	_was_held = false
+
+
+## Deja la cuenta de brazos en el cercano: el proximo ataque lo da el. Lo pide Stickman al coger o
+## soltar un arma (el arma va siempre en el brazo cercano). Llamar con el ataque ya cortado.
+func reset_arm() -> void:
+	_far_next = false
+	_attack_far = false
 
 
 ## Verdadero durante todo el ataque: preparacion, activo y recuperacion.
@@ -188,6 +199,11 @@ func get_held_ticks() -> int:
 	return _held_ticks
 
 
+## Ticks que hay que mantener el boton para que salga el ataque cargado (0 si no hay).
+func get_charge_ticks() -> int:
+	return _hold_attack.charge_ticks if _hold_attack != null else 0
+
+
 ## Que pose de ataque toca en este tick.
 func get_pose_stage() -> PoseStage:
 	match phase:
@@ -203,6 +219,66 @@ func get_pose_stage() -> PoseStage:
 	if is_charging() and _held_ticks > delay:
 		return PoseStage.PREP
 	return PoseStage.NONE
+
+
+## Verdadero si el brazo que golpea (o que golpeara con el boton que se mantiene) es el lejano.
+func is_striking_far() -> bool:
+	return _attack_far if phase != Phase.IDLE else _far_next
+
+
+## El ataque cuya animacion se ve ahora: el que esta en curso o, cargando, el cargado (o el de toque
+## si no hay cargado).
+func get_style_attack() -> AttackData:
+	if _attack != null:
+		return _attack
+	if _hold_attack != null and _hold_attack.charge_ticks > 0:
+		return _hold_attack
+	return _tap_attack
+
+
+## Cuanto de la preparacion se ve (0..1): cargando, lo cargado; en el arranque, lo que queda por
+## deshacer; despues, nada.
+func get_windup() -> float:
+	match phase:
+		Phase.IDLE:
+			if not is_charging() or _hold_attack == null or _hold_attack.charge_ticks <= 0:
+				return 0.0
+			return clampf(float(_held_ticks) / _hold_attack.charge_ticks, 0.0, 1.0)
+		Phase.STARTUP:
+			return 1.0 - get_strike_blend()
+	return 0.0
+
+
+## Cuanto del golpe se ve (0 = recogido o cargando, 1 = golpeando): sube en el arranque y se queda en
+## 1 mientras dura el golpe y su seguimiento.
+func get_strike_blend() -> float:
+	match phase:
+		Phase.STARTUP:
+			var span: float = maxf(float(_attack.startup_ticks), 1.0)
+			return smoothstep(0.0, 1.0, clampf(float(_elapsed) / span, 0.0, 1.0))
+		Phase.ACTIVE, Phase.RECOVERY:
+			return 1.0
+	return 0.0
+
+
+## Pecho de mas (grados, + adelante) de la animacion del golpe en este tick: hacia atras al cargar y
+## hacia delante al golpear.
+func get_chest_extra() -> float:
+	var style: AttackData = get_style_attack()
+	if style == null:
+		return 0.0
+	var strike: float = get_strike_blend()
+	return style.windup_chest_degrees * get_windup() + style.strike_chest_degrees * strike
+
+
+## Giro (grados) del brazo que golpea respecto a la linea del golpe en este tick: positivo = desde
+## arriba y por detras. Con la carga sube hasta el `swing_arc_degrees` entero y en el arranque se
+## deshace, de modo que al llegar los ticks activos el brazo esta sobre la linea.
+func get_arm_line_offset_degrees() -> float:
+	var style: AttackData = get_style_attack()
+	if style == null or phase == Phase.ACTIVE or phase == Phase.RECOVERY:
+		return 0.0
+	return style.swing_arc_degrees * get_windup()
 
 
 ## (Apuntando) Cuanto debe estar doblado el codo del brazo que golpea en este tick, en grados: lo
@@ -222,7 +298,11 @@ func get_arm_bend_degrees() -> float:
 
 ## Pose objetivo de este tick: `base` (la de la locomocion) con la del ataque encima. `with_legs`:
 ## verdadero si el stickman esta de pie y quieto; corriendo o en el aire las piernas siguen a lo suyo.
-func apply_pose(base: PackedFloat32Array, with_legs: bool) -> PackedFloat32Array:
+func apply_pose(
+	base: PackedFloat32Array,
+	with_legs: bool,
+	airborne: bool = false,
+) -> PackedFloat32Array:
 	var stage: PoseStage = get_pose_stage()
 	if stage == PoseStage.NONE:
 		return base
@@ -231,13 +311,28 @@ func apply_pose(base: PackedFloat32Array, with_legs: bool) -> PackedFloat32Array
 		column = _attack.pose
 	elif _tap_attack != null:
 		column = _tap_attack.pose
+	var strike: float = get_strike_blend()
+	var windup: float = get_windup()
+	var chest_extra: float = get_chest_extra()
 	var overlay: PackedFloat32Array = PoseLibrary.attack_prep(column)
 	if aimed and column == PoseLibrary.AttackPose.PUNCH:
 		var bend: float = 0.0 if stage == PoseStage.STRIKE else PoseLibrary.PUNCH_CHAMBER_BEND
-		overlay = PoseLibrary.punch_aimed(pitch_degrees, bend)
-	elif stage == PoseStage.STRIKE:
-		overlay = PoseLibrary.attack_strike(column)
-	return PoseLibrary.overlay_attack(base, overlay, with_legs)
+		overlay = PoseLibrary.punch_aimed(pitch_degrees, bend, chest_extra)
+	else:
+		if stage == PoseStage.STRIKE:
+			overlay = PoseLibrary.attack_strike(column)
+		overlay[Segment.Id.CHEST] += chest_extra
+		overlay[Segment.Id.HIP] += chest_extra * PoseLibrary.STYLE_HIP_FOLLOW
+	if stage == PoseStage.STRIKE:
+		strike = 1.0
+	var style: AttackData = get_style_attack()
+	PoseLibrary.apply_counter_arm(overlay, style, strike)
+	if is_striking_far():
+		overlay = PoseLibrary.swap_arms(overlay)
+	var pose: PackedFloat32Array = PoseLibrary.overlay_attack(base, overlay, with_legs)
+	if airborne and not with_legs:
+		PoseLibrary.apply_air_legs(pose, style, strike, windup)
+	return pose
 
 
 ## Factor de velocidad de cada musculo en este tick (para Muscles.apply): mientras dura la pose de
@@ -254,7 +349,7 @@ func get_muscle_scales(config: StickmanConfig) -> PackedFloat32Array:
 		column = _tap_attack.pose
 	scales.resize(Segment.COUNT)
 	scales.fill(1.0)
-	for id: int in PoseLibrary.get_striking_segments(column):
+	for id: int in PoseLibrary.get_striking_segments(column, is_striking_far()):
 		# Apuntando, a ese brazo lo lleva Stickman: sus musculos se sueltan para no tirar en contra.
 		scales[id] = 0.0 if aimed else config.attack_muscle_speed
 	return scales
@@ -268,6 +363,9 @@ func _pick(held_ticks: int) -> AttackData:
 
 func _start(attack: AttackData) -> void:
 	_attack = attack
+	_attack_far = _far_next
+	if attack.alternate_arms:
+		_far_next = not _far_next
 	_elapsed = 0
 	_thrusting = false
 	_cooldown_left = attack.cooldown_ticks

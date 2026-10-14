@@ -23,6 +23,9 @@ const MAX_BASE_KNOCKBACK: float = 200.0
 const MAX_KNOCKBACK_GROWTH: float = 300.0
 const MAX_REACH: float = 400.0
 const MAX_HITBOX_RADIUS: float = 64.0
+const MAX_LUNGE_SPEED: float = 600.0
+## Tope (grados) de cada valor de la animacion del golpe.
+const MAX_ANIM_DEGREES: float = 90.0
 const MAX_PHASE_TICKS: int = 240
 const MAX_COOLDOWN_TICKS: int = 1200
 
@@ -46,6 +49,10 @@ const MAX_COOLDOWN_TICKS: int = 1200
 @export var reach: float = 0.0
 ## Medio grosor del hitbox (px): una capsula tumbada de ese radio.
 @export var hitbox_radius: float = 0.0
+## Impulso con el que el atacante se lanza hacia donde golpea al empezar el ataque, en px/s que se
+## suman a todo el cuerpo (0 = golpe sin avance). De pie solo cuenta la componente horizontal del
+## apuntado; en el aire, la direccion entera. Ver Stickman._apply_lunge.
+@export var lunge_speed: float = 0.0
 
 @export_group("Tiempos (ticks de fisica)")
 @export var charge_ticks: int = 0
@@ -58,6 +65,25 @@ const MAX_COOLDOWN_TICKS: int = 1200
 ## Que columna de poses de PoseLibrary usa (preparacion y golpe).
 @export var pose: PoseLibrary.AttackPose = PoseLibrary.AttackPose.PUNCH
 @export var strike_pose_ticks: int = 0
+
+@export_group("Animacion del golpe (solo dibujo y pose; no toca danos, alcances ni tiempos)")
+## Cuanto se echa atras el pecho al cargar (grados, negativo = atras): crece con lo cargado y, en un
+## ataque sin carga, con el arranque. La cadera lo acompana (PoseLibrary.STYLE_HIP_FOLLOW).
+@export var windup_chest_degrees: float = 0.0
+## Cuanto se echa adelante el pecho de mas al golpear y en el seguimiento (grados, positivo =
+## adelante) por encima del de PoseLibrary.PUNCH_STRIKE.
+@export var strike_chest_degrees: float = 0.0
+## Giro del brazo que golpea al empezar el swing, respecto a la linea del golpe (grados): positivo =
+## sale desde arriba y por detras (de arriba abajo), negativo = desde abajo. Crece con la carga y se
+## deshace durante el arranque: al llegar los ticks activos el brazo esta sobre la linea del golpe.
+@export var swing_arc_degrees: float = 0.0
+## Cuanto compensa el otro brazo (grados): al cargar sube como guardia, al golpear se va atras.
+@export var counter_arm_degrees: float = 0.0
+## Cuanto acompanan las piernas en el aire (grados): se recogen al cargar y al golpear una se adelanta
+## y la otra se va atras. De pie o corriendo no cuenta.
+@export var air_leg_degrees: float = 0.0
+## Si este ataque lo da cada vez el brazo contrario al del anterior (los toques alternan).
+@export var alternate_arms: bool = false
 
 
 ## Ticks desde que se dispara hasta que termina la recuperacion.
@@ -98,6 +124,8 @@ func validate() -> PackedStringArray:
 	# El hitbox es una capsula de largo `reach`: no puede ser mas corta que su diametro.
 	if not (reach >= 2.0 * hitbox_radius and reach > 0.0 and reach <= MAX_REACH):
 		problems.append("alcance %s fuera de [2 x radio, %s]" % [reach, MAX_REACH])
+	if not (lunge_speed >= 0.0 and lunge_speed <= MAX_LUNGE_SPEED):
+		problems.append("impulso %s fuera de [0, %s]" % [lunge_speed, MAX_LUNGE_SPEED])
 	if charge_ticks < 0 or charge_ticks > MAX_PHASE_TICKS:
 		problems.append("carga de %d ticks fuera de 0-%d" % [charge_ticks, MAX_PHASE_TICKS])
 	if startup_ticks < 0 or startup_ticks > MAX_PHASE_TICKS:
@@ -117,6 +145,17 @@ func validate() -> PackedStringArray:
 		problems.append(
 			"pose de golpe de %d ticks fuera de [activo, activo + recuperacion]" % strike_pose_ticks
 		)
+	for degrees: float in [
+		windup_chest_degrees,
+		strike_chest_degrees,
+		swing_arc_degrees,
+		counter_arm_degrees,
+		air_leg_degrees,
+	]:
+		if absf(degrees) > MAX_ANIM_DEGREES:
+			problems.append(
+				"animacion: %s fuera de [-%s, %s]" % [degrees, MAX_ANIM_DEGREES, MAX_ANIM_DEGREES]
+			)
 	if not PoseLibrary.has_attack_pose(pose):
 		problems.append("pose %d desconocida" % pose)
 	return problems

@@ -152,3 +152,17 @@ Pantalla "Controles" en el menú, con esta tabla. El remapeo libre sigue fuera d
 ## Fuera de alcance (aunque salga en las capturas)
 
 "Partida rápida" con emparejamiento público, editor de niveles. "Crear partida" y "unirse por IP" sí existen.
+
+## Decisiones de Erick sobre el golpe con impulso (2026-10-13)
+
+Las dos las tomo Erick el 2026-10-13, despues de ver el impulso del golpe, el freno de borde y la animacion:
+
+- **Alcance del golpe: lo mas parecido al original.** En el original el personaje se lanza contra el rival al
+  pegar; eso es el impulso (`AttackData.lunge_speed`). Por eso se autorizo subir el umbral BEYOND del escenario
+  `punch` (rival que NO debe recibir el jab) de 80 a 110 px (`BEYOND_MARGIN` de 20 a 50). Es el unico umbral
+  existente que se toco y solo ese valor. Medido con las poses nuevas: el jab llega a 88 px y el golpe fuerte a
+  116 px (cadera a cadera, rival quieto, sin apuntar); sin impulso eran 68 y 76.
+- **Impulso vertical en el aire recortado ("me parece bien el nerfeo").** En el aire, la parte del impulso que va
+  hacia ARRIBA se queda en el 40 % (`Stickman.LUNGE_AIR_UP_SCALE`): el golpe cargado hacia arriba no debe sustituir
+  al doble salto. Salto + cargado hacia arriba cargando desde el despegue: apice 253 px (sin recorte 376; doble
+  salto 355; salto solo 201). Lo horizontal y lo que va hacia abajo no cambian, ni nada en el suelo.

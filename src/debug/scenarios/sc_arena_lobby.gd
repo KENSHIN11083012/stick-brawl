@@ -40,6 +40,8 @@ const WAIT_TICKS: int = 1200
 const KEY_TICKS: int = 6
 const GAP_TICKS: int = 8
 const REACT_TICKS: int = 30
+## Cuanto puede haberse adelantado un jugador de la marca de una caja antes de volver a ella (el jab lo lanza ~36 px).
+const CRATE_DRIFT: float = 30.0
 const KB1: String = "KB1"
 const KB2: String = "KB2"
 const PAD0: String = "PAD0"
@@ -286,7 +288,7 @@ func _check_crates() -> void:
 	var wanted: PackedInt32Array = PackedInt32Array([1, 2, 3, 4, 5, LevelPicker.RANDOM])
 	for index: int in wanted.size():
 		var hits_before: int = _arena.crate_hits
-		await _punch(KB2)
+		await _punch_at(KB2, 1, level_crate.get_rect().get_center().x)
 		seen.append(str(options.level_choice))
 		_expect(
 			options.level_choice == wanted[index],
@@ -301,7 +303,7 @@ func _check_crates() -> void:
 	_expect(level_crate.value == LevelPicker.RANDOM_NAME, "la caja dice '%s'" % level_crate.value)
 	# Tres mas: se queda en el nivel 3, que es el que se jugara.
 	for index: int in 3:
-		await _punch(KB2)
+		await _punch_at(KB2, 1, level_crate.get_rect().get_center().x)
 	_expect(options.level_choice == 3, "el nivel elegido no es el 3")
 	_expect(
 		level_crate.value == LevelLoader.get_level_name(3),
@@ -312,7 +314,7 @@ func _check_crates() -> void:
 	var colors: PackedStringArray = PackedStringArray()
 	for expected: int in [3, 1, 3]:
 		var hits_before: int = color_crate.hits
-		await _punch(KB2)
+		await _punch_at(KB2, 1, color_crate.get_rect().get_center().x)
 		await _wait_until(_color_is.bind(1, expected), WAIT_TICKS, "el color %d" % expected)
 		colors.append(PlayerRegistry.describe_colors())
 		_expect(color_crate.hits == hits_before + 1, "un golpe a la caja de color conto de mas")
@@ -524,7 +526,7 @@ func _check_matches() -> void:
 	for index: int in 6:
 		if options.level_choice == 3:
 			break
-		await _punch(KB2)
+		await _punch_at(KB2, 1, level_crate.get_rect().get_center().x)
 	_expect(options.level_choice == 3, "no se pudo volver a elegir el nivel 3")
 	# La pelea, lejos de las cajas y de los otros dos: quien pega esta a la izquierda de la victima.
 	await _walk_to(KB1, 0, 150.0)
@@ -966,6 +968,17 @@ func _punch(device: String) -> void:
 	await _wait(KEY_TICKS)
 	_press_button(device, &"attack", false)
 	await _wait(60)
+
+
+## Un jab a una caja desde su sitio. Cada golpe lanza al jugador hacia delante (lunge_speed), asi que
+## si ya se paso de la marca, vuelve a ella viniendo desde atras (para mirar a la caja) antes de pegar.
+func _punch_at(device: String, player_id: int, x: float) -> void:
+	var stickman: Stickman = _spawner.get_stickman(player_id)
+	if absf(_spawner.get_player_center(player_id).x - x) > CRATE_DRIFT:
+		# El jugador avanza hacia donde mira: se vuelve a la marca viniendo desde atras.
+		await _walk_to(device, player_id, x - stickman.facing * 2.0 * CRATE_DRIFT)
+		await _walk_to(device, player_id, x)
+	await _punch(device)
 
 
 ## Coloca al atacante a tiro de la victima y mirandola.

@@ -10,6 +10,7 @@ extends Scenario
 ##   semilla 4   de cerca: el jugador con la espada en alto y la lanza posada en la plataforma
 ##   semilla 5   de cerca: un lanzazo al otro jugador, a medio golpe; la espada en la plataforma
 ##   semilla 6   lo mismo que la 4 con el encuadre de todo el nivel
+##   semilla 7   de cerca: un espadazo al otro jugador, a medio golpe; la lanza en la plataforma
 ## El escenario termina solo cuando la imagen esta lista; DebugHarness captura al terminar.
 
 signal stepped
@@ -28,6 +29,9 @@ const VIEW_SHOT: Rect2 = Rect2(60.0, -230.0, 400.0, 225.0)
 const THRUST_TARGET_X: float = 235.0
 ## Ticks desde el toque hasta que el lanzazo esta en sus ticks activos.
 const THRUST_TICKS: int = 16
+## Semilla 7: el otro jugador, al alcance de la espada, y los ticks hasta sus ticks activos.
+const SLASH_TARGET_X: float = 200.0
+const SLASH_TICKS: int = 17
 
 var _main: Main = null
 var _spawner: SpawnManager = null
@@ -76,10 +80,12 @@ func _run() -> void:
 		other_x = TARGET_X
 	elif seed_value == 5:
 		other_x = THRUST_TARGET_X
+	elif seed_value == 7:
+		other_x = SLASH_TARGET_X
 	_place(1, other_x)
 	if seed_value == 1 or seed_value == 4:
 		frame_camera(VIEW_HOLD)
-	elif seed_value == 2 or seed_value == 5:
+	elif seed_value == 2 or seed_value == 5 or seed_value == 7:
 		frame_camera(VIEW_SHOT)
 	await _wait(30)
 	_weapons.host_spawn_weapon(_get_resting_kind(), PLATFORM_WEAPON)
@@ -115,12 +121,21 @@ func _run() -> void:
 		await _wait(THRUST_TICKS)
 		_expect(_spawner.get_stickman(0).is_attacking(), "no salio el lanzazo")
 		metrics["attack_id"] = _spawner.get_stickman(0).get_attack_id()
+	elif seed_value == 7:
+		# Un espadazo al otro jugador: la captura lo pilla con el brazo ya estirado.
+		_place(1, SLASH_TARGET_X)
+		_input.aim = (_spawner.get_player_center(1) - _spawner.get_stickman(0).get_aim_origin())
+		await _wait(40)
+		_fire_ticks = 2
+		await _wait(SLASH_TICKS)
+		_expect(_spawner.get_stickman(0).is_attacking(), "no salio el espadazo")
+		metrics["attack_id"] = _spawner.get_stickman(0).get_attack_id()
 	_close()
 
 
 ## El arma que recibe el jugador 0 y la que queda posada en la plataforma, segun la semilla.
 func _get_held_kind() -> int:
-	if seed_value == 4 or seed_value == 6:
+	if seed_value == 4 or seed_value == 6 or seed_value == 7:
 		return ContentDB.WEAPON_SWORD
 	if seed_value == 5:
 		return ContentDB.WEAPON_SPEAR
@@ -128,7 +143,7 @@ func _get_held_kind() -> int:
 
 
 func _get_resting_kind() -> int:
-	if seed_value == 4 or seed_value == 6:
+	if seed_value == 4 or seed_value == 6 or seed_value == 7:
 		return ContentDB.WEAPON_SPEAR
 	if seed_value == 5:
 		return ContentDB.WEAPON_SWORD

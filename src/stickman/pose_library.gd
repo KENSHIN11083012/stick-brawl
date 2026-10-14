@@ -67,6 +67,19 @@ const PUNCH_LINE_LIFT: float = 12.5
 const PUNCH_SHOULDER_MIN: float = -60.0
 const PUNCH_SHOULDER_MAX: float = 175.0
 
+## La cadera acompana al pecho en esta parte de su giro de la animacion del golpe.
+const STYLE_HIP_FOLLOW: float = 0.4
+## Brazo de compensacion durante un ataque con `counter_arm_degrees`: hombro y codo cuando cuelga atras
+## (siempre algo detras del cuerpo: asi se distingue del brazo que golpea) y lo que se va mas atras al
+## golpear, como parte de counter_arm_degrees.
+const COUNTER_SHOULDER: float = -30.0
+const COUNTER_ELBOW: float = 15.0
+const COUNTER_STRIKE_RATIO: float = 0.5
+## Piernas en el aire durante la animacion del golpe: lo que se recogen al cargar (parte de
+## `air_leg_degrees`) y, al golpear, cuanto sube el muslo de delante y cuanto baja el de atras.
+const AIR_TUCK_RATIO: float = 0.5
+const AIR_BACK_RATIO: float = 0.6
+
 ## Segmentos de las piernas: un ataque hecho corriendo o en el aire no los toca.
 const LEG_SEGMENTS: Array[int] = [
 	Segment.Id.THIGH_NEAR,
@@ -77,6 +90,7 @@ const LEG_SEGMENTS: Array[int] = [
 
 ## Segmentos que dan el punetazo: sus musculos van mas deprisa mientras dura la pose de golpe.
 const PUNCH_STRIKING_SEGMENTS: Array[int] = [Segment.Id.UPPER_ARM_NEAR, Segment.Id.FOREARM_NEAR]
+const PUNCH_STRIKING_SEGMENTS_FAR: Array[int] = [Segment.Id.UPPER_ARM_FAR, Segment.Id.FOREARM_FAR]
 const NO_SEGMENTS: Array[int] = []
 
 const RUN_HIP_LEAN: float = 6.0
@@ -144,15 +158,22 @@ static func overlay_attack(
 ## recto hacia arriba, -90 = recto hacia abajo. `bend_degrees`: cuanto se dobla el codo (0 = brazo
 ## estirado; PUNCH_CHAMBER_BEND = recogido); el hombro retrocede la mitad, asi el puno se mueve por
 ## la linea del golpe.
-static func punch_aimed(pitch_degrees: float, bend_degrees: float = 0.0) -> PackedFloat32Array:
+static func punch_aimed(
+	pitch_degrees: float,
+	bend_degrees: float = 0.0,
+	chest_extra: float = 0.0,
+) -> PackedFloat32Array:
 	var pose: PackedFloat32Array = PackedFloat32Array(PUNCH_STRIKE)
 	var pitch: float = clampf(pitch_degrees, -90.0, 90.0)
 	var level: float = cos(deg_to_rad(pitch))
 	var chest: float = PUNCH_STRIKE[Segment.Id.CHEST] * level
 	if bend_degrees > 0.0:
 		chest = PUNCH_CHAMBER_CHEST * level
+	# `chest_extra`: la animacion del golpe (AttackData): mas pecho y la cadera detras de el.
+	chest += chest_extra * level
 	pose[Segment.Id.CHEST] = chest
-	pose[Segment.Id.HIP] = PUNCH_STRIKE[Segment.Id.HIP] * level if bend_degrees <= 0.0 else 0.0
+	var hip: float = PUNCH_STRIKE[Segment.Id.HIP] * level if bend_degrees <= 0.0 else 0.0
+	pose[Segment.Id.HIP] = hip + chest_extra * STYLE_HIP_FOLLOW * level
 	var elbow: float = PUNCH_STRIKE[Segment.Id.FOREARM_NEAR] + bend_degrees
 	# Angulo, respecto a la vertical hacia abajo, de la linea hombro-puno que se quiere en el mundo.
 	var line: float = 90.0 + pitch + PUNCH_LINE_LIFT * level
@@ -163,11 +184,52 @@ static func punch_aimed(pitch_degrees: float, bend_degrees: float = 0.0) -> Pack
 	return pose
 
 
+## Pone en `pose` (la de un ataque, con el brazo cercano golpeando) el brazo de compensacion de la
+## animacion de `attack`: al cargar y al golpear va atras (COUNTER_*), mas atras cuanto mas golpe.
+## `strike`: 0 = recogiendo o cargando, 1 = golpeando.
+static func apply_counter_arm(pose: PackedFloat32Array, attack: AttackData, strike: float) -> void:
+	if attack == null or attack.counter_arm_degrees == 0.0:
+		return
+	var shoulder: float = (
+		COUNTER_SHOULDER - absf(attack.counter_arm_degrees) * COUNTER_STRIKE_RATIO * strike
+	)
+	pose[Segment.Id.UPPER_ARM_FAR] = clampf(shoulder, PUNCH_SHOULDER_MIN, PUNCH_SHOULDER_MAX)
+	pose[Segment.Id.FOREARM_FAR] = COUNTER_ELBOW
+
+
+## Las piernas en el aire durante la animacion de `attack` (sobre las de la pose de base): al cargar
+## las rodillas suben; al golpear el muslo de delante sube y el de atras baja. `windup` 0..1.
+static func apply_air_legs(
+	pose: PackedFloat32Array,
+	attack: AttackData,
+	strike: float,
+	windup: float,
+) -> void:
+	if attack == null or attack.air_leg_degrees == 0.0:
+		return
+	var legs: float = attack.air_leg_degrees
+	var tuck: float = legs * AIR_TUCK_RATIO * windup * (1.0 - strike)
+	pose[Segment.Id.THIGH_NEAR] += tuck + legs * strike
+	pose[Segment.Id.SHIN_NEAR] -= tuck * 1.5 + legs * strike * 0.5
+	pose[Segment.Id.THIGH_FAR] += tuck - legs * AIR_BACK_RATIO * strike
+	pose[Segment.Id.SHIN_FAR] -= tuck * 1.5
+
+
+## El mismo pose con el brazo cercano y el lejano cambiados: el que golpea es el lejano.
+static func swap_arms(pose: PackedFloat32Array) -> PackedFloat32Array:
+	var swapped: PackedFloat32Array = pose.duplicate()
+	swapped[Segment.Id.UPPER_ARM_NEAR] = pose[Segment.Id.UPPER_ARM_FAR]
+	swapped[Segment.Id.FOREARM_NEAR] = pose[Segment.Id.FOREARM_FAR]
+	swapped[Segment.Id.UPPER_ARM_FAR] = pose[Segment.Id.UPPER_ARM_NEAR]
+	swapped[Segment.Id.FOREARM_FAR] = pose[Segment.Id.FOREARM_NEAR]
+	return swapped
+
+
 ## Segmentos que dan el golpe en una columna de ataque.
-static func get_striking_segments(pose: AttackPose) -> Array[int]:
+static func get_striking_segments(pose: AttackPose, far: bool = false) -> Array[int]:
 	match pose:
 		AttackPose.PUNCH:
-			return PUNCH_STRIKING_SEGMENTS
+			return PUNCH_STRIKING_SEGMENTS_FAR if far else PUNCH_STRIKING_SEGMENTS
 	return NO_SEGMENTS
 
 

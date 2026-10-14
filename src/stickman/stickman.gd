@@ -68,6 +68,26 @@ const ARM_SEGMENTS: Array[int] = [
 const FLING_SEGMENTS: Array[int] = [Segment.Id.FOREARM_NEAR, Segment.Id.FOREARM_FAR]
 ## Ticks que separan las ondas de reposo (PoseMotion) de un jugador y las del siguiente.
 const MOTION_PLAYER_OFFSET_TICKS: int = 73
+## Impulso del golpe (ver _apply_lunge): ademas del empujon a todo el cuerpo, el pecho se adelanta
+## esta fraccion mas (la cadera compensa) para que el torso se lance primero, y el cuerpo se pone
+## asi de blando. Mientras dura el arranque y el golpe, el freno de quien esta quieto se afloja
+## como con un flinch (`soft_brake_scale`) para que el avance no se corte en seco.
+const LUNGE_LEAN_RATIO: float = 0.35
+const LUNGE_SOFTNESS: float = 0.5
+## Freno de borde: de pie, el impulso no debe sacar al atacante de su plataforma (docs/ESTILO.md). El
+## avance que dara el impulso se estima en LUNGE_SLIDE_SECONDS x lunge_speed (medido: jab 220 px/s =
+## 36 px, fuerte 380 px/s = 74 px, es decir ~0.19 s) y se mira el suelo hasta ahi mas
+## LUNGE_EDGE_MARGIN px de la cadera, de LUNGE_EDGE_STEP en LUNGE_EDGE_STEP px. Si el suelo se acaba
+## antes, el impulso se recorta para que la cadera pare LUNGE_EDGE_MARGIN px antes del borde (y se
+## anula si ya esta mas cerca). En el aire no cuenta. Para quitarlo: LUNGE_EDGE_BRAKE = false.
+const LUNGE_EDGE_BRAKE: bool = true
+const LUNGE_SLIDE_SECONDS: float = 0.2
+const LUNGE_EDGE_MARGIN: float = 12.0
+const LUNGE_EDGE_STEP: float = 6.0
+## En el aire, la parte del impulso que va hacia ARRIBA se queda en esta fraccion (decision de Erick,
+## 2026-10-13: el golpe cargado hacia arriba no debe sustituir al doble salto). Lo horizontal y lo que
+## va hacia abajo no cambian, ni nada en el suelo. 1 = sin recorte.
+const LUNGE_AIR_UP_SCALE: float = 0.4
 
 var player_id: int = -1
 ## Vida del jugador a la que pertenece este nodo (la pone SpawnManager). Sus hurtbox la llevan.
@@ -146,6 +166,10 @@ var _firm_segments: Array[int] = []
 var _firm_ticks_left: int = 0
 var _soft_was_grounded: bool = false
 var _soft_was_hitting: bool = false
+## Ticks que quedan con el freno aflojado por el impulso de un golpe (ver _apply_lunge).
+var _lunge_brake_left: int = 0
+## Lo que se empujo al cuerpo en el ultimo impulso de golpe (px/s), para pruebas y escenarios.
+var _last_lunge: Vector2 = Vector2.ZERO
 var _soft_fall_speed: float = 0.0
 var _target_pose: PackedFloat32Array = PoseLibrary.stand()
 var _total_mass: float = 0.0
@@ -265,7 +289,11 @@ func _physics_process(delta: float) -> void:
 	_muscles.firm_segments = _update_firm_segments()
 	_muscles.apply(_target_pose, facing, strength, _get_muscle_scales())
 	# El freno solo se afloja por un flinch; recuperandose de un lanzamiento vuelve antes que el resto.
-	_balance.softness = minf(_sway, _softness) if _recover_ticks_left <= 0 else 0.0
+	var brake_softness: float = minf(_sway, _softness) if _recover_ticks_left <= 0 else 0.0
+	if _lunge_brake_left > 0:
+		_lunge_brake_left -= 1
+		brake_softness = 1.0
+	_balance.softness = brake_softness
 	_balance.brake_strength = get_brake_strength()
 	_balance.drive_limit = get_drive_limit()
 	# Con un ataque en marcha o cargandose no hay ancla de reposo: el golpe adelanta el cuerpo.
@@ -369,6 +397,13 @@ func is_charging() -> bool:
 	return _attack.is_charging()
 
 
+## Verdadero mientras carga un golpe que se puede cargar: lo que hace brillar el brazo y viaja en el
+## snapshot (marca CHARGING). Con un arma en la mano nunca: las armas no se cargan (mantener el
+## boton solo recoge el brazo).
+func is_charging_punch() -> bool:
+	return _attack.is_charging() and not is_armed()
+
+
 ## Id (ContentDB) del ataque en curso, o AttackData.NO_ID si no hay ninguno.
 func get_attack_id() -> int:
 	return _attack.get_attack_id()
@@ -417,6 +452,7 @@ func _update_attack(stunned: bool, standing_still: bool) -> void:
 	_update_attack_aim(started)
 	if started:
 		_hitbox.arm(_attack.get_attack(), _attack.attack_seq)
+		_apply_lunge(_attack.get_attack())
 	var active: bool = _attack.is_hitbox_active()
 	if active:
 		_hitbox.place(_get_hitbox_origin(), facing, _attack_aim if _attack_aimed else Vector2.ZERO)
@@ -424,7 +460,7 @@ func _update_attack(stunned: bool, standing_still: bool) -> void:
 	_attack.aimed = _attack_aimed
 	_attack.pitch_degrees = get_attack_pitch_degrees()
 	if not stunned:
-		_target_pose = _attack.apply_pose(_target_pose, standing_still)
+		_target_pose = _attack.apply_pose(_target_pose, standing_still, not is_grounded())
 
 
 ## Un tick del escudo: lee el boton de bloquear y, si esta levantado, lo orienta hacia donde se
@@ -529,6 +565,54 @@ func _update_attack_aim(started: bool) -> void:
 		set_facing(1 if _attack_aim.x > 0.0 else -1)
 
 
+## Impulso del golpe: al empezar un ataque el atacante se lanza hacia donde golpea (como en el
+## original: un mini-dash con el cuerpo blando, no un punetazo tieso de frente). Todo el cuerpo
+## recibe `lunge_speed` px/s en la direccion del ataque (las articulaciones no se estiran), el
+## pecho un poco mas que la cadera (se lanza el torso primero) y el cuerpo se ablanda. De pie solo
+## cuenta la componente horizontal del apuntado (hacia arriba no salta; hacia abajo no se hunde);
+## en el aire va en la direccion entera. El alcance efectivo crece con el avance porque el hitbox
+## sale del centro de masas, que se mueve con el.
+func _apply_lunge(attack: AttackData) -> void:
+	_last_lunge = Vector2.ZERO
+	if attack == null or attack.lunge_speed <= 0.0:
+		return
+	var direction: Vector2 = get_attack_direction()
+	if is_grounded():
+		direction = Vector2(direction.x, 0.0)
+	var push: Vector2 = direction * attack.lunge_speed
+	if LUNGE_EDGE_BRAKE and is_grounded():
+		push *= _get_edge_brake(push.x)
+	elif not is_grounded() and push.y < 0.0:
+		push.y *= LUNGE_AIR_UP_SCALE
+	if push.length_squared() < 1.0:
+		return
+	for segment: Segment in segments:
+		segment.linear_velocity += push
+	if is_grounded():
+		_bend(1 if push.x > 0.0 else -1, absf(push.x) * LUNGE_LEAN_RATIO, 0.0)
+	add_softness(LUNGE_SOFTNESS)
+	_lunge_brake_left = attack.startup_ticks + attack.active_ticks
+	_last_lunge = push
+
+
+## Que parte (0..1) del impulso horizontal `push_x` (px/s) se puede dar sin que la cadera pase del
+## borde de la plataforma en la que esta (ver LUNGE_EDGE_BRAKE).
+func _get_edge_brake(push_x: float) -> float:
+	var slide: float = absf(push_x) * LUNGE_SLIDE_SECONDS
+	if slide <= 0.0:
+		return 1.0
+	var reach: float = slide + LUNGE_EDGE_MARGIN
+	var run: float = _balance.get_ground_run(signf(push_x), reach, LUNGE_EDGE_STEP)
+	if run >= reach:
+		return 1.0
+	return clampf((run - LUNGE_EDGE_MARGIN) / slide, 0.0, 1.0)
+
+
+## Lo que empujo al cuerpo el ultimo impulso de golpe (px/s; cero si el ataque no tenia o no salio).
+func get_last_lunge() -> Vector2:
+	return _last_lunge
+
+
 ## Direccion (unitaria) del ataque que se carga o esta en curso: la del apuntado, o en horizontal
 ## hacia donde mira si el jugador no apunta.
 func get_attack_direction() -> Vector2:
@@ -548,16 +632,33 @@ func get_aim_origin() -> Vector2:
 	return _get_hitbox_origin()
 
 
-## Punta del antebrazo cercano: el puno que golpea.
+## Punta del antebrazo del brazo que golpea: el puno.
 func get_fist_position() -> Vector2:
-	var half: float = _config.bone_lengths[Segment.Id.FOREARM_NEAR] * 0.5
-	return segments[Segment.Id.FOREARM_NEAR].to_global(Vector2(0.0, half))
+	var forearm: int = _get_striking_forearm()
+	var half: float = _config.bone_lengths[forearm] * 0.5
+	return segments[forearm].to_global(Vector2(0.0, half))
 
 
-## Hombro del brazo que golpea (el extremo de arriba del brazo cercano).
+## Hombro del brazo que golpea (el extremo de arriba de su brazo).
 func get_shoulder_position() -> Vector2:
-	var half: float = _config.bone_lengths[Segment.Id.UPPER_ARM_NEAR] * 0.5
-	return segments[Segment.Id.UPPER_ARM_NEAR].to_global(Vector2(0.0, -half))
+	var upper: int = _get_striking_upper_arm()
+	var half: float = _config.bone_lengths[upper] * 0.5
+	return segments[upper].to_global(Vector2(0.0, -half))
+
+
+## Verdadero si el brazo que golpea (o que golpeara) es el lejano: los toques alternan de brazo.
+## Con un arma en la mano nunca: el arma va siempre en el brazo cercano (set_held_weapon deja la
+## cuenta de brazos en el cercano y los ataques de las armas no alternan).
+func is_striking_far() -> bool:
+	return not is_armed() and _attack.is_striking_far()
+
+
+func _get_striking_upper_arm() -> int:
+	return Segment.Id.UPPER_ARM_FAR if is_striking_far() else Segment.Id.UPPER_ARM_NEAR
+
+
+func _get_striking_forearm() -> int:
+	return Segment.Id.FOREARM_FAR if is_striking_far() else Segment.Id.FOREARM_NEAR
 
 
 ## Le pone (o le quita, con null) un arma en la mano. Solo cambia como se mueve el stickman: quien
@@ -565,6 +666,8 @@ func get_shoulder_position() -> Vector2:
 func set_held_weapon(weapon: WeaponData) -> void:
 	if weapon != _held_weapon:
 		_attack.cancel()
+		# El arma va en el brazo cercano, y al soltarla el primer punetazo lo da ese mismo brazo.
+		_attack.reset_arm()
 	_held_weapon = weapon
 	_arm_kick_degrees = 0.0
 	# El boton de atacar da el ataque del arma cuerpo a cuerpo (un toque; no se carga) o, sin arma,
@@ -636,8 +739,13 @@ func _get_muscle_scales() -> PackedFloat32Array:
 func _drive_striking_arm() -> void:
 	var bend_degrees: float = _attack.get_arm_bend_degrees()
 	var aim: Vector2 = get_attack_direction()
+	# El arco del golpe (AttackData.swing_arc_degrees): la linea del brazo parte girada hacia arriba y
+	# por detras (+) o hacia abajo (-) de la del apuntado y se deshace durante el arranque.
+	var arc: float = _attack.get_arm_line_offset_degrees()
 	if bend_degrees < 0.0 and is_armed():
+		# Con un arma y sin golpe en curso el brazo solo la sostiene hacia donde se apunta: sin arco.
 		bend_degrees = _held_weapon.hold_bend_degrees
+		arc = 0.0
 		# El retroceso levanta el brazo sobre la linea de apuntado y se va en unos ticks.
 		aim = get_aim_direction().rotated(-facing * deg_to_rad(_arm_kick_degrees))
 		_arm_kick_degrees = maxf(_arm_kick_degrees - ARM_KICK_RECOVER_DEGREES_PER_TICK, 0.0)
@@ -645,10 +753,16 @@ func _drive_striking_arm() -> void:
 		_attack.arm_chambered = false
 		return
 	var chest: Segment = segments[Segment.Id.CHEST]
-	var upper: Segment = segments[Segment.Id.UPPER_ARM_NEAR]
-	var forearm: Segment = segments[Segment.Id.FOREARM_NEAR]
+	var upper_id: int = _get_striking_upper_arm()
+	var upper: Segment = segments[upper_id]
+	var forearm: Segment = segments[_get_striking_forearm()]
 	# +1 si "hacia delante" es rotacion positiva de Godot para este brazo mirando a donde mira.
-	var side: float = _config.get_forward_sign(Segment.Id.UPPER_ARM_NEAR) * facing
+	var side: float = _config.get_forward_sign(upper_id) * facing
+	if arc != 0.0:
+		var up_sign: float = 1.0 if aim.x >= 0.0 else -1.0
+		if absf(aim.x) < AIM_SIDE_DEADZONE:
+			up_sign = float(facing)
+		aim = aim.rotated(-up_sign * deg_to_rad(arc))
 	# Rotacion de un hueso que cuelga del hombro y apunta hacia `aim` (rotacion 0 = hacia abajo).
 	var line: float = atan2(-aim.x, aim.y)
 	var bend: float = deg_to_rad(bend_degrees)
@@ -673,7 +787,7 @@ func _drive_striking_arm() -> void:
 	)
 	var ticks: float = maxf(widest / deg_to_rad(ARM_DRIVE_DEGREES_PER_TICK), 1.0)
 	var rate: float = Engine.physics_ticks_per_second / ticks
-	var half_upper: float = _config.bone_lengths[Segment.Id.UPPER_ARM_NEAR] * 0.5
+	var half_upper: float = _config.bone_lengths[upper_id] * 0.5
 	var shoulder_at: Vector2 = upper.to_global(Vector2(0.0, -half_upper))
 	var elbow_at: Vector2 = upper.to_global(Vector2(0.0, half_upper))
 	var anchor_velocity: Vector2 = chest.linear_velocity + _spin_velocity(
@@ -1330,6 +1444,18 @@ func get_velocity() -> Vector2:
 	for segment: Segment in segments:
 		momentum += segment.linear_velocity * segment.mass
 	return momentum / _total_mass
+
+
+## Pose que se esta DIBUJANDO: la de get_pose(), salvo mientras la vista la tiene clavada por un golpe
+## (StickmanView.hold_for) o vuelve de ahi. Lo que va pegado al dibujo (el arma en la mano) se coloca
+## con esta: si no, mientras la figura esta clavada el arma seguiria al cuerpo de verdad y se saldria
+## de la mano (con el impulso del golpe, decenas de px).
+func get_drawn_pose() -> PackedFloat32Array:
+	if _view != null and _view.is_catching_up():
+		var drawn: PackedFloat32Array = _view.get_drawn_pose()
+		if drawn.size() == StickmanView.POSE_FLOATS:
+			return drawn
+	return get_pose()
 
 
 ## Pose actual: x, y y rotacion global de cada segmento, en orden de Segment.Id.

@@ -1561,3 +1561,79 @@ solido y jugadores, no las plataformas atravesables), tope 2600 px (`WeaponView.
 | Bala delante del numero | 4 x 12 px | `AmmoHud.BULLET_SIZE` |
 | Color del trazo / del fogonazo | (1.35, 1.3, 1.1) / (1.6, 1.5, 1.2) | `ShotFx.COLOR_TRACER`, `COLOR_FLASH` |
 | Seguir la caida entre dos posiciones recibidas | si la siguiente esta a menos de 16 px de esa caida | `LooseWeapon.Track.FALL_MAX_OFF` |
+
+## Armas y golpe juntos (copia `merge1`, 2026-10-13)
+
+Al juntar las armas con el golpe con impulso (seccion siguiente) hubo que decidir que hace un arma con lo nuevo:
+
+| Que | Como queda | Donde |
+|---|---|---|
+| Brazo del arma | siempre el cercano: con un arma no se alternan brazos (ni de fuego ni espada ni lanza); al coger o soltar un arma la cuenta de brazos vuelve al cercano | `Stickman.is_striking_far`, `set_held_weapon`, `AttackController.reset_arm`; en el titere, la marca `ARMED` |
+| Brillo de carga | no hay con un arma (las armas no se cargan); la marca `CHARGING` no viaja junto con `ARMED` | `Stickman.is_charging_punch`, `ChargeGlow`, `RagdollCodec.capture` |
+| Disparar | no impulsa como un golpe (un arma de fuego no empieza ningun ataque); el empujon de la escopeta es otra cosa (`recoil_push`) | `Stickman._update_attack` |
+| Espada: impulso | `lunge_speed` = **200 px/s** (jab 220, fuerte 380) | `data/attacks/sword_slash.tres` |
+| Lanza: impulso | `lunge_speed` = **140 px/s** | `data/attacks/spear_thrust.tres` |
+| Espada: animacion | pecho -14 / +12 grados, arco del brazo **24 grados** desde arriba (un tajo corto), brazo de compensacion 40, piernas en el aire 30 | mismos archivos |
+| Lanza: animacion | pecho -10 / +12, sin arco (estocada recta), compensacion 30, piernas 30 | |
+| Freno de borde y recorte del impulso hacia arriba en el aire | valen igual con espada y lanza (son del impulso, no del ataque) | `Stickman._apply_lunge` |
+
+**Alcance medido** (`run_scene -Scenario melee_weapons -Extra 'reach-distance=N'`, distancia entre caderas, rival de
+pie; semilla 1):
+
+| Arma | Sin impulso (antes) | Con impulso | Gana |
+|---|---|---|---|
+| Espada (alcance 90) | conecta a 96 px, no a 100 | conecta a 120 px, no a 122 | ~23 px |
+| Lanza (alcance 140) | conecta a 148 px, no a 152 | conecta a 166 px, no a 168 | ~17 px |
+
+El escenario `melee_weapons` probaba a 125 px que la espada no llega y la lanza si. Con el impulso la espada se
+queda a 4 px de llegar a 125: la prueba pasa a hacerse a **145 px** (`REACH_DISTANCE`), a medio camino de los dos
+alcances nuevos (24 px de margen por abajo y 21 por arriba). La comprobacion es la misma.
+
+Con un arco de 50 grados (primer intento) el brazo no llegaba a la linea del golpe en los 10 ticks de arranque de
+la espada y el golpe daba con la espada aun levantada: por eso 24. Ademas, el arma en la mano se coloca ahora con
+la pose que se DIBUJA (`Stickman.get_drawn_pose`): mientras la figura esta clavada por un golpe (hit-stop) el arma
+seguia al cuerpo de verdad y, con el impulso, se salia de la mano hasta 90 px (captura
+`.out/shots/scene_weapon_shot_s7_visual.png`: antes y despues).
+
+## Golpe con impulso, freno de borde y animacion del golpe (copia `strike`, 2026-10-13)
+
+> Tres cosas pedidas por Erick tras jugar el original (docs/ESTILO.md): que el golpe lance al que pega, que
+> el golpe cargado se vea y que pegar tenga cuerpo. Nada de esto cambia danos, alcances de hitbox, tiempos
+> de activacion ni cooldowns. Todo son campos de `AttackData` (`data/attacks/*.tres`) o constantes con nombre.
+
+**Impulso** (`AttackData.lunge_speed`: jab 220, fuerte 380 px/s; `Stickman._apply_lunge`). De pie, avance
+medido en suelo llano: jab ~37 px, fuerte ~66 px; alcance cadera a cadera contra un rival quieto, sin
+apuntar (pasos de 4 px): jab 68 -> 88 px, fuerte 76 -> 116 px. En el aire va en la direccion entera del
+apuntado, pero la parte hacia ARRIBA se queda en `Stickman.LUNGE_AIR_UP_SCALE` = 0.4 (decision de Erick,
+2026-10-13). Apice de la cadera sobre el suelo: salto solo 201 px; salto + jab arriba en el apice 208; salto +
+fuerte arriba cargando desde el despegue 253 (sin recorte, 376); lo mismo en diagonal de 45 grados 242; doble
+salto en el apice 355.
+
+**Freno de borde** (`Stickman.LUNGE_EDGE_BRAKE`, `LUNGE_SLIDE_SECONDS` 0.2, `LUNGE_EDGE_MARGIN` 12 px,
+`LUNGE_EDGE_STEP` 6 px; `Balance.get_ground_run`). De pie, antes de dar el impulso se mira el suelo por
+delante (el mismo barrido del suelo, desplazado) hasta el avance estimado + 12 px; si se acaba antes, el
+impulso se recorta para que la cadera pare 12 px antes del borde. Medido desde 40 px del borde: jab avanza
+25 px, fuerte 16, los dos siguen en la plataforma (sin freno, el fuerte caia desde 60 px). En el aire no
+cuenta.
+
+**Brillo de carga** (`ChargeGlow`, `StickmanView.set_charge_glow`): el brazo que golpea se aclara hacia el
+blanco, sube su luz (entra en el glow global) y engorda; late. Mismo brillo en los 4 colores. En el
+snapshot, el bit 7 `CHARGING` (ver PROTOCOL.md).
+
+**Animacion del golpe** (grupo "Animacion del golpe" de `AttackData`; `AttackController.get_windup /
+get_strike_blend / get_chest_extra / get_arm_line_offset_degrees`, `PoseLibrary.apply_counter_arm /
+apply_air_legs / swap_arms`, `Stickman._drive_striking_arm`):
+
+| Campo | Jab | Fuerte | Que hace |
+|---|---|---|---|
+| `windup_chest_degrees` | -16 | -34 | el pecho (y la cadera, 0.4 de eso) se echa atras al cargar, mas cuanto mas carga |
+| `strike_chest_degrees` | 0 | 20 | pecho de mas al golpear y en el seguimiento |
+| `swing_arc_degrees` | -40 | 70 | el brazo parte girado (+ arriba y por detras, - abajo) de la linea del golpe y se deshace en el arranque: en el primer tick activo esta sobre la linea |
+| `counter_arm_degrees` | 36 | 60 | el otro brazo cuelga atras al cargar (-30) y se va mas atras al golpear |
+| `air_leg_degrees` | 30 | 45 | en el aire las rodillas suben al cargar y al golpear una pierna se adelanta y la otra se va atras |
+| `alternate_arms` | si | si | cada ataque que sale cambia el brazo del siguiente |
+
+El jab lleva `strike_chest_degrees` a 0 a proposito: con 5 o mas, el escenario `punch` ve las pulsaciones a mas
+de 1.5 px de la distancia fijada (el seguimiento del pecho mueve el centro de masas entre toques; medido 61.5-61.9
+con 5-10, 61.2 con 0). El brazo que golpea no viaja por la red: el titere lo deduce de la pose
+(`FxRig.is_pose_striking_far`: el puno del brazo de compensacion va siempre detras del hombro).

@@ -29,6 +29,13 @@ const MAX_HOLD_SECONDS: float = 0.2
 ## Destello: hacia que color se aclara la figura y cuanto en su primer instante (0..1).
 const FLASH_COLOR: Color = Color(1.0, 1.0, 1.0)
 const FLASH_STRENGTH: float = 0.65
+## Brillo de carga (set_charge_glow): con el brillo a 1 el brazo que golpea se aclara esta parte hacia
+## GLOW_COLOR (para que se note tambien sobre el amarillo, que ya es claro de por si), sube su luz
+## GLOW_GAIN veces (por encima de 1 entra en el glow global) y engorda esta fraccion del grosor.
+const GLOW_COLOR: Color = Color(1.0, 1.0, 1.0)
+const GLOW_WHITEN: float = 0.5
+const GLOW_GAIN: float = 0.9
+const GLOW_WIDTH_GAIN: float = 0.6
 const HEAD_POINTS: int = 28
 ## Valor al que se sube el canal mas fuerte del color de un jugador en la interfaz (HUD, resultados,
 ## habilidades). La figura usa StickmanConfig.draw_peak, algo menos.
@@ -56,6 +63,9 @@ var _flash_left: float = 0.0
 ## Cuanto se aclara ahora la figura hacia FLASH_COLOR (0..1).
 var _flash_amount: float = 0.0
 var _flash_span: float = 0.0
+## Brillo de carga (0..1) y el brazo que lo lleva (un LimbPath.Limb).
+var _charge_glow: float = 0.0
+var _glow_limb: int = LimbPath.Limb.ARM_NEAR
 
 
 ## Crea las piezas dibujables. La vista trabaja en coordenadas globales (top_level).
@@ -157,6 +167,27 @@ func is_flashing() -> bool:
 	return _flash_span > 0.0
 
 
+## Brillo del brazo que golpea (0 = su color, 1 = carga completa). `limb` es LimbPath.Limb.ARM_NEAR o
+## ARM_FAR: el brazo que se apaga al cambiar de uno a otro. Solo dibujo.
+func set_charge_glow(amount: float, limb: int = LimbPath.Limb.ARM_NEAR) -> void:
+	if _lines.size() != LimbPath.COUNT:
+		return
+	var clamped: float = clampf(amount, 0.0, 1.0)
+	if limb == _glow_limb and is_equal_approx(clamped, _charge_glow):
+		return
+	_limb_glow[_glow_limb] = 0.0
+	_lines[_glow_limb].width = _config.line_width
+	_glow_limb = limb
+	_charge_glow = clamped
+	_limb_glow[limb] = GLOW_GAIN * clamped
+	_lines[limb].width = _config.line_width * (1.0 + GLOW_WIDTH_GAIN * clamped)
+	_apply_colors()
+
+
+func get_charge_glow() -> float:
+	return _charge_glow
+
+
 func _is_animating() -> bool:
 	return _hold_left > 0.0 or _blend_left > 0.0 or _flash_span > 0.0 or _dirty
 
@@ -217,6 +248,8 @@ func _apply_flash(amount: float) -> void:
 func _apply_colors() -> void:
 	for limb: int in LimbPath.COUNT:
 		var color: Color = _base_colors[limb].lerp(FLASH_COLOR, _flash_amount)
+		if limb == _glow_limb and _charge_glow > 0.0:
+			color = color.lerp(GLOW_COLOR, GLOW_WHITEN * _charge_glow)
 		var glow: float = 1.0 + _limb_glow[limb]
 		color = Color(color.r * glow, color.g * glow, color.b * glow, color.a)
 		_lines[limb].default_color = color
