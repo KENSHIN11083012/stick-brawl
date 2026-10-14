@@ -278,7 +278,11 @@ $scenarios = @(
     # con el dano entero del centro (25.0 %) a quien esta pegado, a nombre de quien lo encendio; una bala de
     # pistola enciende otro y su explosion enciende al de al lado, que explota 250 ms despues; el lejano
     # sigue entero.
-    @{ Name = 'mech_barrels'; Seconds = 45; Seeds = @(1, 2) }
+    @{ Name = 'mech_barrels'; Seconds = 45; Seeds = @(1, 2) },
+    # Hielo rompible (nivel de prueba 201): un jab no le hace nada; dos golpes fuertes rompen la losa
+    # (26 de aguante: 13 y 0) y quien esta encima cae; cinco balas de pistola rompen el bloque del suelo
+    # (20, 14, 8, 2 y 0).
+    @{ Name = 'mech_ice'; Seconds = 40; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -508,7 +512,13 @@ $netPairs = @(
     @{ Scenario = 'mech_barrels'; Case = 'lighter_host' },
     @{ Scenario = 'mech_barrels'; Case = 'lighter_client' },
     @{ Scenario = 'mech_barrels'; Case = 'lag' },
-    @{ Scenario = 'mech_barrels'; Case = 'lighter_host_late' }
+    @{ Scenario = 'mech_barrels'; Case = 'lighter_host_late' },
+    # Hielo en red: quien rompe en el host, en el cliente, con mala red y con el cliente llegando tarde.
+    # Los mismos cambios de aguante en el mismo orden en los dos procesos.
+    @{ Scenario = 'mech_ice'; Case = 'breaker_host' },
+    @{ Scenario = 'mech_ice'; Case = 'breaker_client' },
+    @{ Scenario = 'mech_ice'; Case = 'lag' },
+    @{ Scenario = 'mech_ice'; Case = 'breaker_host_late' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

@@ -38,6 +38,7 @@ const PIECE_KINDS: Dictionary[String, int] = {
 	"pendulum": HazardAnchor.Kind.PENDULUM,
 	"boxes": HazardAnchor.Kind.BOXES,
 	"barrel": HazardAnchor.Kind.BARREL,
+	"ice": HazardAnchor.Kind.ICE,
 }
 
 ## Numero del mapa. Viaja por la red: no se cambia ni se reutiliza nunca, y cae en el rango de su
@@ -88,6 +89,8 @@ static func make_params(kind: int) -> Resource:
 			return MechStack.new()
 		HazardAnchor.Kind.BARREL:
 			return MechKeg.new()
+		HazardAnchor.Kind.ICE:
+			return MechFrost.new()
 	return null
 
 
