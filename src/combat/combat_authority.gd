@@ -668,9 +668,12 @@ func _decide(hit: Protocol.HitEvent) -> int:
 
 ## De donde viene un golpe, para el escudo: el centro del atacante tal como lo ve este proceso
 ## (stickman o titere) o, si no hay atacante en juego, el punto de impacto. Un arma lanzada viene de
-## donde ella esta al tocar (el punto de impacto), no de quien la lanzo.
+## donde ella esta al tocar (el punto de impacto), no de quien la lanzo. Y una explosion, de su
+## centro (que tambien es el punto de impacto), no de quien disparo.
 func _get_attacker_point(hit: Protocol.HitEvent) -> Vector2:
 	if hit.source == Protocol.HitSource.THROWN_WEAPON:
+		return hit.hit_position
+	if hit.source == Protocol.HitSource.EXPLOSION:
 		return hit.hit_position
 	if _spawner.get_player_node(hit.attacker_id) != null:
 		return _spawner.get_player_center(hit.attacker_id)

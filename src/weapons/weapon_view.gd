@@ -265,7 +265,74 @@ static func build_polygons(look: WeaponData.Look) -> Array[PackedVector2Array]:
 					[Vector2(0.0, -4.0), Vector2(6.0, -4.0), Vector2(4.0, 5.0), Vector2(-2.0, 5.0)],
 				),
 			)
+		# --- Explosivas (6d) ---
+		WeaponData.Look.ROCKET_LAUNCHER:
+			# Un tubo largo al hombro, abierto por detras, con la boca ensanchada y una mira encima.
+			polygons.append(_box(-24.0, -13.0, 40.0, -5.0))
+			polygons.append(_box(40.0, -15.0, 46.0, -3.0))
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(-30.0, -15.0),
+						Vector2(-24.0, -13.0),
+						Vector2(-24.0, -5.0),
+						Vector2(-30.0, -3.0),
+					],
+				),
+			)
+			polygons.append(_box(8.0, -17.0, 14.0, -13.0))
+			polygons.append(
+				PackedVector2Array(
+					[Vector2(0.0, -5.0), Vector2(6.0, -5.0), Vector2(4.0, 6.0), Vector2(-2.0, 6.0)],
+				),
+			)
+		WeaponData.Look.GRENADE_LAUNCHER:
+			# Culata, caja, un canon corto y gordo y el tambor debajo.
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(-18.0, -9.0),
+						Vector2(-4.0, -11.0),
+						Vector2(-4.0, -3.0),
+						Vector2(-16.0, 2.0),
+					],
+				),
+			)
+			polygons.append(_box(-4.0, -12.0, 10.0, -3.0))
+			polygons.append(_box(10.0, -14.0, 36.0, -4.0))
+			polygons.append(_box(9.0, -4.0, 21.0, 7.0))
+			polygons.append(
+				PackedVector2Array(
+					[Vector2(0.0, -3.0), Vector2(6.0, -3.0), Vector2(4.0, 6.0), Vector2(-2.0, 6.0)],
+				),
+			)
+		WeaponData.Look.THRUSTER:
+			# Cuerpo corto con un deposito encima y la boca en embudo.
+			polygons.append(_box(-6.0, -12.0, 18.0, -4.0))
+			polygons.append(_box(-2.0, -17.0, 12.0, -12.0))
+			polygons.append(
+				PackedVector2Array(
+					[
+						Vector2(18.0, -11.0),
+						Vector2(28.0, -14.0),
+						Vector2(28.0, -2.0),
+						Vector2(18.0, -5.0),
+					],
+				),
+			)
+			polygons.append(
+				PackedVector2Array(
+					[Vector2(-3.0, -4.0), Vector2(4.0, -4.0), Vector2(2.0, 7.0), Vector2(-5.0, 7.0)],
+				),
+			)
 	return polygons
+
+
+## Un rectangulo de (left, top) a (right, bottom), como poligono.
+static func _box(left: float, top: float, right: float, bottom: float) -> PackedVector2Array:
+	return PackedVector2Array(
+		[Vector2(left, top), Vector2(right, top), Vector2(right, bottom), Vector2(left, bottom)],
+	)
 
 
 func _draw() -> void:

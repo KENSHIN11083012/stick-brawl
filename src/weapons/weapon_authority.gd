@@ -45,6 +45,9 @@ extends Node
 ## ve y que no haya pared de por medio; si vale, resta una bala, lo anuncia (WEAPON_SHOT, con la
 ## municion absoluta: los demas dibujan el trazo) y abre el golpe con CombatAuthority.host_open_hit.
 ## Sin balas no dispara (un clic en seco, solo en el PC del tirador) y solo queda lanzarla.
+## Lanzadores (WeaponData.Kind.LAUNCHER): el mismo gatillo, pero lo que sale es un proyectil del
+## host que explota. Lo lleva ProjectileAuthority (un nodo hijo de este); aqui solo estan el
+## gatillo, la validacion de la peticion y la municion (seccion "Lanzadores").
 ## Escudo: quien recibe un disparo con el escudo hacia el tirador responde REFLECTED (ni dano ni
 ## empujon). El host lanza entonces la bala de vuelta por la misma linea, desde donde dio, y a quien
 ## toque primero (el tirador, si no se ha movido ni hay pared) le abre un golpe de origen
@@ -269,6 +272,8 @@ var _shot_hits: Dictionary[int, ShotInfo] = { }
 var _reflections: Array[ShotInfo] = []
 var _shot_fx: ShotFx = null
 var _ammo_hud: AmmoHud = null
+## Los proyectiles de los lanzadores y sus explosiones (6d).
+var _projectiles: ProjectileAuthority = null
 
 @onready var _players: SpawnManager = get_node("../SpawnManager") as SpawnManager
 @onready var _combat: CombatAuthority = get_node("../CombatAuthority") as CombatAuthority
@@ -282,6 +287,8 @@ func _ready() -> void:
 	_discards.resize(Discard.size())
 	_shot_fx = ShotFx.create()
 	add_child(_shot_fx)
+	_projectiles = ProjectileAuthority.create(self, _players, _combat, _loader, _entities)
+	add_child(_projectiles)
 	_combat.host_hit_closed.connect(_on_host_hit_closed)
 	_combat.attack_gate = host_can_use_attack
 	_players.player_spawned.connect(_on_player_spawned)
@@ -657,7 +664,7 @@ func can_be_picked(weapon_id: int) -> bool:
 func _step_trigger(player_id: int, stickman: Stickman, weapon_id: int) -> void:
 	var record: Record = _records.get(weapon_id)
 	var input: PlayerInput = stickman.input
-	if record == null or input == null or record.data.kind != WeaponData.Kind.HITSCAN:
+	if record == null or input == null or not _has_trigger(record.data):
 		return
 	var pressed: bool = input.just_pressed(BUTTON_FIRE)
 	var wants: bool = input.is_held(BUTTON_FIRE) if record.data.auto_fire else pressed
@@ -683,6 +690,9 @@ func _fire(player_id: int, stickman: Stickman, record: Record) -> void:
 	stickman.kick_arm(record.data.recoil_degrees)
 	if record.data.recoil_push > 0.0:
 		stickman.apply_knockback(-aim * record.data.recoil_push, 0.0)
+	if record.data.kind == WeaponData.Kind.LAUNCHER:
+		_launch(player_id, stickman, record, origin, aim)
+		return
 	for pellet: int in range(record.data.pellets):
 		_fire_pellet(player_id, stickman, record, origin, aim, pellet)
 
@@ -795,6 +805,82 @@ func _ensure_ammo_hud() -> void:
 ## (Pruebas) Todo lo que este proceso sabe de un arma, o null si no existe.
 func get_record_for_tests(weapon_id: int) -> Record:
 	return _records.get(weapon_id)
+
+# --- Lanzadores (6d): el gatillo, la validacion y la municion. El resto, en ProjectileAuthority ---
+
+
+## El nodo de los proyectiles y sus explosiones.
+func get_projectiles() -> ProjectileAuthority:
+	return _projectiles
+
+
+## Verdadero si esa arma se usa con el gatillo (dispara balas o proyectiles).
+func _has_trigger(weapon: WeaponData) -> bool:
+	return weapon.kind == WeaponData.Kind.HITSCAN or weapon.kind == WeaponData.Kind.LAUNCHER
+
+
+## El disparo de un lanzador: se lo pide al host, que es quien crea el proyectil.
+func _launch(
+	player_id: int,
+	stickman: Stickman,
+	record: Record,
+	origin: Vector2,
+	aim: Vector2,
+) -> void:
+	var space: PhysicsDirectSpaceState2D = stickman.get_world_2d().direct_space_state
+	var from: Vector2 = origin
+	# Del pecho a la boca del canon: si ahi hay pared (el brazo asoma al otro lado, o el canon esta
+	# metido en ella), el proyectil sale del pecho y da en esa pared.
+	if is_finite(Hitscan.get_wall_distance(space, stickman.get_aim_origin(), origin)):
+		from = stickman.get_aim_origin()
+	var shot_seq: int = _shot_seq.get(player_id, 0) % MAX_SHOT_SEQ + 1
+	_shot_seq[player_id] = shot_seq
+	shot_triggered.emit(player_id, shot_seq)
+	_projectiles.request_launch(player_id, record.weapon_id, shot_seq, from, aim)
+
+
+## (Host) Valida la peticion de disparar un lanzador. Si no vale la descarta (y cuenta el motivo)
+## y devuelve -1. Si vale abre la cadencia del arma y devuelve la municion ABSOLUTA que le queda
+## tras este disparo: quien llama la anuncia y la tabla cambia al aplicarla (apply_launch_ammo).
+func host_accept_launch(sender: int, launch: ProjectileMessages.Launch) -> int:
+	var now_ms: int = NetManager.now_ms()
+	var reason: int = _find_holder_problem(sender, launch)
+	var record: Record = _records.get(launch.weapon_id) if reason == NO_DISCARD else null
+	if reason == NO_DISCARD:
+		var holds: bool = (
+			record != null and record.state == WeaponState.HELD
+			and record.holder_id == launch.player_id
+		)
+		if not holds:
+			reason = Discard.NOT_HOLDER
+		elif not launch.direction.is_finite() or launch.direction.length_squared() < 0.0001:
+			reason = Discard.BAD_DIRECTION
+		elif record.data.kind != WeaponData.Kind.LAUNCHER:
+			reason = Discard.NOT_A_GUN
+		elif record.ammo <= 0:
+			reason = Discard.NO_AMMO
+		elif now_ms < record.fire_allowed_ms - FIRE_RATE_TOLERANCE_MS:
+			reason = Discard.FIRE_RATE
+		elif not _is_near_hand(launch.player_id, launch.origin):
+			reason = Discard.ORIGIN
+	if reason != NO_DISCARD:
+		_discard(reason)
+		return -1
+	record.fire_allowed_ms = (
+		maxi(record.fire_allowed_ms, now_ms - FIRE_RATE_TOLERANCE_MS)
+		+ record.data.get_fire_cooldown_ms()
+	)
+	return record.ammo - 1
+
+
+## Un disparo de lanzador aceptado por el host: la municion del arma pasa a ser la que dice.
+func apply_launch_ammo(weapon_id: int, ammo: int) -> void:
+	var record: Record = _records.get(weapon_id)
+	if record == null:
+		return
+	record.ammo = ammo
+	if is_instance_valid(record.held):
+		record.held.ammo = ammo
 
 # --- Host: peticiones de recoger, lanzar y disparar ---
 

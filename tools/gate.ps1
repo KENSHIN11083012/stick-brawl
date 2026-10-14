@@ -236,6 +236,23 @@ $scenarios = @(
     # del tema, y los mismos nodos en el arbol al volver al lobby. Semilla 1: todos los mapas.
     # (Semilla 100 + N: solo el tema N, para repartirlo cuando el catalogo crezca; 1000 + id: captura.)
     @{ Name = 'maps_smoke'; Seconds = 120; Seeds = @(1) }
+    # Explosivas (6d). El marco de proyectiles, la explosion y el lanzacohetes con tres jugadores de este
+    # PC: 16.0 % en el centro, el dano del borde a 8 px del radio y nada 12 px mas alla; una pared la tapa;
+    # el que dispara tambien recibe; escudo; impacto directo; salto con cohete (60 px o mas) y peticiones
+    # falsas. Semilla par: todo espejado.
+    @{ Name = 'rocket'; Seconds = 75; Seeds = @(1, 2, 3) },
+    # El lanzagranadas con tres jugadores de este PC: la granada rebota (suelo, pared, plataforma
+    # atravesable solo por arriba), atraviesa a los jugadores y explota al acabar la mecha, 180 +- 2 ticks
+    # despues de salir; dano segun la distancia; el que dispara tambien recibe. Semilla par: espejado.
+    @{ Name = 'grenade'; Seconds = 75; Seeds = @(1, 2, 3) },
+    # El propulsor con tres jugadores de este PC: se pega a la victima sin dano, la empuja hacia donde
+    # iba y explota a su hora (2 %); se pega al suelo; clavado por debajo la levanta (150 px o mas); cuatro
+    # seguidos la sacan del nivel y desaparecen con ella. Semilla par: espejado.
+    @{ Name = 'thruster'; Seconds = 60; Seeds = @(1, 2, 3) },
+    # Las explosivas en los niveles de verdad (la semilla es el nivel, 1 a 5). Nivel 1: un cohete rompe una
+    # caja, la granada posada sobre otra cae al romperse y un propulsor le quita 3 de aguante a la tercera.
+    # Niveles 2 a 5: una tanda de nueve proyectiles entre las trampas vivas; todos acaban y no hay errores.
+    @{ Name = 'explosive_levels'; Seconds = 25; Seeds = @(1, 2, 3, 4, 5) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -426,6 +443,25 @@ $netPairs = @(
     # Paredes con el cliente llegando tarde a cada cierre de paso (el host ya hizo reaparecer a la victima):
     # las medidas de % no dependen de cuando se miren.
     @{ Scenario = 'mech_crusher'; Case = 'victim_host_late' }
+    # El lanzacohetes en red (6d): el tirador en el host, en el cliente y con mala red. Mismo %, misma
+    # municion y mismos registros de disparos, finales de proyectil y golpes en los dos procesos.
+    @{ Scenario = 'rocket'; Case = 'host_shoots' },
+    @{ Scenario = 'rocket'; Case = 'client_shoots' },
+    @{ Scenario = 'rocket'; Case = 'lag' },
+    # El lanzagranadas en red (6d): el tirador en el host, en el cliente y con mala red. Mismo %, misma
+    # municion y mismos registros de disparos, rebotes y explosiones en los dos procesos; los rebotes que
+    # calcula cada uno coinciden con los que anuncia el host.
+    @{ Scenario = 'grenade'; Case = 'host_shoots' },
+    @{ Scenario = 'grenade'; Case = 'client_shoots' },
+    @{ Scenario = 'grenade'; Case = 'lag' },
+    # El propulsor en red (6d): el tirador en el host, en el cliente y con mala red. Mismo %, mismas
+    # vidas, misma municion y mismos registros de disparos, pegados y finales en los dos procesos.
+    @{ Scenario = 'thruster'; Case = 'host_shoots' },
+    @{ Scenario = 'thruster'; Case = 'client_shoots' },
+    @{ Scenario = 'thruster'; Case = 'lag' },
+    # Explosiones y cajas rompibles en red (nivel 1): las mismas cajas rotas y la misma lista de cambios
+    # en los dos procesos.
+    @{ Scenario = 'explosive_levels'; Case = 'crates' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

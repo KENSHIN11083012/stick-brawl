@@ -16,7 +16,8 @@ extends Resource
 ## arma apuntando hacia +X.
 
 ## Como se usa un arma. HITSCAN: cada disparo es un rayo instantaneo. MELEE: golpea con su propio
-## ataque. LAUNCHER llega con los lanzadores (6d); se anade al final, nunca se reordena.
+## ataque. LAUNCHER: cada disparo es un proyectil del host que explota (`projectile`). Se anade al
+## final, nunca se reordena.
 enum Kind {
 	HITSCAN,
 	MELEE,
@@ -31,6 +32,11 @@ enum Look {
 	UZI,
 	SHOTGUN,
 	SNIPER,
+	# Explosivas (6d): con el numero puesto, el mismo que su id de arma, para no chocar con los
+	# dibujos que anadan otras armas al final de la lista de arriba.
+	ROCKET_LAUNCHER = 20,
+	GRENADE_LAUNCHER = 21,
+	THRUSTER = 22,
 }
 
 ## Los ids viajan en un byte; el 0 significa "ninguna arma".
@@ -84,6 +90,11 @@ const MAX_RECOIL_PUSH: float = 2000.0
 @export var recoil_push: float = 0.0
 ## Dibuja una linea de mira desde la boca del canon hasta donde daria la bala (sniper).
 @export var laser_sight: bool = false
+
+@export_group("Lanzador")
+## (Kind.LAUNCHER) El proyectil que dispara y su explosion (ver ProjectileData). El dano y el
+## knockback de "Uso" son los del centro de la explosion.
+@export var projectile: ProjectileData = null
 
 @export_group("Cuerpo a cuerpo")
 ## (Kind.MELEE) Id en ContentDB del ataque que se da con ella: alcance, tiempos, dano y knockback
@@ -169,7 +180,7 @@ func validate() -> PackedStringArray:
 		problems.append("sin nombre")
 	if kind < 0 or kind >= Kind.size():
 		problems.append("tipo %d desconocido" % kind)
-	if look < 0 or look >= Look.size():
+	if not Look.values().has(look):
 		problems.append("dibujo %d desconocido" % look)
 	if not (spawn_weight >= 0.0 and spawn_weight <= MAX_WEIGHT):
 		problems.append("peso de aparicion %s fuera de [0, %s]" % [spawn_weight, MAX_WEIGHT])
@@ -181,6 +192,18 @@ func validate() -> PackedStringArray:
 		problems.append("un arma cuerpo a cuerpo necesita su ataque")
 	if kind != Kind.MELEE and melee_attack_id != 0:
 		problems.append("solo un arma cuerpo a cuerpo lleva ataque")
+	if kind == Kind.LAUNCHER:
+		if ammo <= 0:
+			problems.append("un lanzador necesita municion")
+		if projectile == null:
+			problems.append("un lanzador necesita su proyectil")
+		else:
+			for problem: String in projectile.validate():
+				problems.append("proyectil: %s" % problem)
+			if projectile.edge_damage > damage:
+				problems.append("el dano en el borde de la explosion supera al del centro")
+	elif projectile != null:
+		problems.append("solo un lanzador lleva proyectil")
 	problems.append_array(
 		_validate_hit("uso", damage, base_knockback, knockback_growth, angle_degrees)
 	)
