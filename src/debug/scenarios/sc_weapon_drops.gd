@@ -10,7 +10,9 @@ extends Scenario
 ##                           los mapas del catalogo, y vigila que ningun arma quieta se quede
 ##                           flotando cuando lo que la sostiene desaparece o se va. Semilla 6: lo
 ##                           mismo que la 5 con todas las armas del juego, una tras otra (cada una
-##                           con su margen a los bordes), en vez de solo pistolas
+##                           con su margen a los bordes), en vez de solo pistolas. Semillas 500 + N y
+##                           600 + N: lo mismo que la 5 y que la 6, solo con los mapas del tema N
+##                           (LevelTheme.Id): es lo que corre el gate, un tema por semilla
 ##   --host / --join=...     lo mismo en red; cada proceso aporta un jugador
 ##
 ## Que se comprueba en la partida:
@@ -38,6 +40,19 @@ const LEVEL_MODE_SEED: int = 4
 const CATALOG_MODE_SEED: int = 5
 ## Semilla del modo de catalogo que suelta todas las armas del juego, una tras otra.
 const ALL_WEAPONS_SEED: int = 6
+## Semillas que recorren solo los mapas de un tema (LevelTheme.Id): THEME_SEED_BASE + N con pistolas
+## (como la 5) y ALL_WEAPONS_THEME_BASE + N con todas las armas (como la 6). Como en maps_smoke, el
+## gate reparte el catalogo por temas.
+const THEME_SEED_BASE: int = 500
+const ALL_WEAPONS_THEME_BASE: int = 600
+## Ticks que puede llevar un mapa del catalogo: soltar las armas (240), que se asienten (hasta
+## LEVEL_WAIT_TICKS) y vigilarlas (WATCH_TICKS), con margen.
+const LEVEL_BUDGET_TICKS: int = 2200
+## Un arma que no se queda quieta porque va encima de una pieza que se mueve (un ascensor, una cinta,
+## una giratoria) vale como asentada si lleva RIDE_TICKS ticks seguidos apoyada en esa pieza y
+## moviendose con ella (su velocidad, a RIDE_SPEED_TOLERANCE px/s o menos de la del suelo que pisa).
+const RIDE_TICKS: int = 60
+const RIDE_SPEED_TOLERANCE: float = 60.0
 ## (Semilla 5) Despues de asentarse, cuanto se vigila cada mapa (ticks: mas que un ciclo entero de una
 ## plataforma fantasma, 5 s) y cuantos ticks seguidos puede estar un arma quieta sin nada debajo antes
 ## de que cuente como flotando (lo que tarda el host en mirarla y despertarla, con margen).
@@ -109,9 +124,17 @@ var _mirrored: Dictionary[String, Array] = { }
 var _problems: PackedStringArray = PackedStringArray()
 ## (Semilla 5) Mas ticks seguidos que un arma quieta paso sin nada debajo.
 var _worst_unsupported: int = 0
+## (Catalogo) Ticks seguidos que cada arma lleva viajando sobre una pieza que se mueve, armas que se
+## han visto asi (pueden acabar fuera del nivel), y cuantas acabaron viajando o fuera del nivel.
+var _riding_ticks: Dictionary[int, int] = { }
+var _carried: Dictionary[int, bool] = { }
+var _riding_seen: int = 0
+var _carried_off: int = 0
 
 
 func max_ticks() -> int:
+	if _is_catalog_mode():
+		return 2000 + LEVEL_BUDGET_TICKS * _get_catalog_levels().size()
 	return 12600
 
 
@@ -394,6 +417,9 @@ func _on_weapon_rested(weapon_id: int) -> void:
 
 func _on_weapon_gone(weapon_id: int, reason: int) -> void:
 	_gone_log.append("%d:%d" % [weapon_id, reason])
+	# En los mapas del catalogo una pieza que se mueve puede llevarse un arma fuera del nivel.
+	if _is_catalog_mode() and _carried.has(weapon_id):
+		return
 	_expect(
 		reason == WeaponMessages.GoneReason.REMOVED,
 		"el arma %d desaparecio por el motivo %d (se salio del nivel)" % [weapon_id, reason],
@@ -609,15 +635,36 @@ func _watch_support(level_id: int, ids: Array[int]) -> void:
 	_worst_unsupported = maxi(_worst_unsupported, worst)
 
 
-## Semillas que recorren los mapas del catalogo (5: pistolas; 6: todas las armas).
+## Semillas que recorren los mapas del catalogo (5: pistolas; 6: todas las armas; y las de tema).
 func _is_catalog_mode() -> bool:
-	return seed_value == CATALOG_MODE_SEED or seed_value == ALL_WEAPONS_SEED
+	return seed_value == CATALOG_MODE_SEED or seed_value == ALL_WEAPONS_SEED or _get_theme() >= 0
 
 
-## El arma que toca soltar la `count`-esima vez (desde 0): una pistola, o con ALL_WEAPONS_SEED
-## todas las del juego por turno.
+## Verdadero si esta semilla suelta todas las armas del juego (la 6 y las de tema 600 + N).
+func _drops_all_weapons() -> bool:
+	return seed_value == ALL_WEAPONS_SEED or seed_value >= ALL_WEAPONS_THEME_BASE
+
+
+## Tema de una semilla de tema (LevelTheme.Id), o -1 si la semilla no es de tema.
+func _get_theme() -> int:
+	for base: int in [THEME_SEED_BASE, ALL_WEAPONS_THEME_BASE]:
+		var theme: int = seed_value - base
+		if theme >= 0 and theme < LevelTheme.COUNT:
+			return theme
+	return -1
+
+
+## Mapas del catalogo que recorre esta semilla: todos (5 y 6) o los de su tema.
+func _get_catalog_levels() -> PackedInt32Array:
+	if _get_theme() >= 0:
+		return LevelCatalog.get_theme_levels(_get_theme())
+	return LevelCatalog.get_map_ids()
+
+
+## El arma que toca soltar la `count`-esima vez (desde 0): una pistola, o con ALL_WEAPONS_SEED (o sus
+## semillas de tema) todas las del juego por turno.
 func _get_drop_kind(count: int) -> WeaponData:
-	if seed_value != ALL_WEAPONS_SEED:
+	if not _drops_all_weapons():
 		return ContentDB.get_weapon(ContentDB.WEAPON_PISTOL)
 	var weapons: Array[WeaponData] = ContentDB.get_weapons()
 	return weapons[count % weapons.size()]
@@ -627,7 +674,10 @@ func _get_drop_kind(count: int) -> WeaponData:
 func _get_mode_levels() -> PackedInt32Array:
 	if _is_catalog_mode():
 		_expect(not LevelCatalog.get_map_ids().is_empty(), "el catalogo de mapas esta vacio")
-		return LevelCatalog.get_map_ids()
+		# Solo para medir: un mapa del catalogo (el gate los recorre por temas).
+		if CmdArgs.get_int("only-level", -1) >= 0:
+			return PackedInt32Array([CmdArgs.get_int("only-level", -1)])
+		return _get_catalog_levels()
 	var ids: PackedInt32Array = PackedInt32Array()
 	for level_id: int in LevelLoader.get_level_count():
 		ids.append(level_id)
@@ -660,15 +710,40 @@ func _run_levels() -> void:
 				level.blast_rect.has_point(center),
 				"nivel %d: el arma apareceria fuera de la zona de muerte" % level_id,
 			)
+			if _is_catalog_mode():
+				_check_not_into_hazard(level_id, level, pieces, center.x)
 			ids.append(_weapons.host_spawn_weapon(kind.id, center, NetManager.now_ms()))
 			await _wait(LEVEL_DROP_SPACING_TICKS)
-		await _wait_until(_all_resting.bind(ids), LEVEL_WAIT_TICKS, "que se asienten las armas")
+		if _is_catalog_mode():
+			_riding_ticks.clear()
+			await _wait_until(_all_placed.bind(ids), LEVEL_WAIT_TICKS, "que se asienten las armas")
+		else:
+			await _wait_until(_all_resting.bind(ids), LEVEL_WAIT_TICKS, "que se asienten las armas")
 		for weapon_id: int in ids:
 			var node: LooseWeapon = _weapons.get_loose_node(weapon_id)
+			if node == null and _is_catalog_mode() and _carried.has(weapon_id):
+				# Una pieza que se mueve (una cinta, una plataforma) se la llevo fuera del nivel.
+				_carried_off += 1
+				dropped += 1
+				continue
 			if node == null:
 				_problems.append("nivel %d: el arma %d ya no existe" % [level_id, weapon_id])
 				continue
 			dropped += 1
+			if _is_catalog_mode() and not node.is_resting():
+				# Va encima de una pieza que se mueve y con ella (ver _is_riding).
+				_riding_seen += 1
+				continue
+			if _is_catalog_mode() and _carried.has(weapon_id):
+				# Viajo sobre una pieza que se mueve y luego se quedo quieta: lo que tardo no es el
+				# asentarse de un arma en el suelo (MAX_SETTLE_TICKS no cuenta), pero si el apoyo.
+				_riding_seen += 1
+				_expect(
+					_weapons.has_support(node),
+					"nivel %d: el arma %d quedo quieta en %s sin nada debajo"
+					% [level_id, weapon_id, node.get_center()],
+				)
+				continue
 			if _check_settled(weapon_id, node):
 				settle_worst = maxi(settle_worst, _settle_ticks[weapon_id])
 			if _is_catalog_mode():
@@ -694,6 +769,8 @@ func _run_levels() -> void:
 		await _wait(2)
 		_expect(_entities.get_child_count() == 0, "nivel %d: quedan nodos en Entities" % level_id)
 	metrics["levels"] = level_ids.size()
+	metrics["weapons_riding"] = _riding_seen
+	metrics["weapons_carried_off"] = _carried_off
 	metrics["weapons_woken"] = _weapons.weapons_woken
 	metrics["worst_unsupported_ticks"] = _worst_unsupported
 	metrics["weapons_dropped"] = dropped
@@ -708,6 +785,73 @@ func _run_levels() -> void:
 		"bajo World hay %d nodos (al arrancar, %d)" % [_count_nodes(_world), _world_nodes_at_start],
 	)
 	_close()
+
+
+## (Catalogo) Cada arma esta quieta, va encima de una pieza que se mueve y con ella desde hace
+## RIDE_TICKS ticks, o una pieza que se mueve ya se la llevo fuera del nivel. Se llama una vez por tick.
+func _all_placed(ids: Array[int]) -> bool:
+	var placed: bool = true
+	for weapon_id: int in ids:
+		var node: LooseWeapon = _weapons.get_loose_node(weapon_id)
+		if node == null:
+			placed = placed and not _weapons.has_weapon(weapon_id)
+			continue
+		if node.is_resting():
+			_riding_ticks.erase(weapon_id)
+			continue
+		if _is_riding(node):
+			_carried[weapon_id] = true
+			_riding_ticks[weapon_id] = _riding_ticks.get(weapon_id, 0) + 1
+		else:
+			_riding_ticks[weapon_id] = 0
+		placed = placed and _riding_ticks[weapon_id] >= RIDE_TICKS
+	return placed
+
+
+## Verdadero si el arma esta apoyada en una pieza que se mueve y se mueve con ella.
+func _is_riding(node: LooseWeapon) -> bool:
+	if not _weapons.has_support(node):
+		return false
+	var angle: float = node.get_angle()
+	var half: Vector2 = node.data.body_size * 0.5
+	var below: float = absf(sin(angle)) * half.x + absf(cos(angle)) * half.y
+	var foot: Vector2 = node.get_center() + Vector2(0.0, below)
+	var surface: MechSurface = MechSurface.find_at(foot)
+	if surface == null:
+		return false
+	var moving: bool = (
+		surface.get_velocity_at(foot).length() > 1.0 or node.get_linear_velocity().length() > 1.0
+	)
+	var off: float = (node.get_linear_velocity() - surface.get_velocity_at(foot)).length()
+	return moving and off <= RIDE_SPEED_TOLERANCE
+
+
+## (Catalogo) Comprobacion independiente de la del spawner: quien fuera a recoger el arma no estaria
+## dentro de una trampa que hace dano (pinchos, lava, laser, sierra, laser de barrido, pendulo, paredes
+## que aplastan): ninguna ocupa los HAZARD_CLEARANCE px por encima del suelo donde se posara.
+func _check_not_into_hazard(
+	level_id: int,
+	level: Level,
+	pieces: Array[Level.Piece],
+	x: float,
+) -> void:
+	var landing: float = INF
+	for piece: Level.Piece in pieces:
+		if x >= piece.rect.position.x and x <= piece.rect.end.x:
+			landing = minf(landing, piece.rect.position.y)
+	for anchor: HazardAnchor in level.get_hazard_anchors():
+		if not WeaponSpawner.HARMFUL_KINDS.has(anchor.kind):
+			continue
+		var rect: Rect2 = anchor.get_rect()
+		var over: bool = x >= rect.position.x and x <= rect.end.x
+		var near: bool = (
+			rect.end.y >= landing - WeaponSpawner.HAZARD_CLEARANCE and rect.position.y <= landing
+		)
+		if over and near:
+			_problems.append(
+				"nivel %d: un arma cae en x = %.1f, en la columna de %s %s (suelo en y = %.0f)"
+				% [level_id, x, HazardAnchor.get_name_of(anchor.kind), rect, landing]
+			)
 
 
 func _all_resting(ids: Array[int]) -> bool:

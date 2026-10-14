@@ -175,7 +175,7 @@ func build_situation(level: Level, slack_ms: int) -> DirectorSituation:
 	var situation: DirectorSituation = DirectorSituation.new()
 	situation.pieces = level.get_pieces()
 	situation.blast_rect = level.blast_rect
-	situation.blocked = WeaponSpawner.get_crate_rects(level)
+	situation.blocked = WeaponSpawner.get_blocked_rects(level)
 	situation.slack_ms = slack_ms
 	situation.last_kind = _last_kind
 	var now_ms: int = NetManager.now_ms()

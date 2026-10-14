@@ -100,6 +100,84 @@ func test_never_drops_over_a_pit_on_any_level() -> void:
 
 ## Una caja rompible es solida pero no es suelo: el arma que se posara encima se quedaria congelada
 ## en el aire al romperse la caja. No cae ninguna sobre el sitio de una caja, este entera o rota.
+## Quien fuera a recoger un arma no puede quedar dentro de una trampa que hace dano: no cae ninguna
+## donde una de ellas ocupa los HAZARD_CLEARANCE px por encima del suelo en que se posaria.
+func test_never_drops_next_to_a_harmful_trap() -> void:
+	# Logica pura: un suelo, pinchos encima en el centro y un laser muy por encima a la derecha.
+	var pieces: Array[Level.Piece] = [_piece(Rect2(-400.0, 0.0, 800.0, 40.0))]
+	var spikes: Rect2 = Rect2(-50.0, -24.0, 100.0, 24.0)
+	var high_laser: Rect2 = Rect2(200.0, -600.0, 40.0, 300.0)
+	var cuts: Array[Rect2] = WeaponSpawner.get_hazard_cuts(pieces, [spikes, high_laser])
+	assert_gt(cuts.size(), 0, "los pinchos en el suelo cortan")
+	for cut: Rect2 in cuts:
+		assert_lt(cut.get_center().x, 100.0, "el laser alto no corta nada")
+	var spawner: WeaponSpawner = WeaponSpawner.new()
+	spawner.set_seed(3)
+	for index: int in PICKS_PER_LEVEL:
+		var at: Vector2 = spawner.pick_drop_position_in(
+			pieces,
+			Rect2(-1000.0, -1000.0, 2000.0, 2000.0),
+			WeaponSpawner.EDGE_MARGIN,
+			cuts,
+		)
+		assert_true(absf(at.x) >= 50.0 + WeaponSpawner.EDGE_MARGIN - 0.01, "x = %.1f" % at.x)
+	# Los mapas del catalogo con trampas: ninguna caida junto a una de ellas.
+	var checked: int = 0
+	for level_id: int in LevelCatalog.get_map_ids():
+		var level: Level = LevelLoader.make_level(level_id)
+		add_child_autofree(level)
+		var harmful: Array[Rect2] = WeaponSpawner.get_harmful_rects(level)
+		if harmful.is_empty():
+			continue
+		checked += 1
+		var map_pieces: Array[Level.Piece] = level.get_pieces()
+		spawner.set_seed(3000 + level_id)
+		for index: int in 100:
+			var drop: Vector2 = spawner.pick_drop_position(level)
+			assert_true(drop.is_finite(), "nivel %d tiene donde soltar" % level_id)
+			var landing: float = WeaponSpawner.get_landing_y(map_pieces, drop.x)
+			for rect: Rect2 in harmful:
+				var near: bool = (
+					drop.x >= rect.position.x and drop.x <= rect.end.x
+					and rect.end.y >= landing - WeaponSpawner.HAZARD_CLEARANCE
+					and rect.position.y <= landing
+				)
+				if near:
+					fail_test(
+						"nivel %d: x = %.1f cae junto a la trampa %s" % [level_id, drop.x, rect]
+					)
+					return
+	assert_gt(checked, 10, "hay mapas con trampas que mirar")
+	# El director de armas elige dentro de los mismos tramos (get_free_spans con get_blocked_rects).
+	for level_id: int in LevelCatalog.get_map_ids():
+		var level: Level = LevelLoader.make_level(level_id)
+		add_child_autofree(level)
+		var harmful: Array[Rect2] = WeaponSpawner.get_harmful_rects(level)
+		var map_pieces: Array[Level.Piece] = level.get_pieces()
+		var spans: Array[Vector2] = WeaponSpawner.get_free_spans(
+			map_pieces,
+			WeaponSpawner.EDGE_MARGIN,
+			WeaponSpawner.get_blocked_rects(level),
+		)
+		for span: Vector2 in spans:
+			var x: float = span.x
+			while x <= span.y:
+				var landing: float = WeaponSpawner.get_landing_y(map_pieces, x)
+				for rect: Rect2 in harmful:
+					var near: bool = (
+						x >= rect.position.x and x <= rect.end.x
+						and rect.end.y >= landing - WeaponSpawner.HAZARD_CLEARANCE
+						and rect.position.y <= landing
+					)
+					if near:
+						fail_test(
+							"nivel %d: el director podria soltar en x = %.1f, junto a %s"
+							% [level_id, x, rect]
+						)
+						return
+				x += 4.0
+
+
 func test_never_drops_over_a_breakable_crate() -> void:
 	var spawner: WeaponSpawner = WeaponSpawner.new()
 	var levels_with_crates: int = 0

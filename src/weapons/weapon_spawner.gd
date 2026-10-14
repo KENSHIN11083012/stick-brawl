@@ -107,8 +107,72 @@ func pick_drop_position(level: Level, margin: float = EDGE_MARGIN) -> Vector2:
 		level.get_pieces(),
 		level.blast_rect,
 		margin,
-		get_crate_rects(level),
+		get_blocked_rects(level),
 	)
+
+
+## Lo que no cuenta como sitio para soltar un arma en ese nivel (como rectangulos: cuenta su ancho):
+## las cajas rompibles y los tramos junto a una trampa que hace dano (get_hazard_cuts). Lo usan el
+## sorteo de siempre y el director de armas.
+static func get_blocked_rects(level: Level) -> Array[Rect2]:
+	var blocked: Array[Rect2] = get_crate_rects(level)
+	blocked.append_array(get_hazard_cuts(level.get_pieces(), get_harmful_rects(level)))
+	return blocked
+
+
+## Rectangulos de las trampas del nivel que hacen dano (HARMFUL_KINDS), segun sus HazardAnchor.
+static func get_harmful_rects(level: Level) -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for anchor: HazardAnchor in level.get_hazard_anchors():
+		if HARMFUL_KINDS.has(anchor.kind):
+			rects.append(anchor.get_rect())
+	return rects
+
+
+## Suelo (y de arriba) en el que se posaria un arma que cae en esa x: la pieza mas alta que la cubre,
+## o INF si no hay ninguna.
+static func get_landing_y(pieces: Array[Level.Piece], x: float) -> float:
+	var landing: float = INF
+	for piece: Level.Piece in pieces:
+		if x >= piece.rect.position.x and x <= piece.rect.end.x:
+			landing = minf(landing, piece.rect.position.y)
+	return landing
+
+
+## Tramos de x (como rectangulos, solo cuenta su ancho) donde un arma caeria junto a una trampa que
+## hace dano: la trampa ocupa algo de los HAZARD_CLEARANCE px por encima del suelo donde se posaria.
+## Se mira de HAZARD_STEP en HAZARD_STEP px a lo ancho de cada trampa.
+static func get_hazard_cuts(pieces: Array[Level.Piece], hazards: Array[Rect2]) -> Array[Rect2]:
+	var cuts: Array[Rect2] = []
+	for rect: Rect2 in hazards:
+		var x: float = rect.position.x
+		while x <= rect.end.x:
+			var landing: float = get_landing_y(pieces, x)
+			if is_finite(landing):
+				var band: Rect2 = Rect2(x, landing - HAZARD_CLEARANCE, 0.0, HAZARD_CLEARANCE)
+				if rect.position.y <= band.end.y and rect.end.y >= band.position.y:
+					cuts.append(Rect2(x - HAZARD_STEP * 0.5, band.position.y, HAZARD_STEP, 1.0))
+			x += HAZARD_STEP
+	return cuts
+
+
+## Trampas que hacen dano: un arma no cae donde quien fuera a recogerla estaria dentro de una de
+## ellas, es decir, si la trampa ocupa algo de los HAZARD_CLEARANCE px por encima del suelo donde se
+## posaria el arma (pinchos o lava en ese suelo, la columna de un laser, una sierra, el barrido de un
+## laser o de un pendulo, las paredes que aplastan). Ver get_hazard_cuts.
+const HARMFUL_KINDS: Array[int] = [
+	HazardAnchor.Kind.SPIKES,
+	HazardAnchor.Kind.LAVA,
+	HazardAnchor.Kind.LASER,
+	HazardAnchor.Kind.SAW,
+	HazardAnchor.Kind.SWEEP_LASER,
+	HazardAnchor.Kind.PENDULUM,
+	HazardAnchor.Kind.CRUSHER,
+]
+## Lo alto (px) que ocupa quien recoge un arma de pie: un poco mas que un stickman.
+const HAZARD_CLEARANCE: float = 120.0
+## Cada cuantos px se mira el suelo bajo una trampa.
+const HAZARD_STEP: float = 8.0
 
 
 ## Sitios del nivel donde hay cajas rompibles (los que reserva su HazardAnchor, esten enteras o

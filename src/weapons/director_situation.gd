@@ -35,7 +35,8 @@ var predicted_actions: PackedInt32Array = PackedInt32Array()
 var predicted_chances: PackedFloat64Array = PackedFloat64Array()
 ## Hubo golpes (dano nuevo) en los ultimos RECENT_HITS_MS.
 var recent_hits: bool = false
-## El nivel: piezas, zona de muerte y rectangulos sobre los que no puede caer nada (cajas).
+## El nivel: piezas, zona de muerte y rectangulos sobre los que no puede caer nada (cajas y tramos
+## junto a una trampa que hace dano: WeaponSpawner.get_blocked_rects).
 var pieces: Array[Level.Piece] = []
 var blast_rect: Rect2 = Rect2()
 var blocked: Array[Rect2] = []

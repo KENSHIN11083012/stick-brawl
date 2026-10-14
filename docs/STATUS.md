@@ -4014,3 +4014,20 @@ Decision de Erick de hoy (ADR-007 en `docs/DECISIONS.md`), solo en `tools\gate.p
   documentado en la cabecera de `gate.ps1`.
 - Si en la primera pasada fallan mas de 2 pares, no se repite nada (el gate ya es FAIL): se guardan los logs de cada
   uno y acaba con `FAIL en M2: <n> pares fallan en la primera pasada (sin repetir)`.
+## Armas en los 51 mapas del catalogo (copia `maps40fix`, 2026-10-14; sobre `68cec4e`)
+
+El gate fallo en `weapon_drops` semilla 5 en el mapa 37 (El montacargas): una pistola cae sobre un ascensor y
+viaja con el (de y = -57 a -489, siempre apoyada), asi que nunca "reposa". El juego hace lo correcto; el escenario
+exigia que todas se quedaran quietas. No se retira ningun mapa: los dos defectos eran generales y se arreglaron.
+
+- **Escenario (todos los mapas con piezas que se mueven):** en el catalogo un arma cuenta como asentada si esta
+  quieta, si va encima de una pieza que se mueve y con ella (apoyada y a 60 px/s o menos de la velocidad del
+  suelo que pisa, 60 ticks seguidos), o si una pieza que se mueve se la llevo fuera del nivel. Las quietas siguen
+  vigiladas para que no floten. El presupuesto de ticks crece con el numero de mapas (51 mapas: 57975 ticks).
+- **Spawner (todos los mapas con trampas que hacen dano):** soltaba armas junto a pinchos (mapas 46, 65, 133,
+  136), pendulos (56, 61), paredes que aplastan (66), laseres de barrido (101, 102) y un laser (106). Ahora no
+  suelta ninguna donde una trampa que hace dano ocupe algo de los 120 px por encima del suelo en que se posaria.
+- Resultado en la semilla 5 (51 mapas, 612 armas): 28 viajan sobre una pieza que se mueve, 8 se despiertan al
+  quedarse sin apoyo, ninguna flota (como mucho 9 ticks quieta sin apoyo), ninguna cae junto a una trampa.
+- Sin arreglar: un arma quieta en el suelo bajo un ascensor que baja queda dentro de la plataforma (un arma
+  quieta esta congelada y la plataforma no la empuja); se ve hasta que el ascensor vuelve a subir.

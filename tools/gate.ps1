@@ -214,9 +214,14 @@ $scenarios = @(
     @{ Name = 'trap_crates'; Seconds = 30; Seeds = @(1, 2) },
     # Armas que caen del cielo: una partida de dos rondas (60 s + 11 s) con los jugadores quietos.
     # Semillas 1 a 3: cambia el azar del host. Semilla 4: sin partida, 12 armas sobre cada uno de los 6 niveles.
-    # Semilla 5: lo mismo sobre los mapas del catalogo, y que ningun arma quieta se quede flotando.
-    # Semilla 6: los mapas del catalogo con todas las armas del juego, una tras otra (no solo pistolas).
-    @{ Name = 'weapon_drops'; Seconds = 260; Seeds = @(1, 2, 3, 4, 5, 6) },
+    # Semilla 500 + N: 12 pistolas sobre cada mapa del catalogo del tema N (que se asienten, que viajen con
+    # una pieza que se mueve o que esta se las lleve fuera; ninguna flotando ni junto a una trampa). Semilla
+    # 600 + N: lo mismo con todas las armas del juego, una tras otra. Repartido por temas por decision de
+    # Erick (2026-10-14), como maps_smoke: las semillas 5 y 6 (todo el catalogo) siguen existiendo para
+    # usarlas a mano, pero no caben en su tiempo. Al anadir el primer mapa de un tema, se anaden aqui sus
+    # dos semillas (temas: 1 bosque, 2 desierto, 3 fabrica, 4 castillo, 5 invierno, 6 laser, 7 oeste,
+    # 8 lava, 9 halloween, 10 jefes).
+    @{ Name = 'weapon_drops'; Seconds = 260; Seeds = @(1, 2, 3, 4, 501, 503, 504, 506, 508, 509, 601, 603, 604, 606, 608, 609) },
     # Recoger, soltar y lanzar armas con tres jugadores de este PC: una sola arma para dos que la piden,
     # arma lanzada (9 %), escudo, 8 direcciones, reaparicion del que la lleva y peticiones falsas.
     # Semilla par: el que lanza a la derecha (todo espejado).
@@ -271,9 +276,13 @@ $scenarios = @(
     # Todo el catalogo de mapas de datos (data/maps), un mapa por ronda de una partida de 4 jugadores:
     # carga rapida del nivel anunciado, los cuatro de pie en puntos de aparicion distintos tras la
     # cuenta atras, a la vista de la camara de grupo, sin dano, sin KO y sin golpes de trampa, el fondo
-    # del tema, y los mismos nodos en el arbol al volver al lobby. Semilla 1: todos los mapas.
-    # (Semilla 100 + N: solo el tema N, para repartirlo cuando el catalogo crezca; 1000 + id: captura.)
-    @{ Name = 'maps_smoke'; Seconds = 120; Seeds = @(1) },
+    # del tema, y los mismos nodos en el arbol al volver al lobby. Semilla 100 + N: los mapas del tema N
+    # (1000 + id: captura). Repartido por temas por decision de Erick (2026-10-14): la corrida unica de
+    # todos los mapas (semilla 1) ya no cabia en su tiempo con el catalogo creciendo; cada tema con mapas
+    # tiene su semilla y comprueba lo mismo, mapa por mapa. Al anadir el primer mapa de un tema, se anade
+    # aqui su semilla (101 bosque, 102 desierto, 103 fabrica, 104 castillo, 105 invierno, 106 laser,
+    # 107 oeste, 108 lava, 109 halloween, 110 jefes).
+    @{ Name = 'maps_smoke'; Seconds = 120; Seeds = @(101, 103, 104, 106, 108, 109) },
     # Explosivas (6d). El marco de proyectiles, la explosion y el lanzacohetes con tres jugadores de este
     # PC: 16.0 % en el centro, el dano del borde a 8 px del radio y nada 12 px mas alla; una pared la tapa;
     # el que dispara tambien recibe; escudo; impacto directo; salto con cohete (60 px o mas) y peticiones
@@ -306,13 +315,6 @@ $scenarios = @(
     # posada; las balas del Bouncer atraviesan un cohete en vuelo; una explosion no mueve una pistola
     # posada; un dardo del propulsor la atraviesa. Sin errores ni estados rotos. Semilla par: espejado.
     @{ Name = 'weapon_mix'; Seconds = 45; Seeds = @(1, 2) }
-    # del tema, y los mismos nodos en el arbol al volver al lobby. Semilla 100 + N: los mapas del tema N
-    # (1000 + id: captura). Repartido por temas por decision de Erick (2026-10-14): la corrida unica de
-    # todos los mapas (semilla 1) ya no cabia en su tiempo con el catalogo creciendo; cada tema con mapas
-    # tiene su semilla y comprueba lo mismo, mapa por mapa. Al anadir el primer mapa de un tema, se anade
-    # aqui su semilla (101 bosque, 102 desierto, 103 fabrica, 104 castillo, 105 invierno, 106 laser,
-    # 107 oeste, 108 lava, 109 halloween, 110 jefes).
-    @{ Name = 'maps_smoke'; Seconds = 120; Seeds = @(101, 103, 104, 106, 108, 109) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
