@@ -306,6 +306,13 @@ $scenarios = @(
     # posada; las balas del Bouncer atraviesan un cohete en vuelo; una explosion no mueve una pistola
     # posada; un dardo del propulsor la atraviesa. Sin errores ni estados rotos. Semilla par: espejado.
     @{ Name = 'weapon_mix'; Seconds = 45; Seeds = @(1, 2) }
+    # del tema, y los mismos nodos en el arbol al volver al lobby. Semilla 100 + N: los mapas del tema N
+    # (1000 + id: captura). Repartido por temas por decision de Erick (2026-10-14): la corrida unica de
+    # todos los mapas (semilla 1) ya no cabia en su tiempo con el catalogo creciendo; cada tema con mapas
+    # tiene su semilla y comprueba lo mismo, mapa por mapa. Al anadir el primer mapa de un tema, se anade
+    # aqui su semilla (101 bosque, 102 desierto, 103 fabrica, 104 castillo, 105 invierno, 106 laser,
+    # 107 oeste, 108 lava, 109 halloween, 110 jefes).
+    @{ Name = 'maps_smoke'; Seconds = 120; Seeds = @(101, 103, 104, 106, 108, 109) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
