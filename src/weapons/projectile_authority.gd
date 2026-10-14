@@ -717,40 +717,22 @@ func _host_detonate(
 	center: Vector2,
 	travel: Vector2,
 ) -> void:
-	var space: PhysicsDirectSpaceState2D = _entities.get_world_2d().direct_space_state
-	var spawned: PackedInt32Array = _players.get_spawned_ids()
-	spawned.sort()
-	for player_id: int in spawned:
-		var points: PackedVector2Array = Explosion.get_body_points(
-			HeldWeapon.get_pose_of(_players.get_player_node(player_id)),
-		)
-		if points.is_empty():
+	var reached: Array[Explosion.Reach] = Explosion.host_open_hits(
+		_combat,
+		_players,
+		_entities.get_world_2d().direct_space_state,
+		Explosion.shape_of(weapon),
+		weapon.id,
+		owner_id,
+		projectile_id,
+		center,
+		travel,
+	)
+	for reach: Explosion.Reach in reached:
+		if reach.blocked:
+			blast_victims_blocked += 1
 			continue
-		var point: Vector2 = Explosion.find_nearest_visible(space, center, points)
-		if not point.is_finite():
-			var hidden: Vector2 = Explosion.find_nearest_visible(null, center, points)
-			if Explosion.resolve(weapon, center, hidden, travel).reaches:
-				blast_victims_blocked += 1
-			continue
-		var blast: Explosion.Blast = Explosion.resolve(weapon, center, point, travel)
-		if not blast.reaches:
-			continue
-		var spec: CombatAuthority.HitSpec = CombatAuthority.HitSpec.new()
-		# A quien disparo se le abre sin atacante (host_open_hit no abre golpes a uno mismo).
-		spec.attacker_id = NO_PLAYER if player_id == owner_id else owner_id
-		spec.victim_id = player_id
-		spec.victim_life = _players.get_life_id(player_id)
-		spec.source = Protocol.HitSource.EXPLOSION
-		spec.source_id = weapon.id
-		spec.seq = projectile_id
-		spec.facing = blast.facing
-		spec.hit_position = center
-		spec.damage = blast.damage
-		spec.base_knockback = blast.base_knockback
-		spec.knockback_growth = blast.knockback_growth
-		spec.angle_degrees = blast.angle_degrees
-		var hit_id: int = _combat.host_open_hit(spec)
-		if hit_id > 0:
+		if reach.hit_id > 0:
 			blast_hits_opened += 1
 		else:
 			blast_hits_refused += 1
@@ -758,18 +740,18 @@ func _host_detonate(
 			"%d>P%d:%d:%d%s"
 			% [
 				projectile_id,
-				player_id,
-				roundi(blast.distance),
-				blast.damage_tenths,
-				"" if hit_id > 0 else ":x",
+				reach.player_id,
+				roundi(reach.distance),
+				reach.damage_tenths,
+				"" if reach.hit_id > 0 else ":x",
 			],
 		)
 		explosion_reached.emit(
 			projectile_id,
-			player_id,
-			blast.distance,
-			blast.damage_tenths,
-			hit_id,
+			reach.player_id,
+			reach.distance,
+			reach.damage_tenths,
+			reach.hit_id,
 		)
 	_host_damage_crates(weapon, owner_id, center)
 

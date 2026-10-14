@@ -641,3 +641,68 @@ func _on_ended(end: ProjectileMessages.End) -> void:
 
 func _on_discarded(reason: int) -> void:
 	_discarded.append(reason)
+
+# --- La explosion de una bala (pistola dorada) es la misma cuenta ---
+
+
+func test_a_bullet_blast_is_flat_and_uses_the_same_explosion() -> void:
+	var gold: WeaponData = ContentDB.get_weapon(ContentDB.WEAPON_GOLD_PISTOL)
+	var shape: Explosion.Shape = Explosion.shape_of(gold)
+	assert_not_null(shape, "la pistola dorada tiene explosion")
+	assert_null(Explosion.shape_of(ContentDB.get_weapon(ContentDB.WEAPON_PISTOL)), "la pistola, no")
+	assert_eq(shape.radius, gold.blast_radius)
+	assert_eq(Explosion.get_damage_tenths(gold, 0.0), 30, "3.0 % en el centro")
+	assert_eq(Explosion.get_damage_tenths(gold, gold.blast_radius), 30, "y lo mismo en el borde")
+	assert_eq(Explosion.get_damage_tenths(gold, gold.blast_radius + 1.0), -1, "fuera, nada")
+	var right: Explosion.Blast = Explosion.resolve(gold, Vector2.ZERO, Vector2(50.0, -30.0))
+	assert_eq(right.facing, 1)
+	assert_eq(right.angle_degrees, gold.blast_angle_degrees, "sale con el angulo fijo del arma")
+	assert_eq(right.base_knockback, gold.blast_base_knockback)
+	var left: Explosion.Blast = Explosion.resolve(gold, Vector2.ZERO, Vector2(-50.0, 30.0))
+	assert_eq(left.facing, -1)
+	assert_eq(left.angle_degrees, gold.blast_angle_degrees)
+	# Un lanzador sigue saliendo alejandose del centro, no con un angulo fijo.
+	var rocket: Explosion.Shape = Explosion.shape_of(ContentDB.get_weapon(ROCKET))
+	assert_false(is_finite(rocket.fixed_angle_degrees))
+	assert_lt(rocket.edge_damage, rocket.center_damage)
+
+
+func test_a_bullet_blast_hits_the_shooter_too_and_skips_who_the_bullet_hit() -> void:
+	var gold: WeaponData = ContentDB.get_weapon(ContentDB.WEAPON_GOLD_PISTOL)
+	var point: Vector2 = Vector2(40.0, -56.0)
+	var opened: int = GunHost.host_blast(
+		_combat,
+		_spawner,
+		null,
+		gold,
+		SHOOTER,
+		7,
+		point,
+		Vector2.RIGHT,
+		WeaponMessages.NO_PLAYER,
+	)
+	assert_eq(opened, 1, "solo el tirador esta a menos de 70 px")
+	assert_eq(_hits.size(), 1)
+	var hit: Protocol.HitEvent = _hits[0]
+	assert_eq(hit.victim_id, SHOOTER)
+	assert_eq(hit.attacker_id, -1, "a si mismo, sin atacante")
+	assert_eq(hit.source, Protocol.HitSource.EXPLOSION, "el mismo origen que cualquier explosion")
+	assert_eq(hit.attack_id, ContentDB.WEAPON_GOLD_PISTOL)
+	assert_eq(hit.attack_seq, 7, "el numero del disparo")
+	assert_eq(hit.damage_tenths, 30)
+	assert_lt(hit.velocity.x, 0.0, "sale hacia el lado contrario al punto")
+	assert_lt(hit.velocity.y, 0.0)
+	# A quien ya dio la bala no le cae ademas la explosion.
+	var again: int = GunHost.host_blast(
+		_combat,
+		_spawner,
+		null,
+		gold,
+		OTHER,
+		8,
+		point,
+		Vector2.RIGHT,
+		SHOOTER,
+	)
+	assert_eq(again, 0)
+	assert_eq(_hits.size(), 1)

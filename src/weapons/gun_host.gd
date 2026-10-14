@@ -12,6 +12,9 @@ extends RefCounted
 ## intervalo entre balas mas la latencia: pasado esto, una bala "de rafaga" suelta no vale.
 const BURST_STALE_MS: int = 450
 
+## Lo que se aparta el centro de la explosion de una bala del punto donde acabo (px).
+const BLAST_BACKOFF: float = 2.0
+
 var _bursts: Dictionary[int, BurstState] = { }
 
 
@@ -64,38 +67,37 @@ func has_open_burst(weapon_id: int) -> bool:
 
 ## (Host) La explosion diminuta de una bala que acaba en `point`: a cada jugador a `blast_radius` px o
 ## menos (el tirador tambien) le abre un golpe con los numeros de la explosion, hacia fuera del punto.
-## `skip_id`: a quien ya dio la bala (no recibe la explosion encima). Devuelve cuantos golpes abrio.
+## Es la misma explosion que la de los proyectiles (Explosion.host_open_hits), con el dano igual en
+## todo el radio: origen EXPLOSION, la distancia se mide al punto mas cercano del cuerpo y una pared
+## la tapa. `direction`: hacia donde iba la bala (el centro se aparta BLAST_BACKOFF px de lo que
+## toco, para no quedar dentro de la pared o del suelo). `skip_id`: a quien ya dio la bala (no recibe
+## la explosion encima). Devuelve cuantos golpes abrio.
 static func host_blast(
 	combat: CombatAuthority,
 	players: SpawnManager,
+	space: PhysicsDirectSpaceState2D,
 	weapon: WeaponData,
 	shooter_id: int,
 	shot_seq: int,
 	point: Vector2,
+	direction: Vector2,
 	skip_id: int,
 ) -> int:
 	var opened: int = 0
-	for player_id: int in range(Protocol.MAX_PLAYERS):
-		if player_id == skip_id or players.get_player_node(player_id) == null:
-			continue
-		var center: Vector2 = players.get_player_center(player_id)
-		if center.distance_to(point) > weapon.blast_radius:
-			continue
-		var spec: CombatAuthority.HitSpec = CombatAuthority.HitSpec.new()
-		# Contra si mismo no hay golpe con atacante: se abre sin atacante.
-		spec.attacker_id = shooter_id if player_id != shooter_id else -1
-		spec.victim_id = player_id
-		spec.victim_life = players.get_life_id(player_id)
-		spec.source = Protocol.HitSource.SHOT
-		spec.source_id = weapon.id
-		spec.seq = shot_seq
-		spec.facing = 1 if center.x >= point.x else -1
-		spec.hit_position = point
-		spec.damage = weapon.blast_damage
-		spec.base_knockback = weapon.blast_base_knockback
-		spec.knockback_growth = weapon.blast_knockback_growth
-		spec.angle_degrees = weapon.blast_angle_degrees
-		if combat.host_open_hit(spec) > 0:
+	var reached: Array[Explosion.Reach] = Explosion.host_open_hits(
+		combat,
+		players,
+		space,
+		Explosion.shape_of(weapon),
+		weapon.id,
+		shooter_id,
+		shot_seq,
+		point - direction.normalized() * BLAST_BACKOFF,
+		direction,
+		skip_id,
+	)
+	for reach: Explosion.Reach in reached:
+		if reach.hit_id > 0:
 			opened += 1
 	return opened
 
