@@ -773,7 +773,8 @@ func _check_effects(moment: String) -> void:
 		"%s: %d trazos y %d fogonazos (se esperaban %d y %d)"
 		% [moment, fx.tracers_shown, fx.flashes_shown, _shots, _cartridges],
 	)
-	var sounds: int = _sfx.get_request_count(SfxLibrary.PISTOL_SHOT)
+	# Cada arma tiene su disparo (SfxGuns): se suman los de todas las armas de fuego.
+	var sounds: int = _sfx.count_requests(SfxGuns.SHOT_NAMES)
 	_expect(
 		sounds == _cartridges,
 		"%s: el disparo sono %d veces (se esperaban %d)" % [moment, sounds, _cartridges],

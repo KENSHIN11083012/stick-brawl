@@ -80,6 +80,9 @@ var ammo_log: PackedStringArray = PackedStringArray()
 var fired_ticks: Dictionary[int, int] = { }
 var end_ticks: Dictionary[int, int] = { }
 var last_end: ProjectileMessages.End = null
+## Sonidos de armas que debe haber pedido SfxPlayer, por nombre: el de salida de cada proyectil y la
+## explosion de cada final que explota (los pegados del propulsor se cuentan aparte).
+var expected_sounds: Dictionary[StringName, int] = { }
 ## Peticiones falsas enviadas y descartes que se esperan en el host.
 var forged_sent: PackedStringArray = PackedStringArray()
 var expected_discards: Dictionary[int, int] = { }
@@ -382,12 +385,18 @@ func _on_weapon_announced(weapon_id: int) -> void:
 
 
 func _on_projectile_fired(fired: ProjectileMessages.Fired) -> void:
+	var weapon: WeaponData = ContentDB.get_weapon(fired.kind)
+	if weapon != null and weapon.projectile != null:
+		_expect_sound(SfxGuns.get_launch_sound(weapon.projectile))
 	fired_ticks[fired.projectile_id] = tick
 	if fired.weapon_id != WeaponMessages.NO_WEAPON:
 		ammo_log.append(str(fired.ammo))
 
 
 func _on_projectile_ended(end: ProjectileMessages.End) -> void:
+	var weapon: WeaponData = ContentDB.get_weapon(end.kind)
+	if weapon != null and weapon.projectile != null and ProjectileMessages.is_explosion(end.reason):
+		_expect_sound(SfxGuns.get_explosion_sound(weapon.projectile.blast_radius))
 	end_ticks[end.projectile_id] = tick
 	last_end = end
 
@@ -411,6 +420,56 @@ func _on_hit_committed(commit: Protocol.HitCommit) -> void:
 			commit.percent_tenths,
 		],
 	)
+
+
+func _expect_sound(sound: StringName) -> void:
+	expected_sounds[sound] = expected_sounds.get(sound, 0) + 1
+
+
+## Cada proyectil sono al salir, cada pegado del propulsor sono y cada explosion sono, con el sonido
+## de su arma. La explosion pequena tambien la da la bala dorada, asi que puede haber mas.
+func _check_sounds() -> void:
+	var launch_sounds: Array[StringName] = [
+		SfxGuns.ROCKET_LAUNCH,
+		SfxGuns.GRENADE_LAUNCH,
+		SfxGuns.THRUSTER_LAUNCH,
+	]
+	for sound: StringName in launch_sounds:
+		var wanted: int = expected_sounds.get(sound, 0)
+		expect(
+			sfx.get_request_count(sound) == wanted,
+			"%s sono %d veces (se esperaban %d)" % [sound, sfx.get_request_count(sound), wanted],
+		)
+	var big: int = expected_sounds.get(SfxGuns.EXPLOSION_BIG, 0)
+	var small: int = expected_sounds.get(SfxGuns.EXPLOSION_SMALL, 0)
+	expect(
+		sfx.get_request_count(SfxGuns.EXPLOSION_BIG) == big,
+		"explosion grande: %d sonidos para %d" % [sfx.get_request_count(SfxGuns.EXPLOSION_BIG), big],
+	)
+	expect(
+		sfx.get_request_count(SfxGuns.EXPLOSION_SMALL) >= small,
+		"explosion pequena: %d sonidos para %d"
+		% [sfx.get_request_count(SfxGuns.EXPLOSION_SMALL), small],
+	)
+	expect(
+		sfx.get_request_count(SfxGuns.THRUSTER_STICK) == projectiles.stuck_seen,
+		"el propulsor sono al pegarse %d veces para %d pegados"
+		% [sfx.get_request_count(SfxGuns.THRUSTER_STICK), projectiles.stuck_seen],
+	)
+	expect(
+		sfx.get_request_count(SfxGuns.GRENADE_BOUNCE) <= projectiles.bounces_seen,
+		"la granada sono al rebotar %d veces para %d rebotes"
+		% [sfx.get_request_count(SfxGuns.GRENADE_BOUNCE), projectiles.bounces_seen],
+	)
+	metrics["weapon_sounds"] = "launch %d/%d/%d big %d small %d stick %d bounce %d" % [
+		sfx.get_request_count(SfxGuns.ROCKET_LAUNCH),
+		sfx.get_request_count(SfxGuns.GRENADE_LAUNCH),
+		sfx.get_request_count(SfxGuns.THRUSTER_LAUNCH),
+		sfx.get_request_count(SfxGuns.EXPLOSION_BIG),
+		sfx.get_request_count(SfxGuns.EXPLOSION_SMALL),
+		sfx.get_request_count(SfxGuns.THRUSTER_STICK),
+		sfx.get_request_count(SfxGuns.GRENADE_BOUNCE),
+	]
 
 
 func _record_final() -> void:
@@ -456,6 +515,7 @@ func _record_final() -> void:
 		projectiles.get_projectile_count() == 0,
 		"quedan %d proyectiles al acabar" % projectiles.get_projectile_count(),
 	)
+	_check_sounds()
 	if is_host_side():
 		metrics["blast_log"] = " ".join(projectiles.blast_log)
 		metrics["blast_hits_opened"] = projectiles.blast_hits_opened

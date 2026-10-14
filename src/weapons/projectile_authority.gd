@@ -67,14 +67,14 @@ const PREDICTION_WAIT_MS: int = 500
 const PREDICTION_SAME_PX: float = 0.5
 const PREDICTION_SAME_MS: int = 1
 const NO_PLAYER: int = -1
-const LAUNCH_SOUND: StringName = SfxLibrary.PISTOL_SHOT
-const EXPLOSION_SOUND: StringName = SfxLibrary.HIT_HEAVY
-const BOUNCE_SOUND: StringName = SfxLibrary.LAND
-const BOUNCE_VOLUME_DB: float = -10.0
+## Los sonidos son los de SfxGuns: salida (cohete, granada o propulsor), rebote de la granada, el
+## propulsor al pegarse (y su siseo si se pega a un jugador) y la explosion, grande o pequena.
+const BOUNCE_VOLUME_DB: float = -6.0
+## El siseo del empuje empieza un momento despues del golpe de pegarse (s) y suena flojo.
+const PUSH_SOUND_DELAY: float = 0.04
+const PUSH_VOLUME_DB: float = -4.0
 ## Por debajo de esta velocidad (px/s) un rebote no suena.
 const BOUNCE_SOUND_SPEED: float = 150.0
-const SMALL_BLAST_RADIUS: float = 100.0
-const SMALL_BLAST_VOLUME_DB: float = -8.0
 
 ## Peticiones de disparo enviadas por este proceso.
 var launches_requested: int = 0
@@ -822,7 +822,7 @@ func _apply_fired(fired: ProjectileMessages.Fired) -> void:
 	fired_log.append(
 		"%d:%d:P%d:%d" % [fired.projectile_id, fired.kind, fired.player_id, fired.ammo]
 	)
-	_play_sound(LAUNCH_SOUND, fired.origin.x)
+	_play_sound(SfxGuns.get_launch_sound(weapon.projectile), fired.origin.x)
 	projectile_fired.emit(fired)
 
 
@@ -876,7 +876,7 @@ func _apply_bounce(bounce: ProjectileMessages.Bounce) -> void:
 		],
 	)
 	if bounce.velocity.length() >= BOUNCE_SOUND_SPEED:
-		_play_sound(BOUNCE_SOUND, bounce.origin.x, BOUNCE_VOLUME_DB)
+		_play_sound(SfxGuns.GRENADE_BOUNCE, bounce.origin.x, BOUNCE_VOLUME_DB)
 	projectile_bounced.emit(bounce)
 
 
@@ -896,6 +896,9 @@ func _apply_stuck(stuck: ProjectileMessages.Stuck) -> void:
 		projectile.stuck_offset = stuck.position - _players.get_player_center(stuck.player_id)
 	projectile.drawn = stuck.position
 	stuck_seen += 1
+	_play_sound(SfxGuns.THRUSTER_STICK, stuck.position.x)
+	if stuck.player_id != NO_PLAYER:
+		_play_sound(SfxGuns.THRUSTER_PUSH, stuck.position.x, PUSH_VOLUME_DB, PUSH_SOUND_DELAY)
 	stuck_log.append(
 		"%d:P%d:%d:%d"
 		% [
@@ -928,8 +931,7 @@ func _apply_end(end: ProjectileMessages.End) -> void:
 		explosions_seen += 1
 		var radius: float = weapon.projectile.blast_radius
 		_fx.show_explosion(end.position, radius)
-		var volume: float = SMALL_BLAST_VOLUME_DB if radius < SMALL_BLAST_RADIUS else 0.0
-		_play_sound(EXPLOSION_SOUND, end.position.x, volume)
+		_play_sound(SfxGuns.get_explosion_sound(radius), end.position.x)
 	projectile_ended.emit(end)
 
 
@@ -958,10 +960,15 @@ func _measure(projectile: Projectile, end: ProjectileMessages.End) -> void:
 		path_errors.append(truth.distance_to(projectile.trace_points[index]))
 
 
-func _play_sound(sound: StringName, world_x: float, volume_db: float = 0.0) -> void:
+func _play_sound(
+	sound: StringName,
+	world_x: float,
+	volume_db: float = 0.0,
+	delay_s: float = 0.0,
+) -> void:
 	var sfx: SfxPlayer = get_node_or_null("../../SfxPlayer") as SfxPlayer
 	if sfx != null:
-		sfx.play(sound, world_x, volume_db)
+		sfx.play(sound, world_x, volume_db, delay_s)
 
 # --- Limpieza ---
 

@@ -175,6 +175,10 @@ const DISCARD_NAMES: PackedStringArray = [
 const NO_DISCARD: int = -1
 const BUTTON_THROW: StringName = &"throw"
 const BUTTON_FIRE: StringName = &"attack"
+## Un arma que cae al suelo suena un poco por debajo de lo que sonaria (cae de a poco y a menudo).
+const WEAPON_DROP_VOLUME_DB: float = -3.0
+## Lo mas que se retrasa el golpe de un arma contra el suelo en un cliente (s).
+const WEAPON_DROP_MAX_DELAY: float = 0.5
 ## Lo mas lejos de la mano del tirador que puede salir un disparo (px). La mano es la que el host
 ## dibuja o, si el tirador es de otro PC, la de su ultimo snapshot (ver _is_near_hand).
 const FIRE_ORIGIN_TOLERANCE: float = 150.0
@@ -784,9 +788,9 @@ func _fire_pellet(
 	_shot_seq[player_id] = fire.shot_seq
 	_own_shots[_shot_key(player_id, fire.shot_seq)] = true
 	if path.is_empty():
-		_show_shot(origin, result.point, pellet == 0, result.blocked)
+		_show_shot(origin, result.point, pellet == 0, result.blocked, record.data)
 	else:
-		_show_path(origin, path, pellet == 0, result.blocked)
+		_show_path(origin, path, pellet == 0, result.blocked, record.data)
 	shot_triggered.emit(player_id, fire.shot_seq)
 	NetManager.send_request(Protocol.Request.WEAPON_FIRE, WeaponMessages.encode_fire_request(fire))
 
@@ -852,43 +856,65 @@ func _shot_key(player_id: int, shot_seq: int) -> int:
 
 
 ## Lo que se ve y se oye de una bala de `from` a `to`: el trazo, el fogonazo y el disparo si sale
-## de un canon (`from_muzzle`), y una chispa donde da (`impact`).
-func _show_shot(from: Vector2, to: Vector2, from_muzzle: bool, impact: bool) -> void:
+## de un canon (`from_muzzle`), y una chispa donde da (`impact`). El disparo es el del arma (SfxGuns).
+func _show_shot(
+	from: Vector2,
+	to: Vector2,
+	from_muzzle: bool,
+	impact: bool,
+	weapon: WeaponData = null,
+) -> void:
 	_shot_fx.show_shot(from, to, from_muzzle)
 	if from_muzzle:
-		_play_sound(SfxLibrary.PISTOL_SHOT, from.x)
+		_play_sound(SfxGuns.get_shot_sound(weapon), from.x)
 	if impact:
 		FxRig.spawn_burst(IMPACT_KIND, to, Color.WHITE, (from - to).normalized())
 
 
-## Lo mismo para una bala que rebota: un trazo por tramo, chispa en cada rebote y donde acaba.
+## Lo mismo para una bala que rebota: un trazo por tramo, chispa en cada rebote y donde acaba, y un
+## "ping" suave en cada rebote, uno tras otro segun lo que ha recorrido la bala.
 func _show_path(
 	origin: Vector2,
 	points: PackedVector2Array,
 	from_muzzle: bool,
 	impact: bool,
+	weapon: WeaponData = null,
 ) -> void:
 	var from: Vector2 = origin
+	var travelled: float = 0.0
 	for index: int in points.size():
 		var to: Vector2 = points[index]
 		_shot_fx.show_shot(from, to, from_muzzle and index == 0)
 		if index < points.size() - 1 or impact:
 			FxRig.spawn_burst(IMPACT_KIND, to, Color.WHITE, (from - to).normalized())
+		travelled += from.distance_to(to)
+		if from_muzzle and index < points.size() - 1:
+			_play_sound(
+				SfxGuns.BOUNCER_PING,
+				to.x,
+				SfxGuns.PING_VOLUME_DB,
+				minf(travelled / SfxGuns.PING_SPEED, SfxGuns.PING_MAX_DELAY),
+			)
 		from = to
 	if from_muzzle:
-		_play_sound(SfxLibrary.PISTOL_SHOT, origin.x)
+		_play_sound(SfxGuns.get_shot_sound(weapon), origin.x)
 
 
 ## La explosion diminuta de una bala (pistola dorada), en todos los procesos.
 func _show_blast(point: Vector2) -> void:
 	FxRig.spawn_burst(BLAST_KIND, point, BLAST_COLOR, Vector2.UP)
-	_play_sound(SfxLibrary.HIT_LIGHT, point.x)
+	_play_sound(SfxGuns.EXPLOSION_SMALL, point.x)
 
 
-func _play_sound(sound: StringName, world_x: float) -> void:
+func _play_sound(
+	sound: StringName,
+	world_x: float,
+	volume_db: float = 0.0,
+	delay_s: float = 0.0,
+) -> void:
 	var sfx: SfxPlayer = get_node_or_null("../SfxPlayer") as SfxPlayer
 	if sfx != null:
-		sfx.play(sound, world_x)
+		sfx.play(sound, world_x, volume_db, delay_s)
 
 
 ## El nodo que dibuja los trazos de las balas.
@@ -1786,7 +1812,17 @@ func _apply_rest(rest: WeaponMessages.Rest) -> void:
 	record.rest = rest
 	if record.node != null:
 		record.node.push_rest(rest.time_ms, rest.position, rest.rotation)
+	_play_sound(SfxGuns.WEAPON_DROP, rest.position.x, WEAPON_DROP_VOLUME_DB, _get_rest_delay(rest))
 	weapon_rested.emit(rest.weapon_id)
+
+
+## Cuanto falta (s) para que el arma que se queda quieta llegue a su sitio en la pantalla de este
+## proceso. El host la simula en directo (0); los demas la ven con retraso (render_ms), asi que el golpe
+## contra el suelo suena cuando se ve, no cuando llega el aviso.
+func _get_rest_delay(rest: WeaponMessages.Rest) -> float:
+	if NetManager.is_host() or not _render_started:
+		return 0.0
+	return clampf(float(rest.time_ms - _render_ms) / 1000.0, 0.0, WEAPON_DROP_MAX_DELAY)
 
 
 func _apply_gone(gone: WeaponMessages.Gone) -> void:
@@ -1817,6 +1853,7 @@ func _apply_picked(picked: WeaponMessages.Picked) -> void:
 	record.last_position = _players.get_player_center(picked.player_id)
 	_held_by[picked.player_id] = picked.weapon_id
 	_pickup_asked.erase(picked.player_id)
+	_play_sound(SfxGuns.WEAPON_PICK, record.last_position.x)
 	# El arma en la mano cuelga del nodo del jugador (si este proceso lo tiene en esa vida).
 	var node: Node2D = _players.get_player_node(picked.player_id)
 	if node != null and _players.get_life_id(picked.player_id) == picked.life_id:
@@ -1844,6 +1881,8 @@ func _apply_dropped(dropped: WeaponMessages.Dropped) -> void:
 		return
 	var holder_id: int = record.holder_id
 	_release_holder(record)
+	if dropped.thrown:
+		_play_sound(SfxGuns.WEAPON_THROW, dropped.position.x)
 	if wake:
 		_free_node(record)
 	else:
@@ -1918,15 +1957,17 @@ func _apply_shot(shot: WeaponMessages.Shot) -> void:
 		not shot.reflected and _own_shots.erase(_shot_key(shot.player_id, shot.shot_seq))
 	)
 	if not own:
+		var weapon: WeaponData = record.data if record != null else null
 		if shot.points.is_empty():
 			_show_shot(
 				shot.origin,
 				shot.get_end(),
 				not shot.reflected and not shot.follow_up,
 				shot.impact,
+				weapon,
 			)
 		else:
-			_show_path(shot.origin, shot.points, not shot.follow_up, shot.impact)
+			_show_path(shot.origin, shot.points, not shot.follow_up, shot.impact, weapon)
 	if record != null and not shot.reflected and shot.impact and record.data.has_blast():
 		_show_blast(shot.get_end())
 	shot_fired.emit(shot)

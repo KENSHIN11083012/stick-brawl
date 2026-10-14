@@ -17,6 +17,7 @@ var _root: Node = null
 var _spawner: SpawnManager = null
 var _combat: CombatAuthority = null
 var _weapons: WeaponAuthority = null
+var _sfx: SfxPlayer = null
 var _projectiles: ProjectileAuthority = null
 var _weapon_id: int = 0
 var _seq: int = 0
@@ -41,6 +42,8 @@ func before_each() -> void:
 	_spawner = SpawnManager.new()
 	_spawner.name = "SpawnManager"
 	_root.add_child(_spawner)
+	_sfx = SfxPlayer.create(_spawner)
+	_root.add_child(_sfx)
 	var loader: LevelLoader = LevelLoader.new()
 	loader.name = "LevelLoader"
 	_root.add_child(loader)
@@ -168,6 +171,10 @@ func test_a_grenade_explodes_when_its_fuse_ends() -> void:
 	assert_gte(NetManager.now_ms() - _fired[0].time_ms, 1500, "nunca antes de su hora")
 	assert_eq(_projectiles.get_projectile_count(), 0)
 	assert_eq(_projectiles.explosions_seen, 1)
+	assert_eq(_sfx.get_request_count(SfxGuns.GRENADE_LAUNCH), 1, "la granada sale con su sonido")
+	assert_eq(_sfx.get_request_count(SfxGuns.EXPLOSION_BIG), 1, "explota con la explosion grande")
+	assert_eq(_sfx.get_request_count(SfxGuns.EXPLOSION_SMALL), 0)
+	assert_eq(_sfx.get_request_count(SfxLibrary.HIT_HEAVY), 0, "y ya no con el golpe fuerte")
 	assert_eq(_hits.size(), 0, "a 2000 px de todos")
 	# Explota donde dice la formula: en el arco, 1.5 s despues de salir.
 	var expected: Vector2 = Vector2(0.0, -2000.0) + Vector2(40.0, -100.0) * 1.5
@@ -232,6 +239,13 @@ func test_a_stuck_thruster_pushes_its_carrier_and_dies_with_it() -> void:
 		ProjectileMessages.encode_stuck(stuck),
 	)
 	assert_eq(_projectiles.stuck_seen, 1)
+	assert_eq(
+		_sfx.get_request_count(SfxGuns.THRUSTER_LAUNCH),
+		1,
+		"sale con el sonido del propulsor",
+	)
+	assert_eq(_sfx.get_request_count(SfxGuns.THRUSTER_STICK), 1, "al pegarse suena el clac")
+	assert_eq(_sfx.get_request_count(SfxGuns.THRUSTER_PUSH), 1, "y, pegado a un jugador, el siseo")
 	assert_eq(_projectiles.get_carrier(projectile_id), OTHER)
 	assert_eq(_projectiles.get_stuck_count(OTHER), 1)
 	assert_eq(_projectiles.get_stuck_count(SHOOTER), 0)
@@ -360,6 +374,9 @@ func test_a_launch_spends_one_rocket_and_creates_the_projectile() -> void:
 	assert_eq(_projectiles.get_leg_count(fired.projectile_id), 1, "un tramo: el disparo")
 	assert_eq(_projectiles.fired_log[0], "%d:20:P0:2" % fired.projectile_id)
 	assert_eq(_hits.size(), 0, "un cohete al aire no golpea a nadie")
+	assert_eq(_sfx.get_request_count(SfxGuns.ROCKET_LAUNCH), 1, "sale con el sonido del cohete")
+	assert_eq(_sfx.get_request_count(SfxGuns.GRENADE_LAUNCH), 0)
+	assert_eq(_sfx.get_request_count(SfxLibrary.PISTOL_SHOT), 0, "y ya no con el de la pistola")
 
 
 func test_a_long_direction_does_not_make_a_faster_rocket() -> void:

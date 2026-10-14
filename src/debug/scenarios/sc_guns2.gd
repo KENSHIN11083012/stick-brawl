@@ -98,6 +98,11 @@ var _flow: RoundFlow = null
 var _combat: CombatAuthority = null
 var _weapons: WeaponAuthority = null
 var _sfx: SfxPlayer = null
+## Sonidos de disparo que se esperan, por nombre (cada cartucho suena una vez, con el sonido de su
+## arma), y "pings" de rebote.
+var _sounds_expected: Dictionary[StringName, int] = { }
+var _pings_expected: int = 0
+var _blasts_expected: int = 0
 var _role: String = "local"
 var _shooter_id: int = 0
 var _victim_id: int = 1
@@ -1429,6 +1434,14 @@ func _on_shot_fired(shot: WeaponMessages.Shot) -> void:
 	if not shot.follow_up:
 		_cartridges += 1
 		_ammo_log.append(str(shot.ammo))
+		var data: WeaponData = _weapons.get_weapon_data(shot.weapon_id)
+		var sound: StringName = SfxGuns.get_shot_sound(data)
+		_sounds_expected[sound] = _sounds_expected.get(sound, 0) + 1
+		# La bala dorada explota donde da: una explosion pequena por cada impacto.
+		if shot.impact and data != null and data.has_blast():
+			_blasts_expected += 1
+		# Un "ping" por cada rebote de una bala del bouncer (los puntos menos donde acaba).
+		_pings_expected += maxi(shot.points.size() - 1, 0)
 	if _recording:
 		_arrivals_ms.append(NetManager.now_ms())
 
@@ -1562,6 +1575,34 @@ func _check_burst_rate(
 	)
 
 
+## Cada disparo sono una vez en este proceso con el sonido de su arma, y cada rebote del bouncer
+## con su "ping" (los dos cuentan igual si el disparo lo hizo este proceso o lo vio llegar).
+func _check_shot_sounds() -> void:
+	var parts: PackedStringArray = PackedStringArray()
+	for sound: StringName in SfxGuns.SHOT_NAMES:
+		var wanted: int = _sounds_expected.get(sound, 0)
+		var got: int = _sfx.get_request_count(sound)
+		if wanted > 0 or got > 0:
+			parts.append("%s=%d" % [sound, got])
+		_expect(
+			got == wanted,
+			"el disparo %s sono %d veces (se esperaban %d)" % [sound, got, wanted],
+		)
+	var pings: int = _sfx.get_request_count(SfxGuns.BOUNCER_PING)
+	parts.append("pings=%d" % pings)
+	_expect(
+		pings == _pings_expected,
+		"los rebotes sonaron %d veces (se esperaban %d)" % [pings, _pings_expected],
+	)
+	var blasts: int = _sfx.get_request_count(SfxGuns.EXPLOSION_SMALL)
+	parts.append("explosiones=%d" % blasts)
+	_expect(
+		blasts == _blasts_expected,
+		"las balas doradas hicieron %d explosiones (se esperaban %d)" % [blasts, _blasts_expected],
+	)
+	metrics["shot_sounds"] = " ".join(parts)
+
+
 func _expect_percent(moment: String, player_id: int, tenths: int) -> void:
 	_expect(
 		MatchState.get_percent_tenths(player_id) == tenths,
@@ -1592,6 +1633,7 @@ func _record_final() -> void:
 	metrics["flashes_shown"] = _weapons.get_shot_fx().flashes_shown
 	metrics["ignored_events"] = _weapons.ignored_events
 	_expect(_weapons.ignored_events == 0, "%d eventos de armas no valian" % _weapons.ignored_events)
+	_check_shot_sounds()
 	_expect(
 		_cartridges == _expected_cartridges,
 		"%d disparos en total (se esperaban %d)" % [_cartridges, _expected_cartridges],
