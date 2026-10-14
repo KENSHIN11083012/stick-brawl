@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 63
+theme = &"castle"
+display_name = "La torre del homenaje"
+solids = Array[Rect2]([Rect2(-960, 0, 1920, 64), Rect2(-100, -300, 200, 300)])
+platforms = Array[Rect2]([Rect2(-900, -180, 360, 48), Rect2(540, -180, 360, 48), Rect2(-170, -480, 340, 48)])
+spawns = PackedVector2Array(-820, -180, -640, -180, 640, -180, 820, -180)
+pieces = Array[Dictionary]([{
+"kind": "platform",
+"rect": Rect2(-410, -48, 220, 48),
+"travel": Vector2(0, -252),
+"period_ms": 6000
+}, {
+"kind": "platform",
+"rect": Rect2(190, -48, 220, 48),
+"travel": Vector2(0, -252),
+"period_ms": 6000,
+"phase_ms": 3000
+}])

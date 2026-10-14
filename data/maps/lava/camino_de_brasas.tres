@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 133
+theme = &"lava"
+display_name = "Camino de brasas"
+solids = Array[Rect2]([Rect2(-980, -240, 300, 700), Rect2(-570, -120, 300, 580), Rect2(100, 120, 300, 340), Rect2(510, 240, 300, 220)])
+platforms = Array[Rect2]([Rect2(-350, -300, 240, 48), Rect2(360, -60, 240, 48)])
+spawns = PackedVector2Array(-900, -240, -740, -240, 560, 240, 740, 240)
+pieces = Array[Dictionary]([{
+"kind": "lava",
+"rect": Rect2(-1130, 400, 2090, 210)
+}, {
+"kind": "pillar",
+"rect": Rect2(-160, 0, 170, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}, {
+"kind": "spikes",
+"rect": Rect2(170, 72, 160, 48)
+}])

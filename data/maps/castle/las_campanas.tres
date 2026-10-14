@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 61
+theme = &"castle"
+display_name = "Las campanas"
+solids = Array[Rect2]([Rect2(-920, 0, 1840, 64)])
+platforms = Array[Rect2]([Rect2(-900, -190, 240, 48), Rect2(660, -190, 240, 48), Rect2(-110, -180, 220, 48)])
+spawns = PackedVector2Array(-780, -190, -620, 0, 620, 0, 780, -190)
+pieces = Array[Dictionary]([{
+"kind": "pendulum",
+"rect": Rect2(-401, -366, 402, 346),
+"swing_degrees": 32.0,
+"period_ms": 3600,
+"ball_radius": 36.0
+}, {
+"kind": "pendulum",
+"rect": Rect2(-1, -366, 402, 346),
+"swing_degrees": 32.0,
+"period_ms": 3600,
+"phase_ms": 1800,
+"ball_radius": 36.0
+}])

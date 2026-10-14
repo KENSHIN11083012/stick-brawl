@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 137
+theme = &"lava"
+display_name = "El pozo de fuego"
+solids = Array[Rect2]([Rect2(-940, 60, 340, 400), Rect2(600, 60, 340, 400), Rect2(-180, 120, 360, 340)])
+platforms = Array[Rect2]([Rect2(-560, -120, 220, 48), Rect2(340, -120, 220, 48), Rect2(-160, -300, 320, 48)])
+spawns = PackedVector2Array(-860, 60, -700, 60, 700, 60, 860, 60)
+pieces = Array[Dictionary]([{
+"kind": "lava",
+"rect": Rect2(-1090, 260, 2180, 350)
+}, {
+"kind": "pillar",
+"rect": Rect2(-440, 60, 150, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}, {
+"kind": "pillar",
+"rect": Rect2(290, 60, 150, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}, {
+"kind": "spikes",
+"rect": Rect2(-60, 72, 120, 48)
+}])

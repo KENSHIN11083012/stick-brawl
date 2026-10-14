@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 55
+theme = &"castle"
+display_name = "La muralla"
+solids = Array[Rect2]([Rect2(-860, 0, 1720, 64), Rect2(-540, -100, 140, 100), Rect2(400, -100, 140, 100)])
+platforms = Array[Rect2]([Rect2(-210, -250, 420, 48), Rect2(-880, -180, 260, 48), Rect2(620, -180, 260, 48)])
+spawns = PackedVector2Array(-750, -180, -300, 0, 300, 0, 750, -180)

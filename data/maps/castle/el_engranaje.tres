@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 60
+theme = &"castle"
+display_name = "El engranaje"
+solids = Array[Rect2]([Rect2(-860, 0, 1720, 64)])
+platforms = Array[Rect2]([Rect2(-800, -170, 260, 48), Rect2(540, -170, 260, 48), Rect2(-470, -330, 220, 48), Rect2(250, -330, 220, 48)])
+spawns = PackedVector2Array(-670, -170, -420, 0, 420, 0, 670, -170)
+pieces = Array[Dictionary]([{
+"kind": "platform",
+"rect": Rect2(-170, -378, 340, 48),
+"period_ms": 0,
+"spin_period_ms": 7000
+}])

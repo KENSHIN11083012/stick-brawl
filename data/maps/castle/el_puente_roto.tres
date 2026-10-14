@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 65
+theme = &"castle"
+display_name = "El puente roto"
+solids = Array[Rect2]([Rect2(-900, 0, 380, 64), Rect2(-340, 60, 240, 64), Rect2(60, -60, 240, 64), Rect2(480, 0, 420, 64)])
+spawns = PackedVector2Array(-820, 0, -640, 0, 640, 0, 820, 0)
+pieces = Array[Dictionary]([{
+"kind": "platform",
+"rect": Rect2(-200, -260, 240, 48),
+"travel": Vector2(400, 0),
+"period_ms": 6000
+}, {
+"kind": "spikes",
+"rect": Rect2(-270, 12, 100, 48)
+}])

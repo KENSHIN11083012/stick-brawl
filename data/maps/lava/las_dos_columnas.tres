@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 134
+theme = &"lava"
+display_name = "Las dos columnas"
+solids = Array[Rect2]([Rect2(-900, -120, 340, 580), Rect2(560, -120, 340, 580)])
+platforms = Array[Rect2]([Rect2(-180, -330, 360, 48)])
+spawns = PackedVector2Array(-820, -120, -660, -120, 660, -120, 820, -120)
+pieces = Array[Dictionary]([{
+"kind": "lava",
+"rect": Rect2(-1050, 200, 2100, 410)
+}, {
+"kind": "pillar",
+"rect": Rect2(-410, -120, 150, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}, {
+"kind": "pillar",
+"rect": Rect2(-85, -40, 170, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}, {
+"kind": "pillar",
+"rect": Rect2(260, -120, 150, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}])

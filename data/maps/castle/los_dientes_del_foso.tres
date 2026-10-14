@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 59
+theme = &"castle"
+display_name = "Los dientes del foso"
+solids = Array[Rect2]([Rect2(-900, 0, 540, 64), Rect2(-160, 0, 320, 64), Rect2(360, 0, 540, 64)])
+platforms = Array[Rect2]([Rect2(-880, -190, 260, 48), Rect2(620, -190, 260, 48), Rect2(-200, -300, 400, 48)])
+spawns = PackedVector2Array(-740, -190, -520, 0, 520, 0, 740, -190)
+pieces = Array[Dictionary]([{
+"kind": "saw",
+"rect": Rect2(-308, -32, 96, 96)
+}, {
+"kind": "saw",
+"rect": Rect2(212, -32, 96, 96)
+}])

@@ -180,11 +180,11 @@ tenia el original (objetivo: unos 100 mapas).
 | 1 | `woods` | Bosque | 10-19 | solo plataformas fijas a varias alturas | 4 | 4 | 0 |
 | 2 | `desert` | Desierto | 20-34 | cajas fisicas que se derrumban (**no existen aun**) | 0 | 10 | 10 |
 | 3 | `factory` | Fabrica | 35-54 | `platform` (moviles, ascensores, giratorias), `conveyor`, `spikes`, `laser`, `crates` | 12 | 12 | 0 |
-| 4 | `castle` | Castillo | 55-79 | `pendulum`, `crusher`, `platform` giratoria, `saw` (cadenas: **no existen aun**) | 0 | 18 | 18 |
+| 4 | `castle` | Castillo | 55-79 | `pendulum`, `crusher`, `platform` giratoria, `saw` (cadenas: **no existen aun**) | 12 | 18 | 6 (los de cadenas: ids 67-79 libres) |
 | 5 | `winter` | Invierno | 80-99 | hielo destruible (**no existe aun**) | 0 | 13 | 13 |
 | 6 | `laser` | Laser | 100-114 | `laser`, `sweep_laser`, `platform` | 8 | 8 | 0 |
 | 7 | `western` | Oeste | 115-129 | barriles explosivos y armas iniciales (**no existen aun**), `crates` | 0 | 10 | 10 |
-| 8 | `lava` | Lava | 130-144 | `lava`, `spikes`, `pillar` (cadenas: **no existen aun**) | 0 | 10 | 10 |
+| 8 | `lava` | Lava | 130-144 | `lava`, `spikes`, `pillar` (cadenas: **no existen aun**) | 8 | 10 | 2 (los de cadenas: ids 138-144 libres) |
 | 9 | `halloween` | Halloween | 145-159 | `ghost` | 7 | 7 | 0 |
 | 10 | `boss` | Jefes | 160-169 | jefes (**no existen aun**) | 0 | 4 | 4 |
 
@@ -219,6 +219,26 @@ Mapas hechos:
 | 105 | Laser | Pozo de luz | Una cubierta larga con un barrido debajo; dos ascensores laterales |
 | 106 | Laser | Doble filo | Una cubierta con un barrido debajo y dos laseres encima que parten su superficie |
 | 107 | Laser | Travesia | Dos pasarelas cortas hacia una isla central bajo un laser de barrido |
+| 55 | Castillo | La muralla | Pasillo de almenas: dos merlones, un adarve central y dos repisas altas (sin trampas) |
+| 56 | Castillo | El patio de armas | Patio ancho con una bola de pinchos que cuelga de una viga sobre el centro |
+| 57 | Castillo | El puente levadizo | Foso sin fondo entre dos orillas altas; un puente va y viene y hay una plataforma encima |
+| 58 | Castillo | La sala del verdugo | Dos muros con dientes que se cierran en medio del suelo; repisas y un puente alto |
+| 59 | Castillo | Los dientes del foso | Tres losas y dos zanjas de las que asoma una sierra |
+| 60 | Castillo | El engranaje | Una barra gigante gira entre dos terrazas, sobre un suelo largo |
+| 61 | Castillo | Las campanas | Puente largo con dos bolas de pinchos que se turnan y un refugio central |
+| 62 | Castillo | El calabozo | Suelo con dos tramos de pinchos, un bloque central y repisas para saltarlos |
+| 63 | Castillo | La torre del homenaje | Torreon central al que se sube por dos ascensores que se alternan |
+| 64 | Castillo | Las mazmorras | Zanja honda bajo un puente; la bola de pinchos cuelga del puente |
+| 65 | Castillo | El puente roto | Trozos de puente a distintas alturas, pinchos en uno y una plataforma alta que va y viene |
+| 66 | Castillo | Las tres pruebas | Un muro que aplasta, un tramo firme con repisa y una zanja con sierra |
+| 130 | Lava | El lago de fuego | Tres islas de roca sobre la lava y plataformas en piramide (sin trampas aparte de la lava) |
+| 131 | Lava | Pilares de ceniza | Tres pilares que se hunden al pisarlos unen las dos orillas |
+| 132 | Lava | La caldera | Isla central con pinchos, dos pilares a cada lado y bordes altos |
+| 133 | Lava | Camino de brasas | Escalera de islas hacia abajo con un pilar y una losa de pinchos |
+| 134 | Lava | Las dos columnas | Dos torres altas unidas por tres pilares en V |
+| 135 | Lava | El volcan | Dos escaleras de pilares que suben a una cima estrecha |
+| 136 | Lava | La pasarela | Pasarela con pinchos sobre la lava y un pilar en el centro |
+| 137 | Lava | El pozo de fuego | Orillas, isla baja con pinchos, dos pilares y plataformas altas |
 | 145 | Halloween | La cripta | Islas unidas por dos puentes fantasma que se alternan; otros dos suben al altillo |
 | 146 | Halloween | Paso en falso | Una orilla baja y una repisa alta unidas solo por dos escalones fantasma, con una red debajo |
 | 147 | Halloween | El campanario | Torre: de la base al campanario por repisas fantasma que se alternan a cada lado |

@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 135
+theme = &"lava"
+display_name = "El volcan"
+solids = Array[Rect2]([Rect2(-1000, 0, 380, 460), Rect2(620, 0, 380, 460), Rect2(-90, -270, 180, 730)])
+platforms = Array[Rect2]([Rect2(-160, -450, 320, 48)])
+spawns = PackedVector2Array(-920, 0, -760, 0, 760, 0, 920, 0)
+pieces = Array[Dictionary]([{
+"kind": "lava",
+"rect": Rect2(-1150, 180, 2300, 430)
+}, {
+"kind": "pillar",
+"rect": Rect2(-540, -90, 150, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}, {
+"kind": "pillar",
+"rect": Rect2(-320, -180, 150, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}, {
+"kind": "pillar",
+"rect": Rect2(170, -180, 150, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}, {
+"kind": "pillar",
+"rect": Rect2(390, -90, 150, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}])

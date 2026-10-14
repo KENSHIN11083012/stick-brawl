@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 64
+theme = &"castle"
+display_name = "Las mazmorras"
+solids = Array[Rect2]([Rect2(-900, 0, 420, 364), Rect2(480, 0, 420, 364), Rect2(-480, 300, 960, 64)])
+platforms = Array[Rect2]([Rect2(-400, 0, 800, 48), Rect2(-480, 180, 200, 48), Rect2(280, 180, 200, 48)])
+spawns = PackedVector2Array(-780, 0, -600, 0, 600, 0, 780, 0)
+pieces = Array[Dictionary]([{
+"kind": "pendulum",
+"rect": Rect2(-158, 48, 316, 226),
+"swing_degrees": 40.0,
+"period_ms": 3200,
+"ball_radius": 36.0
+}])

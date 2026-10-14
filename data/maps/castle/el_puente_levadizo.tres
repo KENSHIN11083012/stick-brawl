@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 57
+theme = &"castle"
+display_name = "El puente levadizo"
+solids = Array[Rect2]([Rect2(-900, 0, 520, 240), Rect2(380, 0, 520, 240)])
+platforms = Array[Rect2]([Rect2(-170, -270, 340, 48), Rect2(-590, -190, 200, 48), Rect2(390, -190, 200, 48)])
+spawns = PackedVector2Array(-800, 0, -630, 0, 630, 0, 800, 0)
+pieces = Array[Dictionary]([{
+"kind": "platform",
+"rect": Rect2(-380, 0, 260, 48),
+"travel": Vector2(500, 0),
+"period_ms": 5200
+}])

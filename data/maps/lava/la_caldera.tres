@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 132
+theme = &"lava"
+display_name = "La caldera"
+solids = Array[Rect2]([Rect2(-960, -140, 400, 600), Rect2(-210, 0, 420, 460), Rect2(560, -140, 400, 600)])
+platforms = Array[Rect2]([Rect2(-130, -230, 260, 48)])
+spawns = PackedVector2Array(-880, -140, -700, -140, 700, -140, 880, -140)
+pieces = Array[Dictionary]([{
+"kind": "lava",
+"rect": Rect2(-1110, 180, 2220, 430)
+}, {
+"kind": "pillar",
+"rect": Rect2(-460, -140, 140, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}, {
+"kind": "pillar",
+"rect": Rect2(320, -140, 140, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}, {
+"kind": "spikes",
+"rect": Rect2(-120, -48, 240, 48)
+}])

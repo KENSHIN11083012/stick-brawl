@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 58
+theme = &"castle"
+display_name = "La sala del verdugo"
+solids = Array[Rect2]([Rect2(-900, 0, 1800, 64)])
+platforms = Array[Rect2]([Rect2(-880, -190, 260, 48), Rect2(620, -190, 260, 48), Rect2(-200, -400, 400, 48)])
+spawns = PackedVector2Array(-750, -190, -470, 0, 470, 0, 750, -190)
+pieces = Array[Dictionary]([{
+"kind": "crusher",
+"rect": Rect2(-260, -240, 520, 240)
+}])

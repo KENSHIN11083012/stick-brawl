@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 131
+theme = &"lava"
+display_name = "Pilares de ceniza"
+solids = Array[Rect2]([Rect2(-900, 0, 360, 300), Rect2(540, 0, 360, 300)])
+platforms = Array[Rect2]([Rect2(-260, -190, 180, 48), Rect2(80, -190, 180, 48), Rect2(-120, -370, 240, 48)])
+spawns = PackedVector2Array(-800, 0, -640, 0, 640, 0, 800, 0)
+pieces = Array[Dictionary]([{
+"kind": "lava",
+"rect": Rect2(-1050, 180, 2100, 270)
+}, {
+"kind": "pillar",
+"rect": Rect2(-420, 0, 160, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}, {
+"kind": "pillar",
+"rect": Rect2(-80, 0, 160, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}, {
+"kind": "pillar",
+"rect": Rect2(260, 0, 160, 220),
+"sink_depth": 110.0,
+"sink_speed": 60.0,
+"rise_speed": 45.0
+}])

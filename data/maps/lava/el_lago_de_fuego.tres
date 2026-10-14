@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 130
+theme = &"lava"
+display_name = "El lago de fuego"
+solids = Array[Rect2]([Rect2(-900, 0, 460, 300), Rect2(-200, 0, 400, 300), Rect2(440, 0, 460, 300)])
+platforms = Array[Rect2]([Rect2(-360, -170, 200, 48), Rect2(160, -170, 200, 48), Rect2(-140, -340, 280, 48)])
+spawns = PackedVector2Array(-800, 0, -620, 0, 620, 0, 800, 0)
+pieces = Array[Dictionary]([{
+"kind": "lava",
+"rect": Rect2(-1050, 180, 2100, 270)
+}])
