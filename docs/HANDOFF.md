@@ -13,7 +13,7 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
 - Erick habla español: **responder siempre en español**, corto y claro; explicar sin jerga cuando pregunte.
 - Repo: `C:\Users\Usuario\Documents\GitHub\stick-brawl` (este PC; el usuario de Windows es `Usuario`). Remoto
   `origin` = `github.com/KENSHIN11083012/stick-brawl`. **Una sola rama `main`**; nunca crear ramas.
-- **Nada de lo hecho el 2026-10-12/14 está subido a GitHub** (50 commits locales hasta este relevo). Subir solo si Erick lo pide.
+- **Nada de lo hecho el 2026-10-12/14 está subido a GitHub** (53 commits locales hasta este relevo). Subir solo si Erick lo pide.
 - Erick pidió repartir el trabajo entre subagentes según dificultad: Haiku/Sonnet para lo mecánico, Sonnet alto para
   implementación con especificación clara, Opus alto para diseño, red y fallos de causa desconocida. Como mucho
   **3 agentes a la vez** (con más, la cuota se gasta en 2–3 h y la sesión se corta).
@@ -41,8 +41,7 @@ este PC son `C:\Users\Usuario\Documents\GitHub\stick-brawl` (no editar `CLAUDE.m
 ## 3. Estado exacto al dejarlo
 
 `main` está limpio y su último gate completo es (ver el último commit de código):
-`Gate: import OK | lint OK | fmt OK | gut 1871/1871 | M1 244/244 | M2 149/149 (intermitentes: thruster/lag 5/5)` —
-`Protocol.VERSION = 16`.
+`Gate: import OK | lint OK | fmt OK | gut 1871/1871 | M1 244/244 | M2 156/156` — `Protocol.VERSION = 16`.
 
 Lo que hay en `main` (todo con gate completo en verde):
 
