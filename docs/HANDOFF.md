@@ -123,9 +123,10 @@ Castillo con cadenas y Lava con cadenas; después dijo "no más mapas": **pregun
   posición de un títere, tabla de armas): esperar a una condición observable con plazo o apuntar el valor cuando se
   confirma. Cada par nuevo lleva una variante `_late` con un proceso retrasado (`--late=N` / `--host-late=N`). Así se
   arreglaron los 11 intermitentes de estos dos días.
-- Las copias de `stick-brawl-wt\` de este trabajo ya están integradas salvo `mech2` (aparcada). Se pueden borrar con
-  el procedimiento de la sección 7 (¡nunca `git worktree remove` a secas!). La copia `integ` era la de montar lotes.
-  `stick-brawl-wt\_research\` tiene la investigación del juego original (armas y mapas) y logs de fallos.
+- El 2026-10-15 se borraron, a petición de Erick, todas las copias de `stick-brawl-wt\` ya integradas y la carpeta
+  `_research` (la investigación del juego original y los logs de fallos). Solo queda `stick-brawl-wt\mech2` (aparcada,
+  también en la etiqueta `wip-physics`). Para borrar una copia, el procedimiento de la sección 7 (¡nunca
+  `git worktree remove` a secas!).
 
 ## 6. Gate y herramientas
 
