@@ -4,6 +4,7 @@ extends Scenario
 ##   sin argumentos de red   2 jugadores locales: no debe enviarse nada
 ##   --host ...              1 jugador propio; espera a que cada cliente anada el suyo
 ##   --join=...              anade su jugador y ademas envia dos snapshots falsos que el host debe tirar
+##   --host-late=<ticks>     (prueba de regresion, en red) el host mide ese numero de ticks mas tarde
 ## Cada proceso vuelca dos trazas en <out>.trace.json: la pose real de sus stickmen en cada tick y la
 ## pose que mostraron sus titeres en cada frame, las dos con la hora de red de la pose.
 ## tools\run_net_pair.ps1 las cruza: a la misma hora, el titere debe estar donde estaba el original.
@@ -23,8 +24,9 @@ enum Phase {
 const EXIT_TIMEOUT: int = 13
 const WAIT_TICKS: int = 1200
 const MEASURE_TICKS: int = 600
-## El cliente se queda un poco mas: asi el host termina de medir antes de perder al titere.
+## El cliente se queda al menos un poco mas que el host y hasta que este avise de que ha medido.
 const LEAVE_DELAY_TICKS: int = 45
+const MEASURED_MARK: String = "measured"
 const OFFLINE_PLAYERS: int = 2
 const FLOOR: Rect2 = Rect2(-3000.0, 0.0, 6000.0, 48.0)
 const VIEW: Rect2 = Rect2(-960.0, -700.0, 1920.0, 1080.0)
@@ -128,7 +130,7 @@ func step(tick: int) -> void:
 		Phase.WAIT_LEAVE:
 			if _peers_left >= _expect_peers:
 				_close()
-			elif tick > _start_tick + MEASURE_TICKS + WAIT_TICKS:
+			elif tick > _start_tick + _measure_tick() + WAIT_TICKS:
 				_time_out("se fueron %d de %d peers" % [_peers_left, _expect_peers])
 
 
@@ -172,8 +174,10 @@ func _step_gather(tick: int) -> void:
 ## `tick` cuenta desde que todos aparecieron.
 func _step_run(tick: int) -> void:
 	if _measured:
-		if tick >= MEASURE_TICKS + LEAVE_DELAY_TICKS:
+		if tick >= MEASURE_TICKS + LEAVE_DELAY_TICKS and _host_has_measured():
 			_close()
+		elif tick > MEASURE_TICKS + WAIT_TICKS:
+			_time_out("el host no avisa de que ha medido")
 		return
 	var time_ms: float = _relay.get_tick_time_ms()
 	for player_id: int in _inputs:
@@ -196,13 +200,44 @@ func _step_run(tick: int) -> void:
 		_stats_start_wall = _wall_ms()
 	if tick == FORGE_TICK and _is_client:
 		_send_forged_snapshots()
-	if tick == MEASURE_TICKS:
+	if tick == _measure_tick():
 		_measure()
 		_measured = true
+		_announce_measured()
 		if metrics["role"] == "host":
 			_phase = Phase.WAIT_LEAVE
 		elif metrics["role"] == "local":
 			_close()
+
+
+## (Host) Avisa a los clientes, por el archivo compartido del lanzador, de que ya ha medido: hasta
+## entonces un cliente no se va (un host que va por detras perderia al titere antes de medirlo).
+func _announce_measured() -> void:
+	var path: String = CmdArgs.get_string("shared-file")
+	if path.is_empty() or metrics["role"] != "host":
+		return
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		_problems.append("no se pudo escribir %s" % path)
+		return
+	file.store_string(MEASURED_MARK)
+	file.close()
+
+
+## (Cliente) El host ya ha medido. Sin archivo compartido (a mano) no hay a quien esperar.
+func _host_has_measured() -> bool:
+	var path: String = CmdArgs.get_string("shared-file")
+	if path.is_empty() or metrics["role"] != "client":
+		return true
+	return FileAccess.file_exists(path) and FileAccess.get_file_as_string(path) == MEASURED_MARK
+
+
+## Tick (desde que todos aparecieron) en que este proceso mide. Con --host-late=<ticks> (prueba de
+## regresion) el host mide esos ticks mas tarde: un host que va por detras de los clientes.
+func _measure_tick() -> int:
+	if metrics["role"] == "host":
+		return MEASURE_TICKS + CmdArgs.get_int("host-late", 0)
+	return MEASURE_TICKS
 
 
 ## Verdadero cuando este proceso ya envia snapshots y todos sus titeres ya reciben los suyos (en el

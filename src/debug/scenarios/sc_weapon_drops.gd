@@ -59,6 +59,9 @@ const RIDE_SPEED_TOLERANCE: float = 60.0
 const WATCH_TICKS: int = 720
 const MAX_UNSUPPORTED_TICKS: int = 3 * WeaponAuthority.SUPPORT_CHECK_TICKS
 const ROUND_ONE_MS: int = 60000
+## Lo que puede faltarle al reloj de red de un cliente para la hora de cierre de la ronda cuando le llega
+## el cierre del host (desajuste admitido entre los relojes de dos procesos).
+const ROUND_CLOCK_SLACK_MS: int = 40
 const ROUND_TWO_MS: int = 11000
 const SHORT_PAUSE_MS: int = 1500
 const LINGER_TICKS: int = 240
@@ -253,9 +256,18 @@ func _play_round(round_number: int, length_ms: int) -> void:
 	_start_ms = MatchState.start_time_ms
 	_last_next_ms = WeaponSpawner.NO_TIME
 	var first_index: int = _spawn_offsets.size()
-	while NetManager.now_ms() - _start_ms < length_ms:
+	while _round_clock_ms() < length_ms:
 		if MatchState.phase != MatchState.Phase.PLAYING:
-			await _abort("la ronda %d se acabo antes de tiempo" % round_number)
+			# El host cierra la ronda cuando su reloj llega a la hora. A quien lee un reloj de red unos ms
+			# por detras le llega el cierre antes de que el suyo la alcance: si falta menos que el
+			# desajuste entre relojes que admite el resto de pares (StartSync, 40 ms), es a su hora.
+			var missing_ms: int = length_ms - _round_clock_ms()
+			if _role != "client" or missing_ms > ROUND_CLOCK_SLACK_MS:
+				await _abort(
+					"la ronda %d se acabo antes de tiempo (faltaban %d ms)"
+					% [round_number, missing_ms],
+				)
+			break
 		await stepped
 	_expect(
 		_spawn_offsets.size() > first_index,
@@ -270,6 +282,14 @@ func _play_round(round_number: int, length_ms: int) -> void:
 	if _role != "client":
 		_expect(_flow.host_end_round(), "el host no pudo cerrar la ronda %d" % round_number)
 	await _wait_until(_is_not_phase.bind(MatchState.Phase.PLAYING), WAIT_TICKS, "el fin de ronda")
+
+
+## Hora de la ronda (ms de red desde su inicio) tal como la lee este proceso. Con --clock-behind=<ms>
+## (prueba de regresion) el que NO es el host la lee esos ms por detras, como un reloj de red mal
+## sincronizado: a el le llega el cierre de la ronda que hace el host antes de que su reloj llegue.
+func _round_clock_ms() -> int:
+	var behind: int = 0 if NetManager.is_host() else CmdArgs.get_int("clock-behind", 0)
+	return NetManager.now_ms() - _start_ms - behind
 
 
 ## Lo que se mira en cada tick de la partida.

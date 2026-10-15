@@ -74,6 +74,8 @@ var _waited_since: int = 0
 var _new_life_tick: int = -1
 var _denied: int = 0
 var _expected_denied: int = 0
+## (--denied-late) Tick en que se cuenta cada rechazo retrasado.
+var _denied_due: Array[int] = []
 var _peers_left: int = 0
 var _end_reason: String = ""
 var _leaving: bool = false
@@ -93,10 +95,7 @@ func setup() -> void:
 	_main = get_tree().current_scene as Main
 	_spawner = _main.get_node("SpawnManager") as SpawnManager
 	_relay = _main.get_node("RagdollRelay") as RagdollRelay
-	PlayerRegistry.request_denied.connect(
-		func(_kind: int) -> void:
-			_denied += 1,
-	)
+	PlayerRegistry.request_denied.connect(_on_request_denied)
 	NetManager.peer_left.connect(
 		func(_peer: int) -> void:
 			_peers_left += 1,
@@ -140,6 +139,9 @@ func setup() -> void:
 
 func step(tick: int) -> void:
 	_tick = tick
+	while not _denied_due.is_empty() and _denied_due[0] <= tick:
+		_denied_due.pop_front()
+		_denied += 1
 	if is_done() or _plan.is_empty():
 		return
 	var first: bool = not _entered
@@ -239,6 +241,16 @@ func _make_plan() -> Array[Stage]:
 ## que ya reciben snapshots. Cada uno en un punto de aparicion distinto. Quien despues va a jugar
 ## espera ademas a que empiece la ronda; el cliente que solo espera a perder al host, no (al host lo
 ## matan a los pocos segundos).
+## Un rechazo del host. Con --denied-late=<ticks> (prueba de regresion, cliente) este proceso se entera
+## de cada rechazo esos ticks mas tarde: la respuesta del host tarda mas de lo que se esperaba a ciegas.
+func _on_request_denied(_kind: int) -> void:
+	var late: int = CmdArgs.get_int("denied-late", 0) if _role == "client" else 0
+	if late > 0:
+		_denied_due.append(_tick + late)
+	else:
+		_denied += 1
+
+
 func _step_gather(held: int) -> void:
 	var ready: bool = (
 		_main.get_player() != null and _spawner.get_spawned_ids().size() == _expected_players
@@ -309,7 +321,9 @@ func _step_forge(first: bool, held: int) -> void:
 				Protocol.Request.RESPAWN,
 				Protocol.encode_player_ref(0, _spawner.get_life_id(0)),
 			)
-	elif held >= FORGE_WAIT_TICKS:
+	elif held >= FORGE_WAIT_TICKS and (_denied >= _expected_denied or held >= WAIT_TICKS):
+		# Pasados los 30 ticks de siempre se sigue esperando (con plazo) a que lleguen los rechazos: la
+		# respuesta del host puede tardar mas que eso.
 		metrics["denied"] = _denied
 		if _denied != _expected_denied:
 			_problems.append(

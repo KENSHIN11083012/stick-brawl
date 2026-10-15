@@ -29,6 +29,8 @@ extends AbilityScenario
 ## Guion "sin habilidades" (--plan=off, o la semilla 4 en local): el anfitrion las apaga en el lobby
 ## con la tecla H (el cliente lo ve en su lobby, y no puede cambiarlo); en la partida, pulsar no
 ## mueve a nadie ni envia nada, y una peticion falsa se rechaza.
+## Argumento de prueba de regresion (en red): --forge-late=<ticks> (el proceso que no es el host llega
+## esos ticks tarde a la peticion falsa del paso I).
 ##
 ## Las listas de usos y de golpes deben ser iguales en todos los procesos (las cruza
 ## tools\run_net_pair.ps1).
@@ -272,10 +274,21 @@ func _run_normal() -> void:
 	if NetManager.is_host():
 		expect(flow.host_end_round(), "el host no pudo cerrar la ronda")
 	await wait_until(is_phase.bind(MatchState.Phase.ROUND_END), WAIT_TICKS, "el fin de ronda")
+	# (--forge-late, prueba de regresion) el proceso que no es el host se retrasa antes de la peticion falsa.
+	if not NetManager.is_host():
+		await wait(CmdArgs.get_int("forge-late", 0))
 	if owns(user_id):
 		forge_use(user_id, Ability.Id.DASH, spawner.get_life_id(user_id))
 		_forged += 1
 	await wait(60)
+	# El host tiene que haber rechazado esa peticion antes de contar los rechazos (record): llega de otro
+	# proceso y puede tardar mas que los 60 ticks de arriba.
+	if NetManager.is_host():
+		await wait_until(
+			_phase_denial_seen,
+			WAIT_TICKS,
+			"el rechazo de la peticion de fuera de juego",
+		)
 
 
 ## (Corrutina) Una embestida hacia `direction` (+1 o -1 en x). En el proceso del dueno, mide: lo
@@ -698,6 +711,10 @@ func _run_off() -> void:
 		forge_use(user_id, Ability.Id.DASH, spawner.get_life_id(user_id))
 		_forged += 1
 	await until_ms(OFF_END_MS)
+
+
+func _phase_denial_seen() -> bool:
+	return abilities.describe_denials().contains("PHASE:")
 
 
 func _abilities_are_off() -> bool:

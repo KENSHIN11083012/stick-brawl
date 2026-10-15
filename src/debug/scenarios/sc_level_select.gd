@@ -13,6 +13,7 @@ extends Scenario
 ##     cuatro niveles de juego, nunca el mismo dos veces seguidas, y la misma serie en los dos.
 ## Las listas de cambios y de niveles deben ser iguales en los dos procesos (las compara
 ## tools\run_net_pair.ps1).
+## --stall-ms=<ms> (solo el cliente, prueba de regresion): ver _stall_once.
 ## Semilla 2: el lobby quieto con un nivel elegido, para la captura y para comprobar que todo cabe.
 ##
 ## El guion es una corrutina que avanza un paso cada vez que el harness llama a step().
@@ -73,6 +74,7 @@ var _timing: bool = false
 var _delays: Array[int] = []
 var _levels: PackedInt32Array = PackedInt32Array()
 var _lobby_returns: int = 0
+var _stalled: bool = false
 var _denied: int = 0
 var _problems: PackedStringArray = PackedStringArray()
 
@@ -106,6 +108,9 @@ func setup() -> void:
 	else:
 		_main.start_from_args()
 	_lobby = _main.get_lobby()
+	# Cada cambio de eleccion se apunta en cuanto llega (aunque lleguen varios en el mismo frame tras un
+	# tiron de este PC), no sondeando el lobby una vez por tick: eso se saltaba los intermedios.
+	_options.changed.connect(_on_options_changed)
 	if _role == "client":
 		_run_client()
 	else:
@@ -121,6 +126,7 @@ func step(tick: int) -> void:
 	if is_done():
 		return
 	_watch_choice()
+	_stall_once()
 	stepped.emit()
 
 # --- Guiones ---
@@ -234,6 +240,9 @@ func _run_client() -> void:
 	metrics["client_notice"] = _main.get_notice()
 	var denied_before: int = _denied
 	_options.request_set_level_choice(LevelLoader.LEVEL_01)
+	# Se espera a ver el rechazo (con plazo), no un rato fijo: llega con la respuesta del anfitrion. Y
+	# despues se deja el mismo rato de antes por si algo cambiara el nivel.
+	await _wait_until(_denied_is.bind(denied_before + 1), WAIT_TICKS, "el rechazo del anfitrion")
 	await _wait(REACT_TICKS)
 	metrics["client_denied"] = _denied - denied_before
 	_expect(_denied == denied_before + 1, "pedir el nivel desde el cliente no se rechazo")
@@ -292,8 +301,17 @@ func _timed_press(device: String, direction: int, expected: String) -> void:
 	await _wait(HOLD_TICKS)
 
 
+## Cambio la eleccion de nivel (o de lista): el lobby se pone al dia y se apunta lo que ensena, ya.
+func _on_options_changed() -> void:
+	if _lobby == null:
+		return
+	_lobby.refresh()
+	_watch_choice()
+
+
 ## Apunta cada cambio del nombre que ensena el lobby y, si es uno de los medidos, cuanto hace de la
-## pulsacion (la ultima marca del periodo en el reloj de red).
+## pulsacion (la ultima marca del periodo en el reloj de red). Se llama al llegar cada cambio
+## (_on_options_changed) y, por si acaso, en cada tick.
 func _watch_choice() -> void:
 	if _lobby == null:
 		return
@@ -314,6 +332,19 @@ func _watch_choice() -> void:
 		"el cambio a '%s' se vio %d ms despues de la pulsacion (max %d)"
 		% [shown, delay, MAX_CHOICE_DELAY_MS],
 	)
+
+
+## (Prueba de regresion, cliente) Con --stall-ms=<ms> este proceso se queda parado esos ms la primera
+## vez que ve el primer cambio de despues de los medidos: un tiron del PC. Los cambios que el anfitrion
+## manda cada ~117 ms se acumulan y llegan juntos en el mismo frame.
+func _stall_once() -> void:
+	var stall_ms: int = CmdArgs.get_int("stall-ms", 0)
+	if stall_ms <= 0 or _stalled or _role != "client" or not _timing:
+		return
+	if _changes.size() != _timed_from + TIMED_CHANGES + 1:
+		return
+	_stalled = true
+	OS.delay_msec(stall_ms)
 
 
 func _hold(device: String, direction: int) -> void:
@@ -397,6 +428,10 @@ func _note_level(expected_level: int) -> void:
 		"al azar salio el nivel %d, que no es de la lista elegida" % level_id,
 	)
 	_expect(level_id != previous, "al azar salio dos veces seguidas el nivel %d" % level_id)
+
+
+func _denied_is(count: int) -> bool:
+	return _denied >= count
 
 
 func _theme_is(theme: int) -> bool:

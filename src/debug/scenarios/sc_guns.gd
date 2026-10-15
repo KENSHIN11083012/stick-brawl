@@ -12,6 +12,12 @@ extends Scenario
 ##                           defecto; con mala red hace falta mas: al rival se le ve mas tarde)
 ##   --min-push-px=<n>       empujon minimo de la escopeta al tirador (80 por defecto; solo para medir)
 ##   --recoil-push=<n>       solo para medir: empujon de la escopeta en px/s, en memoria (no toca el archivo)
+##   --late=<ticks>          (prueba de regresion, en red) un proceso que NO es el tirador llega esos ticks
+##                           tarde a la hora en que empieza la racha de la uzi (A).
+##   --stall-ms=<ms>         (prueba de regresion, en red) un proceso que NO es el tirador se queda parado
+##                           esos ms a mitad de la racha de la uzi (A).
+##   --give-late=<ticks>     (prueba de regresion, en red) el proceso que NO es el host abre la recogida
+##                           esos ticks tarde al dar un arma (casi al final de la ventana).
 ##   --rate-slack-ms=<n>     margen extra de la ventana con la que un proceso AJENO al tirador cuenta los
 ##                           disparos de la uzi (0 por defecto; con mala red los avisos llegan a rachas)
 ## En local, las semillas pares ponen al tirador a la derecha (todo espejado).
@@ -38,6 +44,8 @@ const PAD_DEVICE: int = 0
 const RESULT_NAMES: PackedStringArray = ["?", "HIT", "PARRIED", "REFLECTED", "VOID"]
 const DROP_Y: float = -170.0
 const GIVE_WINDOW_MS: int = 1100
+## Lo que se espera, tras cerrar la ventana de recogida, a ver quien se quedo el arma (1 s).
+const GIVE_CONFIRM_TICKS: int = 120
 ## Cadera de un jugador de pie en el suelo del nivel de prueba, y separacion entre los dos.
 const FLOOR_HIP_Y: float = -56.0
 const TARGET_DISTANCE: float = 300.0
@@ -56,6 +64,8 @@ const UZI_BURST: int = 36
 const UZI_WINDOW_MS: int = 3000
 const UZI_WINDOW_SHOTS: int = 30
 const MIN_SHOTS_PER_SECOND: float = 10.0
+## (--stall-ms) Disparo de la racha tras el que un proceso ajeno al tirador se queda parado.
+const STALL_AT_SHOT: int = 26
 # --- Escopeta
 const SHOTGUN_TENTHS: int = 180
 const SHOTGUN_CARTRIDGES: int = 2
@@ -250,8 +260,11 @@ func _step_uzi(from_ms: int) -> int:
 	var after_hits_ms: int = from_ms + 1500 + UZI_HIT_SHOTS * 700
 	# La racha: boton mantenido al aire. 36 disparos a una cada 12 ticks caben en 36 * 12 - 6 ticks.
 	_aim(_shooter_id, Vector2(-_side * 0.3, -1.0).normalized())
-	await _until_ms(after_hits_ms + 300)
+	# La racha se marca desde antes de que dispare nadie (entre el ultimo golpe y la racha no sale ningun
+	# aviso): marcarla a la hora justa de la pulsacion hacia perder el primer aviso a quien llegaba tarde.
 	_burst_active = true
+	await _until_ms(after_hits_ms + 300)
+	await _lag_observer()
 	_press(_shooter_id, WeaponAuthority.BUTTON_FIRE, UZI_BURST * uzi.fire_cooldown_ticks - 6)
 	await _until_ms(after_hits_ms + 300 + UZI_BURST * 100 + 1500)
 	_burst_active = false
@@ -612,9 +625,41 @@ func _give_weapon_to(player_id: int, from_ms: int, kind: int) -> void:
 		var x: float = _shooter_base().x if player_id == _shooter_id else _victim_base().x
 		_weapons.host_spawn_weapon(kind, Vector2(x, DROP_Y))
 	await _until_ms(from_ms + 100)
+	await _lag_give()
 	_weapons.auto_pickup_enabled = true
 	await _until_ms(from_ms + GIVE_WINDOW_MS)
 	_weapons.auto_pickup_enabled = false
+	# La confirmacion del host (WEAPON_PICKED) llega despues de pedirla: se espera a verla (con plazo) en
+	# lugar de mirar a la hora justa en que se cierra la ventana (con mala red llegaba despues).
+	await _wait_until(_last_weapon_has_holder, GIVE_CONFIRM_TICKS, "que alguien recoja el arma")
+
+
+## Verdadero cuando el ultimo arma anunciada ya tiene dueno en este proceso.
+func _last_weapon_has_holder() -> bool:
+	return _weapons.get_holder(_last_weapon_id) != WeaponAuthority.NO_PLAYER
+
+
+## (Corrutina) Con --give-late=<ticks> (prueba de regresion), el proceso que NO es el host abre la
+## recogida esos ticks mas tarde: pide el arma casi al final de la ventana y su confirmacion llega
+## despues de la hora en que acaba.
+func _lag_give() -> void:
+	if not NetManager.is_host():
+		await _wait(CmdArgs.get_int("give-late", 0))
+
+
+## (Corrutina) Con --late=<ticks> (prueba de regresion), un proceso que NO es el tirador llega esos ticks
+## tarde a la hora en que empieza la racha: el primer disparo ya le ha llegado.
+func _lag_observer() -> void:
+	if not _owns(_shooter_id):
+		await _wait(CmdArgs.get_int("late", 0))
+
+
+## Con --stall-ms=<ms> (prueba de regresion), un proceso que NO es el tirador se queda parado esos ms al
+## ver el disparo 26 de la racha: los siguientes se le acumulan y le llegan juntos al terminar.
+func _stall_in_burst() -> void:
+	var stall_ms: int = CmdArgs.get_int("stall-ms", 0)
+	if stall_ms > 0 and not _owns(_shooter_id) and _burst_arrivals_ms.size() == STALL_AT_SHOT:
+		OS.delay_msec(stall_ms)
 
 
 ## Una peticion de disparo que el host aceptaria: el jugador dispara al aire desde su mano.
@@ -677,6 +722,7 @@ func _on_shot_fired(shot: WeaponMessages.Shot) -> void:
 		_ammo_log.append(str(shot.ammo))
 	if _burst_active:
 		_burst_arrivals_ms.append(NetManager.now_ms())
+		_stall_in_burst()
 
 
 func _on_hit_applied(_hit: Protocol.HitEvent) -> void:
@@ -751,10 +797,15 @@ func _check_burst() -> void:
 	if _burst_arrivals_ms.is_empty():
 		return
 	var first_ms: int = _burst_arrivals_ms[0]
+	# Los mas avisos que caben en UN tramo de esa duracion de la racha, empezando en cualquiera de ellos: un
+	# tiron de este proceso a mitad de la racha amontona los avisos y no cuenta contra los demas.
 	var in_window: int = 0
-	for at: int in _burst_arrivals_ms:
-		if at - first_ms < UZI_WINDOW_MS + _rate_slack_ms:
-			in_window += 1
+	for start: int in _burst_arrivals_ms.size():
+		var count: int = 0
+		for index: int in range(start, _burst_arrivals_ms.size()):
+			if _burst_arrivals_ms[index] - _burst_arrivals_ms[start] < UZI_WINDOW_MS + _rate_slack_ms:
+				count += 1
+		in_window = maxi(in_window, count)
 	var seen_span: float = maxf(_burst_arrivals_ms[-1] - first_ms, 1.0) / 1000.0
 	metrics["burst_seen_in_window"] = in_window
 	metrics["burst_seen_per_second"] = snappedf((_burst_arrivals_ms.size() - 1) / seen_span, 0.01)

@@ -536,7 +536,35 @@ $netPairs = @(
     @{ Scenario = 'director'; Case = 'lag' },
     # La lava con mala red, la victima en el cliente: su PC aplica el rebote al tocar la lava sin esperar
     # al host (que solo lo confirma), asi que se hunde y sube lo mismo que sin latencia.
-    @{ Scenario = 'trap_lava'; Case = 'lag' }
+    @{ Scenario = 'trap_lava'; Case = 'lag' },
+    # Y con el cliente parado 260 ms al ver un cambio de nivel (regresion de una carrera del guion).
+    @{ Scenario = 'level_select'; Case = 'basic_late' },
+    # Y con las respuestas del anfitrion llegando 300 ms tarde al rechazo de una peticion del cliente.
+    @{ Scenario = 'level_select'; Case = 'denied_late' },
+    # Y con el cliente tarde a la peticion falsa de fuera de juego (regresion de una carrera del guion).
+    @{ Scenario = 'ability_dash'; Case = 'user_client_late' },
+    # Y con el cliente llegando tarde a la hora en que los dos piden el arma del paso A (regresion de una carrera del guion).
+    @{ Scenario = 'weapon_pickup'; Case = 'contest_late' },
+    # Y con el cliente enterandose tarde de los rechazos del host (regresion de una carrera del guion).
+    @{ Scenario = 'net_play'; Case = 'basic_late' },
+    # Y con el host midiendo 120 ticks tarde: el cliente no se va hasta que el host avisa de que ha medido (regresion de una carrera del guion).
+    @{ Scenario = 'net_sync'; Case = 'basic_late' },
+    # Y con el cliente pidiendo el arma casi al final de la ventana, con mala red (regresion de una carrera del guion).
+    @{ Scenario = 'guns'; Case = 'lag_late' },
+    # Y con el observador tarde a la racha de la uzi y parado 600 ms a mitad de ella (regresion de otras dos carreras del guion).
+    @{ Scenario = 'guns'; Case = 'host_shoots_late' },
+    # Y con las respuestas del anfitrion llegando 300 ms tarde al rechazo de un color cogido (regresion de una carrera del guion).
+    @{ Scenario = 'lobby_flow'; Case = 'm3_late' },
+    # Y con el cliente pidiendo la espada casi al final de la ventana y 120 ms en cada sentido (regresion de una carrera del guion).
+    @{ Scenario = 'melee_weapons'; Case = 'lag_late' },
+    # Y con el cliente leyendo la hora de la ronda 30 ms por detras (regresion de una carrera del guion).
+    @{ Scenario = 'weapon_drops'; Case = 'basic_late' },
+    # Y con el cliente pidiendo la pistola casi al final de la ventana, con mala red (regresion de una carrera del guion).
+    @{ Scenario = 'pistol'; Case = 'lag_late' },
+    # Y sin margen de asentado: el disparo espera a ver los titeres en su sitio (regresion de una carrera del guion).
+    @{ Scenario = 'weapon_rules'; Case = 'host_holder_late' },
+    # Y con el cliente pidiendo el arma casi al final de la ventana, con mala red.
+    @{ Scenario = 'weapon_rules'; Case = 'lag_late' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

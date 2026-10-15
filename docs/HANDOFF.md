@@ -89,8 +89,18 @@ y subir `Protocol.VERSION`. Erick pidió además, con esas piezas, **7 mapas por
 Castillo con cadenas y Lava con cadenas; después dijo "no más mapas": **preguntarle antes de hacerlos**.
 
 ### 4.3 Deuda técnica conocida
-- La auditoría de pruebas frágiles (sección "Estabilización" de `docs/STATUS.md`) dejó ~10 sitios más con el mismo
-  patrón (leer a una hora fija algo que cambia por red). Con ADR-007 ya no tiran el gate, pero conviene arreglarlos.
+- Pruebas frágiles (leer a una hora fija algo que cambia por red): de los ~10 sitios de la auditoría quedan arreglados
+  8 (level_select, weapon_pickup, la ventana de "dar un arma" en pistol/guns/melee_weapons/weapon_rules, weapon_drops,
+  la racha de la uzi en guns, net_sync, el disparo a un títere en weapon_rules y las esperas de un `DENIED` en
+  level_select, lobby_flow, net_play y ability_dash), cada uno con su variante `_late` en el gate. Ver la tabla en
+  `docs/STATUS.md` ("Pruebas de red frágiles: segunda tanda"). Quedan **sin tocar**: `sc_shield` (~418, comprobación
+  del escudo bajado tras el jab) y `sc_hit_pipeline` (~249, peticiones falsas fuera de PLAYING), con 450 ms y 1000 ms de
+  margen y sin forma de reproducirlos sin rehacer su guion; el rival invencible de `sc_ability_dash` (~563), que
+  tampoco falla con 6 ticks de asentado; y `sc_guns2`, que tiene el mismo `_give_weapon_to` que `sc_guns` (sin la
+  confirmación con plazo) y no estaba en la lista. Pendiente también: `weapon_drops` admite ahora 40 ms de desajuste
+  de reloj en el cierre de ronda del cliente (antes 0, y 0 no se puede cumplir).
+- Con mala red, el sonido y las chispas de un golpe de trampa salen del `HIT` del host, una ida y vuelta despues
+  del rebote (el lanzamiento ya se predice en el PC de la victima); adelantarlos en `HitFeel` seria pequeno.
 - Un arma quieta bajo un ascensor que baja se queda dentro de la plataforma hasta que vuelve a subir.
 - La espada y la lanza de otros jugadores no suenan al atacar (el ataque del títere no viaja), solo al conectar.
 

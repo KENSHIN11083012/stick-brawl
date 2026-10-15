@@ -32,6 +32,8 @@ const STOCKS: int = 2
 const TIME_LIMIT_S: int = 120
 const DROP_Y: float = -170.0
 const GIVE_WINDOW_MS: int = 1100
+## Lo que se espera, tras cerrar la ventana de recogida, a ver quien se quedo el arma (1 s).
+const GIVE_CONFIRM_TICKS: int = 120
 const FLOOR_HIP_Y: float = -56.0
 const HOLDER_X: float = -150.0
 const SHOOTER_X: float = 150.0
@@ -46,6 +48,10 @@ const PISTOL_AMMO: int = 15
 ## coloca, S dispara pasado el margen, lanza la pistola 400 ms despues y se comprueba al final.
 const PLACE_BEFORE_END_MS: int = 1800
 const THROW_AFTER_SHOT_MS: int = 400
+## Lo que puede separarse un titere del sitio donde se coloco para darlo por llegado (px).
+const IN_PLACE_PX: float = 8.0
+## Lo que se espera, ya visto el titere en su sitio, antes de disparar (100 ms).
+const IN_PLACE_MARGIN_TICKS: int = 12
 const CHECK_BEFORE_END_MS: int = 150
 
 var _main: Main = null
@@ -221,12 +227,18 @@ func _step_invincible() -> void:
 	_place(_shooter_id, NEAR_X)
 	var shot_ms: int = until_ms - PLACE_BEFORE_END_MS + _settle_ms + 100
 	await _until_net(shot_ms)
+	# El titere del otro proceso tarda 130-150 ms en llegar a su sitio: se espera a verlo alli (con plazo) en
+	# lugar de contar con que habra llegado a esa hora. Y un rato mas (IN_PLACE_MARGIN_TICKS): el host ve
+	# al tirador con el mismo retraso con que este proceso ve al otro, no antes.
+	await _wait_until(_players_in_place, WAIT_TICKS, "que los titeres lleguen a su sitio")
+	await _wait(IN_PLACE_MARGIN_TICKS)
 	_expect(
 		MatchState.is_invincible(_holder_id, NetManager.now_ms()),
 		"B: H ya no es invencible al dispararle",
 	)
+	var fired_ms: int = NetManager.now_ms()
 	_shoot_at_holder()
-	await _until_net(shot_ms + THROW_AFTER_SHOT_MS)
+	await _until_net(fired_ms + THROW_AFTER_SHOT_MS)
 	_expect(_shots == 1, "B: se anunciaron %d disparos (1)" % _shots)
 	_expect(
 		_weapons.get_ammo(pistol_id) == PISTOL_AMMO - 1,
@@ -371,6 +383,19 @@ func _press(player_id: int, button: StringName, ticks: int) -> void:
 
 
 ## (Proceso de S) Apunta al pecho de H tal como lo ve ahora y aprieta el gatillo.
+## Verdadero cuando el jugador de otro proceso que interviene en el paso B esta en el sitio donde lo
+## coloco su proceso (H en HOLDER_X, S en NEAR_X), a menos de IN_PLACE_PX.
+func _players_in_place() -> bool:
+	for pair: Array in [[_holder_id, HOLDER_X], [_shooter_id, NEAR_X]]:
+		var player_id: int = pair[0]
+		if _owns(player_id):
+			continue
+		var wanted_x: float = pair[1]
+		if absf(_spawner.get_player_center(player_id).x - wanted_x) > IN_PLACE_PX:
+			return false
+	return true
+
+
 func _shoot_at_holder() -> void:
 	if not _owns(_shooter_id):
 		return
@@ -391,10 +416,27 @@ func _give(kind: int, x: float, from_ms: int) -> void:
 	if _role != "client":
 		_weapons.host_spawn_weapon(kind, Vector2(x, DROP_Y))
 	await _until_ms(from_ms + 100)
+	await _lag_give()
 	_weapons.auto_pickup_enabled = true
 	await _until_ms(from_ms + GIVE_WINDOW_MS)
 	_weapons.auto_pickup_enabled = false
+	# La confirmacion del host (WEAPON_PICKED) llega despues de pedirla: se espera a verla (con plazo) en
+	# lugar de mirar a la hora justa en que se cierra la ventana (con mala red llegaba despues).
+	await _wait_until(_last_weapon_has_holder, GIVE_CONFIRM_TICKS, "que alguien recoja el arma")
 	await _until_ms(from_ms + 1300)
+
+
+## Verdadero cuando el ultimo arma anunciada ya tiene dueno en este proceso.
+func _last_weapon_has_holder() -> bool:
+	return _weapons.get_holder(_last_weapon_id) != WeaponAuthority.NO_PLAYER
+
+
+## (Corrutina) Con --give-late=<ticks> (prueba de regresion), el proceso que NO es el host abre la
+## recogida esos ticks mas tarde: pide el arma casi al final de la ventana y su confirmacion llega
+## despues de la hora en que acaba.
+func _lag_give() -> void:
+	if not NetManager.is_host():
+		await _wait(CmdArgs.get_int("give-late", 0))
 
 
 func _host_remove_all() -> void:

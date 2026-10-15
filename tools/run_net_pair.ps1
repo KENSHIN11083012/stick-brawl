@@ -22,6 +22,8 @@ $syncLimits = @{ MaxMean = 2.0; MaxP95 = 6.0; MaxDelay = 150.0; MinSamples = 300
 # Lo mismo con mala red simulada (50 ms +/-10 ms y 3 % de perdida en cada sentido).
 $lagLimits = @{ MaxMean = 4.0; MaxP95 = 15.0; MaxDelay = 150.0; MinSamples = 300 }
 $lagSim = '--net-sim=50,10,3'
+# Una red aun peor, sin jitter ni perdida, para las variantes _late: 120 ms en cada sentido.
+$strongLagSim = '--net-sim=120,0,0'
 # Tres procesos con mala red: el titere de un cliente visto por OTRO cliente cruza dos tramos
 # (cliente -> host -> cliente, ~115 ms). Su retraso de interpolacion se adapta y tiene limite propio.
 # Los frames sin datos (<= 5 %, lo comprueba el escenario) se cuentan desde el primer frame de cada
@@ -217,6 +219,12 @@ $cases = @{
         TimeoutSec = 120; Compare = @('registry', 'colors', 'phase_log', 'round_nodes', 'last_event_seq')
         Show = @('own_move_px', 'puppet_move_px', 'worst_other_move_px', 'worst_puppet_drift_px',
             'slot_free_ms', 'refusals', 'taken_color_denied', 'menu_reason') }
+    # Regresion de una carrera del guion: al cliente le llegan las respuestas del host 300 ms tarde (solo lo
+    # que recibe el cliente), mas que lo que esperaba a ciegas por un rechazo (250 ms). Espera a verlo.
+    'lobby_flow/m3_late'         = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--net-sim=300,0,0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Compare = @('registry', 'colors', 'phase_log', 'round_nodes', 'last_event_seq')
+        Show = @('own_move_px', 'puppet_move_px', 'worst_other_move_px', 'worst_puppet_drift_px',
+            'slot_free_ms', 'refusals', 'taken_color_denied', 'menu_reason') }
     # Fases de partida: una partida de 2 rondas, lobby, otra de 1 ronda, lobby. Los dos procesos pasan
     # por las mismas fases en el mismo orden y cada ronda empieza a la vez en los dos.
     'match_flow/basic'           = @{ Clients = 1; HostArgs = @('--plan=basic'); ClientArgs = @('--plan=basic')
@@ -265,6 +273,10 @@ $cases = @{
     # jugador con teclas simuladas; el del cliente se sale del nivel y reaparece pidiendoselo al host.
     'net_play/basic'             = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         Compare = @('registry', 'player_nodes', 'last_event_seq'); Show = @('respawn_wait_ticks') }
+    # Regresion de una carrera del guion: el cliente se entera de cada rechazo 60 ticks (0.5 s) tarde, mas que
+    # lo que esperaba a ciegas (30 ticks). Espera a verlos (con plazo).
+    'net_play/basic_late'        = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--denied-late=60'); HostExit = 0; ClientExit = 0
+        Compare = @('registry', 'player_nodes', 'last_event_seq'); Show = @('respawn_wait_ticks') }
     # Lo mismo, pero el host muere: el cliente avisa en pantalla y sigue en una partida local.
     'net_play/host_killed'       = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--expect-end=host_closed')
         HostExit = 0; ClientExit = 0; Kill = 'host'; KillAfterSec = $killAfterSec
@@ -276,6 +288,11 @@ $cases = @{
         Show = @('end_reason', 'connect_fail_ms', 'notice', 'registry', 'player_nodes') }
     # Ragdolls sincronizados: cada proceso mueve al suyo y ve a los demas como titeres.
     'net_sync/basic'             = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        Traces = $syncLimits }
+    # Regresion de una carrera del guion: el host mide 120 ticks (1 s) mas tarde de lo habitual, como un host
+    # que va por detras. El cliente no se va por contar ticks: espera a que el host avise (archivo
+    # compartido) de que ha medido.
+    'net_sync/basic_late'        = @{ Clients = 1; HostArgs = @('--host-late=120'); ClientArgs = @(); HostExit = 0; ClientExit = 0
         Traces = $syncLimits }
     # Con dos clientes el host ademas reenvia los snapshots de cada uno al otro.
     'net_sync/three'             = @{ Clients = 2; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
@@ -307,6 +324,19 @@ $cases = @{
     # ve lo ya elegido; una partida con nivel fijo y cuatro al azar cargan el mismo nivel en los dos.
     'level_select/basic'         = @{ Clients = 1; HostArgs = @('--level-seed=7'); ClientArgs = @()
         HostExit = 0; ClientExit = 0; TimeoutSec = 120
+        Compare = @('choice_on_join', 'choice_log', 'choice_log_after', 'level_log', 'registry', 'last_event_seq')
+        Show = @('choice_delay_ms', 'choice_on_join_ms', 'client_notice', 'client_denied', 'denied_requests') }
+    # Regresion de una carrera del guion: el cliente se queda parado 260 ms (un tiron) al ver el primer
+    # cambio de despues de los medidos, y los dos siguientes del anfitrion (cada ~117 ms) le llegan juntos.
+    # Cada cambio se apunta al llegar (senal del lobby), no sondeando cada tick, asi que no se pierde ninguno.
+    'level_select/basic_late'    = @{ Clients = 1; HostArgs = @('--level-seed=7'); ClientArgs = @('--stall-ms=260')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 120
+        Compare = @('choice_on_join', 'choice_log', 'choice_log_after', 'level_log', 'registry', 'last_event_seq')
+        Show = @('choice_delay_ms', 'choice_on_join_ms', 'client_notice', 'client_denied', 'denied_requests') }
+    # Regresion de otra carrera del guion: al cliente le llegan las respuestas del host 300 ms tarde, mas que
+    # lo que esperaba a ciegas el rechazo de su peticion de nivel (250 ms). Espera a verlo.
+    'level_select/denied_late'   = @{ Clients = 1; HostArgs = @('--level-seed=7'); ClientArgs = @('--net-sim=300,0,0')
+        HostExit = 0; ClientExit = 0; TimeoutSec = 150
         Compare = @('choice_on_join', 'choice_log', 'choice_log_after', 'level_log', 'registry', 'last_event_seq')
         Show = @('choice_delay_ms', 'choice_on_join_ms', 'client_notice', 'client_denied', 'denied_requests') }
     # Menu de la partida (Esc o Start), uno por proceso: quien lo abre no mueve a su stickman aunque
@@ -493,6 +523,13 @@ $cases = @{
             'air_height_gain_px', 'cooldown_gap_ms', 'cooldown_gap_ticks', 'drift_ms', 'max_rebase_ms',
             'drift_denied', 'drift_shortest_gap_ms', 'launch_speed', 'trail_late_ms', 'trail_delay_ms',
             'denials', 'discards', 'peak_separation_px') }
+    # Regresion de una carrera del guion: la peticion falsa de fuera de juego (paso I) sale del cliente 60 ticks
+    # tarde, cuando el host ya habia esperado los suyos. El host espera a tener ese rechazo (con plazo).
+    'ability_dash/user_client_late' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0', '--forge-late=60'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = @('percents', 'commit_log', 'ability_log', 'ability_fx', 'registry', 'colors',
+            'abilities_option', 'last_event_seq')
+        Show = @('ground_first_tick_px', 'ground_distance_px', 'denials_received', 'forged_sent') }
     # "Sin habilidades": el anfitrion las apaga en el lobby con su tecla, el cliente lo ve y no puede
     # cambiarlo; en la partida pulsar no mueve a nadie y una peticion falsa se rechaza.
     'ability_dash/off'           = @{ Clients = 1; HostArgs = @('--plan=off'); ClientArgs = @('--plan=off')
@@ -676,6 +713,15 @@ $cases = @{
         Show = @('appear_error_ms', 'attempts_ms', 'settle_ticks', 'state_packets_sent', 'kink_packets_sent',
             'packets_while_all_resting', 'worst_rest_error_px', 'mirror_underrun_percent', 'mirror_delay_ms',
             'state_entries_early') }
+    # Regresion de una carrera del guion: el cliente lee la hora de la ronda 30 ms por detras (un reloj de
+    # red mal sincronizado), asi que el cierre que hace el host le llega antes de que su reloj llegue a la
+    # hora. Es un cierre a su hora, no antes de tiempo: el cliente no aborta.
+    'weapon_drops/basic_late'    = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--clock-behind=30'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Traces = $weaponLimits
+        Compare = @('spawn_log', 'rest_log', 'gone_log', 'weapons_in_lobby', 'registry', 'last_event_seq', 'world_nodes')
+        Show = @('appear_error_ms', 'attempts_ms', 'settle_ticks', 'state_packets_sent', 'kink_packets_sent',
+            'packets_while_all_resting', 'worst_rest_error_px', 'mirror_underrun_percent', 'mirror_delay_ms',
+            'state_entries_early') }
     # Lo mismo con mala red (50 ms, +-10, 3 % de perdida en cada sentido).
     'weapon_drops/lag'           = @{ Clients = 1; HostArgs = @($lagSim); ClientArgs = @($lagSim)
         HostExit = 0; ClientExit = 0
@@ -705,6 +751,12 @@ $cases = @{
     'weapon_pickup/client_throws_late' = @{ Clients = 1; HostArgs = @('--thrower=1', '--victim=0')
         ClientArgs = @('--thrower=1', '--victim=0', '--late=6'); HostExit = 0; ClientExit = 0
         TimeoutSec = 120; Compare = $weaponCompare; Show = $weaponShow }
+    # Regresion de una carrera del guion: el cliente llega 6 ticks tarde a la hora en que los dos piden el
+    # arma del paso A, cuando ya le ha llegado el WEAPON_PICKED del host. Su peticion sale igual (no depende
+    # de lo que vea), asi que el host descarta una (NOT_LOOSE:1) como siempre.
+    'weapon_pickup/contest_late' = @{ Clients = 1; HostArgs = @()
+        ClientArgs = @('--contest-late=6'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $weaponCompare; Show = $weaponShow }
     # M3: el host con 2 jugadores y un cliente con 1. Lanza el segundo jugador del host al del cliente.
     'weapon_pickup/m3'           = @{ Clients = 1; HostArgs = @('--local-players=2', '--thrower=1', '--victim=2')
         ClientArgs = @('--thrower=1', '--victim=2'); HostExit = 0; ClientExit = 0
@@ -727,6 +779,12 @@ $cases = @{
     'pistol/lag'                 = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', $lagSim)
         ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
         TimeoutSec = 180; Compare = $pistolCompare; Show = $pistolShow }
+    # Regresion de una carrera del guion: con mala red el cliente (el tirador) abre la recogida 112 ticks
+    # tarde y pide la pistola casi al final de la ventana; su confirmacion llega despues de la hora en que
+    # acaba. Cada proceso espera a ver quien la lleva (con plazo) en lugar de mirar a esa hora justa.
+    'pistol/lag_late'            = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', $lagSim)
+        ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--give-late=112', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 180; Compare = $pistolCompare; Show = $pistolShow }
     # La uzi, la escopeta y el sniper (6c). Dispara el jugador del host al del cliente: racha de uzi de al
     # menos 10 disparos por segundo, un cartucho de escopeta son 6 perdigones y 18.0 %, empujon de al menos
     # 80 px al tirador, sniper 18.0 % y su linea de mira cortada por una pared.
@@ -740,6 +798,15 @@ $cases = @{
     # ve mas tarde (--settle-ms) y los avisos de la uzi llegan a rachas (--rate-slack-ms).
     'guns/lag'                   = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', $lagSim)
         ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 240; Compare = $gunsCompare; Show = $gunsShow }
+    # Regresion de otras dos carreras del guion: el cliente (que no dispara) llega 6 ticks tarde a la hora en
+    # que empieza la racha de la uzi y ademas se queda parado 600 ms al ver el disparo 26. La racha se marca
+    # desde antes de que dispare nadie y los 30 avisos en 3 s se buscan en cualquier tramo de la racha.
+    'guns/host_shoots_late'      = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6', '--stall-ms=600'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 180; Compare = $gunsCompare; Show = $gunsShow }
+    # Regresion de una carrera del guion: igual que pistol/lag_late, con las armas de fuego.
+    'guns/lag_late'              = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', $lagSim)
+        ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', '--give-late=112', $lagSim); HostExit = 0; ClientExit = 0
         TimeoutSec = 240; Compare = $gunsCompare; Show = $gunsShow }
     # Las armas de fuego de la segunda tanda. Dispara el jugador del host al del cliente.
     'guns2/host_shoots'          = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
@@ -768,6 +835,11 @@ $cases = @{
     'melee_weapons/lag'            = @{ Clients = 1; HostArgs = @('--attacker=1', '--victim=0', '--settle-ms=450', $lagSim)
         ClientArgs = @('--attacker=1', '--victim=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
         TimeoutSec = 150; Compare = $meleeCompare; Show = $meleeShow }
+    # Regresion de una carrera del guion: igual que pistol/lag_late, con la espada y la lanza y 120 ms en cada
+    # sentido (con 50 ms aun cabia en los 200 ms que el guion deja tras la ventana).
+    'melee_weapons/lag_late'       = @{ Clients = 1; HostArgs = @('--attacker=1', '--victim=0', '--settle-ms=450', $strongLagSim)
+        ClientArgs = @('--attacker=1', '--victim=0', '--settle-ms=450', '--give-late=118', $strongLagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Compare = $meleeCompare; Show = $meleeShow }
     # Las armas con las reglas de partida: H pierde sus 2 vidas con un arma en la mano (se le cae las dos
     # veces) y, mientras es invencible, ni el disparo ni la pistola lanzada de S cuentan. H en el host.
     'weapon_rules/host_holder'     = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
@@ -776,9 +848,19 @@ $cases = @{
     'weapon_rules/client_holder'   = @{ Clients = 1; HostArgs = @('--holder=1', '--shooter=0')
         ClientArgs = @('--holder=1', '--shooter=0'); HostExit = 0; ClientExit = 0
         TimeoutSec = 120; Compare = $rulesCompare; Show = $rulesShow }
+    # Regresion de una carrera del guion: sin margen de asentado (--settle-ms=0) el disparo del paso B sale
+    # 100 ms despues de colocar a los jugadores, cuando el titere del otro proceso aun no ha llegado a su
+    # sitio (tarda 130-150 ms). El guion espera a ver el titere en su sitio antes de disparar.
+    'weapon_rules/host_holder_late' = @{ Clients = 1; HostArgs = @('--settle-ms=0'); ClientArgs = @('--settle-ms=0'); HostExit = 0; ClientExit = 0
+        TimeoutSec = 120; Compare = $rulesCompare; Show = $rulesShow }
     # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido), H en el cliente.
     'weapon_rules/lag'             = @{ Clients = 1; HostArgs = @('--holder=1', '--shooter=0', '--settle-ms=450', $lagSim)
         ClientArgs = @('--holder=1', '--shooter=0', '--settle-ms=450', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 150; Compare = $rulesCompare; Show = $rulesShow }
+    # Igual que pistol/lag_late, con las armas de las reglas de partida. Con este margen (el guion deja 200 ms
+    # mas tras la ventana) el guion viejo todavia pasaba: es solo cobertura extra del mismo arreglo.
+    'weapon_rules/lag_late'        = @{ Clients = 1; HostArgs = @('--holder=1', '--shooter=0', '--settle-ms=450', $lagSim)
+        ClientArgs = @('--holder=1', '--shooter=0', '--settle-ms=450', '--give-late=112', $lagSim); HostExit = 0; ClientExit = 0
         TimeoutSec = 150; Compare = $rulesCompare; Show = $rulesShow }
     # Plataforma movil y ascensor (nivel de prueba de las mecanicas): quien se sube es del host. Donde
     # esta cada plataforma sale del reloj de la ronda: la misma huella de marcas en los dos procesos, y

@@ -14,6 +14,9 @@ extends Scenario
 ##                           lanzado).
 ##   --late=<ticks>          (prueba de regresion, en red) el proceso que NO es el host llega ese
 ##                           numero de ticks tarde a la hora en que el host quita el arma del paso A.
+##   --contest-late=<ticks>  (prueba de regresion, en red) el proceso que NO es el host llega ese
+##                           numero de ticks tarde a la hora en que los dos piden el arma del paso A:
+##                           ya le ha llegado el WEAPON_PICKED del otro y aun asi debe pedirla.
 ## En local, las semillas pares ponen al que lanza a la derecha (todo espejado).
 ##
 ## Todo va por la hora de red desde el inicio de la ronda (la misma en todos los procesos). Las
@@ -247,16 +250,20 @@ func _step_contest(from_ms: int) -> int:
 		"A: el arma no esta suelta antes de pedirla: '%s'" % _weapons.describe(),
 	)
 	_expect(_weapons.get_holder(weapon_id) == WeaponAuthority.NO_PLAYER, "A: ya tiene dueno")
-	# Los dos tocan el arma desde antes: al abrir la recogida la piden en el mismo tick (en red, a
-	# la misma hora de red).
-	_weapons.auto_pickup_enabled = true
+	# Los dos jugadores piden el arma a la misma hora de red, cada uno su proceso. La peticion se envia
+	# siempre (request_pickup), sin mirar antes si el proceso ya ve el arma con dueno: con la recogida
+	# automatica, el que pierde solo la pide si todavia no le ha llegado el WEAPON_PICKED del otro
+	# (margen de ~1 tick), y si le llegaba antes el host no descartaba nada (NOT_LOOSE:0).
+	await _lag_behind_by("contest-late")
+	for contender: int in [_thrower_id, _victim_id]:
+		if _owns(contender):
+			_weapons.request_pickup(contender, weapon_id)
 	# Quien se la queda se mira en cuanto se ve (plazo: la hora +2700), no a esa hora justa: a esa
 	# misma hora el host quita el arma, y a un proceso cuyo reloj de red vaya unos ms por detras
 	# del del host el WEAPON_GONE le llega antes de mirar (tabla vacia, "ninguno de los dos").
 	var holder: int = await _wait_holder(weapon_id, from_ms + 2700)
 	await _until_ms(from_ms + 2700)
 	await _lag_behind()
-	_weapons.auto_pickup_enabled = false
 	_expect(
 		holder == _thrower_id or holder == _victim_id,
 		"A: el arma no la lleva ninguno de los dos: '%s'" % _weapons.describe(),
@@ -313,8 +320,13 @@ func _wait_removed(weapon_id: int, until_offset_ms: int) -> void:
 
 ## (Corrutina) Con --late, el proceso que no es el host se queda atras esos ticks.
 func _lag_behind() -> void:
+	await _lag_behind_by("late")
+
+
+## (Corrutina) Lo mismo con el argumento que se diga (--contest-late, ...).
+func _lag_behind_by(argument: String) -> void:
 	if not NetManager.is_host():
-		await _wait(CmdArgs.get_int("late", 0))
+		await _wait(CmdArgs.get_int(argument, 0))
 
 
 ## B: el que lanza recoge un arma que le cae encima y se la lanza a la victima.

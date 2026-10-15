@@ -40,6 +40,8 @@ const PAD_DEVICE: int = 0
 const RESULT_NAMES: PackedStringArray = ["?", "HIT", "PARRIED", "REFLECTED", "VOID"]
 const DROP_Y: float = -170.0
 const GIVE_WINDOW_MS: int = 1100
+## Lo que se espera, tras cerrar la ventana de recogida, a ver quien se quedo el arma (1 s).
+const GIVE_CONFIRM_TICKS: int = 120
 ## Cadera de un jugador de pie en el suelo del nivel de prueba.
 const FLOOR_HIP_Y: float = -56.0
 const FAR_X: float = 560.0
@@ -382,10 +384,27 @@ func _give_weapon(kind: int, from_ms: int, distance: float) -> void:
 			_weapons.host_remove_weapon(weapon_id)
 		_weapons.host_spawn_weapon(kind, Vector2(_attacker_at(distance).x, DROP_Y))
 	await _until_ms(from_ms + 100)
+	await _lag_give()
 	_weapons.auto_pickup_enabled = true
 	await _until_ms(from_ms + GIVE_WINDOW_MS)
 	_weapons.auto_pickup_enabled = false
+	# La confirmacion del host (WEAPON_PICKED) llega despues de pedirla: se espera a verla (con plazo) en
+	# lugar de mirar a la hora justa en que se cierra la ventana (con mala red llegaba despues).
+	await _wait_until(_last_weapon_has_holder, GIVE_CONFIRM_TICKS, "que alguien recoja el arma")
 	await _until_ms(from_ms + 1300)
+
+
+## Verdadero cuando el ultimo arma anunciada ya tiene dueno en este proceso.
+func _last_weapon_has_holder() -> bool:
+	return _weapons.get_holder(_last_weapon_id) != WeaponAuthority.NO_PLAYER
+
+
+## (Corrutina) Con --give-late=<ticks> (prueba de regresion), el proceso que NO es el host abre la
+## recogida esos ticks mas tarde: pide el arma casi al final de la ventana y su confirmacion llega
+## despues de la hora en que acaba.
+func _lag_give() -> void:
+	if not NetManager.is_host():
+		await _wait(CmdArgs.get_int("give-late", 0))
 
 
 ## A la hora `at_ms` pone a los dos a `distance` px y, pasado el margen, el atacante golpea.

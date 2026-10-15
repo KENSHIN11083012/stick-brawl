@@ -378,6 +378,9 @@ func _forge_taken_color(player_id: int, taken_color: int) -> void:
 	var before: String = PlayerRegistry.describe_colors()
 	var denied_before: int = _denied
 	PlayerRegistry.request_set_color(player_id, taken_color)
+	# Se espera a ver el rechazo (con plazo), no un rato fijo: llega con la respuesta del anfitrion. Y
+	# despues se deja el mismo rato de antes por si algo cambiara los colores.
+	await _wait_until(_denied_reached.bind(denied_before + 1), WAIT_TICKS, "el rechazo del color")
 	await _wait(REACT_TICKS)
 	_expect(_denied == denied_before + 1, "pedir un color cogido no se rechazo")
 	_expect(PlayerRegistry.describe_colors() == before, "pedir un color cogido cambio los colores")
@@ -781,6 +784,10 @@ func _expect(condition: bool, problem: String) -> void:
 
 func _on_start_refused(reason: StringName) -> void:
 	_refusals.append(String(reason))
+
+
+func _denied_reached(count: int) -> bool:
+	return _denied >= count
 
 
 func _on_request_denied(_kind: int) -> void:
