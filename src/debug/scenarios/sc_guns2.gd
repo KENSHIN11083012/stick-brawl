@@ -12,6 +12,8 @@ extends Scenario
 ##                           defecto; con mala red hace falta mas: al rival se le ve mas tarde)
 ##   --rate-slack-ms=<n>     margen extra de las ventanas con las que un proceso AJENO al tirador cuenta
 ##                           los disparos de una racha (0 por defecto; con mala red llegan a rachas)
+##   --give-late=<ticks>     (prueba de regresion, en red) el proceso que NO es el host abre la recogida
+##                           esos ticks tarde al dar un arma (casi al final de la ventana).
 ## En local, las semillas pares ponen al tirador a la derecha (todo espejado).
 ##
 ## Todo va por la hora de red desde el inicio de la ronda. Pasos (cada uno con su arma):
@@ -48,6 +50,10 @@ const PAD_DEVICE: int = 0
 const RESULT_NAMES: PackedStringArray = ["?", "HIT", "PARRIED", "REFLECTED", "VOID"]
 const DROP_Y: float = -170.0
 const GIVE_WINDOW_MS: int = 1100
+## Lo que se espera, tras cerrar la ventana de recogida, a ver quien se quedo el arma (1 s).
+const GIVE_CONFIRM_TICKS: int = 120
+## Lo que se espera a ver el anuncio de un arma suelta (1 s).
+const ANNOUNCE_TICKS: int = 120
 ## Cadera de un jugador de pie en el suelo del nivel de prueba, y separacion entre los dos.
 const FLOOR_HIP_Y: float = -56.0
 const TARGET_DISTANCE: float = 220.0
@@ -880,9 +886,18 @@ func _step_laser(from_ms: int) -> int:
 	await _until_ms(at_ms)
 	_place(_victim_id, Vector2(_side * FAR_X, FLOOR_HIP_Y))
 	_place(_shooter_id, _shooter_base())
+	var previous_weapon_id: int = _last_weapon_id
 	if _role != "client":
 		_weapons.host_spawn_weapon(ContentDB.WEAPON_PISTOL, Vector2(_victim_base().x, DROP_Y))
 	await _until_ms(at_ms + 100)
+	# El anuncio del arma nueva llega por red: se espera a verlo (con plazo) en lugar de leer el ultimo
+	# a la hora justa (con mala red aun seria el del laser).
+	await _wait_until(
+		func() -> bool:
+			return _last_weapon_id != previous_weapon_id,
+		ANNOUNCE_TICKS,
+		"que se anuncie el arma del suelo",
+	)
 	var object_id: int = _last_weapon_id
 	await _until_ms(at_ms + 2500)
 	var rest: WeaponMessages.Rest = _weapons.get_rest(object_id)
@@ -1340,9 +1355,26 @@ func _give_weapon_to(player_id: int, from_ms: int, kind: int) -> void:
 		var x: float = _shooter_base().x if player_id == _shooter_id else _victim_base().x
 		_weapons.host_spawn_weapon(kind, Vector2(x, DROP_Y))
 	await _until_ms(from_ms + 100)
+	await _lag_give()
 	_weapons.auto_pickup_enabled = true
 	await _until_ms(from_ms + GIVE_WINDOW_MS)
 	_weapons.auto_pickup_enabled = false
+	# La confirmacion del host (WEAPON_PICKED) llega despues de pedirla: se espera a verla (con plazo) en
+	# lugar de mirar a la hora justa en que se cierra la ventana (con mala red llegaba despues).
+	await _wait_until(_last_weapon_has_holder, GIVE_CONFIRM_TICKS, "que alguien recoja el arma")
+
+
+## Verdadero cuando el ultimo arma anunciada ya tiene dueno en este proceso.
+func _last_weapon_has_holder() -> bool:
+	return _weapons.get_holder(_last_weapon_id) != WeaponAuthority.NO_PLAYER
+
+
+## (Corrutina) Con --give-late=<ticks> (prueba de regresion), el proceso que NO es el host abre la
+## recogida esos ticks mas tarde: pide el arma casi al final de la ventana y su confirmacion llega
+## despues de la hora en que acaba.
+func _lag_give() -> void:
+	if not NetManager.is_host():
+		await _wait(CmdArgs.get_int("give-late", 0))
 
 
 ## Una peticion de disparo que el host aceptaria: el jugador dispara al aire desde su mano.

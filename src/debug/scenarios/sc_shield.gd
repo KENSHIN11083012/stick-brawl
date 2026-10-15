@@ -6,6 +6,9 @@ extends Scenario
 ##   --host / --join=...     en red, un jugador por proceso
 ##   --attacker=<id> --defender=<id>   quien pega y quien se defiende (por defecto 0 y 1)
 ##   --close-up              acerca la camara a los dos (para mirar el escudo en una captura)
+##   --strong-late=<ticks>   (prueba de regresion) el atacante pulsa el golpe fuerte del paso 5 esos ticks tarde.
+##   --stall-ms=<ms>         (prueba de regresion, en red) el proceso que NO maneja al que se defiende se
+##                           queda parado esos ms justo antes de que el escudo del paso 6 se baje.
 ##
 ## Cada proceso maneja solo a sus jugadores, con entradas de guion, y todo va por la hora de red
 ## desde el inicio de la ronda (la misma en todos). El que se defiende esta en el centro de la
@@ -83,6 +86,10 @@ const R6_BLOCK_AFTER_TICKS: int = 5
 ## pasado el cooldown del jab (300 - 100 de tolerancia) y dentro de los 500 del castigo.
 const FORGED_AFTER_MS: int = 300
 const MASH_STUN_TICKS: int = 40
+## Lo que se espera (con plazo) a ver llegar un golpe de red: el jab del paso 5 y el aturdimiento del fuerte.
+const HIT_ARRIVAL_TICKS: int = 120
+## (--stall-ms) Cuanto antes de bajar el escudo del paso 6 se queda parado el proceso que mira.
+const STALL_BEFORE_MS: int = 50
 const LINGER_TICKS: int = 240
 ## Limites.
 const TIMING_TOLERANCE_TICKS: int = 2
@@ -303,7 +310,14 @@ func _run() -> void:
 	for place_ms: int in PLACE_MS:
 		await _until_ms(place_ms)
 		_place_all()
+	if CmdArgs.get_int("stall-ms", 0) > 0 and not _owns(_defender_id):
+		# (--stall-ms, prueba de regresion) este proceso se queda parado justo antes del ultimo cambio del escudo.
+		await _until_ms(R6_RELEASE_MS - STALL_BEFORE_MS)
+		OS.delay_msec(CmdArgs.get_int("stall-ms", 0))
 	await _until_ms(END_MS)
+	# Los ultimos resultados llegan por red: se espera (con plazo) a tenerlos todos en lugar de contar a la
+	# hora justa.
+	await _wait_until(_results_settled, WAIT_TICKS, "los ultimos resultados del guion")
 	_record_final()
 	if _role == "client":
 		await _wait(LINGER_TICKS)
@@ -337,6 +351,7 @@ func _run_attacker() -> void:
 	await _until_ms(R5_JAB_MS)
 	await _tap_attack()
 	await _until_ms(R5_STRONG_MS)
+	await _wait(CmdArgs.get_int("strong-late", 0))
 	await _hold_attack(STRONG_HOLD_TICKS)
 	# 6: un jab contra un escudo que se levanta cuando el golpe ya va de camino.
 	await _until_ms(R6_JAB_MS)
@@ -414,8 +429,17 @@ func _run_defender() -> void:
 		defender.get_attack_seq() == seq_before and not defender.is_attacking(),
 		"con el escudo arriba empezo un ataque",
 	)
+	# Los golpes aplicados hasta aqui: el jab del paso 5 es el siguiente (sale 300 ms despues).
+	var applied_before_jab: int = _combat.hits_applied
 	# 5: el jab le llega por la espalda del escudo y lo aturde: el escudo se baja.
 	await _until_ms(R5_CHECK_MS)
+	# El jab llega por red (del proceso del atacante): se espera, con plazo, a que se le aplique a este
+	# proceso en lugar de mirar a la hora justa, y entonces el escudo tiene que estar abajo.
+	await _wait_until(
+		_hits_applied_over.bind(applied_before_jab),
+		HIT_ARRIVAL_TICKS,
+		"que le llegue el jab del paso 5",
+	)
 	_expect(not defender.is_shielding(), "aturdido por el jab, el escudo sigue arriba")
 	_block_held = false
 	await _until_ms(R5_SHIELD_MS)
@@ -426,6 +450,13 @@ func _run_defender() -> void:
 	_hold_when_raised = false
 	_block_mash = true
 	await _wait(MASH_STUN_TICKS)
+	# El golpe fuerte llega por red: se sigue machacando (con plazo) hasta haber pulsado estando aturdido,
+	# en lugar de dejar de hacerlo a la hora en que lo esperaba.
+	await _wait_until(
+		_pressed_while_stunned,
+		HIT_ARRIVAL_TICKS,
+		"que el golpe fuerte aturda al que se defiende",
+	)
 	_block_mash = false
 	# 6: escudo hacia el atacante, levantado con el golpe ya de camino.
 	input.aim = _toward_attacker()
@@ -837,6 +868,28 @@ func _is_client() -> bool:
 
 func _no_peers() -> bool:
 	return NetManager.get_peers().is_empty()
+
+
+func _hits_applied_over(count: int) -> bool:
+	return _combat.hits_applied > count
+
+
+func _pressed_while_stunned() -> bool:
+	return _stun_presses > 0
+
+
+## Verdadero cuando este proceso ya tiene todo lo que luego se comprueba y que depende de otro proceso:
+## los golpes cerrados, los castigos del atacante, los cambios del escudo del titere y (en el host) el
+## ultimo golpe cerrado. Con mala red solo se exige lo mismo que luego se comprueba (6 golpes, 4 cambios).
+func _results_settled() -> bool:
+	if _commit_log.size() < (6 if _lag else EXPECTED_RESULTS.size()):
+		return false
+	if _owns(_attacker_id) and not _lag and _combat.lockouts_applied < 4:
+		return false
+	if not _owns(_defender_id) and _role != "local":
+		if _puppet_changes.size() < (4 if _lag else 12):
+			return false
+	return not NetManager.is_host() or _combat.get_pending_count() == 0
 
 
 func _commits_are(count: int) -> bool:

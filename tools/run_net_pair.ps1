@@ -197,6 +197,18 @@ $cases = @{
     'hit_pipeline/lag'            = @{ Clients = 2; HostArgs = @('--attacker=1', '--victim=2', $lagSim)
         ClientArgs = @('--attacker=1', '--victim=2', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $hitCompare; Show = $hitShow; HitLatency = 250 }
+    # Regresion de una carrera del guion: el cliente (que ataca) envia las dos peticiones falsas de despues del
+    # golpe fuerte tarde: la de "desde lejos" 60 ticks y la de "fuera de PLAYING" 200. El host no cierra la ronda
+    # hasta haber rechazado la primera ni cuenta los descartes antes de haber rechazado la segunda.
+    'hit_pipeline/forge_late'     = @{ Clients = 1; HostArgs = @('--attacker=1', '--victim=0')
+        ClientArgs = @('--attacker=1', '--victim=0', '--far-late=60', '--phase-late=200'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $hitCompare; Show = $hitShow; HitLatency = 250 }
+    # Regresion de otra carrera del guion: con mala red y dos clientes, los dos colocan a sus jugadores 120 ticks
+    # tarde para la peticion "desde lejos", que sale a su hora de siempre. Ahora se deja 1 s desde que se
+    # colocan de verdad, cuando el host ya los ve lejos.
+    'hit_pipeline/place_late'     = @{ Clients = 2; HostArgs = @('--attacker=1', '--victim=2', $lagSim)
+        ClientArgs = @('--attacker=1', '--victim=2', '--place-late=120', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $hitCompare; Show = $hitShow; HitLatency = 250 }
     # Knockback en red: el host pone a la victima al 100 % y el atacante le da un golpe fuerte. La lanza el
     # proceso que la simula; el otro la ve volar en su titere, que debe seguirla con los limites de
     # siempre (los de net_sync) y verse aturdido el mismo tiempo. Atacante en el host y victima en el cliente.
@@ -373,6 +385,22 @@ $cases = @{
         Show = @('commit_log', 'lock_ticks', 'shield_up_ticks', 'cooldown_ticks', 'drop_to_hit_ticks',
             'parry_move_px', 'puppet_late_ms', 'puppet_delay_ms', 'seen_landing_but_parried',
             'seen_blocked_but_hit', 'discards') }
+    # Regresion de una carrera del guion: el atacante (el host) pulsa el golpe fuerte del paso 5 80 ticks tarde, asi
+    # que aturde a quien se defiende despues de la hora en que dejaba de machacar bloquear. Sigue machacando
+    # (con plazo) hasta haber pulsado estando aturdido.
+    'shield/strong_late'         = @{ Clients = 1; HostArgs = @('--strong-late=80'); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = @('percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
+        Show = @('lock_ticks', 'shield_up_ticks', 'cooldown_ticks', 'drop_to_hit_ticks', 'parry_move_px',
+            'puppet_late_ms', 'puppet_delay_ms', 'puppet_direction_error_deg', 'seen_landing_but_parried',
+            'seen_blocked_but_hit', 'discards') }
+    # Regresion de otra carrera del guion: el host (que mira al que se defiende) se queda parado 500 ms justo
+    # antes del ultimo cambio del escudo y los cambios del titere le llegan despues de la hora del final. Se
+    # espera (con plazo) a tener los ultimos resultados antes de contarlos.
+    'shield/stall_late'          = @{ Clients = 1; HostArgs = @('--stall-ms=500'); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = @('percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
+        Show = @('lock_ticks', 'shield_up_ticks', 'cooldown_ticks', 'drop_to_hit_ticks', 'parry_move_px',
+            'puppet_late_ms', 'puppet_delay_ms', 'puppet_direction_error_deg', 'seen_landing_but_parried',
+            'seen_blocked_but_hit', 'discards') }
     # Lo que se ve y se oye al golpear (HitFeel): 3 jabs, 2 ataques al aire, 3 golpes fuertes, peticiones
     # falsas y un golpe descartado. Los dos procesos cuentan las mismas chispas, sonidos, pausas y
     # sacudidas; el atacante (en el host) adelanta el contacto y no lo repite; y mientras la vista de la
@@ -528,6 +556,12 @@ $cases = @{
     # tarde, cuando el host ya habia esperado los suyos. El host espera a tener ese rechazo (con plazo).
     'ability_dash/user_client_late' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
         ClientArgs = @('--user=1', '--rival=0', '--forge-late=60'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = @('percents', 'commit_log', 'ability_log', 'ability_fx', 'registry', 'colors',
+            'abilities_option', 'last_event_seq')
+        Show = @('ground_first_tick_px', 'ground_distance_px', 'denials_received', 'forged_sent') }
+    # Regresion de una carrera del guion: el cliente (el rival) lo coloca 90 ticks tarde cuando reaparece invencible
+    # (paso R). Quien embiste espera (con plazo) a verlo en su sitio, ademas de los 60 ticks de siempre.
+    'ability_dash/rival_late'    = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--rival-late=90'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = @('percents', 'commit_log', 'ability_log', 'ability_fx', 'registry', 'colors',
             'abilities_option', 'last_event_seq')
         Show = @('ground_first_tick_px', 'ground_distance_px', 'denials_received', 'forged_sent') }
@@ -819,6 +853,10 @@ $cases = @{
     # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido) y el tirador en el cliente.
     'guns2/lag'                  = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', $lagSim)
         ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 300; Compare = $guns2Compare; Show = $guns2Show }
+    # Regresion de una carrera del guion: igual que guns/lag_late, con las armas de fuego de la segunda tanda.
+    'guns2/lag_late'             = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', $lagSim)
+        ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--rate-slack-ms=500', '--give-late=112', $lagSim); HostExit = 0; ClientExit = 0
         TimeoutSec = 300; Compare = $guns2Compare; Show = $guns2Show }
     # La espada y la lanza (6b). Golpea el jugador del host al del cliente: 12.0 % y 8.0 % exactos, la
     # lanza llega a 125 px y la espada no, lanzadas 14.0 % y 9.0 %, escudo y peticiones falsas.

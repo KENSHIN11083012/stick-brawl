@@ -15,6 +15,13 @@ extends Scenario
 ##                           host da cada golpe por bueno a los 400 ms y la victima sale lanzada
 ##                           entonces. Despues, un golpe a una victima que el host hace reaparecer
 ##                           antes de cerrarlo: no cuenta (VOID). Y uno mas a la vida nueva.
+##   --place-late=<ticks>    (prueba de regresion, en red) el proceso que NO es el host coloca a sus
+##                           jugadores esos ticks tarde para la peticion "desde lejos" (la peticion sale
+##                           a su hora de siempre).
+##   --far-late=<ticks>      (prueba de regresion, en red) el proceso que NO es el host envia esos ticks
+##                           tarde la peticion "desde lejos": llega cuando el host ya habria cerrado la
+##                           ronda si no la esperase.
+##   --phase-late=<ticks>    (prueba de regresion, en red) lo mismo con la peticion de "fuera de PLAYING".
 ## En local, sin --plan, las semillas 4 o mas corren el plan mute; las pares ponen al atacante a la
 ## derecha mirando a la izquierda.
 ##
@@ -244,24 +251,41 @@ func _run_basic_tail(from_ms: int) -> void:
 	var total: float = (JABS + 1) * _jab.damage + _strong.damage
 	_expect_percent("tras el jab con peticion repetida", total)
 	# Desde demasiado lejos: los dos a 1000 px, cuando el host ya los ve ahi.
+	await _lag_by("place-late")
 	_place_far()
+	# FAR_SETTLE_MS desde que se coloca de verdad (no desde la hora del guion): un proceso que va tarde no
+	# envia la peticion pegada a su colocacion, cuando el host aun no lo ve lejos.
+	var placed_ms: int = NetManager.now_ms() - _start_ms
 	at_ms += FAR_SETTLE_MS
-	await _until_ms(at_ms)
+	await _until_ms(maxi(at_ms, placed_ms + FAR_SETTLE_MS))
 	if _owns(_attacker_id):
+		await _lag_by("far-late")
 		_forge_far()
 	_expected_discards[CombatAuthority.Discard.DISTANCE] = 1
 	# Fuera de PLAYING: el host cierra la ronda y llega otra peticion, por lo demas valida.
 	at_ms += FORGE_SPACING_MS
 	await _until_ms(at_ms)
 	if _role != "client":
+		# La peticion de lejos llega de otro proceso: el host no cierra la ronda hasta haberla rechazado (si
+		# no, llegaria con la ronda cerrada y se descartaria por la fase, no por la distancia).
+		await _wait_until(_distance_denial_seen, WAIT_TICKS, "el rechazo de la peticion de lejos")
 		_expect(_flow.host_end_round(_attacker_id), "el host no pudo cerrar la ronda")
 	await _wait_until(_is_phase.bind(MatchState.Phase.ROUND_END), WAIT_TICKS, "el fin de ronda")
 	_place_all()
 	await _until_ms(at_ms + FAR_SETTLE_MS)
 	if _owns(_attacker_id):
+		await _lag_by("phase-late")
 		_forge_valid("fuera de PLAYING")
 	_expected_discards[CombatAuthority.Discard.PHASE] = 1
 	await _until_ms(at_ms + FAR_SETTLE_MS + AFTER_HIT_MS)
+	if _role != "client":
+		# Lo mismo con la peticion de fuera de PLAYING: se espera a que el host la haya rechazado antes de
+		# contar los descartes.
+		await _wait_until(
+			_phase_denial_seen,
+			WAIT_TICKS,
+			"el rechazo de la peticion de fuera de juego",
+		)
 	_expect_percent("al final", total)
 	_hits_expected = JABS + 2
 
@@ -741,6 +765,23 @@ func _own_players_are(count: int) -> bool:
 
 func _all_ready(count: int) -> bool:
 	return PlayerRegistry.get_player_count() == count and PlayerRegistry.are_all_ready()
+
+
+## (Host) Verdadero cuando ya se rechazo una peticion por la distancia.
+func _distance_denial_seen() -> bool:
+	return _combat.get_discard_count(CombatAuthority.Discard.DISTANCE) >= 1
+
+
+## (Host) Verdadero cuando ya se rechazo una peticion por la fase de la partida.
+func _phase_denial_seen() -> bool:
+	return _combat.get_discard_count(CombatAuthority.Discard.PHASE) >= 1
+
+
+## (Corrutina) Con el argumento de prueba de regresion que se diga (--place-late, --far-late,
+## --phase-late), el proceso que NO es el host se queda atras esos ticks.
+func _lag_by(argument: String) -> void:
+	if not NetManager.is_host():
+		await _wait(CmdArgs.get_int(argument, 0))
 
 
 func _host_has_pending() -> bool:

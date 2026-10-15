@@ -29,8 +29,9 @@ extends AbilityScenario
 ## Guion "sin habilidades" (--plan=off, o la semilla 4 en local): el anfitrion las apaga en el lobby
 ## con la tecla H (el cliente lo ve en su lobby, y no puede cambiarlo); en la partida, pulsar no
 ## mueve a nadie ni envia nada, y una peticion falsa se rechaza.
-## Argumento de prueba de regresion (en red): --forge-late=<ticks> (el proceso que no es el host llega
-## esos ticks tarde a la peticion falsa del paso I).
+## Argumentos de prueba de regresion (en red): --forge-late=<ticks> (el proceso que no es el host llega
+## esos ticks tarde a la peticion falsa del paso I) y --rival-late=<ticks> (el proceso del rival lo coloca
+## esos ticks tarde, en el paso R, cuando reaparece invencible).
 ##
 ## Las listas de usos y de golpes deben ser iguales en todos los procesos (las cruza
 ## tools\run_net_pair.ps1).
@@ -64,6 +65,10 @@ const R_MARGIN_MS: int = 800
 ## se le mira despues.
 const INVINCIBLE_SETTLE_TICKS: int = 60
 const INVINCIBLE_WATCH_TICKS: int = 60
+## Lo que se espera, ademas, a ver al rival invencible en su sitio (la invencibilidad dura 2 s) y lo que
+## puede separarse de el (px) para darlo por llegado.
+const RIVAL_SEEN_TICKS: int = 90
+const RIVAL_IN_PLACE_PX: float = 8.0
 ## Lo mas que puede moverse en ese rato un rival al que la embestida no le ha hecho nada.
 const MAX_INVINCIBLE_MOVE: float = 10.0
 const OFF_PLACE_MS: int = 1200
@@ -573,8 +578,13 @@ func _rules_step() -> void:
 	# Ahora el rival: reaparece invencible y la embestida no le hace nada.
 	await real_ko(rival_id)
 	await respawn(user_id, Vector2(-150.0 * side, SPAWN_HEIGHT))
+	if owns(rival_id):
+		await wait(CmdArgs.get_int("rival-late", 0))
 	place(rival_id, Vector2(0.0, STAND_Y))
 	await wait(INVINCIBLE_SETTLE_TICKS)
+	# El titere del rival, si es de otro proceso, tarda en llegar a su sitio: antes de embestirlo se espera
+	# (con plazo) a verlo alli, ademas de los ticks de siempre. Si no, la embestida pasaria de largo.
+	await wait_until(_rival_in_place, RIVAL_SEEN_TICKS, "que el rival se vea en su sitio")
 	var rival: Stickman = get_stickman(rival_id)
 	var from: Vector2 = get_center(rival_id)
 	var applied_before: int = applied_attacks.size()
@@ -711,6 +721,11 @@ func _run_off() -> void:
 		forge_use(user_id, Ability.Id.DASH, spawner.get_life_id(user_id))
 		_forged += 1
 	await until_ms(OFF_END_MS)
+
+
+## Verdadero cuando el rival de la embestida invencible esta donde lo coloco su proceso (a 0 en x).
+func _rival_in_place() -> bool:
+	return absf(get_center(rival_id).x) <= RIVAL_IN_PLACE_PX
 
 
 func _phase_denial_seen() -> bool:

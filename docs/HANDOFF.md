@@ -90,16 +90,17 @@ y subir `Protocol.VERSION`. Erick pidió además, con esas piezas, **7 mapas por
 Castillo con cadenas y Lava con cadenas; después dijo "no más mapas": **preguntarle antes de hacerlos**.
 
 ### 4.3 Deuda técnica conocida
-- Pruebas frágiles (leer a una hora fija algo que cambia por red): de los ~10 sitios de la auditoría quedan arreglados
-  8 (level_select, weapon_pickup, la ventana de "dar un arma" en pistol/guns/melee_weapons/weapon_rules, weapon_drops,
-  la racha de la uzi en guns, net_sync, el disparo a un títere en weapon_rules y las esperas de un `DENIED` en
-  level_select, lobby_flow, net_play y ability_dash), cada uno con su variante `_late` en el gate. Ver la tabla en
-  `docs/STATUS.md` ("Pruebas de red frágiles: segunda tanda"). Quedan **sin tocar**: `sc_shield` (~418, comprobación
-  del escudo bajado tras el jab) y `sc_hit_pipeline` (~249, peticiones falsas fuera de PLAYING), con 450 ms y 1000 ms de
-  margen y sin forma de reproducirlos sin rehacer su guion; el rival invencible de `sc_ability_dash` (~563), que
-  tampoco falla con 6 ticks de asentado; y `sc_guns2`, que tiene el mismo `_give_weapon_to` que `sc_guns` (sin la
-  confirmación con plazo) y no estaba en la lista. Pendiente también: `weapon_drops` admite ahora 40 ms de desajuste
-  de reloj en el cierre de ronda del cliente (antes 0, y 0 no se puede cumplir).
+- Pruebas frágiles (leer a una hora fija algo que cambia por red): de los ~10 sitios de la auditoría están arreglados
+  los 10 (level_select, weapon_pickup, la ventana de "dar un arma" en pistol/guns/guns2/melee_weapons/weapon_rules,
+  weapon_drops, la racha de la uzi en guns, net_sync, el disparo a un títere en weapon_rules, las esperas de un
+  `DENIED` en level_select, lobby_flow, net_play y ability_dash, y en la tercera tanda sc_shield, sc_hit_pipeline,
+  el rival invencible de sc_ability_dash y sc_guns2), cada uno con su variante `_late` en el gate salvo el jab del
+  paso 5 de `sc_shield` (la comprobación del escudo bajado se arregló esperando al golpe, pero no se pudo provocar:
+  un jab lo bastante tarde para pasar la hora vieja rompe también los pasos siguientes, que están medidos alrededor
+  de él). Ver las tablas de `docs/STATUS.md` ("Pruebas de red frágiles": segunda y tercera tanda). Pendiente
+  también: `weapon_drops` admite ahora 40 ms de desajuste de reloj en el cierre de ronda del cliente (antes 0, y 0
+  no se puede cumplir). Con 120 ms en cada sentido `guns2` aún falla en `bouncer` y `military` por otros motivos
+  del guion (no se añadió ese caso).
 - Con mala red, el sonido y las chispas de un golpe de trampa salen del `HIT` del host, una ida y vuelta despues
   del rebote (el lanzamiento ya se predice en el PC de la victima); adelantarlos en `HitFeel` seria pequeno.
 - Un arma quieta bajo un ascensor que baja se queda dentro de la plataforma hasta que vuelve a subir.

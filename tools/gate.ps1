@@ -566,7 +566,19 @@ $netPairs = @(
     # Y con el cliente pidiendo el arma casi al final de la ventana, con mala red.
     @{ Scenario = 'weapon_rules'; Case = 'lag_late' },
     # Y con el ultimo propulsor de T4 saliendo 5 ticks tarde, con mala red: la victima no se suelta hasta llevar los cuatro (regresion de una carrera del guion).
-    @{ Scenario = 'thruster'; Case = 'lag_late' }
+    @{ Scenario = 'thruster'; Case = 'lag_late' },
+    # Y con el cliente pidiendo el arma casi al final de la ventana, con mala red (armas de fuego de la segunda tanda).
+    @{ Scenario = 'guns2'; Case = 'lag_late' },
+    # Y con el atacante pulsando tarde el golpe fuerte del paso 5 (regresion de una carrera del guion).
+    @{ Scenario = 'shield'; Case = 'strong_late' },
+    # Y con el proceso que mira parado 500 ms antes del ultimo cambio del escudo (regresion de otra carrera del guion).
+    @{ Scenario = 'shield'; Case = 'stall_late' },
+    # Y con el rival invencible colocado 90 ticks tarde: quien embiste espera a verlo en su sitio (regresion de una carrera del guion).
+    @{ Scenario = 'ability_dash'; Case = 'rival_late' },
+    # Y con el cliente enviando tarde las peticiones falsas de despues del golpe fuerte (regresion de una carrera del guion).
+    @{ Scenario = 'hit_pipeline'; Case = 'forge_late' },
+    # Y con los dos clientes colocando a sus jugadores tarde para la peticion de lejos, con mala red (regresion de una carrera del guion).
+    @{ Scenario = 'hit_pipeline'; Case = 'place_late' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el
