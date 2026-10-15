@@ -27,7 +27,7 @@ GDScript tipado estricto, 120 Hz, etc.). En `CLAUDE.md` las rutas dicen `C:\User
 este PC son `C:\Users\Usuario\Documents\GitHub\stick-brawl` (no editar `CLAUDE.md`). Además, decidido por Erick:
 
 1. **Build**: Erick pidió crearla el 2026-10-15. Plantillas 4.7.2 instaladas en `%APPDATA%\Godot\export_templates\`
-   (hash en `VERSIONS.md`); `tools\export.ps1` deja `.outuild\stick-brawl-win64.zip` (exe + pck + DLL de Rapier)
+   (hash en `VERSIONS.md`); `tools\export.ps1` deja `.out\build\stick-brawl-win64.zip` (exe + pck + DLL de Rapier)
    y `tools\smoke_build.ps1` comprueba que la build arranca y se conecta a un anfitrión (OK el 2026-10-15). Sin
    comprobar: el arranque con ventana en otro PC (renderer d3d12; el zip no lleva `D3D12Core.dll`) y el icono del
    `.exe` (incrustarlo necesita `rcedit`, descarga sin aprobar).
