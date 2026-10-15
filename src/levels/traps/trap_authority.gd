@@ -21,7 +21,11 @@ extends Node
 ##
 ## Las cajas rompibles (TrapCrate) no hacen dano y tienen estado: las lleva CrateAuthority, un hijo
 ## de este nodo (get_crates). Los pilares que se hunden (MechPillar) tambien tienen estado, que
-## decide el host: los lleva PillarAuthority, otro hijo (get_pillars).
+## decide el host: los lleva PillarAuthority, otro hijo (get_pillars). Las cajas fisicas
+## (MechBoxes) las simula el host y las lleva BoxAuthority, otro hijo (get_boxes).
+##
+## Las explosiones y las balas avisan aqui (host_notice_blast, host_notice_bullet) y este nodo se lo
+## pasa a las piezas que reaccionan a ellas.
 ##
 ## Donde esta cada trampa y si esta activa es funcion pura de la hora de la ronda (Trap): no viaja
 ## nada. El host comprueba el aviso contra SU cuenta de esa misma funcion.
@@ -65,6 +69,10 @@ signal trap_hit(trap_id: int, hit: Protocol.HitEvent)
 signal touch_sent(touch: Touch)
 ## (Host) Se descarto un aviso de trampa.
 signal touch_discarded(reason: Discard)
+## Ya estan creadas (y colgadas del nivel) las trampas del nivel `level`, en todos los procesos.
+signal traps_loaded(level: Level)
+## Se olvidaron las trampas (se quito el nivel).
+signal traps_cleared
 
 const DISCARD_NAMES: PackedStringArray = [
 	"MALFORMED",
@@ -132,6 +140,7 @@ var _traps: Array[Trap] = []
 var _discards: PackedInt32Array = PackedInt32Array()
 var _crates: CrateAuthority = null
 var _pillars: PillarAuthority = null
+var _boxes: BoxAuthority = null
 ## Hora de red del ultimo aviso enviado por este proceso: clave (jugador, vida, trampa).
 var _sent_at: Dictionary[int, int] = { }
 ## (Host) Hora de red del ultimo aviso aceptado: misma clave.
@@ -172,6 +181,8 @@ static func make_trap(kind: int) -> Trap:
 			return MechSweepLaser.new()
 		HazardAnchor.Kind.PENDULUM:
 			return MechPendulum.new()
+		HazardAnchor.Kind.BOXES:
+			return MechBoxes.new()
 	return Trap.new()
 
 
@@ -232,6 +243,8 @@ func _ready() -> void:
 	_pillars = PillarAuthority.create(self, _spawner)
 	add_child(_pillars)
 	add_child(TrapSfx.create(self, _spawner))
+	_boxes = BoxAuthority.create(self, _spawner)
+	add_child(_boxes)
 
 
 func _physics_process(_delta: float) -> void:
@@ -262,6 +275,40 @@ func get_crates() -> CrateAuthority:
 ## Los pilares que se hunden: lo que decide el host y su estado.
 func get_pillars() -> PillarAuthority:
 	return _pillars
+
+
+## Las cajas fisicas: la simulacion del host, su estado y los golpes que reciben.
+func get_boxes() -> BoxAuthority:
+	return _boxes
+
+
+## El nivel cargado, o null.
+func get_level() -> Level:
+	return _loader.get_level() if _loader != null else null
+
+
+## (Host) Una explosion con el centro en `center`, ese radio y ese dano en el centro (puntos de %).
+## `owner_id`: quien la causo, o -1. Lo avisan las explosiones de los proyectiles (y las de las
+## piezas que explotan); aqui se pasa a las piezas que reaccionan.
+func host_notice_blast(center: Vector2, radius: float, _damage: float, _owner_id: int) -> void:
+	if not NetManager.is_host():
+		return
+	_boxes.host_notice_blast(center, radius)
+
+
+## (Host) Una bala aceptada con ese dano: su recorrido (`line`: de donde sale a donde acaba, con los
+## rebotes) y si acaba en el mundo (`on_world`; si no, en un jugador o en el aire). `owner_id`: quien
+## disparo.
+func host_notice_bullet(
+	line: PackedVector2Array,
+	damage: float,
+	_owner_id: int,
+	on_world: bool,
+) -> void:
+	if not NetManager.is_host() or line.size() < 2:
+		return
+	if on_world:
+		_boxes.host_notice_bullet(line[line.size() - 2], line[line.size() - 1], damage)
 
 
 ## Verdadero si ese id de ataque es el del golpe de alguna trampa.
@@ -489,6 +536,7 @@ func load_traps(level: Level) -> void:
 	_traps = build_traps(level)
 	for trap: Trap in _traps:
 		level.add_child(trap)
+	traps_loaded.emit(level)
 
 
 ## Las trampas cuelgan del nivel: se liberan con el.
@@ -497,9 +545,12 @@ func _on_level_unloaded() -> void:
 
 
 func _forget() -> void:
+	var had_traps: bool = not _traps.is_empty()
 	_traps.clear()
 	_sent_at.clear()
 	_accepted_at.clear()
+	if had_traps:
+		traps_cleared.emit()
 
 
 ## Al cargar una ronda y al volver al lobby los avisos apuntados ya no son de nadie. (Las trampas

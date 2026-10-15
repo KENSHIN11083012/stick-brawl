@@ -1,0 +1,83 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/levels/level.gd" id="1_level"]
+[ext_resource type="Script" path="res://src/levels/spawn_point.gd" id="2_spawn"]
+[ext_resource type="Script" path="res://src/levels/hazard_anchor.gd" id="3_hazard"]
+[ext_resource type="Script" path="res://src/levels/mechanics/mech_stack.gd" id="4_stack"]
+
+[sub_resource type="RectangleShape2D" id="shape_floor"]
+size = Vector2(5800, 64)
+
+[sub_resource type="Resource" id="stack_small"]
+script = ExtResource("4_stack")
+box_size = Vector2(64, 64)
+
+[sub_resource type="Resource" id="stack_single"]
+script = ExtResource("4_stack")
+
+[node name="Level" type="Node2D"]
+script = ExtResource("1_level")
+display_name = "Mecanicas 2 (prueba)"
+blast_rect = Rect2(-3200, -1300, 7000, 1964)
+
+[node name="Floor" type="StaticBody2D" parent="."]
+position = Vector2(300, 32)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Floor"]
+shape = SubResource("shape_floor")
+
+[node name="Spawn0" type="Marker2D" parent="."]
+position = Vector2(-380, -80)
+script = ExtResource("2_spawn")
+
+[node name="Spawn1" type="Marker2D" parent="."]
+position = Vector2(-200, -80)
+script = ExtResource("2_spawn")
+index = 1
+
+[node name="Spawn2" type="Marker2D" parent="."]
+position = Vector2(-20, -80)
+script = ExtResource("2_spawn")
+index = 2
+
+[node name="Spawn3" type="Marker2D" parent="."]
+position = Vector2(160, -80)
+script = ExtResource("2_spawn")
+index = 3
+
+[node name="QuietStack" type="Marker2D" parent="."]
+position = Vector2(-2200, -192)
+script = ExtResource("3_hazard")
+kind = 13
+size = Vector2(64, 384)
+params = SubResource("stack_small")
+
+[node name="Tower" type="Marker2D" parent="."]
+position = Vector2(-1800, -128)
+script = ExtResource("3_hazard")
+kind = 13
+size = Vector2(64, 256)
+params = SubResource("stack_small")
+
+[node name="RiderSupport" type="Marker2D" parent="."]
+position = Vector2(-1400, -96)
+script = ExtResource("3_hazard")
+kind = 13
+size = Vector2(96, 192)
+params = SubResource("stack_single")
+
+[node name="RiderTop" type="Marker2D" parent="."]
+position = Vector2(-1400, -224)
+script = ExtResource("3_hazard")
+kind = 13
+size = Vector2(96, 64)
+params = SubResource("stack_single")
+
+[node name="Field" type="Marker2D" parent="."]
+position = Vector2(-844, -160)
+script = ExtResource("3_hazard")
+kind = 13
+size = Vector2(512, 320)
+params = SubResource("stack_small")
