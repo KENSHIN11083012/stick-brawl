@@ -200,6 +200,7 @@ func record_traps() -> void:
 	metrics["touch_times_ms"] = touch_times_ms
 	metrics["touch_seen_late_ms"] = touch_seen_late_ms
 	metrics["trap_hit_times_ms"] = trap_hit_times_ms
+	_record_predictions()
 	if _tracked != null:
 		metrics["track"] = " ".join(track_points)
 		metrics["track_marks"] = track_points.size()
@@ -223,6 +224,37 @@ func record_traps() -> void:
 		metrics["trap_discards"] = traps.describe_discards()
 		metrics["touches_accepted"] = traps.touches_accepted
 		metrics["trap_hits_refused"] = traps.hits_refused
+
+
+## Los golpes de trampa que este proceso predijo (lanzamiento aplicado al detectar el toque): hechos,
+## confirmados por su golpe del host, corregidos, olvidados sin golpe y la mayor diferencia de
+## velocidad con el host. Cada toque de verdad es un golpe aceptado en estos guiones: ninguna
+## prediccion se queda sin su golpe, y todas las que ya lo tienen salen con los numeros del host.
+func _record_predictions() -> void:
+	metrics["trap_predictions"] = (
+		"hechas=%d confirmadas=%d corregidas=%d olvidadas=%d error=%.2f"
+		% [
+			combat.predictions_made,
+			combat.predictions_confirmed,
+			combat.predictions_corrected,
+			combat.predictions_expired,
+			combat.prediction_worst_error,
+		]
+	)
+	# Los avisos falsos (forge_touch) no se predicen: solo cuentan los de verdad.
+	expect(
+		combat.predictions_made == touch_times_ms.size(),
+		"%d predicciones para %d toques" % [combat.predictions_made, touch_times_ms.size()],
+	)
+	expect(
+		combat.predictions_expired == 0,
+		"%d predicciones sin golpe del host" % combat.predictions_expired,
+	)
+	expect(
+		combat.predictions_corrected == 0,
+		"%d predicciones corregidas (error %.2f px/s)"
+		% [combat.predictions_corrected, combat.prediction_worst_error],
+	)
 
 
 ## El reproductor de efectos de la partida.

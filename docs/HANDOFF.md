@@ -89,9 +89,6 @@ y subir `Protocol.VERSION`. Erick pidió además, con esas piezas, **7 mapas por
 Castillo con cadenas y Lava con cadenas; después dijo "no más mapas": **preguntarle antes de hacerlos**.
 
 ### 4.3 Deuda técnica conocida
-- Con mala red (50 ms) el lanzamiento de la lava llega ~100 ms tarde y la víctima se hunde más: propuesta, aplicar el
-  lanzamiento de la trampa en el PC de la víctima y que el host lo confirme. `trap_lava/lag` está en el lanzador pero
-  no en el gate por eso.
 - La auditoría de pruebas frágiles (sección "Estabilización" de `docs/STATUS.md`) dejó ~10 sitios más con el mismo
   patrón (leer a una hora fija algo que cambia por red). Con ADR-007 ya no tiran el gate, pero conviene arreglarlos.
 - Un arma quieta bajo un ascensor que baja se queda dentro de la plataforma hasta que vuelve a subir.

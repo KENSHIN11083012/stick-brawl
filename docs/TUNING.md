@@ -585,6 +585,22 @@ vida. Moviendose hacia el islote al recuperar el control (0.3 s) acaba de pie en
 **Con el escudo hacia abajo el golpe queda bloqueado: no quema, pero tampoco lanza, y quien lo hace se hunde
 y pierde la vida** (pasa la franja antes de que acabe el cooldown).
 
+**Con mala red** (`trap_lava/lag`: `--net-sim=50,10,3`, la victima en el cliente). Desde el 2026-10-14 (copia
+`lavanet`) el PC de la victima aplica el lanzamiento de cualquier trampa al detectar el toque y el host solo
+lo confirma (ver `docs/PROTOCOL.md`, "Lanzamiento de trampa predicho"):
+
+| Medida (paso A, primer rebote) | Sin latencia | Mala red, antes | Mala red, ahora |
+|---|---|---|---|
+| Lo mas abajo que llega la cadera (`a_lowest_y`; tope `MAX_SINK_Y` 270) | y = 155.6-157.6 | y = 216-231 (230.6 en la medida de hoy) | y = 156.2 |
+| Lo que sube la cadera sobre la lava (`a_rise_px`; minimo `MIN_RISE` 150) | 189-197 px | 130-141 px (141.4 hoy) | 195.7 px |
+| Toque -> lanzamiento en el PC de la victima | una ida y vuelta (~10 ms) | 108-133 ms (llegada del `HIT`) | 0 (mismo tick) |
+| Vuelve al islote con un solo golpe (paso B) | si | no (2 a 4) | si |
+
+| Constante (`CombatAuthority`) | Hoy | Que es | Si se cambia |
+|---|---|---|---|
+| `PREDICTION_CORRECTION_SPEED` | 40 px/s | si la velocidad del golpe del host se aparta de la predicha mas que esto, se suma la diferencia al cuerpo (no se relanza) | con el mismo % salen identicas (medido 0.00 px/s en todos los pares de trampas y mecanicas); solo difieren si el host conto entre medias un golpe que la victima aun no sabia: en la lava +1.53 px/s por cada % (un jab de 5 %, 7.6; un golpe fuerte de 13 %, 19.9), en el pendulo ~6 px/s por %. 40 px/s son un 6 % del rebote de la lava (~25 px de altura) |
+| `PREDICTION_TIMEOUT_MS` | 1000 ms de red | lo que espera una prediccion a su golpe; pasado, el host descarto el aviso y se olvida (la victima se queda lanzada, sin %) | por debajo de la ida y vuelta con perdidas (~300 ms) se olvidarian predicciones buenas y su golpe llegaria como uno nuevo (se lanzaria dos veces) |
+
 ### Sierra (nivel 2, "Dos islas") - `data/traps/saw.tres`, id 42
 
 Un disco de radio 48 px (lo que cabe en su ancla de 96 x 96) en el hueco entre las dos islas, bajo el puente.

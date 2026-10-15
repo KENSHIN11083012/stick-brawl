@@ -116,7 +116,7 @@ $hitShow = @('launches', 'reaction_ms', 'discards', 'commit_delays_ms', 'forged_
 # Medidas que comparan y ensenan los casos de las trampas (Fase 8).
 $trapCompare = @('percents', 'commit_log', 'trap_log', 'level', 'trap_count', 'registry', 'last_event_seq')
 $trapShow = @('launch', 'launch_speed', 'hitstun_ticks', 'touches_sent', 'touch_times_ms', 'touch_seen_late_ms',
-    'b_gaps_ms', 'trap_hit_times_ms',
+    'b_gaps_ms', 'trap_hit_times_ms', 'trap_predictions',
     'trap_discards', 'touches_accepted', 'discards', 'peak_separation_px')
 $lavaShow = @('launch_speeds', 'a_rise_px', 'a_lowest_y', 'a_life_changed', 'a_tenths', 'b_end', 'victim_stocks_lost',
     'a_commit_to_respawn_usec', 'a_commit_to_respawn_ticks')
@@ -629,12 +629,12 @@ $cases = @{
     'trap_lava/victim_client_late' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
         ClientArgs = @('--user=1', '--rival=0', '--late=6'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $trapCompare; Show = $trapShow + $lavaShow }
-    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido), la victima en el cliente. NO esta en la
-    # lista de gate.ps1: sirve para medir. El lanzamiento llega una ida y vuelta mas tarde (unos 100 ms),
-    # la victima se hunde mas antes de salir (cadera en y = 216-231 en vez de 162) y el primer rebote sube
-    # 130-141 px sobre la lava en vez de 189: ya no cumple "sube 150 px" ni "vuelve al islote con un solo
-    # golpe" (necesita de 2 a 4). Con -SimSeed 1, 3 o 6 el HIT_COMMIT del tercer rebote y la reaparicion
-    # del guion llegan al cliente en el mismo frame (a_commit_to_respawn_ticks = 0).
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido), la victima en el cliente. En el gate desde
+    # que el PC de la victima aplica el lanzamiento al tocar la lava (el host solo lo confirma): la cadera
+    # baja hasta y = 156 y el primer rebote sube 196 px, como sin latencia. Antes el lanzamiento llegaba una
+    # ida y vuelta tarde (108-133 ms): y = 216-231 y 130-141 px, sin cumplir "sube 150 px". Con -SimSeed 1,
+    # 3 o 6 el HIT_COMMIT del tercer rebote y la reaparicion del guion llegan al cliente en el mismo frame
+    # (a_commit_to_respawn_ticks = 0).
     'trap_lava/lag'              = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0', $lagSim)
         ClientArgs = @('--user=1', '--rival=0', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $trapCompare; Show = $trapShow + $lavaShow }

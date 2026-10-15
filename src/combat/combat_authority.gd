@@ -25,6 +25,13 @@ extends Node
 ## sola vez; golpe VOID = ni % ni lanzamiento. El unico VOID con lanzamiento ya aplicado es el de una
 ## victima que el host hizo desaparecer o reaparecer entre medias: esa vida ya no existe.
 ##
+## Golpes de trampa: el PC de la victima no espera al paso 3. Al detectar el toque (TrapAuthority)
+## aplica YA el lanzamiento con los numeros de la trampa y el % que conoce (predict_trap_hit), y
+## decide tambien ahi el escudo. Cuando le llega el HIT que abrio el host para ese toque responde lo
+## que ya hizo (HIT o PARRIED) sin lanzar otra vez; solo corrige la velocidad si la del host se
+## aparta mas de PREDICTION_CORRECTION_SPEED. Si el host descarta el aviso (no llega ningun HIT en
+## PREDICTION_TIMEOUT_MS) el lanzamiento se queda como esta: ni % ni registro, que son del host.
+##
 ## Golpe bloqueado (PARRIED): el % no cambia y a la victima no le pasa nada. El castigo es para el
 ## atacante, 0.5 s sin poder empezar otro ataque (ShieldData.attacker_lockout_ticks), y se aplica en
 ## dos sitios: el proceso que maneja al atacante se lo pone a su stickman al llegarle el HIT_COMMIT
@@ -113,6 +120,14 @@ const COOLDOWN_TOLERANCE_MS: int = 100
 ## retraso y un jugador a la carrera recorre 420 px por segundo.
 const REACH_MARGIN: float = 250.0
 const NO_DISCARD: int = -1
+## (Golpes de trampa predichos) Lo que puede apartarse la velocidad predicha de la que manda el host
+## (px/s) sin corregirla. Con el mismo % salen identicas (0.0); solo difieren si entre el toque y el
+## golpe el host conto otro golpe que aqui aun no se sabia (un punetazo de 5 % a la vez que la lava
+## mueve su lanzamiento ~8 px/s; uno de 13 %, ~20).
+const PREDICTION_CORRECTION_SPEED: float = 40.0
+## Lo que espera una prediccion a su golpe (ms de red). El HIT tarda una ida y vuelta (100-150 ms con
+## 50 ms de latencia); si en este plazo no ha llegado, el host descarto el aviso: se olvida.
+const PREDICTION_TIMEOUT_MS: int = 1000
 
 ## Propuestas de los stickmen de este proceso y peticiones enviadas al host.
 var proposals_seen: int = 0
@@ -125,6 +140,14 @@ var late_applies: int = 0
 ## este proceso al confirmarse un bloqueo.
 var hits_parried: int = 0
 var lockouts_applied: int = 0
+## Golpes de trampa predichos por este proceso (aplicados o parados al detectar el toque), cuantos
+## confirmo un HIT del host, cuantos hubo que corregir, cuantos no llegaron nunca (el host descarto el
+## aviso) y la mayor diferencia de velocidad entre lo predicho y lo del host (px/s).
+var predictions_made: int = 0
+var predictions_confirmed: int = 0
+var predictions_corrected: int = 0
+var predictions_expired: int = 0
+var prediction_worst_error: float = 0.0
 ## (Host) Golpes aceptados, confirmados por plazo vencido, y respuestas que no se atendieron (golpe
 ## ya cerrado o desconocido, quien responde no es el dueno, o un resultado que aun no existe).
 var hits_accepted: int = 0
@@ -169,6 +192,8 @@ var _outbox: Array[HitProposal] = []
 var _own: Dictionary[int, OwnHit] = { }
 ## Numeros de golpe de _own con algo que hacer en el siguiente _physics_process.
 var _todo: PackedInt32Array = PackedInt32Array()
+## Golpes de trampa predichos que aun esperan su HIT del host, del mas viejo al mas nuevo.
+var _predicted: Array[PredictedHit] = []
 
 @onready var _spawner: SpawnManager = get_node("../SpawnManager") as SpawnManager
 
@@ -186,6 +211,8 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	_send_proposals()
 	_resolve_own_hits()
+	if not _predicted.is_empty():
+		expire_predictions(NetManager.now_ms())
 	if NetManager.is_host() and not _pending.is_empty():
 		host_commit_expired(NetManager.now_ms())
 
@@ -281,6 +308,124 @@ func host_open_trap_hit(
 	hits_accepted += 1
 	NetManager.broadcast_event(Protocol.Event.HIT, Protocol.encode_hit_event(pending.hit))
 	return pending.hit.hit_id
+
+
+## (Quien simula a la victima) Un stickman de este proceso acaba de tocar una trampa: se le aplica
+## YA el golpe que le dara el host, sin esperar la ida y vuelta (con mala red, ~100 ms en los que la
+## lava se lo tragaba). Mismos argumentos que host_open_trap_hit y la misma cuenta (_fill_launch),
+## con el % que este proceso conoce de la victima mas el de sus golpes aun sin confirmar. El escudo
+## se decide aqui, con lo que se ve en el instante del toque. La prediccion queda pendiente de su
+## golpe (el HIT del host para ese toque), que la confirma sin lanzar otra vez (_resolve_own_hits).
+## Hay que llamarlo ANTES de enviar el aviso: en el host y en local el golpe llega dentro del envio.
+## Devuelve lo que se hizo (Protocol.HitResult.HIT o PARRIED), o 0 si no se predijo nada (la victima
+## no es de este proceso o no esta en esa vida).
+func predict_trap_hit(
+	victim_id: int,
+	victim_life: int,
+	attack: AttackData,
+	trap_id: int,
+	side: int,
+	source: Vector2,
+	max_hitstun_ticks: int,
+	now_ms: int,
+) -> int:
+	var hit: Protocol.HitEvent = Protocol.HitEvent.new()
+	hit.valid = true
+	hit.victim_id = victim_id
+	hit.victim_life = victim_life
+	var victim: Stickman = _get_victim(hit)
+	if victim == null or attack == null:
+		return 0
+	hit.hit_id = 0
+	hit.attacker_id = -1
+	hit.source = Protocol.HitSource.ATTACK
+	hit.attack_id = attack.id
+	hit.attack_seq = trap_id
+	hit.facing = -1 if side < 0 else 1
+	hit.hit_position = source
+	hit.damage_tenths = Protocol.percent_to_tenths(attack.damage)
+	_fill_launch(hit, _make_attack_spec(attack), _get_predicted_tenths_before(victim_id))
+	if max_hitstun_ticks > 0:
+		hit.hitstun_ticks = mini(hit.hitstun_ticks, max_hitstun_ticks)
+	var prediction: PredictedHit = PredictedHit.new()
+	prediction.hit = hit
+	prediction.created_ms = now_ms
+	if victim.is_shield_blocking(_get_attacker_point(hit)):
+		prediction.result = Protocol.HitResult.PARRIED
+		_notify_parry(victim, hit)
+	else:
+		prediction.result = Protocol.HitResult.HIT
+		_launch(victim, hit)
+	predictions_made += 1
+	_predicted.append(prediction)
+	return prediction.result
+
+
+## Golpes de trampa predichos que aun esperan su HIT del host.
+func get_prediction_count() -> int:
+	return _predicted.size()
+
+
+## Olvida las predicciones que llevan PREDICTION_TIMEOUT_MS (ms de red) sin su golpe: el host
+## descarto el aviso. La victima se queda como esta (ya salio lanzada; no se deshace) y su % no cambia.
+## Lo llama este nodo en cada tick.
+func expire_predictions(now_ms: int) -> void:
+	while not _predicted.is_empty() and now_ms - _predicted[0].created_ms >= PREDICTION_TIMEOUT_MS:
+		_predicted.remove_at(0)
+		predictions_expired += 1
+
+
+## % (decimas) con el que el host calculara el siguiente golpe a esa victima, segun lo que sabe este
+## proceso: el confirmado mas el de sus golpes abiertos sin confirmar y el de los toques predichos que
+## aun no tienen golpe (el host los cuenta como pendientes; ver _build_hit_from).
+func _get_predicted_tenths_before(victim_id: int) -> int:
+	var tenths: int = MatchState.get_percent_tenths(victim_id)
+	for own: OwnHit in _own.values():
+		if own.hit.victim_id == victim_id and own.commit_result == 0:
+			tenths += own.hit.damage_tenths
+	for prediction: PredictedHit in _predicted:
+		if prediction.hit.victim_id == victim_id:
+			tenths += prediction.hit.damage_tenths
+	return tenths
+
+
+## La prediccion mas vieja que corresponde a ese golpe (misma victima y vida, misma trampa y mismo
+## ataque), quitandola de la lista; o null. Los golpes con atacante nunca se predicen.
+func _take_prediction(hit: Protocol.HitEvent) -> PredictedHit:
+	if hit.attacker_id >= 0 or hit.source != Protocol.HitSource.ATTACK:
+		return null
+	for index: int in _predicted.size():
+		var prediction: PredictedHit = _predicted[index]
+		if (
+			prediction.hit.victim_id == hit.victim_id
+			and prediction.hit.victim_life == hit.victim_life
+			and prediction.hit.attack_id == hit.attack_id
+			and prediction.hit.attack_seq == hit.attack_seq
+		):
+			_predicted.remove_at(index)
+			return prediction
+	return null
+
+
+## Llego el golpe de un toque predicho y la victima sigue en esa vida: el lanzamiento ya esta
+## aplicado (o el escudo ya lo paro). Si la velocidad del host se aparta de la predicha mas de
+## PREDICTION_CORRECTION_SPEED, se le suma la diferencia a la que lleva (no se lanza otra vez).
+func _confirm_prediction(own: OwnHit) -> void:
+	predictions_confirmed += 1
+	if own.prediction.result != Protocol.HitResult.HIT:
+		return
+	own.applied = true
+	var victim: Stickman = _get_victim(own.hit)
+	if victim == null or own.hit.flinch or own.prediction.hit.flinch:
+		return
+	var limit: float = SpawnManager.CONFIG.max_launch_speed
+	var delta: Vector2 = (
+		own.hit.velocity.limit_length(limit) - own.prediction.hit.velocity.limit_length(limit)
+	)
+	prediction_worst_error = maxf(prediction_worst_error, delta.length())
+	if delta.length() > PREDICTION_CORRECTION_SPEED:
+		predictions_corrected += 1
+		victim.correct_launch(delta)
 
 # --- Paso 1: el PC del atacante propone ---
 
@@ -456,11 +601,23 @@ func _build_hit(request: Protocol.HitRequest, attack: AttackData) -> Protocol.Hi
 	spec.seq = request.attack_seq
 	spec.facing = request.facing
 	spec.hit_position = request.hit_position
+	_copy_attack_numbers(spec, attack)
+	return _build_hit_from(spec, request)
+
+
+## Los numeros del lanzamiento de un ataque (dano, bkb, kbg, angulo) en un HitSpec.
+static func _copy_attack_numbers(spec: HitSpec, attack: AttackData) -> void:
 	spec.damage = attack.damage
 	spec.base_knockback = attack.base_knockback
 	spec.knockback_growth = attack.knockback_growth
 	spec.angle_degrees = attack.angle_degrees
-	return _build_hit_from(spec, request)
+
+
+## Un HitSpec con solo los numeros del lanzamiento de ese ataque (para predecir un golpe de trampa).
+static func _make_attack_spec(attack: AttackData) -> HitSpec:
+	var spec: HitSpec = HitSpec.new()
+	_copy_attack_numbers(spec, attack)
+	return spec
 
 
 ## Un golpe con sus numeros ya calculados, venga de donde venga. El KB usa el % que tendra la
@@ -485,6 +642,17 @@ func _build_hit_from(spec: HitSpec, request: Protocol.HitRequest = null) -> Prot
 	for other: PendingHit in _pending.values():
 		if other.hit.victim_id == spec.victim_id:
 			before_tenths += other.hit.damage_tenths
+	_fill_launch(hit, spec, before_tenths)
+	if ability_gate != null and request != null and not hit.flinch:
+		# Una habilidad puede decidir hacia donde lanza su golpe (la onda: hacia donde se apunto).
+		hit.velocity = ability_gate.host_get_launch(request, hit.velocity)
+	return hit
+
+
+## Pone en `hit` el flinch, la velocidad de lanzamiento y el aturdimiento de un golpe con los numeros
+## de `spec` (y su `hit.facing`) a una victima que tenia `before_tenths` decimas de % antes de el. La
+## misma cuenta en el host (golpes) y en el PC de la victima (golpes de trampa predichos).
+func _fill_launch(hit: Protocol.HitEvent, spec: HitSpec, before_tenths: int) -> void:
 	var after_tenths: int = mini(before_tenths + hit.damage_tenths, Protocol.MAX_PERCENT_TENTHS)
 	var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
 	var result: Knockback.Result = Knockback.resolve(
@@ -496,17 +664,13 @@ func _build_hit_from(spec: HitSpec, request: Protocol.HitRequest = null) -> Prot
 			spec.base_knockback,
 		),
 		spec.angle_degrees,
-		spec.facing,
+		hit.facing,
 		SpawnManager.CONFIG.max_launch_speed,
 		gravity,
 	)
 	hit.flinch = result.flinch
 	hit.velocity = result.velocity
-	if ability_gate != null and request != null and not result.flinch:
-		# Una habilidad puede decidir hacia donde lanza su golpe (la onda: hacia donde se apunto).
-		hit.velocity = ability_gate.host_get_launch(request, result.velocity)
 	hit.hitstun_ticks = roundi(result.hitstun_seconds * Engine.physics_ticks_per_second)
-	return hit
 
 
 func _host_handle_answer(sender: int, data: PackedByteArray) -> void:
@@ -585,6 +749,9 @@ func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:
 		if PlayerRegistry.is_local(hit.victim_id):
 			var own: OwnHit = OwnHit.new()
 			own.hit = hit
+			# Si es el golpe de un toque de trampa ya predicho, lo apunta (solo cuentas: los cuerpos
+			# se tocan en _resolve_own_hits).
+			own.prediction = _take_prediction(hit)
 			_own[hit.hit_id] = own
 			_todo.append(hit.hit_id)
 		hit_confirmed.emit(hit)
@@ -623,13 +790,24 @@ func _resolve_own_hits() -> void:
 		var own: OwnHit = _own.get(hit_id)
 		if own == null:
 			continue
+		var victim_here: bool = _get_victim(own.hit) != null
+		if own.prediction != null and not own.prediction_checked:
+			own.prediction_checked = true
+			if victim_here:
+				_confirm_prediction(own)
 		if own.commit_result == 0 and not own.answered and not debug_never_answer:
 			own.answered = true
-			var result: int = _decide(own.hit)
-			if result == Protocol.HitResult.HIT:
-				_apply(own)
-			elif result == Protocol.HitResult.PARRIED or result == Protocol.HitResult.REFLECTED:
-				_parry(own)
+			var result: int = Protocol.HitResult.VOID
+			if own.prediction != null:
+				# Toque de trampa predicho: ya se aplico (o lo paro el escudo) al detectarlo.
+				if victim_here:
+					result = own.prediction.result
+			else:
+				result = _decide(own.hit)
+				if result == Protocol.HitResult.HIT:
+					_apply(own)
+				elif result == Protocol.HitResult.PARRIED or result == Protocol.HitResult.REFLECTED:
+					_parry(own)
 			# En el host o en local la respuesta se atiende en el acto y el HIT_COMMIT llega antes de
 			# volver de esta llamada.
 			NetManager.send_request(
@@ -685,9 +863,13 @@ func _parry(own: OwnHit) -> void:
 	var victim: Stickman = _get_victim(own.hit)
 	if victim == null:
 		return
+	_notify_parry(victim, own.hit)
+
+
+func _notify_parry(victim: Stickman, hit: Protocol.HitEvent) -> void:
 	hits_parried += 1
-	victim.notify_parried(_get_attacker_point(own.hit))
-	hit_parried.emit(own.hit)
+	victim.notify_parried(_get_attacker_point(hit))
+	hit_parried.emit(hit)
 
 
 ## Lanza y aturde a la victima (o, si el golpe es un flinch, solo la sacude). Devuelve false si ya no esta en la vida que recibio el golpe.
@@ -696,15 +878,19 @@ func _apply(own: OwnHit) -> bool:
 	if victim == null:
 		return false
 	own.applied = true
-	hits_applied += 1
-	var hitstun_seconds: float = float(own.hit.hitstun_ticks) / Engine.physics_ticks_per_second
-	if own.hit.flinch:
-		# Un golpe flojo no lanza: sacude a la victima en el sitio.
-		victim.apply_flinch(own.hit.facing, hitstun_seconds)
-	else:
-		victim.apply_knockback(own.hit.velocity, hitstun_seconds, own.hit.hit_position)
-	hit_applied.emit(own.hit)
+	_launch(victim, own.hit)
 	return true
+
+
+func _launch(victim: Stickman, hit: Protocol.HitEvent) -> void:
+	hits_applied += 1
+	var hitstun_seconds: float = float(hit.hitstun_ticks) / Engine.physics_ticks_per_second
+	if hit.flinch:
+		# Un golpe flojo no lanza: sacude a la victima en el sitio.
+		victim.apply_flinch(hit.facing, hitstun_seconds)
+	else:
+		victim.apply_knockback(hit.velocity, hitstun_seconds, hit.hit_position)
+	hit_applied.emit(hit)
 
 
 ## Stickman de la victima si este proceso lo simula y sigue en la vida del golpe; si no, null.
@@ -732,6 +918,11 @@ func _on_session_changed(_what: Variant) -> void:
 	late_applies = 0
 	hits_parried = 0
 	lockouts_applied = 0
+	predictions_made = 0
+	predictions_confirmed = 0
+	predictions_corrected = 0
+	predictions_expired = 0
+	prediction_worst_error = 0.0
 	hits_accepted = 0
 	host_hits_opened = 0
 	host_hits_refused = 0
@@ -744,6 +935,7 @@ func _forget_hits() -> void:
 	_outbox.clear()
 	_own.clear()
 	_todo.clear()
+	_predicted.clear()
 	_pending.clear()
 	_sources.clear()
 	_ledger.clear()
@@ -785,3 +977,18 @@ class OwnHit:
 	var applied: bool = false
 	## Resultado del HIT_COMMIT (Protocol.HitResult), o 0 si aun no ha llegado.
 	var commit_result: int = 0
+	## (Golpes de trampa) La prediccion del toque que abrio este golpe, o null si no se predijo.
+	var prediction: PredictedHit = null
+	## Ya se miro la prediccion contra el golpe del host (_confirm_prediction).
+	var prediction_checked: bool = false
+
+
+## Un golpe de trampa que este proceso aplico (o paro con el escudo) al detectar el toque, a la
+## espera del HIT del host para ese toque.
+class PredictedHit:
+	## Los numeros que se aplicaron, calculados aqui (hit_id 0: aun no tiene numero de golpe).
+	var hit: Protocol.HitEvent = null
+	## Lo que se hizo: Protocol.HitResult.HIT (lanzada) o PARRIED (el escudo lo paro).
+	var result: int = 0
+	## Hora de red del toque.
+	var created_ms: int = 0

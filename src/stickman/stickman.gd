@@ -346,6 +346,14 @@ func apply_knockback(
 	knocked_back.emit(launch)
 
 
+## Corrige un lanzamiento ya aplicado: suma `delta` (px/s) a la velocidad de todos los cuerpos, lo que
+## le faltaba o le sobraba. No toca el aturdimiento ni el giro. Lo usa CombatAuthority cuando el golpe
+## de una trampa que se predijo en este proceso llega del host con otra velocidad.
+func correct_launch(delta: Vector2) -> void:
+	for segment: Segment in segments:
+		segment.linear_velocity += delta
+
+
 ## Golpe flojo ("flinch", KB por debajo de Knockback.FLINCH_KB): no lanza. El stickman conserva la
 ## velocidad que llevaba (ni se frena ni sale despedido) y el torso no gira como en un lanzamiento.
 ## Solo se dobla un momento: el pecho recibe un empujon corto hacia `direction` (+1 derecha, -1

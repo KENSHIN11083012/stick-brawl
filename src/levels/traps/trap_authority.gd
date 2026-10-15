@@ -6,12 +6,13 @@ extends Node
 ##   - al cargarse un nivel crea sus trampas (Trap), una por cada HazardAnchor y en su orden, y las
 ##     cuelga del nivel: se van con el;
 ##   - (quien simula a la victima) en cada tick mira si alguno de sus stickmen toca una trampa
-##     activa y, si la toca, avisa al host (peticion TRAP_HIT). Despues no vuelve a avisar de esa
+##     activa y, si la toca, le aplica YA el lanzamiento (CombatAuthority.predict_trap_hit; el
+##     escudo se decide ahi) y avisa al host (peticion TRAP_HIT). Despues no vuelve a avisar de esa
 ##     trampa para ese jugador hasta que pasa su cooldown;
 ##   - (host) valida el aviso y, si vale, abre un golpe sin atacante en CombatAuthority
 ##     (host_open_trap_hit) con los numeros de la trampa. Desde ahi es un golpe como cualquier otro:
-##     evento HIT, respuesta del dueno de la victima (escudo incluido) y HIT_COMMIT con el %
-##     absoluto. No hay evento propio de las trampas;
+##     evento HIT, respuesta del dueno de la victima (que, como ya lo aplico, solo confirma lo que
+##     hizo) y HIT_COMMIT con el % absoluto. No hay evento propio de las trampas;
 ##   - (todos) apunta en `hit_log` los golpes de trampa que el host acepto.
 ##
 ## Los sonidos de lo que cambia con el reloj (un laser que se enciende, unas paredes que se cierran, una
@@ -367,10 +368,24 @@ func _watch_own_players(now_ms: int) -> void:
 			touch.side = trap.get_push_side(stickman.get_center(), elapsed_ms)
 			touch.time_ms = now_ms
 			touch.source = source
+			# El lanzamiento no espera al host: se aplica ya y el golpe del host solo lo confirma
+			# (CombatAuthority.predict_trap_hit). Antes de enviar: en el host el golpe llega dentro.
+			if _combat != null:
+				_combat.predict_trap_hit(
+					player_id,
+					touch.life_id,
+					trap.attack,
+					trap.trap_id,
+					touch.side,
+					source,
+					trap.get_max_hitstun_ticks(),
+					now_ms,
+				)
 			send_touch(touch)
 
 
-## Envia un aviso al host. (Los escenarios lo usan tambien para enviar avisos falsos.)
+## Envia un aviso al host. (Los escenarios lo usan tambien para enviar avisos falsos, que no se
+## predicen: por aqui no se aplica nada.)
 func send_touch(touch: Touch) -> void:
 	touches_sent += 1
 	touch_sent.emit(touch)

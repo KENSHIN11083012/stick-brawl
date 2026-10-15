@@ -736,7 +736,8 @@ Reparto (plan 5.6, "Trampa"):
 
 1. **Detecta el PC que simula a la victima** (`TrapAuthority._watch_own_players`, en cada tick de fisica y solo
    en `PLAYING`): si el centro de alguno de los 11 cuerpos de un stickman suyo esta dentro de la zona de dano de
-   una trampa activa, envia `TRAP_HIT` con su hora de red. No avisa de un jugador invencible (todos lo saben,
+   una trampa activa, **le aplica ya el lanzamiento** (prediccion, ver "Lanzamiento de trampa predicho" mas
+   abajo) y envia `TRAP_HIT` con su hora de red. No avisa de un jugador invencible (todos lo saben,
    `MatchState`) ni en los 50 ms siguientes a dejar de serlo (por si el reloj del host va algo por detras:
    un aviso descartado costaria un cooldown entero), y despues de avisar no repite esa trampa para ese jugador hasta que pasa el cooldown de la
    trampa (500 ms los pinchos).
@@ -764,9 +765,10 @@ Reparto (plan 5.6, "Trampa"):
    `AttackData` hacia el lado que dijo el aviso (el lado de la trampa en el que esta la victima), y el
    aturdimiento recortado a `Trap.MAX_HITSTUN_TICKS` (36 ticks, 0.3 s). `CombatAuthority` vuelve a mirar fase,
    vida e invencibilidad.
-4. Pasos 3 y 4 del golpe, sin cambios: aplica quien simula a la victima; **el escudo lo para** (`PARRIED`) si
-   mira hacia el punto de donde viene el golpe (`Trap.get_source_point`: bajo la cadera en un suelo de
-   pinchos); el plazo de 400 ms tambien vale. `MatchReferee` no acredita el KO a nadie (atacante 255).
+4. Pasos 3 y 4 del golpe: quien simula a la victima ya lo aplico al detectar el toque y responde lo que hizo;
+   **el escudo lo para** (`PARRIED`) si en el instante del toque mira hacia el punto de donde viene el golpe
+   (`Trap.get_source_point`: bajo la cadera en un suelo de pinchos); el plazo de 400 ms tambien vale.
+   `MatchReferee` no acredita el KO a nadie (atacante 255).
 
 Lo que no se puede hacer: pedir un golpe (`Request.HIT`) con el ataque de una trampa. Esos ids no estan en
 `ContentDB`, asi que el host lo descarta como `UNKNOWN_ATTACK`.
@@ -801,6 +803,47 @@ Mejora anotada para despues de integrar las armas: `host_open_trap_hit` puede pa
 `host_open_hit(HitSpec)` con un `Protocol.HitSource.TRAP` nuevo (hoy no usa los 3 bits de origen de las
 marcas). Con eso un golpe de trampa bloqueado dejaria de apuntar un castigo al "atacante" 255 (no hace nada,
 pero sobra) y `HitFeel` podria distinguirlo.
+
+#### Lanzamiento de trampa predicho (copia `lavanet`, 2026-10-14; sin cambios en el cable)
+
+**No cambia ningun mensaje ni ningun byte** (`TRAP_HIT`, `HIT`, `HIT_RESULT` y `HIT_COMMIT` iguales); cambia
+CUANDO aplica el lanzamiento el PC de la victima. Antes lo aplicaba en el paso 3, al llegarle el `HIT` del
+host: una ida y vuelta despues del toque (~10 ms en 127.0.0.1, 108-133 ms con `--net-sim=50,10,3`), y en
+ese rato la lava se tragaba a la victima. Ahora (`CombatAuthority.predict_trap_hit`, llamado por
+`TrapAuthority._watch_own_players` justo antes de enviar el aviso):
+
+1. **Al detectar el toque**, el PC de la victima calcula el golpe con la misma cuenta que el host
+   (`CombatAuthority._fill_launch`: los numeros del `AttackData` de la trampa, el lado del aviso, el tope de
+   aturdimiento de la trampa) y el % que el conoce: el de `MatchState` mas el de sus golpes abiertos sin
+   confirmar y el de sus toques predichos que aun no tienen golpe (lo mismo que suma el host con sus
+   pendientes). **El escudo se decide ahi**, con lo que se ve en el instante del toque: si cubre el punto de
+   la trampa, no se aplica nada (`PARRIED`); si no, se aplica el lanzamiento (`HIT`). Queda apuntado como
+   prediccion pendiente (victima, vida, ataque, numero de trampa, hora de red).
+2. El host valida el aviso como siempre y, si vale, abre el golpe (`Event.HIT`). El % y las vidas siguen
+   siendo solo suyos.
+3. **Al llegar ese `HIT`** al PC de la victima se empareja con la prediccion mas vieja de la misma victima,
+   vida, ataque y trampa. No se lanza otra vez: se responde (`HIT_RESULT`) lo que se hizo en el toque. Si la
+   velocidad del host se aparta de la predicha mas de `PREDICTION_CORRECTION_SPEED` (40 px/s), se suma la
+   diferencia a la que lleva el cuerpo (`Stickman.correct_launch`; no se relanza). Con el mismo % salen
+   identicas: medido 0.00 px/s en todos los pares de trampas y mecanicas.
+4. El `HIT_COMMIT` cierra el golpe como siempre. Si el host lo da por bueno por plazo (400 ms) tampoco se
+   lanza otra vez; si la prediccion fue `PARRIED` y el host manda `HIT`, se aplica entonces (como antes).
+
+**Si el host descarta el aviso** (invencible, cooldown, distancia, apagada, otra vida, fuera de `PLAYING`),
+no llega ningun `HIT` (los descartes son silenciosos). Decision: **la victima se queda como esta**: ya salio
+lanzada y no se deshace (anularlo a los 100-1000 ms seria un tiron mas raro que el golpe). No suma %, no
+cuenta como golpe, no suena (el sonido y las chispas siguen saliendo del `HIT`, `HitFeel`) y no entra en el
+registro. La prediccion se olvida a los `PREDICTION_TIMEOUT_MS` (1000 ms de red) sin su golpe
+(`predictions_expired`). En la practica casi no pasa: el PC de la victima ya no avisa de un invencible ni
+dentro del cooldown, y la hora del aviso la pone el. Un descarte por `DISTANCE` o `INACTIVE` seria un
+proceso con el reloj o la posicion muy desfasados, o un tramposo, que solo se lanzaria a si mismo.
+
+Vale igual para las siete que hacen dano por esta cadena: pinchos, lava, sierra, laser, paredes, laser de
+barrido y pendulo (todas avisan desde `_watch_own_players`). Los avisos falsos de los escenarios
+(`forge_touch`) no se predicen. Las cajas no hacen dano y no cambian.
+
+Medido con `--net-sim=50,10,3` y la victima en el cliente (`trap_lava/lag`): antes, la cadera bajaba hasta
+y = 216-231 y el primer rebote subia 130-141 px; ahora, y = 156.2 y 195.7 px, lo mismo que sin latencia.
 
 ### `Protocol.VERSION` = 16 (armas explosivas, segunda tanda de armas de fuego y director; copia `merge2`)
 

@@ -4084,3 +4084,37 @@ oír en `.out\sfx\*.wav` (con `LEEME.txt`, que dice qué es cada uno y cuándo s
   `-Only sfx`: `Gate (parcial: sfx): import OK | lint OK | fmt OK | gut OMITIDO | M1 1/1 | M2 0/0`;
   `-Only fx_showcase`: `Gate (parcial: fx_showcase): import OK | lint OK | fmt OK | gut OMITIDO | M1 1/1 | M2 0/0`.
   El gate completo (con M2) lo corre quien integra.
+
+## Lanzamiento de trampa en el PC de la víctima (copia `lavanet`, 2026-10-14; sobre `c96d4d8`, pendiente de integrar)
+
+Deuda de `docs/HANDOFF.md` 4.3: con mala red el rebote de la lava llegaba una ida y vuelta tarde (108-133 ms con
+`--net-sim=50,10,3`) y la víctima se hundía de más; `trap_lava/lag` no entraba en el gate. Ahora **el PC que simula a
+la víctima aplica el lanzamiento de la trampa en el mismo tick en que detecta el toque** (con los números de la trampa
+y el % que él conoce) y el host solo lo confirma: el `HIT` que abre para ese toque ya no la lanza otra vez. El %, las
+vidas y el registro de golpes siguen siendo del host. **No cambia ningún mensaje ni byte** (`Protocol.VERSION` sin
+tocar). Detalle en `docs/PROTOCOL.md` ("Lanzamiento de trampa predicho") y números en `docs/TUNING.md` (Lava).
+
+- **Las siete trampas que hacen daño** (pinchos, lava, sierra, láser, paredes, láser de barrido y péndulo) van por el
+  mismo camino (`TrapAuthority._watch_own_players` -> `CombatAuthority.predict_trap_hit`); ninguna se queda fuera.
+- **Si el host lo rechaza** (descarte silencioso: no llega ningún `HIT` en 1 s) la víctima se queda lanzada, sin % ni
+  registro ni sonido; no se deshace (sería un tirón peor). Casi no puede pasar: el PC de la víctima ya no avisa de un
+  invencible ni dentro del cooldown.
+- **Corrección**: si la velocidad del host se aparta más de 40 px/s de la predicha se suma la diferencia al cuerpo (no
+  se relanza). Medido: 0.00 px/s en todos los pares; solo pasaría si el host contó entre medias otro golpe.
+- **Escudo**: igual que antes (sin arreglar ni empeorar): con el escudo hacia abajo la lava queda bloqueada y la
+  víctima se hunde. Lo único que cambia es que el escudo se mira en el instante del toque y no una ida y vuelta después.
+- El sonido y las chispas del golpe de trampa siguen saliendo del `HIT` del host (llegan una ida y vuelta después del
+  rebote con mala red). Adelantarlos en `HitFeel` sería otro cambio pequeño; no se ha hecho.
+- Medido (`trap_lava/lag`, víctima en el cliente): cadera hasta y = 156.2 (antes 216-231; tope 270) y primer rebote
+  195.7 px (antes 130-141; mínimo 150), igual que sin latencia; vuelve al islote con un golpe.
+- `trap_lava/lag` 5 veces seguidas en verde (`run_net_pair.ps1`, semilla del simulador 1): las cinco con y = 156.2,
+  195.7 px, islote en x = 144.9, `hechas=5 confirmadas=5 corregidas=0 olvidadas=0 error=0.00`.
+- `trap_lava/lag` entra en el gate (al final de la lista de pares: M2 pasa a 135). Test nuevo
+  `tests/unit/test_trap_prediction.gd` (9). Los escenarios de trampas anotan `trap_predictions` y comprueban que cada
+  toque de verdad se predijo y se confirmó sin corregir.
+- **Gates** (sobre esta copia, cada corrida con el candado `_heavy` y con `_quiet` libre):
+  `Gate (sin M2): import OK | lint OK | fmt OK | gut 1871/1871 | M1 244/244 | M2 OMITIDO`;
+  `Gate (parcial: trap): import OK | lint OK | fmt OK | gut OMITIDO | M1 10/10 | M2 12/12` (ya con `trap_lava/lag`);
+  `Gate (parcial: mech): ... | M1 17/17 | M2 17/17`; `Gate (parcial: ko_stocks): ... | M1 2/2 | M2 5/5`;
+  `Gate (parcial: hit_pipeline): ... | M1 4/4 | M2 5/5`. En todos los pares de trampas y mecánicas,
+  `corregidas=0 olvidadas=0 error=0.00`. El gate completo (con M2, ahora 135 pares) lo corre quien integra.

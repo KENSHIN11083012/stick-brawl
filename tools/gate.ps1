@@ -533,7 +533,10 @@ $netPairs = @(
     # El director de armas en red (modo Bayes): decide el host; el cliente ve aparecer las mismas armas en
     # los mismos sitios y a las mismas horas (nada nuevo viaja por la red); ninguna peticion rechazada.
     @{ Scenario = 'director'; Case = 'basic' },
-    @{ Scenario = 'director'; Case = 'lag' }
+    @{ Scenario = 'director'; Case = 'lag' },
+    # La lava con mala red, la victima en el cliente: su PC aplica el rebote al tocar la lava sin esperar
+    # al host (que solo lo confirma), asi que se hunde y sube lo mismo que sin latencia.
+    @{ Scenario = 'trap_lava'; Case = 'lag' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el
