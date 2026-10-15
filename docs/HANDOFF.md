@@ -26,9 +26,11 @@ mensaje, no bajar umbrales ni quitar comprobaciones sin OK de Erick, nada de des
 GDScript tipado estricto, 120 Hz, etc.). En `CLAUDE.md` las rutas dicen `C:\Users\erick\Documents\stick-brawl`: en
 este PC son `C:\Users\Usuario\Documents\GitHub\stick-brawl` (no editar `CLAUDE.md`). Además, decidido por Erick:
 
-1. **No se crea la build exportada ni se descargan las plantillas de exportación (1,28 GB) hasta que Erick haya
-   jugado y validado todo.** El preset y `tools\export.ps1` / `tools\smoke_build.ps1` ya están preparados y fallan
-   limpio sin plantillas.
+1. **Build**: Erick pidió crearla el 2026-10-15. Plantillas 4.7.2 instaladas en `%APPDATA%\Godot\export_templates\`
+   (hash en `VERSIONS.md`); `tools\export.ps1` deja `.outuild\stick-brawl-win64.zip` (exe + pck + DLL de Rapier)
+   y `tools\smoke_build.ps1` comprueba que la build arranca y se conecta a un anfitrión (OK el 2026-10-15). Sin
+   comprobar: el arranque con ventana en otro PC (renderer d3d12; el zip no lleva `D3D12Core.dll`) y el icono del
+   `.exe` (incrustarlo necesita `rcedit`, descarga sin aprobar).
 2. **No se añaden más armas ni más mapas** (2026-10-14). Excepción aparcada: ver 4.2.
 3. **Reintento de pares de red en el gate (ADR-007, 2026-10-14):** M2 corre entero; cada par fallido se repite 5 veces;
    si pasa, la línea final lo nombra (`M2 n/n (intermitentes: ...)`) y queda como tarea; tope de 2 intermitentes;
