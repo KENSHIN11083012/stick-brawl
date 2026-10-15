@@ -169,7 +169,8 @@ $grenadeCompare = @('percents', 'commit_log', 'ammo_log', 'fired_log', 'bounce_l
 $grenadeShow = $explosiveShow + @('fuse_ticks_seen', 'first_shot_bounces', 'through_closest_px', 'drop_percent')
 $thrusterCompare = @('percents', 'commit_log', 'ammo_log', 'fired_log', 'stuck_log', 'end_log', 'weapons',
     'registry', 'player_nodes', 'last_event_seq', 'explosions_seen', 'flashes_shown', 'stuck_seen', 'stocks')
-$thrusterShow = $explosiveShow + @('one_percent', 'push_one_px', 'lift_rise_px', 'stack_push_px', 'stack_most_stuck')
+$thrusterShow = $explosiveShow + @('one_percent', 'push_one_px', 'lift_rise_px', 'stack_push_px', 'stack_most_stuck',
+    'stack_fired_ms', 'stack_stuck', 'stack_edge_ms', 'stack_ko_ms')
 $explosiveCrateCompare = @('level', 'crates', 'crate_log', 'fired_log', 'end_log', 'registry', 'player_nodes',
     'last_event_seq', 'explosions_seen', 'flashes_shown')
 $explosiveCrateShow = $explosiveShow + @('grenade_end_y', 'crates_damaged')
@@ -1001,6 +1002,11 @@ $cases = @{
     # Lo mismo con mala red (50 ms, +-10, 3 % de perdida en cada sentido).
     'director/lag'               = @{ Clients = 1; HostArgs = @('--director=bayes', $lagSim); ClientArgs = @($lagSim)
         HostExit = 0; ClientExit = 0; TimeoutSec = 180; Compare = $directorCompare; Show = $directorShow }
+    # El propulsor con mala red y el ultimo de los cuatro de T4 saliendo 40 ms tarde (como si su peticion
+    # llegara tarde al host): la victima no se suelta hasta llevar los cuatro (regresion de una carrera del guion).
+    'thruster/lag_late'            = @{ Clients = 1; HostArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--late=5', $lagSim)
+        ClientArgs = @('--shooter=1', '--victim=0', '--settle-ms=450', '--late=5', $lagSim); HostExit = 0; ClientExit = 0
+        TimeoutSec = 220; Compare = $thrusterCompare; Show = $thrusterShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

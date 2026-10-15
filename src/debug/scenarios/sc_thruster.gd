@@ -11,7 +11,15 @@ extends ExplosiveScenario
 ##   T3 dos desde debajo de una plataforma atravesable, hacia arriba: la cruzan, se pegan a la
 ##      victima que esta encima y entre los dos la levantan (150 px o mas)
 ##   T4 cuatro seguidos a la victima, hacia fuera: se suman y la sacan del nivel; pierde una vida y
-##      los propulsores desaparecen con ella, sin explotar
+##      los propulsores desaparecen con ella, sin explotar. Su proceso la sujeta en su sitio hasta que
+##      ve los cuatro pegados (con plazo): suelta, con tres empujando, se va tan deprisa como vuela el
+##      cuarto, y que la alcance o no depende de unos pocos ms de red (1 tick tarde la alcanza ya
+##      fuera del suelo; 2 ticks tarde, nunca)
+##
+## Argumentos:
+##   --late=<ticks>   (prueba de regresion, en red) en T4 el proceso del tirador saca el ultimo propulsor
+##                    ese numero de ticks despues de cuando lo dejaria la cadencia (como si su peticion
+##                    llegara tarde al host)
 
 const THRUSTER: int = ContentDB.WEAPON_THRUSTER
 const PREP_MS: int = 1300
@@ -29,12 +37,26 @@ const LIFT_THRUSTERS: int = 2
 const STACK_VICTIM_X: float = 450.0
 const STACK_SHOOTER_X: float = 150.0
 const STACK: int = 4
+## T4: lo mas que su proceso sujeta a la victima esperando a ver los cuatro pegados (ms desde que se
+## puede disparar): el cuarto sale ~350 ms despues del primero y vuela ~230 ms, mas la red.
+const STACK_HOLD_MS: int = SEEN_WAIT_MS + 1000
 const PLATFORM_AT: Vector2 = Vector2(330.0, -216.0)
+## Donde acaba el suelo del nivel de prueba (x, a cada lado).
+const FLOOR_EDGE_X: float = 600.0
 
 var _shot_ticks: PackedStringArray = PackedStringArray()
 var _push_one: float = 0.0
 var _lift_rise: float = 0.0
 var _stack_push: float = 0.0
+## T4: si se esta midiendo la tanda; hora de red del primer disparo; de cada disparo, ms desde el
+## primero; de cada pegado, "ms desde el primero@x de donde se pego"; y ms desde el primero hasta
+## que la victima paso el borde del suelo y hasta que perdio la vida (-1 = no paso).
+var _stacking: bool = false
+var _stack_first_ms: int = -1
+var _stack_fired: PackedStringArray = PackedStringArray()
+var _stack_stuck: PackedStringArray = PackedStringArray()
+var _stack_edge_ms: int = -1
+var _stack_ko_ms: int = -1
 
 
 func max_ticks() -> int:
@@ -55,6 +77,10 @@ func record_plan() -> void:
 	metrics["push_one_px"] = snappedf(_push_one, 0.1)
 	metrics["lift_rise_px"] = snappedf(_lift_rise, 0.1)
 	metrics["stack_push_px"] = snappedf(_stack_push, 0.1)
+	metrics["stack_fired_ms"] = " ".join(_stack_fired)
+	metrics["stack_stuck"] = " ".join(_stack_stuck)
+	metrics["stack_edge_ms"] = _stack_edge_ms
+	metrics["stack_ko_ms"] = _stack_ko_ms
 	metrics["stocks"] = MatchState.describe_stocks()
 	metrics["stuck_seen"] = projectiles.stuck_seen
 	var shots: int = 2 + STACK
@@ -252,26 +278,53 @@ func _step_stack(from_ms: int) -> int:
 	var stuck: int = projectiles.stuck_seen
 	var explosions: int = projectiles.explosions_seen
 	aim(shooter_id, Vector2(side, 0.0))
+	_stacking = true
+	projectiles.projectile_stuck.connect(_on_stack_stuck)
+	var late: int = CmdArgs.get_int("late", 0)
+	var first_tick: int = 0
 	if owns(shooter_id):
 		await until_seen("T4", victim_id, victim_at, at_ms)
 		_shot_ticks.append("cuatro:%d" % tick)
+		first_tick = tick
 		shoot_at(spawner.get_player_center(victim_id) + CHEST_OFFSET)
-		# Automatica: con el boton mantenido salen STACK, uno cada `fire_cooldown_ticks`.
+		# Automatica: con el boton mantenido salen STACK, uno cada `fire_cooldown_ticks`. Con --late,
+		# el ultimo sale aparte, esos ticks mas tarde.
 		press(
 			shooter_id,
 			WeaponAuthority.BUTTON_FIRE,
-			(STACK - 1) * thruster.fire_cooldown_ticks + 4,
+			(STACK - (2 if late > 0 else 1)) * thruster.fire_cooldown_ticks + 4,
 		)
 	var start_x: float = victim_at.x
 	var far_x: float = start_x
 	var most: int = 0
+	var last_pressed: bool = late <= 0 or not owns(shooter_id)
+	var holding: bool = owns(victim_id)
 	while now_offset_ms() < at_ms + SEEN_WAIT_MS + 2600:
 		await stepped
+		if holding:
+			holding = (
+				projectiles.get_stuck_count(victim_id) < STACK
+				and now_offset_ms() < at_ms + STACK_HOLD_MS
+			)
+			if holding:
+				_hold(victim_id, victim_at)
+		if (
+			not last_pressed
+			and tick >= first_tick + (STACK - 1) * thruster.fire_cooldown_ticks + late
+		):
+			last_pressed = true
+			press(shooter_id, WeaponAuthority.BUTTON_FIRE, 2)
 		most = maxi(most, projectiles.get_stuck_count(victim_id))
 		if MatchState.get_stocks(victim_id) == MatchRules.DEFAULT_STOCKS:
 			var x: float = spawner.get_player_center(victim_id).x
 			if (x - far_x) * side > 0.0:
 				far_x = x
+			if _stack_edge_ms < 0 and _stack_first_ms >= 0 and x * side > FLOOR_EDGE_X:
+				_stack_edge_ms = NetManager.now_ms() - _stack_first_ms
+		elif _stack_ko_ms < 0 and _stack_first_ms >= 0:
+			_stack_ko_ms = NetManager.now_ms() - _stack_first_ms
+	_stacking = false
+	projectiles.projectile_stuck.disconnect(_on_stack_stuck)
 	_stack_push = (far_x - start_x) * side
 	metrics["stack_most_stuck"] = most
 	expect(
@@ -309,6 +362,29 @@ func _prepare(from_ms: int, shooter_at: Vector2, victim_at: Vector2) -> int:
 	place(victim_id, victim_at)
 	aim(shooter_id, Vector2.ZERO)
 	return from_ms + PREP_MS + settle_ms
+
+
+## Mantiene quieto en ese sitio (su cadera) a un jugador de este proceso, aunque lo empujen.
+func _hold(player_id: int, at: Vector2) -> void:
+	var stickman: Stickman = spawner.get_stickman(player_id)
+	if stickman == null:
+		return
+	var offset: Vector2 = at - stickman.get_center()
+	if offset.length() > 0.5:
+		stickman.teleport(offset)
+	stickman.set_uniform_velocity(Vector2.ZERO)
+
+
+func _on_projectile_fired(fired: ProjectileMessages.Fired) -> void:
+	if _stacking:
+		if _stack_first_ms < 0:
+			_stack_first_ms = fired.time_ms
+		_stack_fired.append(str(fired.time_ms - _stack_first_ms))
+	super(fired)
+
+
+func _on_stack_stuck(stuck: ProjectileMessages.Stuck) -> void:
+	_stack_stuck.append("%d@%.1f" % [stuck.time_ms - _stack_first_ms, stuck.position.x])
 
 
 func _on_projectile_ended(end: ProjectileMessages.End) -> void:

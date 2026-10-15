@@ -4149,3 +4149,42 @@ Ningún umbral baja, ninguna comprobación se quita. Un commit `test(net): ...` 
   `ability_dash` M1 4/4 M2 5/5; `weapon_pickup` M1 3/3 M2 6/6; `weapon_rules` M1 1/1 M2 5/5; `pistol` M1 3/3 M2 5/5;
   `melee_weapons` M1 3/3 M2 5/5; `guns` M1 6/6 M2 8/8; `weapon_drops` M1 16/16 M2 3/3.
   El gate completo (con M2) lo corre quien integra: M2 pasa de 134 a 148 pares (los 14 `_late` nuevos).
+
+## Intermitente `thruster/lag` (copia `thrust`, 2026-10-15; sobre `c8f7a77`, pendiente de integrar)
+
+El gate final dejó `thruster/lag` como intermitente (falló 1 vez, 5/5 al repetirlo; logs en
+`.out\failures\20261015-012033_thruster_lag\`). Antes había fallado una vez `thruster/client_shoots`, igual.
+
+- **Qué pasaba** (T4 de `sc_thruster`: cuatro propulsores seguidos, el tirador en el cliente, la víctima en el host):
+  en los dos procesos `se pegaron 3 propulsores (se esperaban 4)`, `la victima llego a llevar 3` y el cuarto acabó por
+  salirse del nivel (`8:5:1267.1:52.8:1058`): pasó por donde ya no estaba la víctima. Los tres primeros se pegaron a
+  los 226, 231 y 254 ms de salir; en las corridas buenas el cuarto se pegaba a los 338-346 ms, ya junto al borde.
+- **Causa** (del guion, no del juego): con tres propulsores empujando (3 × 800 px/s²) la víctima se aleja casi tan
+  deprisa como vuela el cuarto (1000 px/s), así que alcanzarla o no es cuestión de milisegundos. En local, sin red
+  (semilla 1), el cuarto la alcanza a los 733 ms de empezar la tanda, 16 ms después de que salga del suelo; si sale
+  1 tick tarde la alcanza a los 783 ms ya fuera del suelo y con **2 ticks (17 ms) tarde no la alcanza nunca**. Alejar
+  a la víctima del borde no cambia nada (la persecución es la misma: con `--late=4` falla igual con la víctima a 300 px
+  del borde). Con mala red el host recibe cada petición de disparo con ±10 ms de jitter (en una sola corrida los
+  disparos salen a `0 117 217 384` ms), y eso basta para que a veces no la alcance.
+- **Demostración**: opción nueva `--late=<ticks>` (el proceso del tirador saca el último propulsor de T4 esos ticks
+  después de lo que permite la cadencia). `thruster/lag_late` (`--late=5`) con el guion viejo falla con la misma firma
+  que el gate: `8:5:1267.0:53.0:1058`.
+- **Arreglo** (solo el guion): el proceso de la víctima la sujeta en su sitio hasta ver los cuatro pegados (plazo
+  `STACK_HOLD_MS`, 1400 ms desde que se puede disparar) y entonces la suelta. Las comprobaciones de T4 no cambian
+  (4 pegados, 4 a la vez, pierde una vida, desaparecen con ella sin explotar, ningún golpe). Los cuatro se pegan ahora
+  a la víctima quieta (`stack_stuck` = `225@444 342@444 442@444 567@444`) y sale del nivel a los ~1360 ms de la
+  tanda (antes ~1200-1300), dentro de la ventana de siempre. Medidas nuevas que se enseñan: `stack_fired_ms`,
+  `stack_stuck`, `stack_edge_ms`, `stack_ko_ms`.
+- **Repeticiones** (`run_net_pair.ps1`, con el candado `_heavy`): `thruster/lag` 10/10 seguidas y `thruster/lag_late`
+  5/5 (más 1 suelta antes), todas con 4 pegados.
+- **Resto de `thruster`, `rocket` y `grenade`**: revisados; no hay otra carrera de este tipo. Lo demás que se lee a hora
+  fija tiene cientos de ms de margen (T1 del propulsor ≥ 120 ms en el peor caso de la espera de `until_seen`; C3 del
+  lanzacohetes ~200 ms; las granadas, la mecha de 1500 ms con 700 ms de margen). Sin cambios.
+- `thruster/lag_late` entra al final de los pares de `tools/run_net_pair.ps1` y de `tools/gate.ps1` (M2 pasa a 150).
+- **Gates** (sobre `122a4f6`, cada corrida con el candado `_heavy` y con `_quiet` libre): `run_tests.ps1`
+  `gut: tests=1871 failures=0`;
+  `Gate (sin M2): import OK | lint OK | fmt OK | gut 1871/1871 | M1 244/244 | M2 OMITIDO`;
+  `Gate (parcial: thruster): import OK | lint OK | fmt OK | gut OMITIDO | M1 3/3 | M2 4/4`;
+  `Gate (parcial: rocket): import OK | lint OK | fmt OK | gut OMITIDO | M1 3/3 | M2 3/3`;
+  `Gate (parcial: grenade): import OK | lint OK | fmt OK | gut OMITIDO | M1 3/3 | M2 3/3`.
+  El gate completo (con M2, ahora 150 pares) lo corre quien integra.

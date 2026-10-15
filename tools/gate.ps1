@@ -564,7 +564,9 @@ $netPairs = @(
     # Y sin margen de asentado: el disparo espera a ver los titeres en su sitio (regresion de una carrera del guion).
     @{ Scenario = 'weapon_rules'; Case = 'host_holder_late' },
     # Y con el cliente pidiendo el arma casi al final de la ventana, con mala red.
-    @{ Scenario = 'weapon_rules'; Case = 'lag_late' }
+    @{ Scenario = 'weapon_rules'; Case = 'lag_late' },
+    # Y con el ultimo propulsor de T4 saliendo 5 ticks tarde, con mala red: la victima no se suelta hasta llevar los cuatro (regresion de una carrera del guion).
+    @{ Scenario = 'thruster'; Case = 'lag_late' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

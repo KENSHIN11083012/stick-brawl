@@ -102,10 +102,6 @@ Castillo con cadenas y Lava con cadenas; después dijo "no más mapas": **pregun
   de reloj en el cierre de ronda del cliente (antes 0, y 0 no se puede cumplir).
 - Con mala red, el sonido y las chispas de un golpe de trampa salen del `HIT` del host, una ida y vuelta despues
   del rebote (el lanzamiento ya se predice en el PC de la victima); adelantarlos en `HitFeel` seria pequeno.
-- **Intermitente pendiente (ADR-007):** `thruster/lag` fallo una vez en el gate final y paso 5 de 5 al repetirlo
-  (logs en `.outailures61015-012033_thruster_lag`). Aun sin causa: mismo tratamiento que los demas (causa
-  demostrada con un proceso retrasado, arreglo sin aflojar, variante `_late`). Ya habia fallado una vez antes, en
-  `client_shoots`: el cuarto dardo llegaba cuando la victima ya habia salido del nivel.
 - Un arma quieta bajo un ascensor que baja se queda dentro de la plataforma hasta que vuelve a subir.
 - La espada y la lanza de otros jugadores no suenan al atacar (el ataque del títere no viaja), solo al conectar.
 
