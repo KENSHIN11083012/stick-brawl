@@ -13,7 +13,7 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
 - Erick habla español: **responder siempre en español**, corto y claro; explicar sin jerga cuando pregunte.
 - Repo: `C:\Users\Usuario\Documents\GitHub\stick-brawl` (este PC; el usuario de Windows es `Usuario`). Remoto
   `origin` = `github.com/KENSHIN11083012/stick-brawl`. **Una sola rama `main`**; nunca crear ramas.
-- **Nada de lo hecho el 2026-10-12/14 está subido a GitHub** (47 commits locales hasta este relevo). Subir solo si Erick lo pide.
+- **Nada de lo hecho el 2026-10-12/14 está subido a GitHub** (50 commits locales hasta este relevo). Subir solo si Erick lo pide.
 - Erick pidió repartir el trabajo entre subagentes según dificultad: Haiku/Sonnet para lo mecánico, Sonnet alto para
   implementación con especificación clara, Opus alto para diseño, red y fallos de causa desconocida. Como mucho
   **3 agentes a la vez** (con más, la cuota se gasta en 2–3 h y la sesión se corta).
@@ -41,7 +41,8 @@ este PC son `C:\Users\Usuario\Documents\GitHub\stick-brawl` (no editar `CLAUDE.m
 ## 3. Estado exacto al dejarlo
 
 `main` está limpio y su último gate completo es (ver el último commit de código):
-`Gate: import OK | lint OK | fmt OK | gut 1862/1862 | M1 244/244 | M2 134/134` — `Protocol.VERSION = 16`.
+`Gate: import OK | lint OK | fmt OK | gut 1871/1871 | M1 244/244 | M2 149/149 (intermitentes: thruster/lag 5/5)` —
+`Protocol.VERSION = 16`.
 
 Lo que hay en `main` (todo con gate completo en verde):
 
@@ -101,6 +102,10 @@ Castillo con cadenas y Lava con cadenas; después dijo "no más mapas": **pregun
   de reloj en el cierre de ronda del cliente (antes 0, y 0 no se puede cumplir).
 - Con mala red, el sonido y las chispas de un golpe de trampa salen del `HIT` del host, una ida y vuelta despues
   del rebote (el lanzamiento ya se predice en el PC de la victima); adelantarlos en `HitFeel` seria pequeno.
+- **Intermitente pendiente (ADR-007):** `thruster/lag` fallo una vez en el gate final y paso 5 de 5 al repetirlo
+  (logs en `.outailures61015-012033_thruster_lag`). Aun sin causa: mismo tratamiento que los demas (causa
+  demostrada con un proceso retrasado, arreglo sin aflojar, variante `_late`). Ya habia fallado una vez antes, en
+  `client_shoots`: el cuarto dardo llegaba cuando la victima ya habia salido del nivel.
 - Un arma quieta bajo un ascensor que baja se queda dentro de la plataforma hasta que vuelve a subir.
 - La espada y la lanza de otros jugadores no suenan al atacar (el ataque del títere no viaja), solo al conectar.
 

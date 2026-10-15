@@ -2,7 +2,7 @@
 > conocida y cómo trabajar con subagentes y candados. Luego `docs/ESTILO.md` y `docs/DECISIONES.md` (PPA).
 > Estado real (2026-10-14): `main` limpio con 19 armas, director de armas, teoría de decisiones, 5 trampas, 8 mecánicas
 > de mapa, 56 mapas, golpe con impulso, dibujo y poses nuevos, sonidos propios y exportación preparada sin ejecutar
-> (gate `gut 1862/1862 | M1 244/244 | M2 134/134`, `Protocol.VERSION` 16). Aparcado: mecánicas físicas (`wip-physics`).
+> (gate `gut 1871/1871 | M1 244/244 | M2 149/149`, `Protocol.VERSION` 16; la lava ya no hunde con mala red). Aparcado: mecánicas físicas (`wip-physics`).
 > Siguiente: que Erick juegue y valide. Las secciones de abajo son el historial de cada tramo, en orden.
 
 **Fases 0 a 4 cerradas (tags `fase-0` … `fase-4`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
