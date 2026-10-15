@@ -13,7 +13,8 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
 - Erick habla español: **responder siempre en español**, corto y claro; explicar sin jerga cuando pregunte.
 - Repo: `C:\Users\Usuario\Documents\GitHub\stick-brawl` (este PC; el usuario de Windows es `Usuario`). Remoto
   `origin` = `github.com/KENSHIN11083012/stick-brawl`. **Una sola rama `main`**; nunca crear ramas.
-- **Nada de lo hecho el 2026-10-12/14 está subido a GitHub** (53 commits locales hasta este relevo). Subir solo si Erick lo pide.
+- Todo está subido a GitHub (`main` y la etiqueta `wip-physics`, el 2026-10-15, a petición de Erick). Subir solo
+  cuando Erick lo pida.
 - Erick pidió repartir el trabajo entre subagentes según dificultad: Haiku/Sonnet para lo mecánico, Sonnet alto para
   implementación con especificación clara, Opus alto para diseño, red y fallos de causa desconocida. Como mucho
   **3 agentes a la vez** (con más, la cuota se gasta en 2–3 h y la sesión se corta).
