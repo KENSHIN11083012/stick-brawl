@@ -81,7 +81,7 @@ Lo que hay en `main` (todo con gate completo en verde):
   subir a GitHub, informe del PPA, remapeo de controles.
 
 ### 4.2 Mecánicas físicas (aparcadas el 2026-10-14 "para la otra semana")
-Etiqueta **`wip-physics`** (`cbf3080`, sobre `d82373b`; copia `stick-brawl-wt\mech2`): cajas físicas apilables,
+Etiqueta **`wip-physics`** (`cbf3080`, sobre `d82373b`; la copia `mech2` se borró): cajas físicas apilables,
 barriles explosivos, hielo rompible y cadenas, hechas y probadas en M1 y en pares de red, **sin gate completo** y con
 un problema conocido (un jugador del cliente subido a una caja que cae se separa hasta 45 px). Todo lo necesario para
 retomarlo (qué está verificado, qué falta, ids de red 150–152 y paquete de estado 0xF1, pasos) está en el
@@ -124,9 +124,9 @@ Castillo con cadenas y Lava con cadenas; después dijo "no más mapas": **pregun
   confirma. Cada par nuevo lleva una variante `_late` con un proceso retrasado (`--late=N` / `--host-late=N`). Así se
   arreglaron los 11 intermitentes de estos dos días.
 - El 2026-10-15 se borraron, a petición de Erick, todas las copias de `stick-brawl-wt\` ya integradas y la carpeta
-  `_research` (la investigación del juego original y los logs de fallos). Solo queda `stick-brawl-wt\mech2` (aparcada,
-  también en la etiqueta `wip-physics`). Para borrar una copia, el procedimiento de la sección 7 (¡nunca
-  `git worktree remove` a secas!).
+  `_research` (la investigación del juego original y los logs de fallos), y después también `mech2`: no queda ninguna
+  copia. Lo aparcado está en la etiqueta `wip-physics` (también en GitHub); para retomarlo, sección 8 paso 4. Para
+  borrar una copia, el procedimiento de la sección 7 (¡nunca `git worktree remove` a secas!).
 
 ## 6. Gate y herramientas
 
