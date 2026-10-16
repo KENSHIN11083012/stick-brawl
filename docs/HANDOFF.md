@@ -13,7 +13,8 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
 - Erick habla español: **responder siempre en español**, corto y claro; explicar sin jerga cuando pregunte.
 - Repo: `C:\Users\Usuario\Documents\GitHub\stick-brawl` (este PC; el usuario de Windows es `Usuario`). Remoto
   `origin` = `github.com/KENSHIN11083012/stick-brawl`. **Una sola rama `main`**; nunca crear ramas.
-- Todo está subido a GitHub (`main` y la etiqueta `wip-physics`, el 2026-10-15, a petición de Erick). Subir solo
+- Subido a GitHub hasta el 2026-10-15 (`main` y la etiqueta `wip-physics`, a petición de Erick); lo integrado el
+  2026-10-16 (mecánicas físicas) aún no. Subir solo
   cuando Erick lo pida.
 - Erick pidió repartir el trabajo entre subagentes según dificultad: Haiku/Sonnet para lo mecánico, Sonnet alto para
   implementación con especificación clara, Opus alto para diseño, red y fallos de causa desconocida. Como mucho
@@ -31,7 +32,8 @@ este PC son `C:\Users\Usuario\Documents\GitHub\stick-brawl` (no editar `CLAUDE.m
    y `tools\smoke_build.ps1` comprueba que la build arranca y se conecta a un anfitrión (OK el 2026-10-15). Sin
    comprobar: el arranque con ventana en otro PC (renderer d3d12; el zip no lleva `D3D12Core.dll`) y el icono del
    `.exe` (incrustarlo necesita `rcedit`, descarga sin aprobar).
-2. **No se añaden más armas ni más mapas** (2026-10-14). Excepción aparcada: ver 4.2.
+2. **No se añaden más armas ni más mapas** (2026-10-14). Excepción pendiente: los 7 mapas por tema con las
+   piezas físicas (ver 4.2): preguntar a Erick antes de hacerlos.
 3. **Reintento de pares de red en el gate (ADR-007, 2026-10-14):** M2 corre entero; cada par fallido se repite 5 veces;
    si pasa, la línea final lo nombra (`M2 n/n (intermitentes: ...)`) y queda como tarea; tope de 2 intermitentes;
    con más de 2 fallos iniciales termina sin repetir. Logs de cada fallo en `.out\failures\` + `resumen.txt`.
@@ -44,7 +46,7 @@ este PC son `C:\Users\Usuario\Documents\GitHub\stick-brawl` (no editar `CLAUDE.m
 ## 3. Estado exacto al dejarlo
 
 `main` está limpio y su último gate completo es (ver el último commit de código):
-`Gate: import OK | lint OK | fmt OK | gut 1871/1871 | M1 244/244 | M2 156/156` — `Protocol.VERSION = 16`.
+`Gate: import OK | lint OK | fmt OK | gut 1911/1911 | M1 252/252 | M2 172/172` — `Protocol.VERSION = 20`.
 
 Lo que hay en `main` (todo con gate completo en verde):
 
@@ -58,6 +60,9 @@ Lo que hay en `main` (todo con gate completo en verde):
   Bouncer, escopeta, escopeta militar, lanzacohetes, lanzagranadas, propulsor, espada y lanza.
 - **5 trampas** (pinchos, lava, sierra, láser, cajas rompibles) y **8 mecánicas de mapa** (plataforma móvil/ascensor,
   giratoria, cinta, fantasma, paredes que aplastan, pilar que se hunde, láser de barrido, péndulo).
+- **Mecánicas físicas** (integradas el 2026-10-16, antes aparcadas en `wip-physics`): cajas físicas apilables
+  (`boxes`), barriles explosivos (`barrel`), hielo rompible (`ice`) y cadenas (`chain_platform`, `chain`). Aún
+  no las usa ningún mapa; nivel de prueba 201 (`play.cmd --quick --level=201`).
 - **56 mapas**: 5 clásicos + 51 de datos (`data/maps/<tema>/*.tres`): Bosque 4, Fábrica 12, Castillo 12, Láser 8,
   Lava 8, Halloween 7. Catálogo por temas, rotación (azar, por tema, en orden, fija) y validación automática.
 - Sonidos propios por código para armas, explosiones, trampas y mecánicas (WAV de referencia: `run_tests.ps1` los
@@ -82,16 +87,21 @@ Lo que hay en `main` (todo con gate completo en verde):
 - Dejado para después: juego por internet (relay Steam/EOS o solo IP/LAN), nombre definitivo, arte definitivo,
   subir a GitHub, informe del PPA, remapeo de controles.
 
-### 4.2 Mecánicas físicas (aparcadas el 2026-10-14 "para la otra semana")
-Etiqueta **`wip-physics`** (`cbf3080`, sobre `d82373b`; la copia `mech2` se borró): cajas físicas apilables,
-barriles explosivos, hielo rompible y cadenas, hechas y probadas en M1 y en pares de red, **sin gate completo** y con
-un problema conocido (un jugador del cliente subido a una caja que cae se separa hasta 45 px). Todo lo necesario para
-retomarlo (qué está verificado, qué falta, ids de red 150–152 y paquete de estado 0xF1, pasos) está en el
-`docs/STATUS.md` de ese commit, sección "Mecánicas físicas (aparcado el 2026-10-14)". Habrá que rehacerlo sobre `main`
-y subir `Protocol.VERSION`. Erick pidió además, con esas piezas, **7 mapas por tema** de Desierto, Invierno, Oeste,
-Castillo con cadenas y Lava con cadenas; después dijo "no más mapas": **preguntarle antes de hacerlos**.
+### 4.2 Mecánicas físicas: integradas; faltan los mapas
+Lo aparcado el 2026-10-14 en la etiqueta `wip-physics` se integró en `main` el 2026-10-16 con OK de Erick: cuatro
+commits (cajas, barriles, hielo, cadenas), cada uno con su gate completo (detalle en `docs/STATUS.md`, sección
+"Mecánicas físicas: segunda tanda integrada"). La etiqueta `wip-physics` queda solo como historia. Erick había
+pedido con esas piezas **7 mapas por tema** de Desierto, Invierno, Oeste, Castillo con cadenas y Lava con cadenas;
+después dijo "no más mapas": **preguntarle antes de hacerlos** (guía: `docs/MAPAS.md`; al añadir el primer mapa de
+un tema, sus semillas de `maps_smoke` y `weapon_drops` en `tools/gate.ps1`). Decisiones de diseño de esa tanda
+abiertas para Erick (todas a ojo): las cajas no se empujan andando y se atraviesan mientras se mueven, golpe fuerte
+a una caja = 910 px/s, barril de 25 % en el centro, el jab no rompe hielo ni cadenas, el hielo no resbala.
 
 ### 4.3 Deuda técnica conocida
+- **Los 60 px de las cajas** (límite aceptado por Erick el 2026-10-15): quien va subido a una caja que cae, en un
+  cliente, se separa hasta ~45 px (host: 22). Una causa (la hora de dibujo de las cajas a saltos) se arregló al
+  integrar; queda otra con diagnóstico exacto en `docs/STATUS.md` ("Mecánicas físicas: segunda tanda
+  integrada"): arranque con velocidad y el freno `LINEAR_DAMP` que la caída del cliente no modela.
 - Pruebas frágiles (leer a una hora fija algo que cambia por red): de los ~10 sitios de la auditoría están arreglados
   los 10 (level_select, weapon_pickup, la ventana de "dar un arma" en pistol/guns/guns2/melee_weapons/weapon_rules,
   weapon_drops, la racha de la uzi en guns, net_sync, el disparo a un títere en weapon_rules, las esperas de un
@@ -127,7 +137,7 @@ Castillo con cadenas y Lava con cadenas; después dijo "no más mapas": **pregun
   arreglaron los 11 intermitentes de estos dos días.
 - El 2026-10-15 se borraron, a petición de Erick, todas las copias de `stick-brawl-wt\` ya integradas y la carpeta
   `_research` (la investigación del juego original y los logs de fallos), y después también `mech2`: no queda ninguna
-  copia. Lo aparcado está en la etiqueta `wip-physics` (también en GitHub); para retomarlo, sección 8 paso 4. Para
+  copia. El 2026-10-15 se crearon `physics` y `physics-docs` para integrar las mecánicas físicas (ver 4.2). Para
   borrar una copia, el procedimiento de la sección 7 (¡nunca `git worktree remove` a secas!).
 
 ## 6. Gate y herramientas
@@ -154,4 +164,3 @@ Lo que no viaja (ignorado): `.tools\` (Godot y el formateador), `.out\`, `.godot
    (versiones, URLs y SHA-256 en `VERSIONS.md`; son descargas: pedir OK a Erick diciendo archivo, origen y tamaño, y
    comprobar el SHA-256).
 3. `tools\import.ps1` y `tools\gate.ps1`: debe dar la misma línea verde que el último commit de código.
-4. Para retomar lo aparcado: `git worktree add --detach ..\stick-brawl-wt\mech2 wip-physics` y el enlace `.tools`.

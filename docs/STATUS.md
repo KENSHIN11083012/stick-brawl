@@ -1,9 +1,12 @@
-> **LEE PRIMERO `docs/HANDOFF.md`** (relevo del 2026-10-14): estado exacto, decisiones de Erick, lo aparcado, la deuda
-> conocida y cómo trabajar con subagentes y candados. Luego `docs/ESTILO.md` y `docs/DECISIONES.md` (PPA).
-> Estado real (2026-10-14): `main` limpio con 19 armas, director de armas, teoría de decisiones, 5 trampas, 8 mecánicas
-> de mapa, 56 mapas, golpe con impulso, dibujo y poses nuevos, sonidos propios y exportación preparada sin ejecutar
-> (gate `gut 1871/1871 | M1 244/244 | M2 156/156`, `Protocol.VERSION` 16; la lava ya no hunde con mala red). Aparcado: mecánicas físicas (`wip-physics`).
-> Siguiente: que Erick juegue y valide. Las secciones de abajo son el historial de cada tramo, en orden.
+> **LEE PRIMERO `docs/HANDOFF.md`** (relevo del 2026-10-14, al día el 2026-10-16): estado exacto, decisiones de
+> Erick, lo pendiente, la deuda conocida y cómo trabajar con subagentes y candados. Luego `docs/ESTILO.md` y
+> `docs/DECISIONES.md` (PPA).
+> Estado real (2026-10-16): `main` limpio con 19 armas, director de armas, teoría de decisiones, 5 trampas, 8 mecánicas
+> de mapa más las 4 físicas (cajas, barriles, hielo, cadenas; integradas el 2026-10-16, ver la última sección), 56
+> mapas, golpe con impulso, dibujo y poses nuevos, sonidos propios y build de Windows
+> (gate `gut 1911/1911 | M1 252/252 | M2 172/172`, `Protocol.VERSION` 20).
+> Siguiente: que Erick juegue y valide (`docs/PRUEBAS.md`); los 7 mapas por tema con las piezas físicas, solo si
+> Erick lo pide. Las secciones de abajo son el historial de cada tramo, en orden.
 
 **Fases 0 a 4 cerradas (tags `fase-0` … `fase-4`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
@@ -4203,3 +4206,121 @@ El gate final dejó `thruster/lag` como intermitente (falló 1 vez, 5/5 al repet
   `Gate (parcial: rocket): import OK | lint OK | fmt OK | gut OMITIDO | M1 3/3 | M2 3/3`;
   `Gate (parcial: grenade): import OK | lint OK | fmt OK | gut OMITIDO | M1 3/3 | M2 3/3`.
   El gate completo (con M2, ahora 150 pares) lo corre quien integra.
+
+## Mecánicas físicas: segunda tanda integrada (copia `physics`, 2026-10-15/16; sobre `065552e`)
+
+Lo aparcado el 2026-10-14 en la etiqueta `wip-physics` (cajas, barriles, hielo y cadenas), puesto sobre `main`
+con OK de Erick: **cuatro commits, uno por mecánica, cada uno con su gate completo**. `d82373b` (la base de
+`wip-physics`) no está en la historia de `main` (se reescribió al integrar), así que no se rebasó: se aplicó
+cada `wip` con `git cherry-pick --no-commit` y los arreglos de `5cf2001` se repartieron por mecánica.
+Conflictos: solo `trap_authority.gd` (se quedan `TrapSfx` y `BoxAuthority`) y la tabla de temas de
+`docs/MAPAS.md` (cuentas de `main`, piezas nuevas). Faltaba una coma en la lista de pares de `gate.ps1`
+(después de `hit_pipeline/place_late`). `Protocol.VERSION` sube uno por commit: 17 cajas, 18 barriles,
+19 hielo, 20 cadenas.
+
+| Commit | Mecánica | Gate |
+|---|---|---|
+| `5b69fdd` | cajas físicas (`boxes`), `Protocol.VERSION` 17 | `gut 1886/1886` · `M1 246/246` · `M2 160/160` (a la primera) |
+| `057ca91` | barriles (`barrel`) + `PropAuthority`, 18; y los arreglos de abajo | `gut 1899/1899` · `M1 248/248` · `M2 164/164` (al tercer intento: ver abajo) |
+| `19b0aa4` | hielo rompible (`ice`), 19 | `gut 1905/1905` · `M1 250/250` · `M2 168/168` (a la primera) |
+| `9e07bd7` | cadenas (`chain_platform`, `chain`), 20 | `gut 1911/1911` · `M1 252/252` · `M2 172/172` (a la primera) |
+
+**Quien va subido a una caja que cae, en un cliente (la deuda de los 60 px).** Erick aceptó el 2026-10-15 dejar
+el límite de 60 px del escenario y apuntarlo como deuda. En el gate de los barriles el par `mech_boxes/lag` lo pasó
+(60.4-72.5 px, 3 de 6) y, en vez de subir el límite, se buscó la causa con una traza tick a tick:
+- **Arreglada:** en el cliente la hora a la que se dibujan las cajas salía del reloj de red en ms enteros y avanzaba
+  7-10 ms por tick (en vez de 8.33): la velocidad de la caja saltaba un 25 % de un tick a otro y el jugador, que
+  solo puede ser empujado por el suelo, se despegaba poco a poco. Ahora avanza un tick exacto y se acerca a la
+  pedida poco a poco (`BoxAuthority.next_render_ms`; por delante puede frenar hasta pararse, nunca retrocede) y la
+  pose se mezcla dentro del ms (`sample_between`). Medido después: `lag` 27-36 px de error (antes 62-74),
+  `puncher_client` 23-43 px, host 0 ticks sin pisarla. El límite sigue en 60.
+- **Queda (deuda):** el cliente arranca la caja ya con ~26 px/s (el tramo recto desde la pose quieta,
+  `WAKE_LEAD_MS`) y la caja da un pequeño frenazo cada 8 ticks: en el host las cajas llevan `LINEAR_DAMP` 0.2 y la
+  caída libre del cliente (`LooseWeapon.Track`) no, así que llega antes a la pose siguiente y se queda en ella. Se
+  arreglaría interpolando con la velocidad en los dos extremos (mandándola en el paquete 0xF1) o modelando el
+  freno en `Track`, compartido con las armas: no se tocó en esta integración.
+
+Dos pruebas de red frágiles que salieron en el gate de los barriles (ninguna de la física; el mismo patrón de leer a
+una hora fija algo que cambia por red): `guns2` paso E (el cliente apuntaba "la última arma anunciada" a una hora
+fija; ahora espera una distinta del láser) y `weapon_pickup` paso A (el cliente miraba a +2000 ms que el arma
+siguiera suelta; ahora le basta haberla visto suelta y sin dueño antes). Verificadas 5/5 cada una.
+
+Siguen sin hacer (como en `wip-physics`): empujar cajas andando, barriles que se mueven y de serpientes, hielo
+resbaladizo, plataforma colgada que se inclina con una cadena rota, cadena suelta que se trepa. Nadie ha jugado
+el nivel de prueba 201 a mano (`play.cmd --quick --level=201`).
+
+
+Piezas **con estado y fisica** para recrear en funcionalidad Desierto, Oeste, Invierno y los mapas con cadenas de
+Castillo y Lava. **No hay mapas nuevos**: cada pieza es un `kind` de `LevelDef.pieces` (y un `HazardAnchor.Kind`)
+con sus parametros en un recurso; la guia para usarlas esta en `docs/MAPAS.md`, los numeros en `docs/TUNING.md`
+("Mecanicas de mapa (segunda tanda)") y el cable en `docs/PROTOCOL.md` ("Mecanicas de mapa, segunda tanda").
+Un commit `feat(levels): ...` por mecanica; `Protocol.VERSION` 20 (ver PROTOCOL).
+Nivel de prueba aparte: `src/levels/level_mech2.tscn` (`LevelLoader.LEVEL_MECH2` = 201), con las piezas de las
+cuatro mecanicas en fila (cajas a la izquierda, barriles, hielo y cadenas a la derecha).
+
+- **Cajas fisicas** (`boxes`, Desierto). Las simula el host en un mundo de fisica aparte (solo cajas y geometria
+  fija); en cada proceso, cada caja es un cuerpo cinematico que copia su pose (en los clientes, la que llega por el
+  canal de estado mientras se mueven, como las armas sueltas). Quietas estan congeladas (no tiemblan ni gastan) y
+  son solidas; mientras se mueven se atraviesan (se pisan por arriba) para no aplastar ragdolls. Se mueven con
+  golpes (el que pega avisa al host), balas y explosiones; **no se empujan andando**. Quien esta encima de una caja
+  que cae cae con ella. Como mucho 64 por mapa.
+- **Barriles explosivos** (`barrel`, Oeste). Cualquier golpe, bala o explosion los enciende; parpadean y explotan
+  1.2 s despues (en cadena, 250 ms) a la misma hora de red en todos los procesos: 25 % en el centro, 8 % en el
+  borde, a nombre de quien lo encendio. Empujan cajas y rompen hielo y cadenas.
+- **Hielo rompible** (`ice`, Invierno). 26 de aguante: dos golpes fuertes, cinco balas de pistola o un cohete
+  cerca; el jab no le hace nada. Roto, deja de ser solido y quien estaba encima cae.
+- **Cadenas** (`chain_platform` y `chain`, Castillo y Lava). Plataforma colgada de 1 o 2 cadenas (12 de aguante
+  cada una: las balas que las cruzan, golpes fuertes, explosiones); se balancea un poco cuando alguien cae encima y
+  cae con el cuando se rompen todas, hasta la geometria fija de debajo. Cadena suelta rompible (decorativa).
+
+### Lo medido (segunda tanda)
+
+En local (`tools\run_scene.ps1 -Scenario mech_...`, semillas 1 y 2, todo en verde):
+
+| Escenario | Lo que da |
+|---|---|
+| `mech_boxes` | pila de 6 despertada sin empujarla: la de arriba se mueve 0.63 px y vuelve a estar quieta en 217 ms. Golpe fuerte a una torre de 4: se mueven las 4, la de arriba baja 192 px. Subido a una caja cuyo apoyo desaparece: baja 193 px con ella, 0 ticks sin pisarla. Cohete en el campo de 40: 40 despiertas a la vez, 28 se mueven mas de una caja; **0.24 ms por tick de `BoxAuthority`** (pico 0.56) y el tick entero de 0.99 a 1.20 ms (pared, headless). Al acabar, cada caja a 0.003 px de su ultimo reposo anunciado. Separacion maxima del ragdoll 0.18 px |
+| `mech_barrels` | jab al barril: explota 1284 ms despues de apretar (1200 de mecha); el rival pegado recibe **25.0 % exactos** a nombre de quien pego. Bala de pistola a otro: explota 1217 ms despues del disparo y el de al lado, **250 ms justos despues**; el lejano sigue entero |
+| `mech_ice` | jab: aceptado sin efecto (aguante 26). Dos golpes fuertes: 13 y 0; quien estaba encima cae (120 px en 0.5 s). Cinco balas al bloque: 20, 14, 8, 2, 0 |
+| `mech_chains` | quien cae encima la balancea 6.2 px (maximo de datos: 8) y se para; dos balas por cadena: con una rota sigue colgada, con las dos cae con el rival encima 212 px hasta el suelo; dos balas rompen la cadena suelta |
+
+
+### Decisiones tomadas sin ti en la segunda tanda, por si quieres otras
+
+- **Todos los numeros son a ojo** (el original solo dice "barril: de 10 a 55 de dano").
+- **Las cajas no se empujan andando ni las mueven los cuerpos**: solo golpes, balas y explosiones. Asi el host y
+  los clientes las tratan igual (el cuerpo de un jugador de un cliente no existe en el host). Si se quiere empujar
+  andando, habria que meter a los jugadores en la simulacion de las cajas (con el retraso de los titeres).
+- **Una caja que se mueve se atraviesa** (como una plataforma: se pisa por arriba). Una caja que cae sobre alguien
+  le pasa por dentro en vez de aplastarlo; una que vuela no le golpea ni le hace dano. Al quedarse quieta vuelve a
+  ser solida en cuanto nadie esta dentro. Tampoco tapa balas mientras se mueve.
+- **Las cajas solo se apoyan en geometria fija y en otras cajas** (no en hielo, barriles, fantasmas, pilares ni
+  plataformas moviles).
+- **Golpe fuerte a una caja: 910 px/s** (70 por punto de dano): con menos, una caja golpeada en medio de una torre
+  arrastraba a las de encima y la torre no caia.
+- **Los barriles no se mueven** (en el original si) y **no hay barriles de serpientes**.
+- **El barril hace 25 % en el centro** (algo mas que un cohete, 16 %) y lanza como un cohete.
+- **El hielo no resbala** (el original tampoco lo confirma) y el jab no lo rompe.
+- **Las balas atraviesan las cadenas** y les quitan aguante; el jab no las corta.
+- **La plataforma colgada cae entera** cuando se rompen todas sus cadenas (con una de dos rota no se inclina).
+- **La cadena suelta solo se rompe** (no se puede trepar ni sostiene nada).
+
+### Archivos compartidos tocados
+
+`src/net/protocol.gd` (marca 0xF1, peticiones 150-151, eventos 150-152), `src/net/ragdoll_relay.gd` (ignora el
+paquete de cajas), `src/levels/hazard_anchor.gd` (tipos 13-17), `src/levels/level_def.gd`, `src/levels/level_loader.gd`
+(nivel 201), `src/levels/level_audit.gd` (piezas que son suelo; maximo de cajas), `src/levels/traps/trap_authority.gd`
+(crea `BoxAuthority` y `PropAuthority`; `host_notice_blast` / `host_notice_bullet`; senales `traps_loaded` /
+`traps_cleared`), `src/weapons/weapon_authority.gd` y `src/weapons/projectile_authority.gd` (avisan de balas y
+explosiones), `src/stickman/stickman.gd` (`forget_oneway`), `tools/gate.ps1` y `tools/run_net_pair.ps1` (solo al final).
+
+### Capturas (segunda tanda)
+
+`tools\run_scene.ps1 -Scenario <escenario> -Visual -ShotTick <n> -Extra 'plan=shot'`; quedan en `.out\shots\`:
+
+| Captura | Escenario | `-ShotTick` |
+|---|---|---|
+| `scene_mech_boxes_s1_visual.png` (torre derribada de un golpe fuerte y el campo de 40 cajas volando por un cohete) | `mech_boxes` | 735 |
+| `scene_mech_barrels_s1_visual.png` (un barril explotando junto al siguiente, ya encendido) | `mech_barrels` | 680 |
+| `scene_mech_ice_s1_visual.png` (losa de hielo agrietada por un golpe fuerte, con el rival encima) | `mech_ice` | 720 |
+| `scene_mech_chains_s1_visual.png` (plataforma colgada con el rival encima y la cadena suelta) | `mech_chains` | 700 |

@@ -889,6 +889,75 @@ No es solida (no se puede subir a la cadena, como en el original). Medido (`mech
 fuera del vaiven, nada; a 60 px del eje, +20.0 % exactos y sale a (507.3, -355.2) px/s; sujeto bajo el eje,
 un golpe por pasada (cuatro en dos oscilaciones).
 
+## Mecanicas de mapa (segunda tanda) - a ojo, por afinar jugando
+
+Piezas con estado y fisica para Desierto, Oeste, Invierno y las cadenas de Castillo y Lava (copia `mech2`).
+Se colocan como las de la primera tanda (un `HazardAnchor`, o una entrada de `pieces` en un mapa de datos,
+con su `params`). **El original no documenta ningun numero** (solo "barril: de 10 a 55 de dano"): todo es a
+ojo y **Erick no ha probado nada**. Nivel de prueba: `src/levels/level_mech2.tscn` (`LevelLoader.LEVEL_MECH2`
+= 201; fuera del catalogo; a mano: `play.cmd --quick --level=201`).
+
+| Tipo (`HazardAnchor.Kind`) | Clase | Datos (`params`) | Quien decide |
+|---|---|---|---|
+| `BOXES` (13) | `MechBoxes` | `MechStack` | el host las simula (`BoxAuthority`) |
+| `BARREL` (14) | `MechBarrel` | `MechKeg` | el host (`PropAuthority`) |
+| `ICE` (15) | `MechIce` | `MechFrost` | el host (`PropAuthority`) |
+| `CHAIN` (16) | `MechChain` | `MechLink` | el host (`PropAuthority`) |
+| `CHAIN_PLATFORM` (17) | `MechHang` | `MechLink` | el host (`PropAuthority`) |
+
+### Cajas fisicas - `MechBoxes` + `MechStack` + `BoxAuthority`
+
+| Que | Valor | Por que / que pasa si se cambia |
+|---|---|---|
+| Peso | 10 por caja de 64 x 64 (`BASE_MASS`) x `density` (1.0) x area | solo cuenta entre cajas; los golpes dan velocidad, no fuerza |
+| Rozamiento / rebote | `friction` 0.5 / `bounce` 0.0 | con 0.8 una caja golpeada en medio de una torre arrastra a las de encima y la torre no cae |
+| Golpe cuerpo a cuerpo | `hit_speed` 70 px/s por punto de dano (fuerte: 910; jab: 350), +0.25 hacia arriba, en el punto donde toca | con 45 (585 px/s) el golpe fuerte no sacaba la caja de en medio de una torre de 4 |
+| Bala | `bullet_speed` 12 px/s por punto (pistola: 72) | un empujoncito |
+| Explosion | `blast_speed` 900 px/s con el centro encima, bajando en linea recta hasta 0 en el borde del radio, +0.5 hacia arriba | un cohete en medio del campo de 40: se mueven 28 a mas de una caja |
+| Freno | lineal 0.2/s, de giro 1.5/s | sin el, una caja empujada resbala y gira demasiado |
+| Quieta | menos de 6 px/s y 0.15 rad/s durante 24 ticks (0.2 s), y las despiertas que toca tambien | si cada caja se congelase sola, las vecinas la despertaban una y otra vez: 212 reposos tras la explosion en vez de 82 |
+| Despierta a las congeladas que toca | a mas de 25 px/s (contando lo que barren sus esquinas al girar), a menos de 3 px | despierta el monton entero: una caja congelada es un cuerpo fijo y sujetaba a la empujada (medido: 600 px/s y se paraba en 5 px) |
+| Estado por red | cada 8 ticks (15/s), solo las despiertas; mostradas 100 ms por detras | como las armas sueltas |
+| Atravesable mientras se mueve | capa `world_oneway` hasta que se queda quieta y no hay ningun stickman de este proceso dentro (agrandada 14 px) | una caja cinematica que empuja a un ragdoll contra el suelo lo rompe (medido: 7.9 px de separacion con la torre cayendo sobre quien pego; ahora 0.18) |
+| Maximo por mapa | 64 cajas (`BoxAuthority.MAX_BOXES`; lo comprueba `LevelAudit`) | el numero viaja en un byte; un paquete con todas cabe en 452 B |
+
+Medido (escenario `mech_boxes`, local, semillas 1 y 2): la pila de 6 despertada sin empujarla se mueve 0.63 px
+la de arriba y se vuelve a congelar en 217 ms; el golpe fuerte a la torre de 4: se mueven las 4, la de arriba
+baja 192 px; subido a una caja cuyo apoyo desaparece, el jugador baja 193 px con ella sin dejar de pisarla (0
+ticks sin suelo; la cadera se acerca hasta 34 px de la caja, frente a 56 de pie, al posarse en el suelo);
+cohete en el campo de 40: 40 despiertas a la vez, **0.24 ms por tick de `BoxAuthority`** (pico 0.56) y el
+tick entero de 0.99 a 1.20 ms (reloj de pared, headless).
+
+### Barriles explosivos - `MechBarrel` + `MechKeg`
+
+| Que | Valor | Nota |
+|---|---|---|
+| Mecha | `fuse_ms` 1200 ms desde el golpe, la bala o la explosion que lo enciende | parpadea cada vez mas deprisa (260 -> 70 ms) |
+| En cadena | `chain_fuse_ms` 250 ms si lo enciende otra explosion | una explosion a un barril ya encendido solo puede adelantarlo |
+| Explosion | radio `blast_radius` 170, dano entero hasta `blast_inner_radius` 56; `center_damage` 25 %, `edge_damage` 8 %; knockback `base_knockback` 80, `knockback_growth` 115, `edge_knockback_scale` 0.45, `lift` 0.45 | el original: de 10 a 55 de dano sobre 100 de vida. Algo mas fuerte que un cohete (16 %) |
+| A quien se le cuenta | a quien lo encendio | si le explota a el mismo, sin atacante |
+| Que lo tapa | el mundo solido (como un cohete): otro barril entero, una caja quieta | |
+
+### Hielo rompible - `MechIce` + `MechFrost`
+
+| Que | Valor | Nota |
+|---|---|---|
+| Aguante | `toughness` 26 | dos golpes fuertes (13 + 13), cinco balas de pistola (6 x 5), un cohete cerca |
+| Golpes | cuentan si el ataque hace al menos `min_strike_damage` 8 (el jab, 5, no; la lanza, 8, si), por `strike_factor` 1 | |
+| Balas | `bullet_factor` 1 por punto de dano | |
+| Explosiones | `blast_factor` 3 x dano del centro x lo cerca (cohete con el centro encima: 48) | |
+
+### Cadenas - `MechChain`, `MechHang` + `MechLink`
+
+| Que | Valor | Nota |
+|---|---|---|
+| Aguante por cadena | `toughness` 12 | dos balas de pistola, un golpe fuerte, un cohete cerca |
+| Golpes | desde `min_strike_damage` 8 | el jab no corta cadenas |
+| Explosiones | `blast_factor` 2 x dano x lo cerca | |
+| Plataforma | `chains` 2 (a un 15 % de cada punta) o 1 (en el centro); `chain_length` 260; `oneway` true | cae solo con todas las cadenas rotas; con una rota sigue colgada |
+| Caida | libre (980 px/s^2) desde la hora de la ultima rotura, hasta la geometria fija que tenga debajo (o fuera del mapa) | quien va encima cae con ella |
+| Vaiven | `sway_px` 8 px de lado, periodo 0.9 s, se apaga en `sway_ms` 1800, cuando alguien cae encima (lo decide el host) | |
+
 ## Catalogo de mapas: lo que da por bueno la revision automatica (`LevelAudit`)
 
 Constantes de `src/levels/level_audit.gd`. Son los limites con los que `tests/unit/test_level_catalog.gd`
