@@ -23,7 +23,7 @@ extends Node
 ## de este nodo (get_crates). Los pilares que se hunden (MechPillar) tambien tienen estado, que
 ## decide el host: los lleva PillarAuthority, otro hijo (get_pillars). Las cajas fisicas
 ## (MechBoxes) las simula el host y las lleva BoxAuthority, otro hijo (get_boxes). Las piezas con
-## estado que reaccionan a golpes, balas y explosiones (MechProp: barriles, hielo...) las lleva PropAuthority,
+## estado que reaccionan a golpes, balas y explosiones (MechProp: barriles, hielo, cadenas) las lleva PropAuthority,
 ## otro hijo (get_props).
 ##
 ## Las explosiones y las balas avisan aqui (host_notice_blast, host_notice_bullet) y este nodo se lo
@@ -190,6 +190,10 @@ static func make_trap(kind: int) -> Trap:
 			return MechBarrel.new()
 		HazardAnchor.Kind.ICE:
 			return MechIce.new()
+		HazardAnchor.Kind.CHAIN:
+			return MechChain.new()
+		HazardAnchor.Kind.CHAIN_PLATFORM:
+			return MechHang.new()
 	return Trap.new()
 
 
