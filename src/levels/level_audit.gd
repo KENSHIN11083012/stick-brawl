@@ -48,9 +48,14 @@ const SURFACE_KINDS: Array[int] = [
 	HazardAnchor.Kind.GHOST,
 	HazardAnchor.Kind.PILLAR,
 	HazardAnchor.Kind.BOXES,
+	HazardAnchor.Kind.ICE,
 ]
 ## De esos, los que son solidos (no se atraviesan desde abajo).
-const SOLID_SURFACE_KINDS: Array[int] = [HazardAnchor.Kind.PILLAR, HazardAnchor.Kind.BOXES]
+const SOLID_SURFACE_KINDS: Array[int] = [
+	HazardAnchor.Kind.PILLAR,
+	HazardAnchor.Kind.BOXES,
+	HazardAnchor.Kind.ICE,
+]
 
 
 ## Un sitio donde se puede estar de pie: una pieza fija o una pieza que hace de suelo.

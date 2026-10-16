@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://src/levels/hazard_anchor.gd" id="3_hazard"]
 [ext_resource type="Script" path="res://src/levels/mechanics/mech_stack.gd" id="4_stack"]
 [ext_resource type="Script" path="res://src/levels/mechanics/mech_keg.gd" id="5_keg"]
+[ext_resource type="Script" path="res://src/levels/mechanics/mech_frost.gd" id="6_frost"]
 
 [sub_resource type="RectangleShape2D" id="shape_floor"]
 size = Vector2(5800, 64)
@@ -18,6 +19,9 @@ script = ExtResource("4_stack")
 
 [sub_resource type="Resource" id="keg"]
 script = ExtResource("5_keg")
+
+[sub_resource type="Resource" id="frost"]
+script = ExtResource("6_frost")
 
 [node name="Level" type="Node2D"]
 script = ExtResource("1_level")
@@ -113,3 +117,17 @@ script = ExtResource("3_hazard")
 kind = 14
 size = Vector2(48, 64)
 params = SubResource("keg")
+
+[node name="IceSlab" type="Marker2D" parent="."]
+position = Vector2(2046, -126)
+script = ExtResource("3_hazard")
+kind = 15
+size = Vector2(192, 48)
+params = SubResource("frost")
+
+[node name="IceBlock" type="Marker2D" parent="."]
+position = Vector2(2332, -32)
+script = ExtResource("3_hazard")
+kind = 15
+size = Vector2(64, 64)
+params = SubResource("frost")

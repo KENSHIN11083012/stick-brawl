@@ -188,6 +188,8 @@ $propCompare = @('percents', 'level', 'registry', 'last_event_seq', 'prop_log', 
 $barrelShow = @('a_explode_after_strike_ms', 'a_seen_lit_to_explode_ms', 'a_tenths', 'b_explode_after_shot_ms',
     'b_chain_ms', 'explosion_log', 'barrel_blast_log', 'prop_strikes_sent', 'prop_strikes_accepted', 'prop_discards',
     'peak_separation_px')
+$iceShow = @('a_fall_ms', 'a_drop_px', 'b_block_toughness', 'slab_log', 'prop_strikes_accepted',
+    'prop_strikes_without_effect', 'prop_discards', 'peak_separation_px')
 $cases = @{
     # Golpes validados por el host. Atacante en el cliente y victima en el host: 5 jabs = 25.0 % en los
     # dos procesos, mismos golpes confirmados en el mismo orden, y las peticiones falsas descartadas.
@@ -1089,6 +1091,20 @@ $cases = @{
     # El cliente llega 6 ticks tarde a cada paso: el % se apunta al confirmarse el golpe.
     'mech_barrels/lighter_host_late' = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6'); HostExit = 0
         ClientExit = 0; TimeoutSec = 100; Compare = $propCompare + @('explosion_log', 'commit_log'); Show = $barrelShow }
+    # Hielo rompible (nivel de prueba 201): quien rompe es del host; quien esta en la losa, del cliente.
+    'mech_ice/breaker_host'      = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 90; Compare = $propCompare + @('slab_log'); Show = $iceShow }
+    # Al reves: rompe el jugador del cliente; quien esta en la losa es del host.
+    'mech_ice/breaker_client'    = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $propCompare + @('slab_log'); Show = $iceShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido), quien rompe en el cliente.
+    'mech_ice/lag'               = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0', $lagSim)
+        ClientArgs = @('--user=1', '--rival=0', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 90
+        Compare = $propCompare + @('slab_log'); Show = $iceShow }
+    # El cliente llega 6 ticks tarde a cada paso.
+    'mech_ice/breaker_host_late' = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6'); HostExit = 0
+        ClientExit = 0; TimeoutSec = 90; Compare = $propCompare + @('slab_log'); Show = $iceShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }
