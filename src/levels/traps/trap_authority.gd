@@ -22,7 +22,9 @@ extends Node
 ## Las cajas rompibles (TrapCrate) no hacen dano y tienen estado: las lleva CrateAuthority, un hijo
 ## de este nodo (get_crates). Los pilares que se hunden (MechPillar) tambien tienen estado, que
 ## decide el host: los lleva PillarAuthority, otro hijo (get_pillars). Las cajas fisicas
-## (MechBoxes) las simula el host y las lleva BoxAuthority, otro hijo (get_boxes).
+## (MechBoxes) las simula el host y las lleva BoxAuthority, otro hijo (get_boxes). Las piezas con
+## estado que reaccionan a golpes, balas y explosiones (MechProp: barriles...) las lleva PropAuthority,
+## otro hijo (get_props).
 ##
 ## Las explosiones y las balas avisan aqui (host_notice_blast, host_notice_bullet) y este nodo se lo
 ## pasa a las piezas que reaccionan a ellas.
@@ -141,6 +143,7 @@ var _discards: PackedInt32Array = PackedInt32Array()
 var _crates: CrateAuthority = null
 var _pillars: PillarAuthority = null
 var _boxes: BoxAuthority = null
+var _props: PropAuthority = null
 ## Hora de red del ultimo aviso enviado por este proceso: clave (jugador, vida, trampa).
 var _sent_at: Dictionary[int, int] = { }
 ## (Host) Hora de red del ultimo aviso aceptado: misma clave.
@@ -183,6 +186,8 @@ static func make_trap(kind: int) -> Trap:
 			return MechPendulum.new()
 		HazardAnchor.Kind.BOXES:
 			return MechBoxes.new()
+		HazardAnchor.Kind.BARREL:
+			return MechBarrel.new()
 	return Trap.new()
 
 
@@ -245,6 +250,8 @@ func _ready() -> void:
 	add_child(TrapSfx.create(self, _spawner))
 	_boxes = BoxAuthority.create(self, _spawner)
 	add_child(_boxes)
+	_props = PropAuthority.create(self, _spawner)
+	add_child(_props)
 
 
 func _physics_process(_delta: float) -> void:
@@ -282,6 +289,11 @@ func get_boxes() -> BoxAuthority:
 	return _boxes
 
 
+## Las piezas con estado (barriles...): lo que decide el host y su estado.
+func get_props() -> PropAuthority:
+	return _props
+
+
 ## El nivel cargado, o null.
 func get_level() -> Level:
 	return _loader.get_level() if _loader != null else null
@@ -290,10 +302,11 @@ func get_level() -> Level:
 ## (Host) Una explosion con el centro en `center`, ese radio y ese dano en el centro (puntos de %).
 ## `owner_id`: quien la causo, o -1. Lo avisan las explosiones de los proyectiles (y las de las
 ## piezas que explotan); aqui se pasa a las piezas que reaccionan.
-func host_notice_blast(center: Vector2, radius: float, _damage: float, _owner_id: int) -> void:
+func host_notice_blast(center: Vector2, radius: float, damage: float, owner_id: int) -> void:
 	if not NetManager.is_host():
 		return
 	_boxes.host_notice_blast(center, radius)
+	_props.host_notice_blast(center, radius, damage, owner_id)
 
 
 ## (Host) Una bala aceptada con ese dano: su recorrido (`line`: de donde sale a donde acaba, con los
@@ -302,13 +315,14 @@ func host_notice_blast(center: Vector2, radius: float, _damage: float, _owner_id
 func host_notice_bullet(
 	line: PackedVector2Array,
 	damage: float,
-	_owner_id: int,
+	owner_id: int,
 	on_world: bool,
 ) -> void:
 	if not NetManager.is_host() or line.size() < 2:
 		return
 	if on_world:
 		_boxes.host_notice_bullet(line[line.size() - 2], line[line.size() - 1], damage)
+	_props.host_notice_bullet(line, damage, owner_id, on_world)
 
 
 ## Verdadero si ese id de ataque es el del golpe de alguna trampa.

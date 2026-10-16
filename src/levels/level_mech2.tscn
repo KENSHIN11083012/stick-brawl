@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://src/levels/spawn_point.gd" id="2_spawn"]
 [ext_resource type="Script" path="res://src/levels/hazard_anchor.gd" id="3_hazard"]
 [ext_resource type="Script" path="res://src/levels/mechanics/mech_stack.gd" id="4_stack"]
+[ext_resource type="Script" path="res://src/levels/mechanics/mech_keg.gd" id="5_keg"]
 
 [sub_resource type="RectangleShape2D" id="shape_floor"]
 size = Vector2(5800, 64)
@@ -14,6 +15,9 @@ box_size = Vector2(64, 64)
 
 [sub_resource type="Resource" id="stack_single"]
 script = ExtResource("4_stack")
+
+[sub_resource type="Resource" id="keg"]
+script = ExtResource("5_keg")
 
 [node name="Level" type="Node2D"]
 script = ExtResource("1_level")
@@ -81,3 +85,31 @@ script = ExtResource("3_hazard")
 kind = 13
 size = Vector2(512, 320)
 params = SubResource("stack_small")
+
+[node name="BarrelA" type="Marker2D" parent="."]
+position = Vector2(700, -32)
+script = ExtResource("3_hazard")
+kind = 14
+size = Vector2(48, 64)
+params = SubResource("keg")
+
+[node name="BarrelB" type="Marker2D" parent="."]
+position = Vector2(1300, -32)
+script = ExtResource("3_hazard")
+kind = 14
+size = Vector2(48, 64)
+params = SubResource("keg")
+
+[node name="BarrelC" type="Marker2D" parent="."]
+position = Vector2(1420, -32)
+script = ExtResource("3_hazard")
+kind = 14
+size = Vector2(48, 64)
+params = SubResource("keg")
+
+[node name="BarrelD" type="Marker2D" parent="."]
+position = Vector2(1700, -32)
+script = ExtResource("3_hazard")
+kind = 14
+size = Vector2(48, 64)
+params = SubResource("keg")

@@ -90,6 +90,8 @@ var _inputs: Dictionary[int, PlayerInput] = { }
 ## Boton -> tick hasta el que sigue pulsado, por jugador.
 var _held_until: Dictionary[int, Dictionary] = { }
 var _last_weapon_id: int = 0
+## Armas que este proceso ha visto alguna vez sueltas y sin dueno (se mira cada tick).
+var _seen_loose: Dictionary[int, bool] = { }
 var _commit_log: PackedStringArray = PackedStringArray()
 var _holder_log: PackedStringArray = PackedStringArray()
 var _drop_log: PackedStringArray = PackedStringArray()
@@ -187,6 +189,11 @@ func step(tick: int) -> void:
 			var until: int = held[button]
 			input.set_held(button, tick < until)
 	_watch_victim()
+	if (
+		_weapons.get_weapon_state(_last_weapon_id) == WeaponAuthority.WeaponState.LOOSE
+		and _weapons.get_holder(_last_weapon_id) == WeaponAuthority.NO_PLAYER
+	):
+		_seen_loose[_last_weapon_id] = true
 	stepped.emit()
 
 
@@ -245,11 +252,21 @@ func _step_contest(from_ms: int) -> int:
 	_host_spawn_at(Vector2(0.0, DROP_Y))
 	await _until_ms(from_ms + 2000)
 	var weapon_id: int = _last_weapon_id
-	_expect(
-		_weapons.get_weapon_state(weapon_id) == WeaponAuthority.WeaponState.LOOSE,
-		"A: el arma no esta suelta antes de pedirla: '%s'" % _weapons.describe(),
-	)
-	_expect(_weapons.get_holder(weapon_id) == WeaponAuthority.NO_PLAYER, "A: ya tiene dueno")
+	if _role != "client":
+		_expect(
+			_weapons.get_weapon_state(weapon_id) == WeaponAuthority.WeaponState.LOOSE,
+			"A: el arma no esta suelta antes de pedirla: '%s'" % _weapons.describe(),
+		)
+		_expect(_weapons.get_holder(weapon_id) == WeaponAuthority.NO_PLAYER, "A: ya tiene dueno")
+	else:
+		# En un cliente basta con haberla visto suelta y sin dueno antes, no a esta hora justa: el
+		# host la pide a esta misma hora y, si el reloj de red de este proceso va unos ms por detras,
+		# su WEAPON_PICKED ya ha llegado (visto: con dueno 2 de cada 6 veces con --late=6). Que no
+		# cambio de manos antes lo comprueba el recuento de duenos de abajo.
+		_expect(
+			_seen_loose.has(weapon_id),
+			"A: el arma no se vio suelta y sin dueno antes de pedirla: '%s'" % _weapons.describe(),
+		)
 	# Los dos jugadores piden el arma a la misma hora de red, cada uno su proceso. La peticion se envia
 	# siempre (request_pickup), sin mirar antes si el proceso ya ve el arma con dueno: con la recogida
 	# automatica, el que pierde solo la pide si todavia no le ha llegado el WEAPON_PICKED del otro

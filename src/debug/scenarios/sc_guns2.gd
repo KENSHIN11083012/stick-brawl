@@ -886,15 +886,15 @@ func _step_laser(from_ms: int) -> int:
 	await _until_ms(at_ms)
 	_place(_victim_id, Vector2(_side * FAR_X, FLOOR_HIP_Y))
 	_place(_shooter_id, _shooter_base())
-	var previous_weapon_id: int = _last_weapon_id
 	if _role != "client":
 		_weapons.host_spawn_weapon(ContentDB.WEAPON_PISTOL, Vector2(_victim_base().x, DROP_Y))
 	await _until_ms(at_ms + 100)
 	# El anuncio del arma nueva llega por red: se espera a verlo (con plazo) en lugar de leer el ultimo
-	# a la hora justa (con mala red aun seria el del laser).
+	# a la hora justa (con mala red aun seria el del laser). Se compara con el laser y no con el ultimo
+	# anunciado al llegar aqui: un proceso que llega tarde ya lo habria visto y esperaria para siempre.
 	await _wait_until(
 		func() -> bool:
-			return _last_weapon_id != previous_weapon_id,
+			return _last_weapon_id != weapon_id,
 		ANNOUNCE_TICKS,
 		"que se anuncie el arma del suelo",
 	)

@@ -7,7 +7,7 @@ extends RefCounted
 ## va dentro de los bytes y sube VERSION.
 
 ## Subir en cada cambio de formato de mensajes, de snapshot o de reglas que deban coincidir.
-const VERSION: int = 17
+const VERSION: int = 18
 const DEFAULT_PORT: int = 24565
 ## Un host y hasta 3 peers remotos (4 jugadores en total).
 const MAX_REMOTE_PEERS: int = 3
@@ -134,6 +134,10 @@ enum Request {
 	## ataque de un jugador propio toca una caja fisica (BoxAuthority): jugador, vida, caja, id y
 	## numero de ataque, donde la toca y hacia donde. El host la empuja; si no vale, lo descarta.
 	BOX_STRIKE = 150,
+	## El ataque de un jugador propio toca una parte de una pieza con estado (barril, hielo, cadena;
+	## PropAuthority): jugador, vida, trampa, parte, id y numero de ataque. Si vale y le hace algo, el
+	## host difunde PROP_STATE; si no vale, lo descarta en silencio.
+	PROP_STRIKE = 151,
 }
 
 ## Eventos del host (canal de eventos, fiable). Los numerados forman un unico flujo ordenado.
@@ -229,6 +233,10 @@ enum Event {
 	BOX_REST = 150,
 	## Una caja fisica se salio del nivel y deja de existir: numero (u8).
 	BOX_GONE = 151,
+	## Estado de una parte de una pieza con estado (PropAuthority): trampa (u8), parte (u8), aguante
+	## ABSOLUTO (u8), quien fue (u8; 255 = nadie) y una hora de red (u32; en un barril encendido, la
+	## hora a la que explota en todos los procesos).
+	PROP_STATE = 152,
 }
 
 ## De donde viene un golpe (HitEvent.source). Decide que significan `attack_id` y `attack_seq` del

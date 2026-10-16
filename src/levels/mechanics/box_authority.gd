@@ -77,6 +77,15 @@ const STATE_AGE_EXTRA_MS: int = 34
 ## Una caja que se despierta en un cliente arranca desde su pose quieta este rato antes del primer
 ## estado que llega (un intervalo de envio): asi no se adelanta a la del host.
 const WAKE_LEAD_MS: int = 67
+## (Cliente) La hora que se ensena avanza un tick de fisica exacto por tick y se acerca a la pedida
+## esta fraccion de la diferencia por tick: por detras, como mucho RENDER_MAX_CORRECTION de un tick mas
+## deprisa; por delante (el retraso acaba de subir), puede frenar hasta pararse, nunca retroceder (si
+## no, ensenaria horas de las que aun no hay datos y la caja seguiria una caida inventada). La pedida sale
+## del reloj de red en ms enteros: seguirla tal cual hacia avanzar la hora 7-10 ms por tick (en vez de
+## 8.33), la velocidad de la caja saltaba un 25 % de un tick a otro y quien iba subido a una caja que
+## cae en su propio PC se despegaba poco a poco (medido: 45-72 px; en el host, 22).
+const RENDER_CATCH_UP: float = 0.1
+const RENDER_MAX_CORRECTION: float = 0.05
 ## Por debajo de esta velocidad (px/s) y de este giro (rad/s) una caja cuenta como quieta, y los
 ## ticks seguidos que tiene que estarlo para congelarla (0.2 s).
 const REST_SPEED: float = 6.0
@@ -154,7 +163,7 @@ var _rids: Array[RID] = []
 var _pending: Dictionary[int, Array] = { }
 ## (Cliente) Retraso con que se dibujan las cajas que se mueven y hora que se esta ensenando.
 var _delay: InterpDelay = InterpDelay.new()
-var _render_ms: int = 0
+var _render_ms: float = 0.0
 var _render_started: bool = false
 var _gravity: float = 980.0
 
@@ -841,16 +850,16 @@ func _on_state(_sender: int, data: PackedByteArray) -> void:
 
 ## (Cliente) Mueve cada caja que se mueve a la pose de la hora que se ensena.
 func _mirror_step(delta: float) -> void:
-	var wanted_ms: int = NetManager.now_ms() - roundi(_delay.advance(Time.get_ticks_msec()))
-	_render_ms = PuppetDriver.next_render_ms(_render_ms, wanted_ms) if _render_started else wanted_ms
+	var wanted_ms: float = NetManager.now_ms() - _delay.advance(Time.get_ticks_msec())
+	_render_ms = next_render_ms(_render_ms, wanted_ms, delta * 1000.0) if _render_started else wanted_ms
 	_render_started = true
-	var pose_ms: float = float(_render_ms - MatchState.start_time_ms)
+	var pose_ms: float = _render_ms - MatchState.start_time_ms
 	var count: int = 0
 	for box: MechBoxes.Box in _boxes:
 		if box.gone or box.resting or box.track == null:
 			continue
 		count += 1
-		var sample: LooseWeapon.Sample = box.track.sample(_render_ms)
+		var sample: LooseWeapon.Sample = sample_between(box.track, _render_ms)
 		var piece: MechBoxes = _owners[box.box_id]
 		piece.move_box(box, Transform2D(sample.angle, sample.center), pose_ms, delta)
 		if sample.final:
@@ -859,6 +868,33 @@ func _mirror_step(delta: float) -> void:
 			box.want_solid = true
 	awake_count = count
 	awake_peak = maxi(awake_peak, awake_count)
+
+
+## (Cliente) La hora que se ensena tras un tick de `tick_ms`: avanza el tick entero y se acerca a la
+## pedida poco a poco (ver RENDER_CATCH_UP). Nunca retrocede; si el reloj de red salta lejos, la sigue.
+static func next_render_ms(shown_ms: float, wanted_ms: float, tick_ms: float) -> float:
+	if absf(wanted_ms - shown_ms) > PuppetDriver.CLOCK_JUMP_MS:
+		return wanted_ms
+	var faster: float = tick_ms * RENDER_MAX_CORRECTION
+	var correction: float = clampf(
+		(wanted_ms - shown_ms - tick_ms) * RENDER_CATCH_UP,
+		-tick_ms,
+		faster,
+	)
+	return shown_ms + tick_ms + correction
+
+
+## (Cliente) La pose de la caja a una hora con fraccion de ms (el historial va en ms enteros).
+static func sample_between(track: LooseWeapon.Track, render_ms: float) -> LooseWeapon.Sample:
+	var whole: int = floori(render_ms)
+	var sample: LooseWeapon.Sample = track.sample(whole)
+	var weight: float = render_ms - whole
+	if sample.final or weight <= 0.0:
+		return sample
+	var after: LooseWeapon.Sample = track.sample(whole + 1)
+	sample.center = sample.center.lerp(after.center, weight)
+	sample.angle = lerp_angle(sample.angle, after.angle, weight)
+	return sample
 
 
 func _on_event(_seq: int, kind: int, data: PackedByteArray) -> void:

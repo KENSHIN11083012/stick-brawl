@@ -319,7 +319,12 @@ $scenarios = @(
     # vuelve a congelar; un golpe fuerte derriba una torre; quien esta encima de una caja que cae cae con
     # ella; un cohete derriba un campo de 40 cajas, con el coste por tick medido; todo acaba quieto donde
     # dice el ultimo reposo anunciado. Semilla par: el golpe desde el otro lado.
-    @{ Name = 'mech_boxes'; Seconds = 70; Seeds = @(1, 2) }
+    @{ Name = 'mech_boxes'; Seconds = 70; Seeds = @(1, 2) },
+    # Barriles explosivos (nivel de prueba 201): un jab enciende un barril, parpadea y explota 1.2 s despues
+    # con el dano entero del centro (25.0 %) a quien esta pegado, a nombre de quien lo encendio; una bala de
+    # pistola enciende otro y su explosion enciende al de al lado, que explota 250 ms despues; el lejano
+    # sigue entero.
+    @{ Name = 'mech_barrels'; Seconds = 45; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -590,7 +595,13 @@ $netPairs = @(
     @{ Scenario = 'mech_boxes'; Case = 'puncher_host' },
     @{ Scenario = 'mech_boxes'; Case = 'puncher_client' },
     @{ Scenario = 'mech_boxes'; Case = 'lag' },
-    @{ Scenario = 'mech_boxes'; Case = 'puncher_host_late' }
+    @{ Scenario = 'mech_boxes'; Case = 'puncher_host_late' },
+    # Barriles en red: quien enciende en el host, en el cliente, con mala red y con el cliente llegando
+    # tarde. Los mismos cambios de estado, las mismas explosiones a la misma hora de red y el mismo %.
+    @{ Scenario = 'mech_barrels'; Case = 'lighter_host' },
+    @{ Scenario = 'mech_barrels'; Case = 'lighter_client' },
+    @{ Scenario = 'mech_barrels'; Case = 'lag' },
+    @{ Scenario = 'mech_barrels'; Case = 'lighter_host_late' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

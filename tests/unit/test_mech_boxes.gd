@@ -179,6 +179,57 @@ func test_state_packet_round_trip() -> void:
 # --- El nivel de prueba y la simulacion del host ---
 
 
+func test_the_client_render_clock_advances_one_tick_per_tick() -> void:
+	# La hora pedida sale del reloj de red en ms enteros y salta 7-10 ms por tick: la que se ensena
+	# avanza siempre casi un tick exacto (8.33 ms), sin tirones que despeguen a quien va encima.
+	var tick: float = 1000.0 / 120.0
+	var shown: float = 1000.0
+	var wanted_steps: Array[int] = [7, 10, 8, 9, 7, 10, 8, 8, 9, 7]
+	var wanted: float = shown
+	for step: int in wanted_steps:
+		wanted += step
+		var next: float = BoxAuthority.next_render_ms(shown, wanted, tick)
+		assert_almost_eq(
+			next - shown,
+			tick,
+			tick * 0.05,
+			"avanza un tick, como mucho un 5 % mas o menos",
+		)
+		shown = next
+	assert_almost_eq(shown, wanted, 3.0, "y se queda cerca de la pedida")
+
+
+func test_the_client_render_clock_catches_up_slowly_and_follows_jumps() -> void:
+	var tick: float = 1000.0 / 120.0
+	var behind: float = BoxAuthority.next_render_ms(1000.0, 1100.0, tick)
+	assert_almost_eq(
+		behind - 1000.0,
+		tick * 1.05,
+		0.001,
+		"100 ms por detras: solo un 5 % mas deprisa",
+	)
+	var ahead: float = BoxAuthority.next_render_ms(1000.0, 990.0, tick)
+	assert_almost_eq(ahead - 1000.0, tick - (10.0 + tick) * 0.1, 0.001, "por delante: frena")
+	assert_eq(
+		BoxAuthority.next_render_ms(1000.0, 900.0, tick),
+		1000.0,
+		"muy por delante: se para, nunca atras",
+	)
+	assert_eq(
+		BoxAuthority.next_render_ms(1000.0, 5000.0, tick),
+		5000.0,
+		"un salto del reloj se sigue",
+	)
+
+
+func test_a_box_pose_between_two_whole_ms_is_blended() -> void:
+	var track: LooseWeapon.Track = LooseWeapon.Track.new()
+	track.push(1000, Vector2(0.0, 0.0), 0.0, true)
+	track.push(1010, Vector2(0.0, 100.0), 0.0, true)
+	var sample: LooseWeapon.Sample = BoxAuthority.sample_between(track, 1004.5)
+	assert_almost_eq(sample.center.y, 45.0, 0.01)
+
+
 func test_the_test_level_loads_52_boxes_at_rest_in_order() -> void:
 	_build_match()
 	assert_eq(_boxes.get_box_count(), 52)

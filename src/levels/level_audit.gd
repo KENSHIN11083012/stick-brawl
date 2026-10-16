@@ -188,6 +188,14 @@ static func check_traps(level: Level) -> PackedStringArray:
 				)
 			if trap.hurts() and _touches_over_time(trap, hip):
 				problems.append("%s toca a quien aparece en el punto %d" % [label, point.index])
+	# Las cajas fisicas viajan con un numero de un byte: como mucho BoxAuthority.MAX_BOXES por mapa.
+	var box_count: int = 0
+	for trap: Trap in traps:
+		var boxes: MechBoxes = trap as MechBoxes
+		if boxes != null:
+			box_count += boxes.stack.split(boxes.zone).size()
+	if box_count > BoxAuthority.MAX_BOXES:
+		problems.append("tiene %d cajas fisicas (maximo %d)" % [box_count, BoxAuthority.MAX_BOXES])
 	for trap: Trap in traps:
 		trap.free()
 	return problems
