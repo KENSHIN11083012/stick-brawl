@@ -480,6 +480,19 @@ que solo sirven para saber a que direccion conectarse. Por eso no tienen numero 
   lobby y con hueco, a la direccion de la que llego el paquete y al puerto que dice. Lo demas es un `join`
   normal: saludo de version, registro, y si entretanto la partida empezo o se lleno, la despedida de siempre.
 - Nada de esto es de fiar (cualquiera en la red puede enviar balizas): solo decide a quien se le pide entrar.
+- **Preguntas (2026-10-17).** Quien busca, ademas de escuchar, pregunta una vez por segundo: `SBASK1` (6 bytes,
+  ASCII) + su version (u16) = 8 B, enviada desde su puerto de balizas (24566) al puerto de preguntas de la partida
+  (el de la partida + 2: 24567/UDP). Destinos: los de las balizas y, uno a uno, cada x.y.z.1-254 de la red /24 de
+  cada direccion privada de una tarjeta de verdad de este PC (no WSL/Hyper-V, Docker, VirtualBox, VMware, VPN/TAP:
+  `LanDiscovery.VIRTUAL_ADAPTER_HINTS`); con `--lan-loopback` / `--scenario`, solo 127.0.0.1. Quien anuncia escucha
+  en 24567 mientras anuncia (en 127.0.0.1 si la partida solo escucha ahi) y contesta a cada pregunta bien formada
+  con su baliza, solo a la direccion y el puerto de quien pregunto. Motivo: con el anfitrion por cable y quien
+  busca por Wi-Fi, las difusiones no llegaban (unirse por IP si); una pregunta y su respuesta directas pasan como
+  la conexion de la partida. Siguen sin contar para `Protocol.VERSION` (20): la baliza ya lleva la version. Una
+  build sin preguntas sigue anunciando y encontrando por difusion como antes.
+- **IP que se ensena al hostear (2026-10-17):** la de la tarjeta de verdad (`LanDiscovery.pick_lan_address`, con
+  `IP.get_local_interfaces()`): antes era la primera privada que daba Windows, y con WSL era la 172.20.x del
+  vEthernet, a la que no llega ningun otro PC.
 
 ### Desconexiones y partida manual (2f)
 

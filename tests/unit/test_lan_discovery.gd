@@ -284,6 +284,94 @@ func test_garbage_on_the_port_is_counted_and_ignored() -> void:
 	noise.close()
 
 
+func test_ask_round_trip() -> void:
+	var ask: PackedByteArray = LanDiscovery.encode_ask(Protocol.VERSION)
+	assert_eq(ask.size(), LanDiscovery.ASK_BYTES)
+	assert_true(LanDiscovery.is_ask(ask))
+	assert_false(
+		LanDiscovery.is_ask("hola".to_utf8_buffer()),
+		"un paquete cualquiera no es una pregunta",
+	)
+	var beacon: PackedByteArray = LanDiscovery.encode_beacon(
+		Protocol.VERSION,
+		GAME_PORT,
+		1,
+		4,
+		true,
+		"",
+	)
+	assert_false(LanDiscovery.is_ask(beacon), "una baliza no es una pregunta")
+	assert_eq(LanDiscovery.get_ask_port(GAME_PORT), GAME_PORT + 2)
+
+
+func test_asks_go_to_every_address_of_the_real_card_network() -> void:
+	var interfaces: Array[Dictionary] = [
+		_interface("vEthernet (WSL (Hyper-V firewall))", ["172.20.64.1"]),
+		_interface("Ethernet 3", ["192.168.20.45"]),
+		_interface("Loopback Pseudo-Interface 1", ["127.0.0.1"]),
+	]
+	var destinations: PackedStringArray = LanDiscovery.get_ask_destinations(false, interfaces)
+	for wanted: String in [
+		"255.255.255.255",
+		"192.168.20.255",
+		"192.168.20.1",
+		"192.168.20.254",
+		"127.0.0.1",
+	]:
+		assert_true(destinations.has(wanted), wanted)
+	assert_false(destinations.has("192.168.20.45"), "a si mismo no")
+	assert_false(destinations.has("192.168.20.0"), "la direccion de la red no")
+	assert_false(destinations.has("172.20.64.2"), "la red de WSL no se recorre")
+	# 253 direcciones de la red de la Ethernet + las difusiones (2 subredes + la general) + 127.0.0.1.
+	assert_eq(destinations.size(), 253 + 3 + 1)
+	var only_here: PackedStringArray = LanDiscovery.get_ask_destinations(true, interfaces)
+	assert_eq(
+		only_here,
+		PackedStringArray([LanDiscovery.LOOPBACK_ADDRESS]),
+		"en las pruebas, solo este PC",
+	)
+
+
+func test_a_searcher_finds_a_lobby_by_asking_alone() -> void:
+	# Sin balizas (como si la red no dejara pasar las difusiones): basta con preguntar.
+	_announcer.beacons_enabled = false
+	assert_eq(_searcher.start_search(_port), OK)
+	_announcer.set_announcement(true, _port, 1, 4, true, "SOLO PREGUNTAS")
+	var beacon: LanDiscovery.Beacon = null
+	for attempt: int in 20:
+		_searcher.step(_now_ms)
+		await wait_physics_frames(1)
+		_announcer.step(_now_ms)
+		await wait_physics_frames(1)
+		_searcher.step(_now_ms)
+		beacon = _searcher.take_found()
+		if beacon != null:
+			break
+		_now_ms += LanDiscovery.BEACON_INTERVAL_MS
+	assert_not_null(beacon, "preguntando no se encuentra la partida")
+	if beacon == null:
+		return
+	assert_eq(beacon.host_name, "SOLO PREGUNTAS")
+	assert_eq(beacon.port, _port)
+	assert_eq(beacon.address, LanDiscovery.LOOPBACK_ADDRESS)
+	assert_eq(_announcer.beacons_sent, 0, "no salio ninguna baliza")
+	assert_gte(_announcer.asks_answered, 1)
+	assert_gte(_searcher.asks_sent, 1)
+
+
+func test_without_announcing_nobody_answers() -> void:
+	_announcer.set_announcement(true, _port, 1, 4, true, "PC")
+	_announcer.set_announcement(false)
+	assert_eq(_searcher.start_search(_port), OK)
+	_searcher.step(_now_ms)
+	await wait_physics_frames(2)
+	_announcer.step(_now_ms)
+	await wait_physics_frames(2)
+	_searcher.step(_now_ms)
+	assert_null(_searcher.take_found())
+	assert_eq(_announcer.asks_answered, 0)
+
+
 func test_stopping_the_search_frees_the_port() -> void:
 	assert_eq(_searcher.start_search(_port), OK)
 	assert_true(_searcher.is_searching())

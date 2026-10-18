@@ -15,6 +15,15 @@ extends Node
 ## Puerto: el de la partida + PORT_OFFSET (24566 con el puerto por defecto). Quien busca escucha en
 ## el de la partida que espera encontrar, que es el suyo por defecto (--port).
 ##
+## Ademas, quien busca PREGUNTA: cada BEACON_INTERVAL_MS envia una pregunta (ASK_MAGIC y la version
+## del protocolo, ASK_BYTES) desde su puerto de balizas al de preguntas (el de la partida +
+## ASK_PORT_OFFSET: 24567) de toda la red, y quien anuncia contesta con su baliza solo a quien
+## pregunto. La pregunta va a las mismas difusiones que las balizas y, una a una, a cada direccion
+## de la red /24 de cada tarjeta de verdad de este PC (no la de WSL, VPN...: ver
+## VIRTUAL_ADAPTER_HINTS). Asi se encuentra la partida aunque la red no deje pasar las difusiones
+## en algun sentido (visto: anfitrion por cable y quien busca por Wi-Fi; unirse por IP si iba,
+## buscar no), porque una pregunta y su respuesta directas pasan como la conexion de la partida.
+##
 ## A donde van las balizas: a la difusion de la red (255.255.255.255 y la x.y.z.255 de cada
 ## direccion privada de este PC) y a 127.0.0.1, para que dos ventanas en el mismo PC se encuentren.
 ## Con `loopback_only` (--lan-loopback, y siempre en las pruebas automaticas) solo a 127.0.0.1, y
@@ -27,6 +36,9 @@ extends Node
 
 const MAGIC: String = "SBLAN1"
 const PORT_OFFSET: int = 1
+const ASK_MAGIC: String = "SBASK1"
+const ASK_PORT_OFFSET: int = 2
+const ASK_BYTES: int = 8
 const BEACON_INTERVAL_MS: int = 1000
 const BEACON_HEADER_BYTES: int = 14
 const MAX_NAME_BYTES: int = 24
@@ -48,6 +60,13 @@ var beacons_sent: int = 0
 var beacons_seen: int = 0
 var beacons_rejected: int = 0
 var packets_malformed: int = 0
+## Tandas de preguntas enviadas por quien busca (una por tanda, no por destino) y preguntas
+## contestadas por quien anuncia.
+var asks_sent: int = 0
+var asks_answered: int = 0
+## Solo para pruebas: quien anuncia no envia balizas y solo contesta a las preguntas (para probar
+## que basta con ellas).
+var beacons_enabled: bool = true
 
 var _sender: PacketPeerUDP = null
 var _payload: PackedByteArray = PackedByteArray()
@@ -55,6 +74,12 @@ var _beacon_port: int = 0
 var _next_send_ms: int = 0
 var _listener: PacketPeerUDP = null
 var _found: Beacon = null
+## (Quien anuncia) Donde escucha las preguntas; null si no se pudo abrir el puerto (otra partida
+## de este PC ya lo tiene): entonces solo valen sus balizas.
+var _asks: PacketPeerUDP = null
+## (Quien busca) Puerto de preguntas de la partida que busca y cuando toca la siguiente tanda.
+var _ask_port: int = 0
+var _next_ask_ms: int = 0
 ## Con --tick-clock (las corridas de un proceso con --fixed-fps, donde el juego va mas deprisa que
 ## el reloj de la maquina) el intervalo de las balizas se cuenta en ticks de fisica, como hace
 ## NetManager con la hora de la partida: una baliza cada 120 ticks, siempre.
@@ -144,6 +169,20 @@ static func decode_beacon(data: PackedByteArray) -> Beacon:
 	return beacon
 
 
+## Pregunta de quien busca: ASK_MAGIC (6 bytes) y su version del protocolo (u16).
+static func encode_ask(protocol: int) -> PackedByteArray:
+	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
+	buffer.put_data(ASK_MAGIC.to_ascii_buffer())
+	buffer.put_u16(protocol & 0xFFFF)
+	return buffer.data_array
+
+
+## Verdadero si esos datos son una pregunta bien formada.
+static func is_ask(data: PackedByteArray) -> bool:
+	var magic: PackedByteArray = ASK_MAGIC.to_ascii_buffer()
+	return data.size() == ASK_BYTES and data.slice(0, magic.size()) == magic
+
+
 ## Verdadero si a la partida de esa baliza puede entrar un proceso con la version `protocol`: misma
 ## version, en el lobby y con hueco.
 static func is_joinable(beacon: Beacon, protocol: int) -> bool:
@@ -156,6 +195,11 @@ static func is_joinable(beacon: Beacon, protocol: int) -> bool:
 ## Puerto de las balizas de una partida que escucha en `game_port`.
 static func get_beacon_port(game_port: int) -> int:
 	return clampi(game_port + PORT_OFFSET, 1, MAX_PORT)
+
+
+## Puerto donde quien anuncia esa partida escucha las preguntas.
+static func get_ask_port(game_port: int) -> int:
+	return clampi(game_port + ASK_PORT_OFFSET, 1, MAX_PORT)
 
 
 ## Trozos del nombre de un adaptador de red que no es una tarjeta de verdad (WSL, Hyper-V, Docker,
@@ -184,22 +228,8 @@ static func pick_lan_address(interfaces: Array[Dictionary]) -> String:
 	var best: String = ""
 	var best_score: int = -1
 	for interface: Dictionary in interfaces:
-		var label: String = (
-			"%s %s" % [str(interface.get("friendly", "")), str(interface.get("name", ""))]
-		).to_lower()
-		var virtual: bool = false
-		for hint: String in VIRTUAL_ADAPTER_HINTS:
-			if label.contains(hint):
-				virtual = true
-				break
-		var addresses: PackedStringArray = PackedStringArray()
-		var listed: Variant = interface.get("addresses", PackedStringArray())
-		if listed is PackedStringArray:
-			addresses = listed as PackedStringArray
-		elif listed is Array:
-			for item: Variant in listed as Array:
-				addresses.append(str(item))
-		for address: String in addresses:
+		var virtual: bool = is_virtual_adapter(interface)
+		for address: String in get_interface_addresses(interface):
 			if not is_private_ipv4(address):
 				continue
 			var score: int = (0 if virtual else 10) + _private_range_rank(address)
@@ -207,6 +237,57 @@ static func pick_lan_address(interfaces: Array[Dictionary]) -> String:
 				best = address
 				best_score = score
 	return best
+
+
+## Verdadero si ese adaptador (uno de IP.get_local_interfaces()) no es una tarjeta de verdad.
+static func is_virtual_adapter(interface: Dictionary) -> bool:
+	var label: String = (
+		"%s %s" % [str(interface.get("friendly", "")), str(interface.get("name", ""))]
+	).to_lower()
+	for hint: String in VIRTUAL_ADAPTER_HINTS:
+		if label.contains(hint):
+			return true
+	return false
+
+
+## Las direcciones de un adaptador de IP.get_local_interfaces().
+static func get_interface_addresses(interface: Dictionary) -> PackedStringArray:
+	var addresses: PackedStringArray = PackedStringArray()
+	var listed: Variant = interface.get("addresses", PackedStringArray())
+	if listed is PackedStringArray:
+		addresses = listed as PackedStringArray
+	elif listed is Array:
+		for item: Variant in listed as Array:
+			addresses.append(str(item))
+	return addresses
+
+
+## A donde van las preguntas de quien busca (ver la cabecera): las difusiones de get_destinations y
+## cada direccion x.y.z.1-254 de la red /24 de cada IPv4 privada de una tarjeta de verdad (menos la
+## propia). `interfaces`: lo que da IP.get_local_interfaces().
+static func get_ask_destinations(
+	only_loopback: bool,
+	interfaces: Array[Dictionary],
+) -> PackedStringArray:
+	var local: PackedStringArray = PackedStringArray()
+	for interface: Dictionary in interfaces:
+		local.append_array(get_interface_addresses(interface))
+	var destinations: PackedStringArray = get_destinations(only_loopback, local)
+	if only_loopback:
+		return destinations
+	for interface: Dictionary in interfaces:
+		if is_virtual_adapter(interface):
+			continue
+		for address: String in get_interface_addresses(interface):
+			if not is_private_ipv4(address):
+				continue
+			var parts: PackedStringArray = address.split(".")
+			var prefix: String = "%s.%s.%s." % [parts[0], parts[1], parts[2]]
+			for host: int in range(1, 255):
+				var target: String = prefix + str(host)
+				if target != address and not destinations.has(target):
+					destinations.append(target)
+	return destinations
 
 
 ## 3 para 192.168.x, 2 para 10.x, 1 para 172.16-31.x (solo IPv4 privadas).
@@ -270,6 +351,7 @@ func set_announcement(
 		if _sender != null:
 			_sender.close()
 			_sender = null
+		_close_asks()
 		_payload = PackedByteArray()
 		return
 	_payload = encode_beacon(
@@ -285,10 +367,21 @@ func set_announcement(
 		_sender = PacketPeerUDP.new()
 		_sender.set_broadcast_enabled(true)
 		_next_send_ms = 0
+	if _asks == null:
+		var asks: PacketPeerUDP = PacketPeerUDP.new()
+		var only_here: bool = loopback_only or announce_local_only
+		if asks.bind(get_ask_port(game_port), LOOPBACK_ADDRESS if only_here else "*") == OK:
+			_asks = asks
 
 
 func is_announcing() -> bool:
 	return _sender != null
+
+
+func _close_asks() -> void:
+	if _asks != null:
+		_asks.close()
+		_asks = null
 
 # --- Quien busca ---
 
@@ -302,8 +395,11 @@ func start_search(game_port: int) -> Error:
 	var error: Error = listener.bind(get_beacon_port(game_port), bind_address)
 	if error != OK:
 		return error
+	listener.set_broadcast_enabled(true)
 	_listener = listener
 	_found = null
+	_ask_port = get_ask_port(game_port)
+	_next_ask_ms = 0
 	return OK
 
 
@@ -333,8 +429,14 @@ func take_found() -> Beacon:
 func step(now_ms: int) -> void:
 	if _sender != null and now_ms >= _next_send_ms:
 		_next_send_ms = now_ms + BEACON_INTERVAL_MS
-		_send_beacon()
+		if beacons_enabled:
+			_send_beacon()
+	if _asks != null:
+		_answer_asks()
 	if _listener != null:
+		if now_ms >= _next_ask_ms:
+			_next_ask_ms = now_ms + BEACON_INTERVAL_MS
+			_send_asks()
 		_read_beacons()
 
 
@@ -345,6 +447,28 @@ func _send_beacon() -> void:
 		if _sender.set_dest_address(address, _beacon_port) == OK:
 			# Un destino al que no se llega (sin red) no es un error del juego: se intenta el siguiente.
 			_sender.put_packet(_payload)
+
+
+## (Quien busca) Una tanda de preguntas, desde el puerto donde escucha: la respuesta llega ahi.
+func _send_asks() -> void:
+	asks_sent += 1
+	var ask: PackedByteArray = encode_ask(NetManager.protocol_version)
+	for address: String in get_ask_destinations(loopback_only, IP.get_local_interfaces()):
+		if _listener.set_dest_address(address, _ask_port) == OK:
+			_listener.put_packet(ask)
+
+
+## (Quien anuncia) Contesta con la baliza a cada pregunta, solo a quien pregunto.
+func _answer_asks() -> void:
+	while _asks.get_available_packet_count() > 0:
+		var data: PackedByteArray = _asks.get_packet()
+		if not is_ask(data) or _payload.is_empty():
+			continue
+		var address: String = _asks.get_packet_ip()
+		var port: int = _asks.get_packet_port()
+		if _asks.set_dest_address(address, port) == OK:
+			_asks.put_packet(_payload)
+			asks_answered += 1
 
 
 func _read_beacons() -> void:
