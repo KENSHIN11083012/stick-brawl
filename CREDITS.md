@@ -9,6 +9,8 @@ generado con IA, con qué herramienta y plan.
 |---|---|---|---|
 | Godot Engine 4.7.2 | Juan Linietsky, Ariel Manzur y colaboradores de Godot | MIT | https://godotengine.org/license |
 | Godot Rapier Physics 2D 0.36.0 (motor de físicas; va en la build) | appsinacup y colaboradores; Rapier de Dimforge | MIT (`addons/godot-rapier2d/LICENSE`; terceros en `THIRDPARTY.txt`) | https://github.com/appsinacup/godot-rapier-physics |
+| EOSG 2.3.1, Epic Online Services para Godot (va en la build: `libeosg`) | Delano Lourenco (3ddelano) | MIT (`addons/epic-online-services-godot/LICENSE.md`) | https://github.com/3ddelano/epic-online-services-godot |
+| EOS SDK 1.19.1.2 (`EOSSDK-Win64-Shipping.dll`, va en la build) y `xaudio2_9redist.dll` (Microsoft, redistribuible del SDK) | Epic Games | Licencia del EOS SDK de Epic (la acepta quien crea la organización en el Epic Developer Portal) | https://dev.epicgames.com/docs |
 | GUT 9.7.1 (solo desarrollo; no va en la build) | Butch Wesley | MIT (`addons/gut/LICENSE.md`) | https://github.com/bitwes/Gut |
 
 ## Arte, sonido y música

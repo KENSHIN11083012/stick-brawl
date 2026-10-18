@@ -15,6 +15,9 @@
 # generador de SFX (fase 10)
 node_modules/
 
+# credenciales de Epic Online Services (las escribe Erick; plantilla en data/eos/credentials.example.cfg)
+/data/eos/credentials.cfg
+
 # Claude Code
 .claude/settings.local.json
 

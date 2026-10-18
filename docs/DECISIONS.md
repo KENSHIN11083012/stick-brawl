@@ -263,3 +263,27 @@ una). Un fallo del juego que ocurra de verdad una vez de cada seis ejecuciones p
 las veces y saldría como intermitente (de ahí el nombre en la línea final y el tope de 2). Para probar el propio
 gate sin tocar el juego, `run_net_pair.ps1 -SimulateFail` y la variable `SB_GATE_TEST_FAIL` (ver la cabecera de
 `tools\gate.ps1`).
+
+## ADR-008: Epic Online Services con la parte nativa de EOSG (2026-10-18, sub-fase 11b)
+
+**Decisión de Erick (2026-10-18):** el juego por internet va por **EOS** (gratis), no por Steam (100 USD).
+
+**Qué se trae.** EOSG 2.3.1 (MIT, 3ddelano; la 2.3.1 arregla la carga en Godot 4.7), **solo la parte nativa**:
+`eosg.gdextension`, `bin/windows/` (la librería de EOSG, `EOSSDK-Win64-Shipping.dll` y `xaudio2_9redist.dll`; sin el
+`.pdb` de 11 MB), `LICENSE.md` y `README.md`. **No** se traen `eos.gd`, `heos/*.gd`, `runtime.gd` ni el plugin del
+editor: el plugin registra 10 autoloads (uno de ellos llama a EOS en cada frame) y `eos.gd` (140 KB, sin tipos) usa
+el autoload `EOSGRuntime` 218 veces, así que sin ellos no compila y el import escribiría errores en cada corrida.
+
+**Cómo se usa.** `src/net/transports/eos_service.gd` habla con el singleton nativo `IEOS` por su nombre (regla 11 de
+la Fase 11: ninguna referencia estática a clases del addon) y le pasa objetos propios, tipados, con las mismas
+propiedades que las clases de opciones de `eos.gd`. Solo se toca el SDK si alguien llama a `start()`: el juego, las
+pruebas y el gate van igual que sin EOS. Entrada anónima con el Device ID del PC (EOS Connect): el jugador no
+necesita cuenta de Epic.
+
+**Credenciales.** `data/eos/credentials.cfg` (no se versiona; plantilla `credentials.example.cfg`), las escribe
+Erick con los datos de su producto en el Epic Developer Portal. Se exporta dentro de la build: un juego cliente de
+EOS lleva su Client ID (política Peer2Peer, sin permisos de servidor).
+
+**Costes aceptados.** La build crece unos 21 MB (la DLL del SDK). Al actualizar EOSG hay que volver a mirar los
+nombres de las propiedades de las opciones en su `eos.gd`. Publicar con EOS pide cumplir las pautas de Epic y tener
+una política de privacidad (antes de la 11d).
