@@ -3,6 +3,8 @@ extends Scenario
 ## data/eos/credentials.cfg): EosService entra en EOS de forma anonima con el Device ID de este PC. Verde si
 ## llega a READY con un id de jugador antes de TIMEOUT_MS de reloj de la maquina (con --fixed-fps los ticks
 ## no son tiempo real: el plazo se mide con el reloj). Escribe "EOS OK <id>" o "EOS FAIL <motivo>".
+## Correr con muchos ticks, que con --fixed-fps pasan mas deprisa que el reloj:
+##   tools\run_scene.ps1 -Scenario eos_login -Seconds 600   (2026-10-18: EOS OK en 1272 ms)
 
 const TIMEOUT_MS: int = 15000
 const MAX_TICKS: int = 120 * 600

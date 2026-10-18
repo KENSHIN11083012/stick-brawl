@@ -94,10 +94,19 @@ func _process(_delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	# Con un login a medias, liberar la plataforma hace que EOS lo termine en ese momento: el login seguia con
+	# la plataforma ya liberada ("s_connectInterface is null") y el mediador P2P de EOSG intentaba registrarse
+	# en ella (3 lineas ERROR). Asi que entonces no se libera: esto pasa al cerrar el juego, y el proceso la
+	# suelta al salir. Con el estado fuera de LOGGING_IN, lo que llegue tarde no hace nada.
+	var interrupted: bool = state == State.LOGGING_IN
+	if interrupted:
+		_fail("se cerro antes de terminar")
 	if _platform_created:
+		_platform_created = false
+		if interrupted:
+			return
 		_ieos.call("platform_interface_release")
 		_ieos.call("platform_interface_shutdown")
-		_platform_created = false
 
 
 ## Empieza el inicio de sesion anonimo (ver la cabecera). `display_name`: el nombre con que entra este jugador.

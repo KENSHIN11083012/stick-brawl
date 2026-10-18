@@ -58,3 +58,16 @@ func test_without_credentials_nothing_touches_the_sdk() -> void:
 	await wait_physics_frames(3)
 	assert_eq(service.state, EosService.State.NO_CREDENTIALS, "sigue igual: nada en marcha")
 	assert_eq(service.product_user_id, "")
+
+
+func test_closing_in_the_middle_of_a_login_stops_it() -> void:
+	# Lo que pasaba al cerrar el juego con un login a medias: lo pendiente de EOS no debe seguir.
+	var service: EosService = EosService.new()
+	add_child(service)
+	watch_signals(service)
+	service.state = EosService.State.LOGGING_IN
+	remove_child(service)
+	assert_eq(service.state, EosService.State.FAILED)
+	assert_string_contains(service.last_error, "cerro")
+	assert_signal_emitted(service, "login_finished")
+	service.free()
