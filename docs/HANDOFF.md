@@ -46,7 +46,9 @@ este PC son `C:\Users\Usuario\Documents\GitHub\stick-brawl` (no editar `CLAUDE.m
 ## 3. Estado exacto al dejarlo
 
 `main` está limpio y su último gate completo es (ver el último commit de código):
-`Gate: import OK | lint OK | fmt OK | gut 1911/1911 | M1 252/252 | M2 172/172` — `Protocol.VERSION = 20`.
+`Gate: import OK | lint OK | fmt OK | gut 1918/1918 | M1 252/252 | M2 172/172 (intermitentes: ko_stocks/m3 5/5,
+melee_weapons/client_attacks 5/5)` — `Protocol.VERSION = 20`. Red local (IP mostrada y búsqueda entre cable y Wi-Fi)
+arreglada el 2026-10-18: ver la última sección de `docs/STATUS.md`.
 
 Lo que hay en `main` (todo con gate completo en verde):
 

@@ -4,7 +4,7 @@
 > Estado real (2026-10-16): `main` limpio con 19 armas, director de armas, teoría de decisiones, 5 trampas, 8 mecánicas
 > de mapa más las 4 físicas (cajas, barriles, hielo, cadenas; integradas el 2026-10-16, ver la última sección), 56
 > mapas, golpe con impulso, dibujo y poses nuevos, sonidos propios y build de Windows
-> (gate `gut 1911/1911 | M1 252/252 | M2 172/172`, `Protocol.VERSION` 20).
+> (gate `gut 1918/1918 | M1 252/252 | M2 172/172`, `Protocol.VERSION` 20; red local arreglada el 2026-10-18).
 > Siguiente: que Erick juegue y valide (`docs/PRUEBAS.md`); los 7 mapas por tema con las piezas físicas, solo si
 > Erick lo pide. Las secciones de abajo son el historial de cada tramo, en orden.
 
@@ -4324,3 +4324,23 @@ explosiones), `src/stickman/stickman.gd` (`forget_oneway`), `tools/gate.ps1` y `
 | `scene_mech_barrels_s1_visual.png` (un barril explotando junto al siguiente, ya encendido) | `mech_barrels` | 680 |
 | `scene_mech_ice_s1_visual.png` (losa de hielo agrietada por un golpe fuerte, con el rival encima) | `mech_ice` | 720 |
 | `scene_mech_chains_s1_visual.png` (plataforma colgada con el rival encima y la cadena suelta) | `mech_chains` | 700 |
+
+## Red local: IP mostrada y búsqueda entre cable y Wi-Fi (copia `physics`, 2026-10-17/18; sobre `4822ac5`)
+
+Lo que vio Erick con la build del 2026-10-16 (anfitrión este PC por cable, el portátil por Wi-Fi): la sala mostraba
+`172.20.64.1` y unirse con esa IP daba "NO SE PUDO CONECTAR"; con `192.168.20.45` sí entraba. Buscar partida no la
+encontraba nunca, con el Firewall del portátil bien (Allow en Privada y Pública, ninguna regla Block).
+
+- **IP mostrada** (`c09ad33`): era la primera IPv4 privada que daba Windows, y con WSL es la del vEthernet.
+  Ahora `LanDiscovery.pick_lan_address` mira los adaptadores y salta los virtuales.
+  `Gate: import OK | lint OK | fmt OK | gut 1914/1914 | M1 252/252 | M2 172/172 (intermitentes: guns2/host_shoots 5/5)`.
+- **Buscar** (`4ee6ef5`): medido en este PC, el anfitrión sí emitía las balizas por la Ethernet (13 en 6 s desde
+  192.168.20.45); no llegaban al portátil por Wi-Fi. Ahora quien busca además pregunta en directo a cada dirección
+  de su red /24 y el anfitrión contesta solo a él (`docs/PROTOCOL.md`, "Preguntas"). Comprobado con la build: una
+  pregunta a `192.168.20.45:24567` recibe la baliza. **Falta que Erick lo pruebe entre el PC y el portátil.**
+  `Gate: import OK | lint OK | fmt OK | gut 1918/1918 | M1 252/252 | M2 172/172 (intermitentes: ko_stocks/m3 5/5, melee_weapons/client_attacks 5/5)`.
+- `Protocol.VERSION` sigue en 20 (la búsqueda va aparte y la baliza ya lleva la versión): la build del
+  2026-10-16 y la nueva juegan juntas por IP; para que buscar funcione entre cable y Wi-Fi, las dos tienen que
+  ser la nueva.
+- Intermitentes nuevos de estos dos gates (pasaron 5/5 al repetir; nada que ver con la red local): `guns2/host_shoots`,
+  `ko_stocks/m3`, `melee_weapons/client_attacks`. Logs en `.out\failures\` de la copia `physics`.
