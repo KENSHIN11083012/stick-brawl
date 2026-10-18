@@ -120,6 +120,44 @@ func test_malformed_packets_are_not_beacons() -> void:
 # --- El filtro ---
 
 
+func test_the_shown_address_is_the_real_card_not_wsl() -> void:
+	# Lo que daba este PC de Erick: el vEthernet de WSL antes que la Ethernet.
+	var interfaces: Array[Dictionary] = [
+		_interface("vEthernet (WSL (Hyper-V firewall))", ["fe80::1", "172.20.64.1"]),
+		_interface("Ethernet 3", ["fe80::2", "192.168.20.45"]),
+		_interface("PrivadoVPN (OpenVPN)", ["169.254.199.248"]),
+		_interface("Loopback Pseudo-Interface 1", ["127.0.0.1", "::1"]),
+	]
+	assert_eq(LanDiscovery.pick_lan_address(interfaces), "192.168.20.45")
+
+
+func test_a_vpn_address_loses_to_the_home_network() -> void:
+	var interfaces: Array[Dictionary] = [
+		_interface("PrivadoVPN (OpenVPN)", ["10.8.0.2"]),
+		_interface("Wi-Fi", ["192.168.1.30"]),
+	]
+	assert_eq(LanDiscovery.pick_lan_address(interfaces), "192.168.1.30")
+	var office: Array[Dictionary] = [
+		_interface("vEthernet (Default Switch)", ["172.25.0.1"]),
+		_interface("Ethernet", ["10.0.5.7"]),
+	]
+	assert_eq(
+		LanDiscovery.pick_lan_address(office),
+		"10.0.5.7",
+		"una red 10.x de verdad gana a la virtual",
+	)
+
+
+func test_with_only_a_virtual_adapter_its_address_is_better_than_nothing() -> void:
+	var only_wsl: Array[Dictionary] = [_interface("vEthernet (WSL)", ["172.20.64.1"])]
+	assert_eq(LanDiscovery.pick_lan_address(only_wsl), "172.20.64.1")
+	var none: Array[Dictionary] = [
+		_interface("Loopback", ["127.0.0.1"]),
+		_interface("Wi-Fi", ["8.8.8.8"]),
+	]
+	assert_eq(LanDiscovery.pick_lan_address(none), "", "sin IPv4 privada no hay nada que mostrar")
+
+
 func test_only_open_lobbies_of_this_version_are_joinable() -> void:
 	assert_true(
 		LanDiscovery.is_joinable(_beacon(VERSION, 1, 4, true), VERSION),
@@ -278,3 +316,12 @@ func _beacon(protocol: int, players: int, max_players: int, in_lobby: bool) -> L
 	return LanDiscovery.decode_beacon(
 		LanDiscovery.encode_beacon(protocol, GAME_PORT, players, max_players, in_lobby, "PC")
 	)
+
+
+func _interface(friendly: String, addresses: Array[String]) -> Dictionary:
+	return {
+		"index": "1",
+		"name": "{%s}" % friendly.md5_text(),
+		"friendly": friendly,
+		"addresses": PackedStringArray(addresses),
+	}

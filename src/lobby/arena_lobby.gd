@@ -685,12 +685,10 @@ func _get_hosting_text() -> String:
 
 
 ## Direccion IPv4 de este PC en su red local (192.168.x.x, 10.x.x.x, 172.16-31.x.x), o "" si no
-## tiene ninguna.
+## tiene ninguna: la de la tarjeta de red de verdad, no la de un adaptador virtual (ver
+## LanDiscovery.pick_lan_address).
 static func get_lan_address() -> String:
-	for address: String in IP.get_local_addresses():
-		if is_lan_address(address):
-			return address
-	return ""
+	return LanDiscovery.pick_lan_address(IP.get_local_interfaces())
 
 
 ## Verdadero si `address` es una IPv4 de red privada.

@@ -158,6 +158,66 @@ static func get_beacon_port(game_port: int) -> int:
 	return clampi(game_port + PORT_OFFSET, 1, MAX_PORT)
 
 
+## Trozos del nombre de un adaptador de red que no es una tarjeta de verdad (WSL, Hyper-V, Docker,
+## maquinas virtuales, VPN): su IP privada no la alcanza otro PC de la red (visto: con WSL, Windows da
+## antes la 172.20.x del vEthernet que la 192.168.x de la Ethernet).
+const VIRTUAL_ADAPTER_HINTS: Array[String] = [
+	"vethernet",
+	"wsl",
+	"hyper-v",
+	"docker",
+	"virtualbox",
+	"vmware",
+	"vpn",
+	"tap-",
+	"tun",
+	"loopback",
+	"bluetooth",
+]
+
+
+## La IPv4 de este PC que hay que dar a otro de la red para que entre, o "" si no hay ninguna privada.
+## `interfaces`: lo que da IP.get_local_interfaces() (diccionarios con "name", "friendly" y
+## "addresses"). Primero las de adaptadores de verdad; entre ellas, 192.168.x, luego 10.x y luego
+## 172.16-31.x (la que suelen usar WSL y Docker); a igualdad, la del primer adaptador.
+static func pick_lan_address(interfaces: Array[Dictionary]) -> String:
+	var best: String = ""
+	var best_score: int = -1
+	for interface: Dictionary in interfaces:
+		var label: String = (
+			"%s %s" % [str(interface.get("friendly", "")), str(interface.get("name", ""))]
+		).to_lower()
+		var virtual: bool = false
+		for hint: String in VIRTUAL_ADAPTER_HINTS:
+			if label.contains(hint):
+				virtual = true
+				break
+		var addresses: PackedStringArray = PackedStringArray()
+		var listed: Variant = interface.get("addresses", PackedStringArray())
+		if listed is PackedStringArray:
+			addresses = listed as PackedStringArray
+		elif listed is Array:
+			for item: Variant in listed as Array:
+				addresses.append(str(item))
+		for address: String in addresses:
+			if not is_private_ipv4(address):
+				continue
+			var score: int = (0 if virtual else 10) + _private_range_rank(address)
+			if score > best_score:
+				best = address
+				best_score = score
+	return best
+
+
+## 3 para 192.168.x, 2 para 10.x, 1 para 172.16-31.x (solo IPv4 privadas).
+static func _private_range_rank(address: String) -> int:
+	if address.begins_with("192.168."):
+		return 3
+	if address.begins_with("10."):
+		return 2
+	return 1
+
+
 ## Verdadero si `address` es una IPv4 de red privada (10.x, 172.16-31.x, 192.168.x).
 static func is_private_ipv4(address: String) -> bool:
 	var parts: PackedStringArray = address.split(".")
