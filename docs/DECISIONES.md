@@ -1,4 +1,4 @@
-# Teoría de Decisiones en Stick Brawl
+# Teoría de Decisiones en Super Stick Brawl
 
 Dónde y cómo aplica el juego los métodos de la asignatura **Teoría de Decisiones** (proyecto de aula). Sirve para la
 sustentación: cada tema del programa tiene aquí lo que hace el juego con él, el archivo y la función donde está, y

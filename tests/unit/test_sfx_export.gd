@@ -93,7 +93,7 @@ func test_wavs_readme_and_table_are_written() -> void:
 	assert_eq(DirAccess.make_dir_recursive_absolute(dir), OK, "se crea %s" % dir)
 	var readme: PackedStringArray = PackedStringArray()
 	readme.append(
-		"Efectos de sonido de Stick Brawl, generados por codigo (ningun archivo de audio en el juego)."
+		"Efectos de sonido de Super Stick Brawl, generados por codigo (ningun archivo de audio en el juego)."
 	)
 	readme.append("Estos WAV son lo mismo que suena dentro del juego (22050 Hz, 16 bits, mono).")
 	readme.append(

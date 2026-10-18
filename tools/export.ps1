@@ -1,11 +1,11 @@
 # Exporta el juego para Windows (preset "Windows Desktop" de export_presets.cfg) a .out\build\ y deja
-# un zip listo: .out\build\stick-brawl-win64.zip (exe + pck + DLL de Rapier y de D3D12 si hay + licencias).
+# un zip listo: .out\build\super-stick-brawl-win64.zip (exe + pck + DLL de Rapier y de D3D12 si hay + licencias).
 # Necesita las plantillas de exportacion 4.7.2.stable en %APPDATA%\Godot\export_templates\4.7.2.stable\.
 # Si faltan, NO lanza Godot: dice que hay que descargar (nombre, origen, tamano) y sale con 2.
 # Solo escribe dentro de .out\. Mismos criterios de "verde" que el resto de tools\: sin timeout, exit 0,
 # log existe, sin lineas de error; el centinela aqui son los archivos exportados (exe, pck, DLL de Rapier).
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\export.ps1 [-Debug] [-NoZip] [-TimeoutSec n]
-#   -Debug   export de depuracion (plantilla debug + stick-brawl.console.exe); zip stick-brawl-win64-debug.zip
+#   -Debug   export de depuracion (plantilla debug + super-stick-brawl.console.exe); zip super-stick-brawl-win64-debug.zip
 #   -NoZip   exporta y comprueba, sin zip
 # Salida: 0 = verde, 1 = fallo del export o de sus comprobaciones, 2 = faltan las plantillas.
 param(
@@ -55,11 +55,11 @@ if ($missing.Count -gt 0 -or $versionBad) {
 
 # 2. Export. Todo con rutas absolutas dentro de .out\build\.
 $buildDir = Join-Path (Get-OutDir) 'build'
-$exe = Join-Path $buildDir 'stick-brawl.exe'
-$pck = Join-Path $buildDir 'stick-brawl.pck'
-$consoleExe = Join-Path $buildDir 'stick-brawl.console.exe'
+$exe = Join-Path $buildDir 'super-stick-brawl.exe'
+$pck = Join-Path $buildDir 'super-stick-brawl.pck'
+$consoleExe = Join-Path $buildDir 'super-stick-brawl.console.exe'
 $rapierDll = Join-Path $buildDir 'libgodot_rapier.windows.x86_64-pc-windows-msvc.dll'
-$zipName = if ($Debug) { 'stick-brawl-win64-debug.zip' } else { 'stick-brawl-win64.zip' }
+$zipName = if ($Debug) { 'super-stick-brawl-win64-debug.zip' } else { 'super-stick-brawl-win64.zip' }
 $zipPath = Join-Path $buildDir $zipName
 
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
@@ -104,9 +104,9 @@ if (-not $NoZip) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $project = Get-ProjectDir
     $entries = @()
-    $entries += [pscustomobject]@{ Path = $exe; Name = 'stick-brawl.exe' }
-    $entries += [pscustomobject]@{ Path = $pck; Name = 'stick-brawl.pck' }
-    if ($Debug) { $entries += [pscustomobject]@{ Path = $consoleExe; Name = 'stick-brawl.console.exe' } }
+    $entries += [pscustomobject]@{ Path = $exe; Name = 'super-stick-brawl.exe' }
+    $entries += [pscustomobject]@{ Path = $pck; Name = 'super-stick-brawl.pck' }
+    if ($Debug) { $entries += [pscustomobject]@{ Path = $consoleExe; Name = 'super-stick-brawl.console.exe' } }
     Get-ChildItem -LiteralPath $buildDir -File -Filter '*.dll' | ForEach-Object {
         $entries += [pscustomobject]@{ Path = $_.FullName; Name = $_.Name }
     }

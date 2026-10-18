@@ -20,8 +20,8 @@ param(
 . "$PSScriptRoot\_godot.ps1"
 
 if (-not $BuildDir) { $BuildDir = Join-Path (Get-OutDir) 'build' }
-$exe = Join-Path $BuildDir 'stick-brawl.exe'
-$needed = @($exe, (Join-Path $BuildDir 'stick-brawl.pck'),
+$exe = Join-Path $BuildDir 'super-stick-brawl.exe'
+$needed = @($exe, (Join-Path $BuildDir 'super-stick-brawl.pck'),
     (Join-Path $BuildDir 'libgodot_rapier.windows.x86_64-pc-windows-msvc.dll'))
 $absent = @($needed | Where-Object { -not (Test-Path -LiteralPath $_) })
 if ($absent.Count -gt 0) {

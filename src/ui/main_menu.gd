@@ -11,7 +11,7 @@ signal host_pressed(port: int)
 signal join_pressed(address: String, port: int)
 signal quit_pressed
 
-const TITLE: String = "STICK BRAWL"
+const TITLE: String = "SUPER STICK BRAWL"
 const HINT: String = "Flechas o cruceta: moverse     Enter, Espacio o A: elegir     Tab: pasar a la IP y al puerto"
 const FONT_SIZE: int = 40
 const BUTTON_SIZE: Vector2 = Vector2(520.0, 84.0)

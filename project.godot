@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Stick Brawl"
+config/name="Super Stick Brawl"
 config/version="0.0.1"
 run/main_scene="res://src/game/main.tscn"
 config/icon="res://icon.png"

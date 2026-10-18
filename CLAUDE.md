@@ -1,4 +1,4 @@
-# Stick Brawl — reglas del proyecto
+# Super Stick Brawl — reglas del proyecto
 
 Platform fighter 2D con ragdoll activo, reglas tipo Smash, armas y habilidades por color. Godot 4.7.2 (GDScript),
 solo Windows, online desde la Fase 2. Especificación completa: `docs/PLAN.md`.
