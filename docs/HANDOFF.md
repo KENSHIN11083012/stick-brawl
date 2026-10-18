@@ -87,8 +87,9 @@ Lo que hay en `main` (todo con gate completo en verde):
 - PPA: "pago máximo" está como maximin (= Wald; maximax también existe); las constantes del modelo del director son
   supuestos razonados; el selector del director es solo de ratón y el cliente no ve la decisión.
 - **Nombre definitivo: Super Stick Brawl** (Erick, 2026-10-18; sub-fase 11a hecha). Plan aprobado para lo
-  siguiente, sub-fase a sub-fase con su OK: 11b EOS base, 11c EOS partidas, 11d itch.io (ver la última sección
-  de `docs/STATUS.md`).
+  siguiente, sub-fase a sub-fase con su OK: 11b EOS base (hecha y en `main`, **abierta** hasta que Erick ponga
+  sus credenciales de Epic y pase `sc_eos_login`), 11c EOS partidas, 11d itch.io (ver las últimas secciones de
+  `docs/STATUS.md` y ADR-008).
 - Dejado para después: juego por internet (relay Steam/EOS o solo IP/LAN; elegido EOS), arte definitivo,
   subir a GitHub, informe del PPA, remapeo de controles.
 

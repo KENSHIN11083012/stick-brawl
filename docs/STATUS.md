@@ -4363,3 +4363,24 @@ exacto (el más parecido: "International StickBrawl Tournament" en itch.io); **n
 
 Siguiente (plan aprobado por partes): 11b EOS base (descarga de EOSG 2.3.1 con OK; Erick crea la cuenta de
 desarrollador de Epic y el producto), 11c EOS partidas, 11d itch.io (Erick crea la cuenta y la página).
+
+## EOS base (sub-fase 11b, 2026-10-18; ABIERTA hasta la prueba de aceptación)
+
+Plan aprobado por Erick el 2026-10-18; descarga de EOSG 2.3.1 aprobada (12 596 288 bytes, SHA-256 en
+`VERSIONS.md`). Decisión técnica en ADR-008: solo la parte nativa de EOSG, sin sus scripts ni sus 10 autoloads.
+
+- `src/net/transports/eos_service.gd`: inicia el SDK, crea la plataforma y entra de forma anónima con el Device ID del
+  PC (sin cuenta de Epic). Sin `start()` no toca el SDK. Credenciales en `data/eos/credentials.cfg` (no se versiona;
+  plantilla `credentials.example.cfg`); se exportan con la build.
+- `tests/unit/test_eos_service.gd`: la extensión carga y existe `EOSGMultiplayerPeer`; credenciales buenas, rotas,
+  incompletas y la plantilla; sin credenciales no se toca el SDK.
+- `sc_eos_login` (a mano, fuera del gate): sin credenciales falla limpio ("faltan credenciales"); **con las de Erick
+  aún no se ha corrido**: verde = `EOS OK <id>` en menos de 15 s.
+- Build: el zip lleva `EOSSDK-Win64-Shipping.dll`, `libeosg` (release), `xaudio2_9redist.dll` y la licencia de EOSG;
+  pasa de 44,5 a 53,5 MB; `smoke_build` en verde con la extensión cargada.
+- `Gate: import OK | lint OK | fmt OK | gut 1922/1922 | M1 252/252 | M2 172/172`.
+
+**Lo que falta para cerrar la 11b:** Erick crea en el Epic Developer Portal la organización, el producto "Super Stick
+Brawl" y un cliente con la política Peer2Peer, escribe los 5 valores en `data/eos/credentials.cfg` (en la carpeta de
+`main`) y se corre `tools\run_scene.ps1 -Scenario eos_login -Seconds 30`. Si la política Peer2Peer no basta o el
+inicio anónimo no es el de Device ID, se para y se le cuenta.
