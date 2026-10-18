@@ -4364,7 +4364,7 @@ exacto (el más parecido: "International StickBrawl Tournament" en itch.io); **n
 Siguiente (plan aprobado por partes): 11b EOS base (descarga de EOSG 2.3.1 con OK; Erick crea la cuenta de
 desarrollador de Epic y el producto), 11c EOS partidas, 11d itch.io (Erick crea la cuenta y la página).
 
-## EOS base (sub-fase 11b, 2026-10-18; ABIERTA hasta la prueba de aceptación)
+## EOS base (sub-fase 11b, 2026-10-18; CERRADA el 2026-10-18)
 
 Plan aprobado por Erick el 2026-10-18; descarga de EOSG 2.3.1 aprobada (12 596 288 bytes, SHA-256 en
 `VERSIONS.md`). Decisión técnica en ADR-008: solo la parte nativa de EOSG, sin sus scripts ni sus 10 autoloads.
@@ -4384,3 +4384,13 @@ Plan aprobado por Erick el 2026-10-18; descarga de EOSG 2.3.1 aprobada (12 596 2
 Brawl" y un cliente con la política Peer2Peer, escribe los 5 valores en `data/eos/credentials.cfg` (en la carpeta de
 `main`) y se corre `tools\run_scene.ps1 -Scenario eos_login -Seconds 30`. Si la política Peer2Peer no basta o el
 inicio anónimo no es el de Device ID, se para y se le cuenta.
+
+**Cierre de la 11b (2026-10-18).** Con las credenciales de Erick (producto "Super Stick Brawl", cliente
+"Super Stick Brawl - jugadores" con política Peer2Peer; sandbox y deployment **Live**: en el portal solo salía ese),
+`toolsun_scene.ps1 -Scenario eos_login -Seconds 600` da `EOS OK <id>` en 1233-1272 ms: entrada anónima con el Device
+ID, sin cuenta de Epic. (Con `-Seconds 40` el juego se cerraba antes de que EOS contestara: con `--fixed-fps` los ticks
+van más deprisa que el reloj.) Cerrar con el login a medias daba líneas ERROR; arreglado en el commit
+`fix(net): do not release the EOS platform with a login in flight`
+(`Gate: import OK | lint OK | fmt OK | gut 1923/1923 | M1 252/252 | M2 172/172 (intermitentes: weapon_pickup/m3 5/5)`;
+el primer intento falló en M1 `mech_boxes` s2 por rendimiento con Atomic Heart y Roblox abiertos: sola, 2,1-2,3 ms).
+Pendiente antes de publicar: separar un sandbox de desarrollo del Live.
