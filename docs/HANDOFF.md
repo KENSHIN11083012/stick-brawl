@@ -86,7 +86,10 @@ Lo que hay en `main` (todo con gate completo en verde):
   los del original: hay que poner nombres propios).
 - PPA: "pago máximo" está como maximin (= Wald; maximax también existe); las constantes del modelo del director son
   supuestos razonados; el selector del director es solo de ratón y el cliente no ve la decisión.
-- Dejado para después: juego por internet (relay Steam/EOS o solo IP/LAN), nombre definitivo, arte definitivo,
+- **Nombre definitivo: Super Stick Brawl** (Erick, 2026-10-18; sub-fase 11a hecha). Plan aprobado para lo
+  siguiente, sub-fase a sub-fase con su OK: 11b EOS base, 11c EOS partidas, 11d itch.io (ver la última sección
+  de `docs/STATUS.md`).
+- Dejado para después: juego por internet (relay Steam/EOS o solo IP/LAN; elegido EOS), arte definitivo,
   subir a GitHub, informe del PPA, remapeo de controles.
 
 ### 4.2 Mecánicas físicas: integradas; faltan los mapas

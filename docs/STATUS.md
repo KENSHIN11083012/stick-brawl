@@ -4344,3 +4344,22 @@ encontraba nunca, con el Firewall del portátil bien (Allow en Privada y Públic
   ser la nueva.
 - Intermitentes nuevos de estos dos gates (pasaron 5/5 al repetir; nada que ver con la red local): `guns2/host_shoots`,
   `ko_stocks/m3`, `melee_weapons/client_attacks`. Logs en `.out\failures\` de la copia `physics`.
+
+## Nombre: Super Stick Brawl (sub-fase 11a, 2026-10-18; commit `9a85923`)
+
+Erick eligió el nombre el 2026-10-18 (sin "Stick Fight" ni "Smash"). No se encontró ningún juego con ese nombre
+exacto (el más parecido: "International StickBrawl Tournament" en itch.io); **no se han mirado USPTO ni EUIPO**, y
+"Super … Brawl" recuerda a *Super Smash Bros. Brawl*: comprobarlo antes de publicar.
+
+- Cambia: título de la ventana (`config/name`), título del menú, `super-stick-brawl.exe` / `.pck` y
+  `super-stick-brawl-win64.zip`, y el texto del README de los sonidos.
+- No cambia: la carpeta de datos (`%APPDATA%\stick-brawl`, `custom_user_dir_name`: se conservan opciones y
+  mandos), la carpeta del repo, la baliza `SBLAN1` ni `Protocol.VERSION` (20: juega con las builds anteriores).
+- Las propiedades del `.exe` en Windows siguen diciendo "Godot Engine": escribir el nombre (y el icono) dentro del
+  `.exe` necesita `rcedit`, descarga sin aprobar. Con el `.exe` renombrado, Windows vuelve a preguntar por el
+  Firewall en cada PC.
+- `Gate: import OK | lint OK | fmt OK | gut 1918/1918 | M1 252/252 | M2 172/172`; `export.ps1` y `smoke_build.ps1`
+  (los dos modos) en verde.
+
+Siguiente (plan aprobado por partes): 11b EOS base (descarga de EOSG 2.3.1 con OK; Erick crea la cuenta de
+desarrollador de Epic y el producto), 11c EOS partidas, 11d itch.io (Erick crea la cuenta y la página).
