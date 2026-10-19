@@ -1522,3 +1522,23 @@ cambiar el tamano de ningun mensaje que ya existia:**
   del tirador a su propio cuerpo (`Stickman.apply_thrust`) y viaja en el snapshot; la imprecision de la minigun
   es un patron fijo por numero de disparo en el PC del tirador (el host nunca comprueba hacia donde apunta, solo
   que la linea de tiro es posible).
+
+### Por internet con Epic Online Services (sub-fase 11c, 2026-10-19; `Protocol.VERSION` sigue en 20)
+
+EOS solo cambia por donde viajan los mensajes: el juego, el saludo de version y todo lo demas son los de siempre.
+
+- **Transporte:** `src/net/transports/eos_transport.gd` (`EosTransport`), el peer nativo `EOSGMultiplayerPeer` de
+  EOSG (P2P de EOS, con relay de Epic si no hay conexion directa). Socket `SSBGAME`. El host hace
+  `create_server(socket)` y el cliente `create_client(socket, id de jugador de EOS del host)`; el `address` del
+  transporte es ese id y el puerto no se usa. `NetManager.use_transport(t)` lo elige para la siguiente sesion; al
+  cerrarla, o si no se puede abrir, vuelve a ENet.
+- **Sala y codigo:** `src/net/transports/eos_room.gd` (`EosRoom`). Quien crea entra en EOS (`EosService`, anonimo
+  con Device ID) y crea una sala de EOS ("lobby") con `lobby_id` = `SSB-` + codigo (6 caracteres de
+  `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`), `bucket_id` `ssb`, 4 plazas, publica, sin presencia (pide cuenta de Epic)
+  ni sala de voz. Si el id ya existe (`EOS_Lobby_LobbyAlreadyExists`, 9002) prueba otro codigo (3 veces). Quien se
+  une busca la sala por su id, lee `lobby_owner_user_id` y se conecta a el; no entra en la sala. La sala se
+  borra al cerrar la sesion o justo antes de que se cierre la plataforma de EOS.
+- **Lo que no viaja:** ninguna IP. La partida por internet no se anuncia en la red local (`LanDiscovery`).
+- Las pruebas de red automaticas siguen con ENet (regla 13 de la Fase 11): dos procesos del mismo PC entran en
+  EOS con el mismo Device ID y no pueden conectarse entre si. `sc_eos_room` (a mano) prueba crear la sala y
+  encontrarla desde otro proceso.

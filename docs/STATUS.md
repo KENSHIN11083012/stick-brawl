@@ -4387,10 +4387,33 @@ inicio anónimo no es el de Device ID, se para y se le cuenta.
 
 **Cierre de la 11b (2026-10-18).** Con las credenciales de Erick (producto "Super Stick Brawl", cliente
 "Super Stick Brawl - jugadores" con política Peer2Peer; sandbox y deployment **Live**: en el portal solo salía ese),
-`toolsun_scene.ps1 -Scenario eos_login -Seconds 600` da `EOS OK <id>` en 1233-1272 ms: entrada anónima con el Device
+`tools
+un_scene.ps1 -Scenario eos_login -Seconds 600` da `EOS OK <id>` en 1233-1272 ms: entrada anónima con el Device
 ID, sin cuenta de Epic. (Con `-Seconds 40` el juego se cerraba antes de que EOS contestara: con `--fixed-fps` los ticks
 van más deprisa que el reloj.) Cerrar con el login a medias daba líneas ERROR; arreglado en el commit
 `fix(net): do not release the EOS platform with a login in flight`
 (`Gate: import OK | lint OK | fmt OK | gut 1923/1923 | M1 252/252 | M2 172/172 (intermitentes: weapon_pickup/m3 5/5)`;
 el primer intento falló en M1 `mech_boxes` s2 por rendimiento con Atomic Heart y Roblox abiertos: sola, 2,1-2,3 ms).
 Pendiente antes de publicar: separar un sandbox de desarrollo del Live.
+
+## Partidas por internet con EOS (sub-fase 11c, 2026-10-19; ABIERTA hasta la prueba con dos PCs)
+
+Plan aprobado por Erick el 2026-10-19 (un cambio al hacerlo: en vez de dos cajas nuevas, **una caja "INTERNET"**
+en la sala online, a la izquierda, que abre un recuadro con "Crear partida" y el campo del código para "Unirse":
+la sala online ya tenía crear, buscar y unirse por IP).
+
+- Nuevos: `src/net/transports/eos_transport.gd`, `src/net/transports/eos_room.gd`, `src/lobby/code_overlay.gd`,
+  `tests/unit/test_eos_room.gd` y `src/debug/scenarios/sc_eos_room.gd` (prueba a mano). Retocados:
+  `src/autoload/net_manager.gd` (`use_transport`), `src/lobby/arena_lobby.gd` (la caja, el recuadro, el código en
+  pantalla y no anunciar en la red local), `src/net/transports/eos_service.gd` (`platform_closing`,
+  `is_platform_ready`). Cómo funciona: `docs/PROTOCOL.md`, "Por internet con Epic Online Services".
+- Comprobado en este PC con las credenciales de Erick (dos procesos, mismo Device ID): sala creada en ~2 s y
+  encontrada por el código desde el otro proceso en ~1,4 s con el dueño correcto; cerrar con la sala creándose o
+  abierta no deja líneas ERROR (al principio sí: `s_lobbyInterface is null`, la sala se borraba con la plataforma
+  ya cerrada; arreglado antes del commit).
+- `Gate: import OK | lint OK | fmt OK | gut 1930/1930 | M1 252/252 | M2 172/172 (intermitentes: weapon_pickup/client_throws_late 5/5)`.
+
+**Para cerrar la 11c (Erick):** build nueva en los dos PCs; el portátil en **otra red** (datos del móvil); este PC:
+caja INTERNET → Crear partida; el portátil: caja INTERNET → el código → Unirse. Verde: los dos en la misma sala,
+una ronda jugada y el ping en la ayuda de red. Si falla por permisos, revisar en el portal que la política del
+cliente permite salas (Lobbies) y P2P.
