@@ -332,7 +332,11 @@ $scenarios = @(
     # Cadenas (nivel de prueba 201): quien cae sobre la plataforma colgada la balancea un poco y se para;
     # dos balas por cadena (12 de aguante): con una rota sigue colgada, con las dos cae con quien esta
     # encima y se posa en el suelo; dos balas rompen la cadena suelta.
-    @{ Name = 'mech_chains'; Seconds = 45; Seeds = @(1, 2) }
+    @{ Name = 'mech_chains'; Seconds = 45; Seeds = @(1, 2) },
+    # Lore (docs/LORE.md), sub-fase L1: el mural de la sala local (detras de los jugadores y en marcha) y la
+    # introduccion muda (sin entrada mientras dura, la corona en la cabeza de Azul a mitad, acaba sola, queda
+    # apuntada como vista y una tecla la salta).
+    @{ Name = 'lore_intro'; Seconds = 40; Seeds = @(1) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.

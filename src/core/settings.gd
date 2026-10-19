@@ -20,6 +20,10 @@ extends RefCounted
 ## limpio, ver PlayerNames; "" = el de por defecto). En el archivo va en hexadecimal (name_hex), para
 ## que quepa cualquier letra sin que el archivo deje de ser ASCII.
 ##
+## Y lo que lleva este PC del lore (docs/LORE.md), en la seccion [progress]: si ya vio la introduccion
+## (intro_seen), cuantas partidas han ganado jugadores de este PC (wins, para el final oculto) y si ya vio el
+## final (ending_seen). Enteros desde 0; se leen con get_progress y se cambian con set_progress.
+##
 ## Archivo: ConfigFile en user://settings.cfg, o el de --settings-file=<ruta absoluta>. Con
 ## --scenario y sin --settings-file no hay archivo: los ajustes viven en memoria (las pruebas no
 ## tocan la carpeta del usuario). Hasta que alguien llama a boot() tampoco lo hay.
@@ -96,6 +100,13 @@ const SECTION_GAME: String = "game"
 const DEFAULT_WEAPON_DIRECTOR: int = 1
 const MAX_WEAPON_DIRECTOR: int = 7
 const SECTION_PLAYER: String = "player"
+const SECTION_PROGRESS: String = "progress"
+const INTRO_SEEN: StringName = &"intro_seen"
+const WINS: StringName = &"wins"
+const ENDING_SEEN: StringName = &"ending_seen"
+const PROGRESS_KEYS: Array[StringName] = [INTRO_SEEN, WINS, ENDING_SEEN]
+## Tope de cualquier contador del lore (un archivo con un numero enorme no lo rompe).
+const MAX_PROGRESS: int = 1000000
 const KEY_NAME_HEX: String = "name_hex"
 
 const BUS_MASTER: StringName = &"Master"
@@ -118,6 +129,7 @@ static var window_changes_enabled: bool = true
 static var _values: Dictionary[StringName, int] = DEFAULTS.duplicate()
 static var _player_name: String = ""
 static var _weapon_director: int = DEFAULT_WEAPON_DIRECTOR
+static var _progress: Dictionary[StringName, int] = { }
 ## Archivo de los ajustes, o "" si viven solo en memoria.
 static var _path: String = ""
 ## Version que decia el ultimo archivo leido (0 = no habia archivo o no lo decia).
@@ -152,6 +164,7 @@ static func reread() -> void:
 	_pad_rest.clear()
 	_player_name = ""
 	_weapon_director = DEFAULT_WEAPON_DIRECTOR
+	_progress.clear()
 	_loaded_version = 0
 	if not _path.is_empty():
 		_read_file(_path)
@@ -173,6 +186,8 @@ static func save() -> Error:
 	for rest_key: String in _pad_rest:
 		config.set_value(SECTION_PAD_REST, rest_key, _pad_rest[rest_key])
 	config.set_value(SECTION_GAME, String(WEAPON_DIRECTOR), _weapon_director)
+	for progress_key: StringName in _progress:
+		config.set_value(SECTION_PROGRESS, String(progress_key), _progress[progress_key])
 	if not _player_name.is_empty():
 		config.set_value(SECTION_PLAYER, KEY_NAME_HEX, _player_name.to_utf8_buffer().hex_encode())
 	var folder: String = _path.get_base_dir()
@@ -361,6 +376,11 @@ static func _read_file(path: String) -> void:
 		)
 	if config.has_section_key(SECTION_PLAYER, KEY_NAME_HEX):
 		_player_name = decode_name_hex(config.get_value(SECTION_PLAYER, KEY_NAME_HEX))
+	for progress_key: StringName in PROGRESS_KEYS:
+		if config.has_section_key(SECTION_PROGRESS, String(progress_key)):
+			_progress[progress_key] = sanitize_progress(
+				config.get_value(SECTION_PROGRESS, String(progress_key)),
+			)
 
 
 ## Hueco para convertir archivos de versiones anteriores. Con la version 1 no hay nada que hacer:
@@ -524,6 +544,30 @@ static func set_weapon_director(mode: int) -> void:
 		return
 	_weapon_director = clean
 	events.changed.emit(WEAPON_DIRECTOR)
+
+
+## Lo que lleva este PC del lore (ver la cabecera): 0 si nunca se apunto.
+static func get_progress(key: StringName) -> int:
+	return _progress[key] if _progress.has(key) else 0
+
+
+## Cambia un contador del lore (desde 0, con tope) y avisa con su clave. No guarda: save().
+static func set_progress(key: StringName, value: int) -> void:
+	if not PROGRESS_KEYS.has(key):
+		return
+	var clean: int = clampi(value, 0, MAX_PROGRESS)
+	if get_progress(key) == clean:
+		return
+	_progress[key] = clean
+	events.changed.emit(key)
+
+
+## Un contador del lore valido a partir de lo que diga el archivo (un numero; lo demas, 0).
+static func sanitize_progress(raw: Variant) -> int:
+	if typeof(raw) == TYPE_INT:
+		var whole: int = raw
+		return clampi(whole, 0, MAX_PROGRESS)
+	return 0
 
 
 ## Modo valido a partir de lo que diga el archivo (un numero; lo demas, el de por defecto).

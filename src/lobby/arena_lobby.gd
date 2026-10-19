@@ -82,6 +82,10 @@ const BOX_HOST_X: float = 330.0
 const BOX_SEARCH_X: float = -330.0
 const CRATE_JOIN_IP_X: float = 720.0
 const CRATE_INTERNET_X: float = -720.0
+## El mural del lore (CrownLoop): centrado en la sala local, a esta fraccion del alto desde el techo.
+const CROWN_LOOP_HEIGHT: float = 0.31
+## La introduccion no sale con estos argumentos (pruebas y arranques directos a una partida).
+const NO_INTRO_FLAGS: Array[String] = ["scenario", "quick", "host", "join", "no-intro"]
 ## Rapidez con la que la camara pasa de un encuadre a otro (1/s).
 const VIEW_OMEGA: float = 7.0
 const DOOR_VOLUME_DB: float = -4.0
@@ -214,6 +218,9 @@ var _eos_hosting: bool = false
 var _eos_joining: bool = false
 var _eos_room: EosRoom = null
 var _code_overlay: CodeOverlay = null
+## El lore (docs/LORE.md): el mural de la pared y la introduccion de la primera vez.
+var _crown_loop: CrownLoop = null
+var _intro: IntroOverlay = null
 ## Lo que encuadra la camara ahora (va detras de lo que toca, suave).
 var _view: Rect2 = Rect2()
 var _preview: LevelPreview = null
@@ -303,6 +310,14 @@ func _ready() -> void:
 		-LobbyCrate.SIZE.y - 24.0 - LevelPreview.BOX_SIZE.y * 0.72,
 	)
 	_room.add_prop(_preview)
+	_crown_loop = CrownLoop.new()
+	_crown_loop.name = "CrownLoop"
+	var local_rect: Rect2 = _room.get_room_rect(ArenaRoom.ROOM_LOCAL)
+	_crown_loop.position = Vector2(
+		local_rect.get_center().x,
+		local_rect.position.y + local_rect.size.y * CROWN_LOOP_HEIGHT,
+	)
+	_room.add_prop(_crown_loop)
 	_menu = LobbyMenu.new()
 	_menu.router = _router
 	_main.get_node("UI").add_child(_menu)
@@ -330,6 +345,8 @@ func _ready() -> void:
 	_options.changed.connect(_refresh_crates)
 	_refresh_crates()
 	_sync_room()
+	if should_show_intro():
+		show_intro()
 
 
 func _exit_tree() -> void:
@@ -385,6 +402,46 @@ func get_code_overlay() -> CodeOverlay:
 	return _code_overlay
 
 
+## El mural del lore de la sala local.
+func get_crown_loop() -> CrownLoop:
+	return _crown_loop
+
+
+## La introduccion abierta ahora, o null.
+func get_intro() -> IntroOverlay:
+	return _intro
+
+
+## Verdadero si toca la introduccion al abrir la sala: la primera vez en este PC, y nunca en las pruebas ni
+## al arrancar directo a una partida.
+static func should_show_intro() -> bool:
+	if Settings.get_progress(Settings.INTRO_SEEN) != 0:
+		return false
+	for flag: String in NO_INTRO_FLAGS:
+		if CmdArgs.has_flag(flag):
+			return false
+	return true
+
+
+## Abre la introduccion encima de la sala (si no esta ya). Mientras dura, los jugadores de este PC no reciben
+## entrada. Al cerrarse queda apuntada como vista.
+func show_intro() -> IntroOverlay:
+	if _intro != null:
+		return _intro
+	_intro = IntroOverlay.new()
+	_main.get_node("UI").add_child(_intro)
+	_intro.closed.connect(_on_intro_closed)
+	_main.refresh_input_gates()
+	return _intro
+
+
+func _on_intro_closed() -> void:
+	_intro = null
+	Settings.set_progress(Settings.INTRO_SEEN, 1)
+	Settings.save()
+	_main.refresh_input_gates()
+
+
 ## Las partidas por internet (la sala de EOS de este proceso).
 func get_eos_room() -> EosRoom:
 	return _eos_room
@@ -404,7 +461,7 @@ func get_discovery() -> LanDiscovery:
 func has_open_menu() -> bool:
 	return (
 		(_menu != null and _menu.is_open()) or (_join_overlay != null and _join_overlay.is_open())
-		or (_code_overlay != null and _code_overlay.is_open())
+		or (_code_overlay != null and _code_overlay.is_open()) or _intro != null
 	)
 
 
