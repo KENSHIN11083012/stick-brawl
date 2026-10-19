@@ -287,3 +287,20 @@ EOS lleva su Client ID (política Peer2Peer, sin permisos de servidor).
 **Costes aceptados.** La build crece unos 21 MB (la DLL del SDK). Al actualizar EOSG hay que volver a mirar los
 nombres de las propiedades de las opciones en su `eos.gd`. Publicar con EOS pide cumplir las pautas de Epic y tener
 una política de privacidad (antes de la 11d).
+
+## ADR-009: publicar en itch.io con butler (2026-10-19, sub-fase 11d)
+
+**Decisión de Erick (2026-10-18/19):** el juego se publica en **itch.io** (gratis) con el nombre Super Stick Brawl.
+
+**Cómo.** Las builds se suben con **butler 15.32.0**, la herramienta oficial de itch.io (`.tools\butler\`, fuera del
+repo), mediante `tools\publish_itch.ps1`, que solo sube un commit concreto (repo sin cambios sin commit y build
+posterior al último commit), al canal `windows`, con la versión `config/version` + el commit. La sesión de butler
+la abre Erick (`butler login`, en el navegador); el script nunca pide ni escribe claves. butler sube solo lo que
+cambia entre builds.
+
+**La página** la crea y gestiona Erick, en borrador hasta completar la lista de `docs/ITCH.md` (marcas, política de
+privacidad para EOS, sandbox de desarrollo en Epic). El texto de la página y el borrador de la política de
+privacidad (`docs/PRIVACIDAD.md`) están en el repo.
+
+**Versión.** La primera build publicada es la **0.1.0** (`config/version`); `Protocol.VERSION` (20) es aparte y solo
+cambia con la red.
