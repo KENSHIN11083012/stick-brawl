@@ -88,7 +88,7 @@ Lo que hay en `main` (todo con gate completo en verde):
   supuestos razonados; el selector del director es solo de ratón y el cliente no ve la decisión.
 - **Nombre definitivo: Super Stick Brawl** (Erick, 2026-10-18; sub-fase 11a hecha). Plan aprobado para lo
   siguiente, sub-fase a sub-fase con su OK: 11b EOS base (**cerrada**: login anónimo verificado con las credenciales
-  de Erick en `data\eos\credentials.cfg`, que no se versiona), 11c EOS partidas (hecha y en `main`, **abierta** hasta la prueba de Erick con dos PCs en redes distintas), 11d
+  de Erick en `data\eos\credentials.cfg`, que no se versiona), 11c EOS partidas (**cerrada**: Erick jugó por internet entre dos PCs en redes distintas con el código), 11d
   itch.io (ver las últimas secciones de
   `docs/STATUS.md` y ADR-008).
 - Dejado para después: juego por internet (relay Steam/EOS o solo IP/LAN; elegido EOS), arte definitivo,

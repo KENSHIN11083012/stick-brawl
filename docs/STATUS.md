@@ -4396,7 +4396,7 @@ van más deprisa que el reloj.) Cerrar con el login a medias daba líneas ERROR;
 el primer intento falló en M1 `mech_boxes` s2 por rendimiento con Atomic Heart y Roblox abiertos: sola, 2,1-2,3 ms).
 Pendiente antes de publicar: separar un sandbox de desarrollo del Live.
 
-## Partidas por internet con EOS (sub-fase 11c, 2026-10-19; ABIERTA hasta la prueba con dos PCs)
+## Partidas por internet con EOS (sub-fase 11c, 2026-10-19; CERRADA el 2026-10-19)
 
 Plan aprobado por Erick el 2026-10-19 (un cambio al hacerlo: en vez de dos cajas nuevas, **una caja "INTERNET"**
 en la sala online, a la izquierda, que abre un recuadro con "Crear partida" y el campo del código para "Unirse":
@@ -4417,3 +4417,8 @@ la sala online ya tenía crear, buscar y unirse por IP).
 caja INTERNET → Crear partida; el portátil: caja INTERNET → el código → Unirse. Verde: los dos en la misma sala,
 una ronda jugada y el ping en la ayuda de red. Si falla por permisos, revisar en el portal que la política del
 cliente permite salas (Lobbies) y P2P.
+
+**Cierre de la 11c (2026-10-19).** Erick lo probó con la build del 2026-10-19 y dos PCs en **redes distintas**
+(el portátil en otra red): creó la partida por internet en este PC, se unió desde el portátil con el código y
+jugaron. Queda por hacer, cuando toque: separar un sandbox de desarrollo del Live antes de publicar, y la 11d
+(itch.io).
