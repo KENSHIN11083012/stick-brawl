@@ -80,6 +80,8 @@ var clock: NetClock = NetClock.new()
 ## Version de protocolo que anuncia este proceso. Solo se cambia en pruebas.
 var protocol_version: int = Protocol.VERSION
 
+## El transporte de la sesion: ENet salvo que se pida otro para la siguiente (use_transport, p. ej. EOS en
+## la sala por internet); al cerrar la sesion vuelve a ENet.
 var _transport: Transport = EnetTransport.new()
 var _last_event_seq: int = 0
 var _accepted_peers: PackedInt32Array = PackedInt32Array()
@@ -149,6 +151,7 @@ func host(port: int = Protocol.DEFAULT_PORT, bind_ip: String = "*") -> Error:
 		return ERR_ALREADY_IN_USE
 	var peer: MultiplayerPeer = _transport.create_host(port, bind_ip, Protocol.MAX_REMOTE_PEERS)
 	if peer == null:
+		_transport = EnetTransport.new()
 		return ERR_CANT_CREATE
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOSTING
@@ -165,12 +168,22 @@ func join(address: String, port: int = Protocol.DEFAULT_PORT) -> Error:
 		return ERR_ALREADY_IN_USE
 	var peer: MultiplayerPeer = _transport.create_client(address, port)
 	if peer == null:
+		_transport = EnetTransport.new()
 		return ERR_CANT_CREATE
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.CONNECTING
 	_connect_started_ms = Time.get_ticks_msec()
 	_begin_session()
 	clock.start_as_follower()
+	return OK
+
+
+## Usa ese transporte para la siguiente sesion (host o join) en vez de ENet. Solo sin sesion abierta: con
+## una, ERR_ALREADY_IN_USE. Al cerrar esa sesion se vuelve a ENet.
+func use_transport(transport: Transport) -> Error:
+	if mode != Mode.OFFLINE:
+		return ERR_ALREADY_IN_USE
+	_transport = transport if transport != null else EnetTransport.new()
 	return OK
 
 
@@ -181,6 +194,7 @@ func leave(reason: StringName = REASON_LEFT) -> void:
 	multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	mode = Mode.OFFLINE
+	_transport = EnetTransport.new()
 	_begin_session()
 	_accepted_peers.clear()
 	_pending_peers.clear()

@@ -18,6 +18,8 @@ extends Node
 ##                  product_user_id, o en FAILED con last_error; en los dos casos emite login_finished.
 
 signal login_finished(ok: bool, product_user_id: String, error: String)
+## La plataforma se va a cerrar (este nodo sale del arbol): ultimo momento para usar EOS (p. ej. borrar la sala).
+signal platform_closing
 
 enum State {
 	IDLE,
@@ -66,6 +68,11 @@ var _started_ms: int = 0
 var _display_name: String = ""
 
 
+## Verdadero si la plataforma de EOS esta creada y se puede usar (entre start() y la salida del arbol).
+func is_platform_ready() -> bool:
+	return _platform_created
+
+
 ## Verdadero si la extension nativa de EOSG ha cargado en este proceso.
 static func is_available() -> bool:
 	return Engine.has_singleton(SINGLETON)
@@ -102,6 +109,7 @@ func _exit_tree() -> void:
 	if interrupted:
 		_fail("se cerro antes de terminar")
 	if _platform_created:
+		platform_closing.emit()
 		_platform_created = false
 		if interrupted:
 			return

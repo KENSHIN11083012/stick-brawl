@@ -61,6 +61,7 @@ signal player_eliminated(player_id: int)
 const CRATE_LEVEL: StringName = &"level"
 const CRATE_COLOR: StringName = &"color"
 const CRATE_JOIN_IP: StringName = &"join_ip"
+const CRATE_INTERNET: StringName = &"internet"
 const BOX_HOST: StringName = &"host"
 const BOX_SEARCH: StringName = &"search"
 ## Ticks entre que se cierra la caja de buscar y se empieza a escuchar (0.1 s), y lo que dura la
@@ -80,6 +81,7 @@ const BOX_COOLDOWN_TICKS: int = 150
 const BOX_HOST_X: float = 330.0
 const BOX_SEARCH_X: float = -330.0
 const CRATE_JOIN_IP_X: float = 720.0
+const CRATE_INTERNET_X: float = -720.0
 ## Rapidez con la que la camara pasa de un encuadre a otro (1/s).
 const VIEW_OMEGA: float = 7.0
 const DOOR_VOLUME_DB: float = -4.0
@@ -126,6 +128,15 @@ const TEXT_BOX_HOST: String = "CREAR\nPARTIDA"
 const TEXT_BOX_HOSTED: String = "PARTIDA\nCREADA"
 const TEXT_BOX_HOST_FAILED: String = "NO SE PUDO\nCREAR"
 const TEXT_JOIN_IP: String = "UNIRSE\nPOR IP"
+## Por internet (Epic Online Services, sub-fase 11c: EosRoom y EosTransport).
+const TEXT_INTERNET: String = "INTERNET"
+const TEXT_NO_INTERNET: String = "SIN EOS\nEN ESTA BUILD"
+const TEXT_EOS_HOSTING: String = "CREANDO LA PARTIDA"
+const TEXT_EOS_JOINING: String = "BUSCANDO LA PARTIDA"
+const TEXT_EOS_SUB: String = "POR INTERNET (EPIC)"
+const TEXT_EOS_JOINING_SUB: String = "CODIGO %s"
+const TEXT_HOSTING_CODE_SUB: String = "CODIGO: %s   (LOS DEMAS: CAJA INTERNET)"
+const TEXT_CLIENT_CODE: String = "CODIGO %s"
 const TEXT_ALREADY_ONLINE: String = "YA ESTAS\nEN UNA PARTIDA"
 const LOCAL_ONLY_IP: String = "127.0.0.1"
 const TEXT_JOIN: String = "MUEVETE PARA ENTRAR"
@@ -194,6 +205,15 @@ var _rejoin: Array[DeviceMemo] = []
 ## A quien se esta conectando o esta conectado este proceso ("ip:puerto"), y donde escucha si hostea.
 var _target: String = ""
 var _hosted_bind: String = LOCAL_ONLY_IP
+## Codigo de la partida por internet que hostea este proceso ("" si es por IP o no hay), y el que se esta
+## buscando para unirse.
+var _hosted_code: String = ""
+var _wanted_code: String = ""
+## Se esta creando o buscando una partida por internet (antes de que haya sesion de red).
+var _eos_hosting: bool = false
+var _eos_joining: bool = false
+var _eos_room: EosRoom = null
+var _code_overlay: CodeOverlay = null
 ## Lo que encuadra la camara ahora (va detras de lo que toca, suave).
 var _view: Rect2 = Rect2()
 var _preview: LevelPreview = null
@@ -260,6 +280,15 @@ func _ready() -> void:
 	var join_crate: LobbyCrate = LobbyCrate.create(CRATE_JOIN_IP, TEXT_JOIN_IP)
 	_room.add_crate_at(join_crate, online_center + CRATE_JOIN_IP_X)
 	_crate_actions[CRATE_JOIN_IP] = _on_join_ip_crate
+	var internet_crate: LobbyCrate = LobbyCrate.create(CRATE_INTERNET, TEXT_INTERNET)
+	_room.add_crate_at(internet_crate, online_center + CRATE_INTERNET_X)
+	_crate_actions[CRATE_INTERNET] = _on_internet_crate
+	_eos_room = EosRoom.new()
+	_eos_room.name = "EosRoom"
+	add_child(_eos_room)
+	_eos_room.room_ready.connect(_on_eos_room_ready)
+	_eos_room.owner_found.connect(_on_eos_owner_found)
+	_eos_room.failed.connect(_on_eos_failed)
 	_room.get_door().opened.connect(_on_door_moved)
 	_room.get_door().closed.connect(_on_door_moved)
 	_preview = LevelPreview.new()
@@ -286,6 +315,11 @@ func _ready() -> void:
 	_main.get_node("UI").add_child(_join_overlay)
 	_join_overlay.confirmed.connect(_on_join_confirmed)
 	_join_overlay.cancelled.connect(_on_menu_toggled)
+	_code_overlay = CodeOverlay.new()
+	_main.get_node("UI").add_child(_code_overlay)
+	_code_overlay.host_requested.connect(_on_internet_host_requested)
+	_code_overlay.join_requested.connect(_on_internet_join_requested)
+	_code_overlay.cancelled.connect(_on_menu_toggled)
 	MatchState.phase_changed.connect(_on_phase_changed)
 	PlayerRegistry.changed.connect(_on_registry_changed)
 	NetManager.event_received.connect(_on_event)
@@ -347,6 +381,20 @@ func get_join_overlay() -> JoinOverlay:
 	return _join_overlay
 
 
+func get_code_overlay() -> CodeOverlay:
+	return _code_overlay
+
+
+## Las partidas por internet (la sala de EOS de este proceso).
+func get_eos_room() -> EosRoom:
+	return _eos_room
+
+
+## Codigo de la partida por internet que hostea este proceso, o "".
+func get_hosted_code() -> String:
+	return _hosted_code
+
+
 ## El buscador de partidas de la red local (y quien anuncia la de este proceso).
 func get_discovery() -> LanDiscovery:
 	return _discovery
@@ -356,6 +404,7 @@ func get_discovery() -> LanDiscovery:
 func has_open_menu() -> bool:
 	return (
 		(_menu != null and _menu.is_open()) or (_join_overlay != null and _join_overlay.is_open())
+		or (_code_overlay != null and _code_overlay.is_open())
 	)
 
 
@@ -493,6 +542,9 @@ func _on_session_started(mode: int) -> void:
 
 ## La sesion de red termino: se vuelve a la sala local (lo hace Main) y la sala dice por que.
 func _on_session_ended(reason: StringName) -> void:
+	if not _hosted_code.is_empty():
+		_eos_room.close()
+		_hosted_code = ""
 	_eliminating = false
 	_ko_player = PlayerRegistry.NO_PLAYER
 	_reason = REASON_TEXTS.get(reason, "")
@@ -636,6 +688,12 @@ func _refresh_texts() -> void:
 	if _discovery.is_searching():
 		online_title = TEXT_SEARCHING
 		online_subtitle = TEXT_SEARCHING_SUB
+	elif _eos_hosting:
+		online_title = TEXT_EOS_HOSTING
+		online_subtitle = TEXT_EOS_SUB
+	elif _eos_joining:
+		online_title = TEXT_EOS_JOINING
+		online_subtitle = TEXT_EOS_JOINING_SUB % _wanted_code
 	elif _reason_ticks_left > 0:
 		online_title = _reason
 		online_subtitle = _reason_sub
@@ -676,6 +734,8 @@ func _get_room_label() -> String:
 ## en su red local (la que tienen que escribir los demas) y el puerto, o que solo se puede desde
 ## este PC. Quien esta en la misma red no necesita ni eso: le sale en BUSCAR PARTIDA.
 func _get_hosting_text() -> String:
+	if not _hosted_code.is_empty():
+		return TEXT_HOSTING_CODE_SUB % _hosted_code
 	if _hosted_bind == LOCAL_ONLY_IP:
 		return TEXT_HOSTING_LOCAL_SUB % [LOCAL_ONLY_IP, host_port]
 	var address: String = get_lan_address()
@@ -700,7 +760,8 @@ static func is_lan_address(address: String) -> bool:
 ## el lobby y con hueco), y deja de anunciarla en cuanto no. Una partida que solo escucha en este
 ## PC se anuncia solo en este PC.
 func _update_announcement() -> void:
-	var hosting: bool = NetManager.mode == NetManager.Mode.HOSTING
+	# Una partida por internet (EOS) no escucha por IP: no se anuncia en la red local.
+	var hosting: bool = NetManager.mode == NetManager.Mode.HOSTING and _hosted_code.is_empty()
 	var players: int = PlayerRegistry.get_player_count()
 	var in_lobby: bool = MatchState.is_in_lobby()
 	var open: bool = hosting and in_lobby and players < Protocol.MAX_PLAYERS
@@ -858,6 +919,76 @@ func _on_join_ip_crate(_player_id: int, crate: LobbyCrate) -> void:
 func _on_join_confirmed(address: String, port: int) -> void:
 	_main.refresh_input_gates()
 	join(address, port)
+
+# --- Por internet (EOS) ---
+
+
+func _on_internet_crate(_player_id: int, crate: LobbyCrate) -> void:
+	if NetManager.mode != NetManager.Mode.OFFLINE or _eos_hosting or _eos_joining:
+		crate.refuse(TEXT_ALREADY_ONLINE)
+		return
+	if not EosRoom.is_available():
+		crate.refuse(TEXT_NO_INTERNET)
+		return
+	crate.bump()
+	_code_overlay.open()
+	_main.refresh_input_gates()
+
+
+func _on_internet_host_requested() -> void:
+	_main.refresh_input_gates()
+	if NetManager.mode != NetManager.Mode.OFFLINE:
+		return
+	_eos_hosting = true
+	_eos_room.host(get_host_name())
+
+
+func _on_internet_join_requested(code: String) -> void:
+	_main.refresh_input_gates()
+	if NetManager.mode != NetManager.Mode.OFFLINE:
+		return
+	_eos_joining = true
+	_wanted_code = code
+	_eos_room.find(code, get_host_name())
+
+
+## La sala de EOS esta creada: este proceso hostea por EOS con los jugadores que ya tiene.
+func _on_eos_room_ready(code: String) -> void:
+	_eos_hosting = false
+	if NetManager.mode != NetManager.Mode.OFFLINE or not is_active():
+		_eos_room.close()
+		return
+	NetManager.use_transport(EosTransport.new(_eos_room.service.product_user_id))
+	_hosted_code = code
+	var error: Error = _main.start_host_game(host_port, host_bind_ip)
+	if error != OK:
+		_hosted_code = ""
+		_eos_room.close()
+		_show_eos_failure(EosRoom.TEXT_CREATE_FAILED)
+
+
+## Se encontro la partida del codigo: este proceso se une al dueno de la sala por EOS.
+func _on_eos_owner_found(owner_id: String) -> void:
+	_eos_joining = false
+	NetManager.use_transport(EosTransport.new(_eos_room.service.product_user_id))
+	var error: Error = join(owner_id, host_port)
+	if error != OK:
+		NetManager.use_transport(null)
+		_show_eos_failure(EosRoom.TEXT_NOT_FOUND)
+		return
+	_target = TEXT_CLIENT_CODE % _wanted_code
+
+
+func _on_eos_failed(reason: String) -> void:
+	_eos_hosting = false
+	_eos_joining = false
+	_show_eos_failure(reason)
+
+
+func _show_eos_failure(reason: String) -> void:
+	_reason = reason
+	_reason_sub = TEXT_EOS_SUB
+	_reason_ticks_left = REASON_TICKS
 
 # --- Puerta ---
 
@@ -1028,6 +1159,7 @@ func _search_from_box(box: LobbyBox, state: BoxState) -> void:
 ## la caja suelta a quien estaba dentro.
 func _host_from_box(box: LobbyBox, state: BoxState) -> void:
 	_hosted_bind = host_bind_ip
+	_hosted_code = ""
 	var error: Error = _main.start_host_game(host_port, host_bind_ip)
 	_open_box(box, state)
 	if error == OK:
