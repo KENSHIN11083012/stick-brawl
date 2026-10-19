@@ -4422,3 +4422,23 @@ cliente permite salas (Lobbies) y P2P.
 (el portátil en otra red): creó la partida por internet en este PC, se unió desde el portátil con el código y
 jugaron. Queda por hacer, cuando toque: separar un sandbox de desarrollo del Live antes de publicar, y la 11d
 (itch.io).
+
+## Lore y jefes (sub-fases L1-L7, desde el 2026-10-19)
+
+El lore lo decidió Erick el 2026-10-19 y está en `docs/LORE.md`. Va sin texto en el juego: la corona cae del cielo,
+cuatro clanes sin nombre, el viaje de la corona por los temas y los guardianes del trono. Plan en siete sub-fases,
+cada una con su gate y su commit: L1 introducción y mural, L2 ceremonia, L3 final oculto, L4 fondos por tema,
+L5 base de jefes y el Portero, L6 la Armadura y el Bufón, L7 el Trono, su escenario de red y los docs.
+
+**L1 (commit `b9f5cc8`).** La primera vez que se abre el juego sale una escena muda de 15 s
+(`src/ui/intro_overlay.gd`). Cualquier tecla, botón del ratón o del mando la salta. En ella la corona cae en el claro
+del bosque, llegan los cuatro clanes, se pegan y Azul se la queda. Después la misma historia da vueltas en un mural
+tenue detrás de los jugadores, en la sala local (`src/lobby/crown_loop.gd`). Las escenas son funciones puras de la
+hora (`src/fx/mute_scene.gd`) con el dibujo del stickman del juego y poses de guion (`src/fx/scene_pose.gd`). El
+progreso del lore (introducción vista, victorias, final visto) va en `settings.cfg`, sección `progress`. Con
+`--scenario`, `--quick`, `--host`, `--join` o `--no-intro` la introducción no sale sola. Escenario nuevo
+`lore_intro` en el gate. Capturas mirando el resultado: el mural se subió al hueco libre encima del letrero
+"MUÉVETE PARA ENTRAR" (`CROWN_LOOP_HEIGHT` 0,31).
+`Gate: import OK | lint OK | fmt OK | gut 1938/1938 | M1 253/253 | M2 172/172`.
+Pendiente de Erick: ver la introducción y decir qué cambiaría (Erick preguntó por un video hecho con IA. Se quedó por
+código para que case con el estilo y se reutilice en la ceremonia y en el final. La IA se dejó para un tráiler).

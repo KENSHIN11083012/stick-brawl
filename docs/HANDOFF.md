@@ -91,6 +91,8 @@ Lo que hay en `main` (todo con gate completo en verde):
   de Erick en `data\eos\credentials.cfg`, que no se versiona), 11c EOS partidas (**cerrada**: Erick jugó por internet entre dos PCs en redes distintas con el código), 11d
   itch.io (ver las últimas secciones de
   `docs/STATUS.md` y ADR-008).
+- **Lore y jefes** (Erick, 2026-10-19): guion en `docs/LORE.md`, sin texto en el juego. Se hace en las sub-fases
+  L1-L7 (ver la última sección de `docs/STATUS.md`).
 - Dejado para después: juego por internet (relay Steam/EOS o solo IP/LAN; elegido EOS), arte definitivo,
   subir a GitHub, informe del PPA, remapeo de controles.
 
