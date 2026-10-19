@@ -336,7 +336,10 @@ $scenarios = @(
     # Lore (docs/LORE.md), sub-fase L1: el mural de la sala local (detras de los jugadores y en marcha) y la
     # introduccion muda (sin entrada mientras dura, la corona en la cabeza de Azul a mitad, acaba sola, queda
     # apuntada como vista y una tecla la salta).
-    @{ Name = 'lore_intro'; Seconds = 40; Seeds = @(1) }
+    @{ Name = 'lore_intro'; Seconds = 40; Seeds = @(1) },
+    # Sub-fase L2: la ceremonia de la corona en los resultados (ganador y demas, corona en la cabeza, cabe en
+    # pantalla y se va al volver al lobby).
+    @{ Name = 'lore_ceremony'; Seconds = 15; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
