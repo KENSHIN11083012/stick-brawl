@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 161
+theme = &"boss"
+display_name = "La armeria"
+solids = Array[Rect2]([Rect2(-1040, 0, 2080, 64)])
+platforms = Array[Rect2]([Rect2(-600, -220, 300, 48), Rect2(300, -220, 300, 48), Rect2(-150, -460, 300, 48)])
+spawns = PackedVector2Array(-940, 0, -780, 0, 780, 0, 940, 0)
+pieces = Array[Dictionary]([{
+"kind": "boss_armour",
+"rect": Rect2(-480, -400, 960, 400)
+}])

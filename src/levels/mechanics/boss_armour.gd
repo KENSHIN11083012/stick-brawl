@@ -1,0 +1,124 @@
+class_name BossArmour
+extends MechBoss
+## La Armadura Vacia (guardian 1, docs/LORE.md): una armadura que se mueve sola, sin nadie dentro, de pie en el
+## centro de la zona sobre su lado de abajo. En cada vuelta de su patron (MechGuardian.period_ms) levanta la
+## espada (aviso) y la lanza a la altura del pecho: una vuelta hacia la derecha y la siguiente hacia la
+## izquierda. La espada llega al borde de la zona y vuelve a su mano como un bumeran (frena en el extremo), y da
+## a quien cruce. Mareada se le cae el casco al suelo: no hay nadie dentro.
+## Todo es funcion pura de la hora de la ronda (MechBoss).
+
+const BODY_SIZE: Vector2 = Vector2(110.0, 250.0)
+const HELMET_SIZE: Vector2 = Vector2(76.0, 70.0)
+## La espada: altura sobre el suelo a la que vuela, su tamano y lo que dura el viaje de ida y vuelta.
+const SWORD_HEIGHT: float = 130.0
+const SWORD_SIZE: Vector2 = Vector2(120.0, 26.0)
+const THROW_AT: float = 0.35
+const WINDUP_MS: int = 700
+const FLIGHT_MS: int = 1800
+const SPIN_SPEED: float = 14.0
+const STEEL: Color = Color(0.5, 0.54, 0.6)
+const STEEL_DARK: Color = Color(0.3, 0.32, 0.37)
+const VISOR: Color = Color(0.05, 0.05, 0.07)
+const GLOW: Color = Color(0.6, 0.8, 1.0)
+
+
+## Hacia donde lanza en la vuelta de esa hora: +1 derecha las pares, -1 izquierda las impares.
+func get_throw_side_at(elapsed_ms: int) -> int:
+	var turn: int = floori(float(elapsed_ms) / maxi(spec.period_ms, 1))
+	return 1 if posmod(turn, 2) == 0 else -1
+
+
+func get_throw_phase() -> int:
+	return roundi(spec.period_ms * THROW_AT)
+
+
+## Cuanto del viaje lleva la espada a esa hora (0 en la mano, 1 en el extremo), o -1 si esta en la mano.
+func get_flight_at(elapsed_ms: int) -> float:
+	var since: int = get_phase_at(elapsed_ms) - get_throw_phase()
+	if since < 0 or since >= FLIGHT_MS:
+		return -1.0
+	return 0.5 - 0.5 * cos(float(since) / FLIGHT_MS * TAU)
+
+
+func is_attacking_at(elapsed_ms: int) -> bool:
+	return get_flight_at(elapsed_ms) >= 0.0
+
+
+## Donde esta la espada a esa hora (centro, coordenadas del mundo).
+func get_sword_center_at(elapsed_ms: int) -> Vector2:
+	var hand: Vector2 = Vector2(zone.get_center().x, zone.end.y - SWORD_HEIGHT)
+	var flight: float = maxf(get_flight_at(elapsed_ms), 0.0)
+	var reach: float = zone.size.x * 0.5 - SWORD_SIZE.x * 0.5
+	return hand + Vector2(get_throw_side_at(elapsed_ms) * reach * flight, 0.0)
+
+
+func get_attack_gap(point: Vector2, elapsed_ms: int) -> float:
+	if not is_attacking_at(elapsed_ms):
+		return INF
+	var center: Vector2 = get_sword_center_at(elapsed_ms)
+	return Level.get_point_gap(point, Rect2(center - SWORD_SIZE * 0.5, SWORD_SIZE))
+
+
+func get_attack_center_at(elapsed_ms: int) -> Vector2:
+	return get_sword_center_at(elapsed_ms)
+
+
+func get_body_rect_at(_elapsed_ms: int) -> Rect2:
+	var feet: Vector2 = Vector2(zone.get_center().x, zone.end.y)
+	var height: float = BODY_SIZE.y + HELMET_SIZE.y
+	return Rect2(feet.x - BODY_SIZE.x * 0.5, feet.y - height, BODY_SIZE.x, height)
+
+
+func get_head_point(_elapsed_ms: int) -> Vector2:
+	return Vector2(0.0, zone.size.y * 0.5 - BODY_SIZE.y - HELMET_SIZE.y - 20.0)
+
+
+func draw_guardian(elapsed_ms: int, stunned: bool) -> void:
+	var feet: Vector2 = Vector2(0.0, zone.size.y * 0.5)
+	var body: Rect2 = Rect2(
+		feet.x - BODY_SIZE.x * 0.5,
+		feet.y - BODY_SIZE.y,
+		BODY_SIZE.x,
+		BODY_SIZE.y,
+	)
+	draw_rect(Rect2(body.position.x + 10.0, body.end.y - 90.0, 34.0, 90.0), STEEL_DARK)
+	draw_rect(Rect2(body.end.x - 44.0, body.end.y - 90.0, 34.0, 90.0), STEEL_DARK)
+	draw_rect(Rect2(body.position, Vector2(body.size.x, body.size.y - 90.0)), STEEL)
+	# El casco: en su sitio, o en el suelo si esta mareada (no hay nadie dentro).
+	var helmet: Rect2 = Rect2(
+		-HELMET_SIZE.x * 0.5,
+		body.position.y - HELMET_SIZE.y,
+		HELMET_SIZE.x,
+		HELMET_SIZE.y,
+	)
+	if stunned:
+		helmet = Rect2(body.end.x + 20.0, feet.y - HELMET_SIZE.y, HELMET_SIZE.x, HELMET_SIZE.y)
+	draw_rect(helmet, STEEL)
+	draw_line(
+		helmet.position + Vector2(10.0, 26.0),
+		helmet.position + Vector2(HELMET_SIZE.x - 10.0, 26.0),
+		VISOR,
+		8.0,
+	)
+	var phase: int = get_phase_at(elapsed_ms)
+	var to_throw: int = get_throw_phase() - phase
+	var warning: bool = not stunned and to_throw > 0 and to_throw <= WINDUP_MS
+	if warning and not stunned:
+		draw_line(
+			helmet.position + Vector2(14.0, 26.0),
+			helmet.position + Vector2(HELMET_SIZE.x - 14.0, 26.0),
+			GLOW,
+			4.0,
+		)
+	# La espada: en la mano (levantada al avisar) o volando.
+	var hand: Vector2 = Vector2(body.end.x + 10.0, body.position.y + 60.0)
+	if is_attacking_at(elapsed_ms) and not stunned:
+		var sword: Vector2 = get_sword_center_at(elapsed_ms) - zone.get_center()
+		draw_set_transform(sword, elapsed_ms * 0.001 * SPIN_SPEED, Vector2.ONE)
+		draw_rect(Rect2(-SWORD_SIZE * 0.5, SWORD_SIZE), STEEL)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		var tip: Vector2 = hand + (
+			Vector2(0.0, -SWORD_SIZE.x) if warning else Vector2(0.0, SWORD_SIZE.x)
+		)
+		draw_line(hand, tip, STEEL, 12.0)

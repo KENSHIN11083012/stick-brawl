@@ -120,3 +120,103 @@ func test_what_takes_toughness_away() -> void:
 		"un golpe pegado al cuerpo le da",
 	)
 	assert_eq(_boss.get_blast_gap(0, body.get_center()), 0.0)
+
+
+func test_the_armour_throws_its_sword_like_a_boomerang_to_alternating_sides() -> void:
+	var armour: BossArmour = _make(BossArmour.new(), HazardAnchor.Kind.BOSS_ARMOUR) as BossArmour
+	var period: int = armour.spec.period_ms
+	var throw: int = armour.get_throw_phase()
+	assert_false(armour.is_attacking_at(throw - 10), "con la espada en la mano, no da")
+	var half: int = throw + BossArmour.FLIGHT_MS / 2
+	var tip: Vector2 = armour.get_sword_center_at(half)
+	assert_almost_eq(
+		tip.x,
+		ZONE.end.x - BossArmour.SWORD_SIZE.x * 0.5,
+		1.0,
+		"a mitad del viaje, en el borde derecho",
+	)
+	assert_eq(armour.get_attack_gap(tip, half), 0.0)
+	assert_gt(
+		armour.get_attack_gap(tip - Vector2(0.0, 120.0), half),
+		0.0,
+		"por encima de la espada, no",
+	)
+	assert_lt(
+		armour.get_sword_center_at(period + half).x,
+		ZONE.get_center().x,
+		"la vuelta siguiente, a la izquierda",
+	)
+	assert_false(armour.is_attacking_at(throw + BossArmour.FLIGHT_MS + 10), "y vuelve a la mano")
+	assert_eq(
+		armour.describe_at(half),
+		armour.describe_at(half + 2 * period),
+		"cada dos vueltas, igual",
+	)
+
+
+func test_the_jester_throws_pies_and_bombs_that_land_in_the_same_place_everywhere() -> void:
+	var jester: BossJester = _make(BossJester.new(), HazardAnchor.Kind.BOSS_JESTER) as BossJester
+	var twin: BossJester = _make(BossJester.new(), HazardAnchor.Kind.BOSS_JESTER) as BossJester
+	var bombs: int = 0
+	for turn: int in 4:
+		for index: int in BossJester.THROWS:
+			var x: float = jester.get_target_x(turn, index)
+			assert_eq(x, twin.get_target_x(turn, index), "sin azar: otro proceso ve lo mismo")
+			assert_between(
+				x,
+				ZONE.position.x + BossJester.BLAST_RADIUS,
+				ZONE.end.x - BossJester.BLAST_RADIUS,
+			)
+			assert_gt(
+				absf(x - ZONE.get_center().x),
+				BossJester.BODY_SIZE.x * 0.5,
+				"lejos del propio Bufon",
+			)
+			if jester.is_bomb(turn, index):
+				bombs += 1
+	assert_between(bombs, 4, 8, "unas son bombas y otras tartas")
+	# La primera bomba de la vuelta 0: vuela, cae y explota donde dijo.
+	var index_bomb: int = 0 if jester.is_bomb(0, 0) else 1
+	var thrown: int = roundi(jester.spec.period_ms * BossJester.THROW_AT[index_bomb])
+	assert_ne(jester.get_flying_point(thrown + 100, index_bomb), Vector2.INF, "en el aire")
+	assert_false(jester.is_attacking_at(thrown + 100), "en el aire no hace dano")
+	var landed: int = thrown + BossJester.FLIGHT_MS + 20
+	var blast: Vector2 = jester.get_blast_point(landed, index_bomb)
+	assert_almost_eq(blast.x, jester.get_target_x(0, index_bomb), 0.5)
+	assert_eq(
+		jester.get_attack_gap(blast + Vector2(BossJester.BLAST_RADIUS - 5.0, 0.0), landed),
+		0.0,
+	)
+	assert_gt(
+		jester.get_attack_gap(blast + Vector2(BossJester.BLAST_RADIUS + 40.0, 0.0), landed),
+		0.0,
+	)
+	var pie: int = 1 - index_bomb if not jester.is_bomb(0, 1 - index_bomb) else 2
+	if not jester.is_bomb(0, pie):
+		var pie_landed: int = roundi(jester.spec.period_ms * BossJester.THROW_AT[pie]) + BossJester.FLIGHT_MS + 20
+		assert_eq(jester.get_blast_point(pie_landed, pie), Vector2.INF, "una tarta no explota")
+
+
+func test_every_guardian_draws_awake_and_stunned() -> void:
+	var guardians: Array[MechBoss] = [
+		_boss,
+		_make(BossArmour.new(), HazardAnchor.Kind.BOSS_ARMOUR),
+		_make(BossJester.new(), HazardAnchor.Kind.BOSS_JESTER),
+	]
+	MatchState.host_announce(MatchState.Phase.PLAYING, 1, 0, 0)
+	for guardian: MechBoss in guardians:
+		for at: int in [0, 1000, 2000, 2500, 3000]:
+			guardian.shown_ms = at
+			guardian.queue_redraw()
+			await wait_physics_frames(1)
+		guardian.apply_state(0, 0, 100000, 0)
+		guardian.queue_redraw()
+		await wait_physics_frames(1)
+		assert_true(guardian.is_stunned_at(1000), HazardAnchor.get_name_of(guardian.kind))
+
+
+func _make(boss: MechBoss, kind: int) -> MechBoss:
+	boss.setup(2, kind, ZONE, TrapAuthority.ATTACKS[kind])
+	boss.configure(MechGuardian.new())
+	add_child_autofree(boss)
+	return boss
