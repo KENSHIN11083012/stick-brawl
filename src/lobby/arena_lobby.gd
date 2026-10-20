@@ -62,6 +62,9 @@ const CRATE_LEVEL: StringName = &"level"
 const CRATE_COLOR: StringName = &"color"
 const CRATE_JOIN_IP: StringName = &"join_ip"
 const CRATE_INTERNET: StringName = &"internet"
+## La corona sin rotulo de la sala local: vuelve a poner el final oculto (sale al desbloquearlo).
+const CRATE_ENDING: StringName = &"ending"
+const ENDING_CROWN_WIDTH: float = 90.0
 const BOX_HOST: StringName = &"host"
 const BOX_SEARCH: StringName = &"search"
 ## Ticks entre que se cierra la caja de buscar y se empieza a escuchar (0.1 s), y lo que dura la
@@ -221,6 +224,9 @@ var _code_overlay: CodeOverlay = null
 ## El lore (docs/LORE.md): el mural de la pared y la introduccion de la primera vez.
 var _crown_loop: CrownLoop = null
 var _intro: IntroOverlay = null
+## Lo que lleva este PC del lore (victorias para el final oculto) y el final abierto ahora.
+var _lore: LoreProgress = null
+var _ending: EndingOverlay = null
 ## Lo que encuadra la camara ahora (va detras de lo que toca, suave).
 var _view: Rect2 = Rect2()
 var _preview: LevelPreview = null
@@ -318,6 +324,12 @@ func _ready() -> void:
 		local_rect.position.y + local_rect.size.y * CROWN_LOOP_HEIGHT,
 	)
 	_room.add_prop(_crown_loop)
+	_lore = LoreProgress.new()
+	_lore.name = "LoreProgress"
+	add_child(_lore)
+	_lore.ending_due.connect(show_ending)
+	if LoreProgress.is_unlocked():
+		_add_ending_crate()
 	_menu = LobbyMenu.new()
 	_menu.router = _router
 	_main.get_node("UI").add_child(_menu)
@@ -442,6 +454,65 @@ func _on_intro_closed() -> void:
 	_main.refresh_input_gates()
 
 
+## El contador del lore de este PC.
+func get_lore_progress() -> LoreProgress:
+	return _lore
+
+
+## El final oculto abierto ahora, o null.
+func get_ending() -> EndingOverlay:
+	return _ending
+
+
+## Abre el final oculto encima de la sala (si no esta ya). Al cerrarse queda apuntado como visto y aparece la
+## corona de la sala local para volver a verlo.
+func show_ending() -> EndingOverlay:
+	if _ending != null:
+		return _ending
+	_ending = EndingOverlay.new()
+	_main.get_node("UI").add_child(_ending)
+	_ending.closed.connect(_on_ending_closed)
+	_main.refresh_input_gates()
+	return _ending
+
+
+func _on_ending_closed() -> void:
+	_ending = null
+	Settings.set_progress(Settings.ENDING_SEEN, 1)
+	Settings.save()
+	_add_ending_crate()
+	_main.refresh_input_gates()
+
+
+## La corona sin rotulo en la fila de cajas de la sala local (una vez).
+func _add_ending_crate() -> void:
+	if _room.get_crate(CRATE_ENDING) != null:
+		return
+	var crate: LobbyCrate = add_crate(CRATE_ENDING, "", _on_ending_crate)
+	var crown: Control = Crown.make_icon(ENDING_CROWN_WIDTH)
+	crown.name = "Crown"
+	var crown_size: Vector2 = crown.custom_minimum_size
+	crown.size = crown_size
+	crown.position = Vector2(-crown_size.x * 0.5, -LobbyCrate.SIZE.y * 0.5 - crown_size.y * 0.5)
+	crown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crate.add_child(crown)
+
+
+func _on_ending_crate(_player_id: int, crate: LobbyCrate) -> void:
+	crate.bump()
+	show_ending()
+
+
+## Activa una caja como si la golpeara ese jugador (pruebas y escenarios). Falso si no existe.
+func use_crate(crate_id: StringName, player_id: int) -> bool:
+	var crate: LobbyCrate = _room.get_crate(crate_id)
+	var action: Callable = _crate_actions.get(crate_id, Callable())
+	if crate == null or not action.is_valid():
+		return false
+	action.call(player_id, crate)
+	return true
+
+
 ## Las partidas por internet (la sala de EOS de este proceso).
 func get_eos_room() -> EosRoom:
 	return _eos_room
@@ -461,7 +532,7 @@ func get_discovery() -> LanDiscovery:
 func has_open_menu() -> bool:
 	return (
 		(_menu != null and _menu.is_open()) or (_join_overlay != null and _join_overlay.is_open())
-		or (_code_overlay != null and _code_overlay.is_open()) or _intro != null
+		or (_code_overlay != null and _code_overlay.is_open()) or _intro != null or _ending != null
 	)
 
 

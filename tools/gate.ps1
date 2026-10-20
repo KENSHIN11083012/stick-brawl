@@ -339,7 +339,10 @@ $scenarios = @(
     @{ Name = 'lore_intro'; Seconds = 40; Seeds = @(1) },
     # Sub-fase L2: la ceremonia de la corona en los resultados (ganador y demas, corona en la cabeza, cabe en
     # pantalla y se va al volver al lobby).
-    @{ Name = 'lore_ceremony'; Seconds = 15; Seeds = @(1, 2) }
+    @{ Name = 'lore_ceremony'; Seconds = 15; Seeds = @(1, 2) },
+    # Sub-fase L3: el final oculto (la decima victoria lo desbloquea, sale al volver al lobby, una tecla lo
+    # salta, queda la corona sin rotulo en la sala y golpearla lo vuelve a poner).
+    @{ Name = 'lore_ending'; Seconds = 30; Seeds = @(1) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
