@@ -196,7 +196,9 @@ func test_backdrop_node_shows_and_clears_a_design() -> void:
 	assert_eq(backdrop.layer, Backdrop.LAYER_INDEX)
 	assert_lt(backdrop.layer, 0, "va por detras del mundo")
 	assert_false(backdrop.follow_viewport_enabled, "va pegado a la pantalla, no al mundo")
-	assert_eq(backdrop.get_child_count(), 1, "solo la vineta: sin capas ni paisajes")
+	# La vineta y el dibujo tenue del viaje de la corona (docs/LORE.md): sin capas ni paisajes.
+	assert_eq(backdrop.get_child_count(), 2, "la vineta y el viaje de la corona, nada mas")
+	assert_not_null(backdrop.get_story())
 	var design: BackdropDesign = BackdropDesign.build(3)
 	var screen: Vector2 = backdrop.get_viewport().get_visible_rect().size
 	backdrop.show_design(design)

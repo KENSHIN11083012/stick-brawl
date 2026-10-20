@@ -11,7 +11,8 @@ extends Scenario
 ##                           atras y PLAY_TICKS de ronda siguen los cuatro de pie y derechos donde
 ##                           aparecieron, dentro de la zona de muerte y a la vista de la camara de
 ##                           grupo, con 0 % de dano, todas las vidas y ningun KO ni golpe de trampa;
-##                           el fondo lleva el matiz del tema del mapa. Al volver al lobby el arbol
+##                           el fondo lleva el matiz y el momento del viaje de la corona del tema
+##                           del mapa (ThemeStory, docs/LORE.md). Al volver al lobby el arbol
 ##                           tiene los mismos nodos que tras una partida de calentamiento: cambiar de
 ##                           mapa no deja nada colgando.
 ##                           Semilla 1: todos los mapas. Semilla 100 + N: solo los del tema N
@@ -300,6 +301,10 @@ func _check_loaded(level_id: int) -> void:
 	_expect(
 		design != null and design.center_color == LevelTheme.get_center_color(def.get_theme_id()),
 		"%s: el fondo no lleva el matiz de su tema" % label,
+	)
+	_expect(
+		_rig.get_backdrop().get_story().get_theme() == def.get_theme_id(),
+		"%s: el fondo no cuenta el momento del viaje de su tema (docs/LORE.md)" % label,
 	)
 	_world_nodes.append(_count_nodes(_world.get_node("LevelSlot")))
 

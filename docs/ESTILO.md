@@ -28,7 +28,7 @@ El nombre del juego sigue sin poder contener "Stick Fight" ni "Smash".
 
 | Tema | Decisión |
 |---|---|
-| Fondo | Azul marino oscuro con viñeta; nada de paisajes recargados. Cada nivel puede variar el tono, sin perder la sobriedad |
+| Fondo | Azul marino oscuro con viñeta; nada de paisajes recargados. Cada nivel puede variar el tono, sin perder la sobriedad. Única excepción: un dibujo tenue por tema con el momento del viaje de la corona (`ThemeStory`, 3,5 % de opacidad, `docs/LORE.md`) |
 | Tipografía | Condensada y muy gruesa. Sin descargas: `SystemFont` con Impact (viene con Windows) y respaldo Arial Black. Si Erick aprueba descargar una libre (p. ej. Anton, OFL), se cambia |
 | Botones de menú | Rectángulos blancos con brillo suave y texto oscuro; el enfocado se distingue claramente (tamaño o color) |
 | Stickman | Fino, color plano, brillo suave. **Cuerpos "de gelatina"**: los actuales son demasiado rígidos (ver abajo) |

@@ -5,11 +5,13 @@ extends CanvasLayer
 ## a la camara (es un fondo plano); solo se recoloca si cambia el tamano de la pantalla.
 ##
 ## Solo se ve con un nivel cargado por LevelLoader (FxRig llama a show_design); sin nivel, nada.
+## Encima de la vineta va el momento del viaje de la corona del tema del nivel (ThemeStory, docs/LORE.md).
 
 const LAYER_INDEX: int = -10
 
 var _design: BackdropDesign = null
 var _vignette: Mesh2D = null
+var _story: ThemeStory = null
 var _screen: Vector2 = Vector2.ZERO
 
 
@@ -39,6 +41,9 @@ func _init() -> void:
 	_vignette = Mesh2D.new()
 	_vignette.name = "Vignette"
 	add_child(_vignette)
+	_story = ThemeStory.new()
+	_story.name = "ThemeStory"
+	add_child(_story)
 
 
 func _process(_delta: float) -> void:
@@ -51,6 +56,7 @@ func show_design(design: BackdropDesign) -> void:
 	_design = design
 	_vignette.data = design.vignette
 	_vignette.queue_redraw()
+	_story.set_theme(LevelTheme.get_of_level(design.level_id))
 	visible = true
 	_screen = Vector2.ZERO
 	if is_inside_tree():
@@ -61,11 +67,17 @@ func show_design(design: BackdropDesign) -> void:
 func clear() -> void:
 	_design = null
 	_vignette.data = null
+	_story.set_theme(LevelTheme.Id.CLASSIC)
 	visible = false
 
 
 func get_design() -> BackdropDesign:
 	return _design
+
+
+## El dibujo del viaje de la corona (pruebas).
+func get_story() -> ThemeStory:
+	return _story
 
 
 ## Tamano de pantalla al que esta estirada la vineta (para pruebas).
