@@ -6,7 +6,7 @@
 > mapas, golpe con impulso, dibujo y poses nuevos, sonidos propios y build de Windows
 > (gate `gut 1918/1918 | M1 252/252 | M2 172/172`, `Protocol.VERSION` 20; red local arreglada el 2026-10-18).
 > Siguiente: que Erick juegue y valide (`docs/PRUEBAS.md`); los 7 mapas por tema con las piezas físicas, solo si
-> Erick lo pide. Las secciones de abajo son el historial de cada tramo, en orden.
+> Erick lo pide. **Lore y jefes hechos (L1-L7, 2026-10-19/20, `Protocol.VERSION` 23): ver la última sección.** Las secciones de abajo son el historial de cada tramo, en orden.
 
 **Fases 0 a 4 cerradas (tags `fase-0` … `fase-4`).** **Motor de físicas: Rapier 2D 0.36.0** (ADR-002).
 **Hito H1:** Erick dio el OK para pasar a la Fase 2 el 2026-10-07, sin comentarios sobre la sensación de control.
@@ -4442,3 +4442,58 @@ progreso del lore (introducción vista, victorias, final visto) va en `settings.
 `Gate: import OK | lint OK | fmt OK | gut 1938/1938 | M1 253/253 | M2 172/172`.
 Pendiente de Erick: ver la introducción y decir qué cambiaría (Erick preguntó por un video hecho con IA. Se quedó por
 código para que case con el estilo y se reutilice en la ceremonia y en el final. La IA se dejó para un tráiler).
+
+**L2 (commit `e3d1605`).** Ceremonia de la corona en los resultados (`src/fx/crown_ceremony.gd`, en
+`ResultsOverlay`): encima de "GANADOR", el ganador en su color levanta la corona, se la pone y lo celebra; los demás,
+en sus colores, tirados a los lados. 2,4 s (cabe en MATCH_END). Escenario `lore_ceremony` (semillas 1 y 2).
+`Gate: import OK | lint OK | fmt OK | gut 1942/1942 | M1 255/255 | M2 172/172 (intermitentes: hit_feel/host_attacks 5/5, melee_weapons/lag_late 5/5)`.
+
+**L3 (commit `352e5cf`).** Final oculto (`src/ui/ending_overlay.gd`, `src/lobby/lore_progress.gd`): cuenta una
+victoria por partida ganada por un jugador de este PC (no las de otros PCs ni empates); la décima lo desbloquea y sale
+al volver al lobby. Rojo lleva la corona al trono entre los guardianes dormidos, brilla, y Amarillo aparece de un Blink
+y se la lleva. Cualquier tecla lo salta. Después queda una corona sin rótulo en la sala local para volver a verlo.
+Escenario `lore_ending`. El primer gate salió verde sin el escenario en la lista (la edición de `gate.ps1` no llegó
+a aplicarse); se añadió y se repitió entero.
+`Gate: import OK | lint OK | fmt OK | gut 1947/1947 | M1 256/256 | M2 172/172`.
+
+**L4 (commit `eb3d160`).** El viaje de la corona en el fondo de cada tema (`src/fx/theme_story.gd`, hijo de
+`Backdrop`): un dibujo tenue por tema, sin texto (el hoyo del bosque, las coronas falsas de la fábrica, el trono vacío
+del castillo, las siluetas de los guardianes en Jefes...). Con la mezcla lineal de HDR 2D, 20 % se confundía con las
+plataformas: va al 3,5 % (los rellenos, a la mitad). Excepción anotada en `docs/ESTILO.md`. `maps_smoke` lo comprueba
+en cada mapa.
+`Gate: import OK | lint OK | fmt OK | gut 1950/1950 | M1 256/256 | M2 172/172 (intermitentes: melee_weapons/lag_late 5/5)`.
+
+**L5 (commit `14cd0b8`).** Base de jefes y el Portero. `MechBoss` (`src/levels/mechanics/mech_boss.gd`) es una
+trampa viva: su patrón es función pura de la hora de la ronda; los golpes fuertes, las balas y las explosiones le
+quitan aguante (`MechGuardian`: 60, mareo 3000 ms, el jab no cuenta); a 0 el host lo marea hasta una hora de red que
+va en el `PROP_STATE`, y al pasarla lo despierta entero (`PropAuthority.host_wake_bosses`). El Portero
+(`boss_doorkeeper`, golpe 47) levanta los brazos y pega al suelo: dos ondas a ras de suelo que se saltan. Mapa
+"La puerta del castillo" (160). Sonido `trap_boss_hit`. `Protocol.VERSION` 21. Semillas nuevas del tema Jefes:
+`maps_smoke` 110, `weapon_drops` 510 y 610.
+`Gate: import OK | lint OK | fmt OK | gut 1954/1954 | M1 259/259 | M2 172/172` (el primer intento falló en M2 por
+3 pares de tiempos ajenos a los jefes; el segundo, limpio).
+
+**L6 (commit `4043c66`).** La Armadura Vacía (`boss_armour`, golpe 48: espada bumerán a la altura del pecho, un lado
+y el otro por turnos; mareada se le cae el casco) y el Bufón (`boss_jester`, golpe 49: tres lanzamientos por vuelta
+con sombra donde caen, tartas y bombas de broma, sin azar). Mapas "La armería" (161) y "La sala del bufón" (162).
+`Protocol.VERSION` 22.
+`Gate: import OK | lint OK | fmt OK | gut 1957/1957 | M1 259/259 | M2 172/172 (intermitentes: weapon_pickup/host_throws 5/5)`
+(tercer intento: los dos primeros fallaron en M2 por 3 pares de tiempos cada uno, distintos cada vez y que sueltos
+pasan; ver la deuda de abajo).
+
+**L7 (commit `900bc8a`).** El Trono (`boss_throne`, golpe 50: abre los ojos tallados y aplasta su asiento; lanza
+hacia fuera), mapa "El salón del trono" (163), y el escenario de red `boss` (`src/debug/scenarios/sc_boss.gd`, en
+160): la onda del Portero da una vez, cinco golpes fuertes entre ondas lo marean (47, 34, 21, 8, 0), mareado no da y
+al pasar la hora vuelve entero (60); igual en todos los procesos (casos `striker_host`, `striker_client`, `lag`,
+`striker_host_late`). `Protocol.VERSION` 23.
+`Gate: import OK | lint OK | fmt OK | gut 1958/1958 | M1 261/261 | M2 176/176`.
+
+**Deuda abierta por esta tanda.** Desde el 2026-10-19 los pares de red M2 fallan más (9 al día frente a 1-4): deslices
+de tiempo (avisos que salen −13/−15 ms, un tic del reloj de Windows de 15,6 ms; una granada a 183 ticks en vez de
+180 ± 2; esperas agotadas), cada vez en pares distintos, y sueltos pasan. No es potencia (Ryzen 7 7800X3D). Propuesto
+como tarea aparte: hacer esas pruebas tolerantes a la granularidad del reloj sin bajar umbrales sin el OK de Erick.
+
+**Pendiente de Erick:** jugar los cuatro mapas de Jefes (`play.cmd --quick=2 --level=160`, 161, 162, 163) y decir si
+los guardianes son justos y divertidos; ver la intro, la ceremonia y el final (para forzarlo: 10 victorias, o
+`progress` en `settings.cfg`); build nueva y prueba online con el portátil antes de subirla a itch.io (la versión de
+protocolo cambió: las builds viejas ya no se conectan con la nueva).

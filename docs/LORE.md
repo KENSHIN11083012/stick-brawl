@@ -104,6 +104,6 @@ Al terminar una partida, el ganador se pone la corona y la levanta. Los demás, 
 | L2 | ceremonia de la corona en los resultados | `src/fx/crown_ceremony.gd`, `src/ui/results_overlay.gd` |
 | L3 | final oculto (10 victorias) y la caja de la corona en la sala | `src/ui/ending_overlay.gd`, `src/lobby/lore_progress.gd` |
 | L4 | el viaje de la corona en los fondos de cada tema | `src/fx/theme_story.gd` |
-| L5-L7 | los cuatro guardianes y sus mapas | `src/levels/mechanics/mech_boss.gd`, `src/levels/traps/boss_*.gd` |
+| L5-L7 | los cuatro guardianes y sus mapas (160-163) | `src/levels/mechanics/mech_boss.gd`, `src/levels/mechanics/boss_*.gd`, `data/maps/boss/` |
 
 El progreso (introducción vista, victorias en este PC, final visto) va en `settings.cfg`, sección `progress`.
