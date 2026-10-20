@@ -29,6 +29,7 @@ enum Kind {
 	BOSS_DOORKEEPER,
 	BOSS_ARMOUR,
 	BOSS_JESTER,
+	BOSS_THRONE,
 }
 
 const KIND_NAMES: Array[String] = [
@@ -53,6 +54,7 @@ const KIND_NAMES: Array[String] = [
 	"el Portero",
 	"la Armadura Vacia",
 	"el Bufon",
+	"el Trono",
 ]
 const COLORS: Array[Color] = [
 	Color(1.0, 1.0, 1.0),
@@ -76,6 +78,7 @@ const COLORS: Array[Color] = [
 	Color(0.55, 0.56, 0.62),
 	Color(0.5, 0.54, 0.6),
 	Color(0.5, 0.22, 0.56),
+	Color(0.5, 0.36, 0.15),
 ]
 
 @export var kind: Kind = Kind.NONE

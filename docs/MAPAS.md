@@ -129,6 +129,7 @@ que hacen dano suman % y lanzan.
 | `boss_doorkeeper` | El Portero (Jefes; guardian del trono, docs/LORE.md): un gigante de piedra en el centro de la zona que avisa levantando los brazos y golpea el suelo; dos ondas corren a ras de suelo hasta los bordes de la zona (16 % y lanza hacia arriba; saltando se esquivan). Trampa viva: los golpes fuertes, las balas y las explosiones le quitan aguante y sin el queda mareado (no ataca) | el tramo de suelo que recorren las ondas (su lado de abajo es el suelo; el gigante, en el centro, mide unos 150 x 330) | `toughness` (60), `stun_ms` (3000), `min_strike_damage` (8), `blast_factor` (2), `period_ms` (4000) |
 | `boss_armour` | La Armadura Vacia (Jefes; guardian del trono): una armadura sin nadie dentro en el centro de la zona; avisa levantando la espada y la lanza a la altura del pecho, una vuelta a la derecha y la siguiente a la izquierda; llega al borde de la zona y vuelve como un bumeran (14 %, lanza de lado; desde las plataformas o agachado en el aire se esquiva). Mareada se le cae el casco. Trampa viva como el Portero | el tramo que recorre la espada (su lado de abajo es el suelo; la armadura mide unos 110 x 320) | `toughness`, `stun_ms`, `min_strike_damage`, `blast_factor`, `period_ms` (como el Portero) |
 | `boss_jester` | El Bufon (Jefes; guardian del trono): sentado en el centro, en cada vuelta tira tres cosas en arco a puntos del suelo de la zona (se ve la sombra donde caen); unas son tartas que no hacen nada y otras bombas de broma que explotan al caer (12 %, lanza hacia arriba, radio 95). Donde caen sale de una cuenta fija, igual en todos los procesos. Trampa viva como el Portero | el suelo donde caen (su lado de abajo es el suelo; el Bufon mide unos 120 x 210) | `toughness`, `stun_ms`, `min_strike_damage`, `blast_factor`, `period_ms` (como el Portero) |
+| `boss_throne` | El Trono (Jefes; guardian del trono): el propio trono, vivo, que no quiere a nadie sentado; en el centro de la zona, abre los ojos tallados (aviso) y aplasta su asiento: quien este encima o cerca sale lanzado hacia fuera (15 %). Es lo unico del castillo que no quiere la corona. Trampa viva como el Portero | lo que aplasta: el asiento y un poco a los lados (340 x 190 a ras del asiento; el trono mide 200 x 300 sobre el suelo de la zona) | `toughness`, `stun_ms`, `min_strike_damage`, `blast_factor`, `period_ms` (como el Portero) |
 | `chain` | Cadena suelta rompible: cuelga del centro del lado de arriba al de abajo; no se pisa; las balas que la cruzan le quitan aguante | la columna de la cadena (48 de ancho como minimo) | `toughness` (12), `min_strike_damage` (8), `blast_factor` (2) |
 
 `phase_ms` desfasa el ciclo: dos fantasmas con medio ciclo de diferencia se alternan (con el ciclo por defecto,
@@ -158,7 +159,7 @@ igual en todos los PCs. Cosas a saber al trazar con ellas:
 Los guardianes del tema Jefes (`boss_*`) son trampas vivas: su zona es todo lo que alcanza su ataque, asi
 que las apariciones van fuera de ella (a 200 px como siempre). Un guardian por mapa.
 
-Lo que aun NO existe: armas fijas por mapa, barriles de serpientes, el Trono (sub-fase L7). Si un tema las necesita, no lo
+Lo que aun NO existe: armas fijas por mapa, barriles de serpientes. Si un tema las necesita, no lo
 simules con otra pieza: avisa.
 
 ## 4. Como se valida

@@ -220,3 +220,25 @@ func _make(boss: MechBoss, kind: int) -> MechBoss:
 	boss.configure(MechGuardian.new())
 	add_child_autofree(boss)
 	return boss
+
+
+func test_the_throne_opens_its_eyes_and_crushes_its_seat() -> void:
+	var throne: BossThrone = _make(BossThrone.new(), HazardAnchor.Kind.BOSS_THRONE) as BossThrone
+	var slam: int = throne.get_slam_phase()
+	assert_false(
+		throne.is_attacking_at(slam - BossThrone.WINDUP_MS + 10),
+		"con los ojos abiertos, aun no",
+	)
+	assert_true(throne.is_attacking_at(slam + 10), "al aplastar, si")
+	assert_false(throne.is_attacking_at(slam + BossThrone.CRUSH_MS + 10), "y dura poco")
+	var crush: Rect2 = throne.get_crush_rect()
+	var seat: Vector2 = Vector2(ZONE.get_center().x, ZONE.end.y - BossThrone.SEAT_HEIGHT)
+	assert_true(crush.has_point(seat), "aplasta el asiento")
+	assert_eq(throne.get_attack_gap(seat, slam + 10), 0.0)
+	assert_gt(
+		throne.get_attack_gap(Vector2(ZONE.end.x - 20.0, ZONE.end.y - 10.0), slam + 10),
+		0.0,
+		"lejos, no",
+	)
+	assert_true(ZONE.encloses(throne.get_body_rect_at(0)), "el trono cabe en la zona")
+	assert_true(ZONE.encloses(crush), "lo que aplasta, tambien")

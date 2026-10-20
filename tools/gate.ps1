@@ -342,7 +342,11 @@ $scenarios = @(
     @{ Name = 'lore_ceremony'; Seconds = 15; Seeds = @(1, 2) },
     # Sub-fase L3: el final oculto (la decima victoria lo desbloquea, sale al volver al lobby, una tecla lo
     # salta, queda la corona sin rotulo en la sala y golpearla lo vuelve a poner).
-    @{ Name = 'lore_ending'; Seconds = 30; Seeds = @(1) }
+    @{ Name = 'lore_ending'; Seconds = 30; Seeds = @(1) },
+    # Sub-fase L7: los guardianes del trono en "La puerta del castillo" (160): la onda del Portero da una vez,
+    # cinco golpes fuertes entre ondas lo marean, mareado no da y al pasar la hora vuelve entero. Semilla 2:
+    # espejado.
+    @{ Name = 'boss'; Seconds = 40; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -631,7 +635,14 @@ $netPairs = @(
     @{ Scenario = 'mech_chains'; Case = 'shooter_host' },
     @{ Scenario = 'mech_chains'; Case = 'shooter_client' },
     @{ Scenario = 'mech_chains'; Case = 'lag' },
-    @{ Scenario = 'mech_chains'; Case = 'shooter_host_late' }
+    @{ Scenario = 'mech_chains'; Case = 'shooter_host_late' },
+    # Guardianes del trono (sub-fase L7): la onda del Portero da una vez, cinco golpes fuertes lo marean (el
+    # host decide el aguante y la hora a la que despierta), mareado no da y al despertar vuelve entero; igual
+    # en los dos procesos, con quien pega en el host, en el cliente, con mala red y llegando tarde.
+    @{ Scenario = 'boss'; Case = 'striker_host' },
+    @{ Scenario = 'boss'; Case = 'striker_client' },
+    @{ Scenario = 'boss'; Case = 'lag' },
+    @{ Scenario = 'boss'; Case = 'striker_host_late' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

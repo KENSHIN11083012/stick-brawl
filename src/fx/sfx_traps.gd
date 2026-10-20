@@ -74,7 +74,7 @@ static func get_hit_sound(attack_id: int) -> StringName:
 			return PENDULUM_HIT
 		TrapAuthority.ATTACK_BOSS_DOORKEEPER, TrapAuthority.ATTACK_BOSS_ARMOUR:
 			return BOSS_HIT
-		TrapAuthority.ATTACK_BOSS_JESTER:
+		TrapAuthority.ATTACK_BOSS_JESTER, TrapAuthority.ATTACK_BOSS_THRONE:
 			return BOSS_HIT
 	return &""
 

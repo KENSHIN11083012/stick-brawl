@@ -44,6 +44,7 @@ const PIECE_KINDS: Dictionary[String, int] = {
 	"boss_doorkeeper": HazardAnchor.Kind.BOSS_DOORKEEPER,
 	"boss_armour": HazardAnchor.Kind.BOSS_ARMOUR,
 	"boss_jester": HazardAnchor.Kind.BOSS_JESTER,
+	"boss_throne": HazardAnchor.Kind.BOSS_THRONE,
 }
 
 ## Numero del mapa. Viaja por la red: no se cambia ni se reutiliza nunca, y cae en el rango de su
@@ -100,7 +101,7 @@ static func make_params(kind: int) -> Resource:
 			return MechLink.new()
 		HazardAnchor.Kind.BOSS_DOORKEEPER, HazardAnchor.Kind.BOSS_ARMOUR:
 			return MechGuardian.new()
-		HazardAnchor.Kind.BOSS_JESTER:
+		HazardAnchor.Kind.BOSS_JESTER, HazardAnchor.Kind.BOSS_THRONE:
 			return MechGuardian.new()
 	return null
 

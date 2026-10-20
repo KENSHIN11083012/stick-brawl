@@ -190,6 +190,8 @@ $barrelShow = @('a_explode_after_strike_ms', 'a_seen_lit_to_explode_ms', 'a_tent
     'peak_separation_px')
 $iceShow = @('a_fall_ms', 'a_drop_px', 'b_block_toughness', 'slab_log', 'prop_strikes_accepted',
     'prop_strikes_without_effect', 'prop_discards', 'peak_separation_px')
+$bossShow = @('b_wake_ms', 'c_woke_ms', 'boss_log', 'trap_hit_times_ms', 'prop_strikes_accepted', 'prop_discards',
+    'peak_separation_px')
 $chainShow = @('a_sway_px', 'b_drop_px', 'chain_log', 'hang_show_error_px', 'prop_discards', 'peak_separation_px')
 $cases = @{
     # Golpes validados por el host. Atacante en el cliente y victima en el host: 5 jabs = 25.0 % en los
@@ -1120,6 +1122,21 @@ $cases = @{
     # El cliente llega 6 ticks tarde a cada paso.
     'mech_chains/shooter_host_late' = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6'); HostExit = 0
         ClientExit = 0; TimeoutSec = 100; Compare = $propCompare + @('chain_log', 'mech_marks'); Show = $chainShow }
+    # Guardianes del trono (La puerta del castillo, 160): quien toca la onda y marea al Portero es del host.
+    'boss/striker_host'          = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
+        TimeoutSec = 110; Compare = $propCompare + @('boss_log', 'trap_log', 'commit_log'); Show = $bossShow }
+    # Al reves: quien toca y pega es del cliente (sus golpes los decide el host).
+    'boss/striker_client'        = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 110
+        Compare = $propCompare + @('boss_log', 'trap_log', 'commit_log'); Show = $bossShow }
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido), quien pega en el cliente.
+    'boss/lag'                   = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0', $lagSim)
+        ClientArgs = @('--user=1', '--rival=0', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 110
+        Compare = $propCompare + @('boss_log', 'trap_log', 'commit_log'); Show = $bossShow }
+    # El cliente llega 6 ticks tarde a cada paso.
+    'boss/striker_host_late'     = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6'); HostExit = 0
+        ClientExit = 0; TimeoutSec = 110; Compare = $propCompare + @('boss_log', 'trap_log', 'commit_log')
+        Show = $bossShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

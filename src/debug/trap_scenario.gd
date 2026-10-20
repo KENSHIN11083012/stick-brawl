@@ -276,6 +276,7 @@ func _check_trap_sounds() -> void:
 		SfxTraps.SAW,
 		SfxTraps.LASER_HIT,
 		SfxTraps.PENDULUM_HIT,
+		SfxTraps.BOSS_HIT,
 	]
 	for sound: StringName in hit_sounds:
 		var wanted: int = expected_hit_sounds.get(sound, 0)

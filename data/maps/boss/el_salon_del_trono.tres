@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://src/levels/level_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = 163
+theme = &"boss"
+display_name = "El salon del trono"
+solids = Array[Rect2]([Rect2(-1040, 0, 2080, 64), Rect2(-1040, -96, 200, 96), Rect2(840, -96, 200, 96)])
+platforms = Array[Rect2]([Rect2(-560, -300, 260, 48), Rect2(300, -300, 260, 48), Rect2(-160, -520, 320, 48)])
+spawns = PackedVector2Array(-940, -96, -780, 0, 780, 0, 940, -96)
+pieces = Array[Dictionary]([{
+"kind": "boss_throne",
+"rect": Rect2(-480, -400, 960, 400)
+}])

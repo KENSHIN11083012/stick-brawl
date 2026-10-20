@@ -100,6 +100,7 @@ const ATTACK_PENDULUM: int = 46
 const ATTACK_BOSS_DOORKEEPER: int = 47
 const ATTACK_BOSS_ARMOUR: int = 48
 const ATTACK_BOSS_JESTER: int = 49
+const ATTACK_BOSS_THRONE: int = 50
 ## Numeros del golpe de cada tipo de trampa (HazardAnchor.Kind). Un tipo que no esta aqui no hace
 ## dano.
 const ATTACKS: Dictionary[int, AttackData] = {
@@ -113,6 +114,7 @@ const ATTACKS: Dictionary[int, AttackData] = {
 	HazardAnchor.Kind.BOSS_DOORKEEPER: preload("res://data/traps/boss_doorkeeper.tres"),
 	HazardAnchor.Kind.BOSS_ARMOUR: preload("res://data/traps/boss_armour.tres"),
 	HazardAnchor.Kind.BOSS_JESTER: preload("res://data/traps/boss_jester.tres"),
+	HazardAnchor.Kind.BOSS_THRONE: preload("res://data/traps/boss_throne.tres"),
 }
 ## Bytes del aviso (peticion TRAP_HIT).
 const TOUCH_BYTES: int = 16
@@ -206,6 +208,8 @@ static func make_trap(kind: int) -> Trap:
 			return BossArmour.new()
 		HazardAnchor.Kind.BOSS_JESTER:
 			return BossJester.new()
+		HazardAnchor.Kind.BOSS_THRONE:
+			return BossThrone.new()
 	return Trap.new()
 
 
