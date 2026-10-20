@@ -97,6 +97,7 @@ const ATTACK_LASER: int = 43
 const ATTACK_CRUSHER: int = 44
 const ATTACK_SWEEP_LASER: int = 45
 const ATTACK_PENDULUM: int = 46
+const ATTACK_BOSS_DOORKEEPER: int = 47
 ## Numeros del golpe de cada tipo de trampa (HazardAnchor.Kind). Un tipo que no esta aqui no hace
 ## dano.
 const ATTACKS: Dictionary[int, AttackData] = {
@@ -107,6 +108,7 @@ const ATTACKS: Dictionary[int, AttackData] = {
 	HazardAnchor.Kind.CRUSHER: preload("res://data/traps/crusher.tres"),
 	HazardAnchor.Kind.SWEEP_LASER: preload("res://data/traps/sweep_laser.tres"),
 	HazardAnchor.Kind.PENDULUM: preload("res://data/traps/pendulum.tres"),
+	HazardAnchor.Kind.BOSS_DOORKEEPER: preload("res://data/traps/boss_doorkeeper.tres"),
 }
 ## Bytes del aviso (peticion TRAP_HIT).
 const TOUCH_BYTES: int = 16
@@ -194,6 +196,8 @@ static func make_trap(kind: int) -> Trap:
 			return MechChain.new()
 		HazardAnchor.Kind.CHAIN_PLATFORM:
 			return MechHang.new()
+		HazardAnchor.Kind.BOSS_DOORKEEPER:
+			return BossDoorkeeper.new()
 	return Trap.new()
 
 

@@ -14,6 +14,7 @@ extends RefCounted
 ##   paredes que aplastan un golpe sordo y grave al cerrarse
 ##   pendulo              un silbido bajo al pasar cerca, y un golpe seco al dar
 ##   plataforma fantasma  un aviso suave, dos notas que bajan, antes de desaparecer
+##   guardianes (Jefes)   un golpe de piedra grave con cascajo, al dar su ataque
 ##
 ## Misma regla que los de las armas: pico por debajo del de su categoria, fundido al principio y al
 ## final, nada de mas de 600 ms.
@@ -29,6 +30,7 @@ const CRUSH: StringName = &"trap_crush"
 const PENDULUM_WHOOSH: StringName = &"trap_pendulum_whoosh"
 const PENDULUM_HIT: StringName = &"trap_pendulum_hit"
 const GHOST_WARN: StringName = &"trap_ghost_warn"
+const BOSS_HIT: StringName = &"trap_boss_hit"
 
 ## Todos, en orden fijo (el indice entra en la semilla de cada uno).
 const NAMES: Array[StringName] = [
@@ -43,6 +45,7 @@ const NAMES: Array[StringName] = [
 	PENDULUM_WHOOSH,
 	PENDULUM_HIT,
 	GHOST_WARN,
+	BOSS_HIT,
 ]
 const SEED_BASE: int = 7201
 const PEAK_HIT: float = 0.5
@@ -69,6 +72,8 @@ static func get_hit_sound(attack_id: int) -> StringName:
 			return LASER_HIT
 		TrapAuthority.ATTACK_PENDULUM:
 			return PENDULUM_HIT
+		TrapAuthority.ATTACK_BOSS_DOORKEEPER:
+			return BOSS_HIT
 	return &""
 
 
@@ -97,6 +102,8 @@ static func get_recipe(sound: StringName) -> SfxSynth.Recipe:
 			return _pendulum_hit()
 		GHOST_WARN:
 			return _ghost_warn()
+		BOSS_HIT:
+			return _boss_hit()
 	return null
 
 
@@ -267,6 +274,16 @@ static func _pendulum_hit() -> SfxSynth.Recipe:
 	_tone(recipe, SfxSynth.Wave.SINE, 0.0, 100.0, 190.0, 80.0, 0.8, 2.0)
 	_tone(recipe, SfxSynth.Wave.TRIANGLE, 0.0, 90.0, 650.0, 420.0, 0.5, 3.0)
 	_noise(recipe, 0.0, 30.0, 1.6, 2.0, 3500.0, 1000.0, 0.0, 0.0, 1.0, 12000.0)
+	return recipe
+
+
+## Golpe de un guardian del trono: piedra grave que cae (seno que baja), un cuerpo de triangulo apagado y
+## cascajo (ruido oscuro que se apaga despacio).
+static func _boss_hit() -> SfxSynth.Recipe:
+	var recipe: SfxSynth.Recipe = _recipe(PEAK_HIT)
+	_tone(recipe, SfxSynth.Wave.SINE, 0.0, 220.0, 110.0, 45.0, 0.9, 2.0)
+	_tone(recipe, SfxSynth.Wave.TRIANGLE, 0.0, 140.0, 240.0, 150.0, 0.4, 2.5)
+	_noise(recipe, 10.0, 260.0, 0.7, 2.0, 1800.0, 600.0, 0.0, 0.0, 1.0, 9000.0)
 	return recipe
 
 

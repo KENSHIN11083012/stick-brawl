@@ -95,7 +95,7 @@ func test_pools_follow_the_list_and_the_excluded_themes() -> void:
 	# Un tema excluido elegido como lista cuenta como "todos" (menos los excluidos).
 	assert_eq(LevelPicker.get_random_pool(CLASSIC, 1 << CLASSIC), no_classic)
 	# Un tema sin mapas, tambien.
-	assert_eq(LevelPicker.get_random_pool(LevelTheme.Id.BOSS), all)
+	assert_eq(LevelPicker.get_random_pool(LevelTheme.Id.WINTER), all)
 	# Con todo excluido no se puede quedar sin nivel: las exclusiones dejan de contar.
 	assert_eq(LevelPicker.get_random_pool(LevelPicker.THEME_ALL, LevelPicker.get_theme_mask()), all)
 	assert_false(all.has(LevelLoader.LEVEL_TEST))

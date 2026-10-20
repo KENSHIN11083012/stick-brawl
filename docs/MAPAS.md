@@ -126,6 +126,7 @@ que hacen dano suman % y lanzan.
 | `barrel` | Barril explosivo (Oeste): cualquier golpe, bala o explosion lo enciende; parpadea y explota (25 % en el centro, 8 % en el borde, y enciende a los barriles cercanos) | el barril (48 x 64 va bien) | `fuse_ms` (1200), `chain_fuse_ms` (250), `blast_radius` (170), `blast_inner_radius` (56), `center_damage` (25), `edge_damage` (8), `base_knockback` (80), `knockback_growth` (115), `edge_knockback_scale` (0.45), `lift` (0.45) |
 | `ice` | Hielo rompible (Invierno): un bloque solido que se rompe con balas, golpes fuertes y explosiones; quien esta encima cae | el bloque | `toughness` (26), `min_strike_damage` (8: el jab no cuenta), `strike_factor` (1), `bullet_factor` (1), `blast_factor` (3) |
 | `chain_platform` | Plataforma colgada de cadenas (Castillo, Lava): se balancea un poco cuando alguien cae encima y cae (con quien este encima) cuando se rompen todas sus cadenas a tiros, golpes fuertes o explosiones | la plataforma; las cadenas suben `chain_length` desde su parte de arriba | `chains` (2; 1 = en el centro), `chain_length` (260), `oneway` (true), `toughness` (12 por cadena), `min_strike_damage` (8), `blast_factor` (2), `sway_px` (8), `sway_ms` (1800) |
+| `boss_doorkeeper` | El Portero (Jefes; guardian del trono, docs/LORE.md): un gigante de piedra en el centro de la zona que avisa levantando los brazos y golpea el suelo; dos ondas corren a ras de suelo hasta los bordes de la zona (16 % y lanza hacia arriba; saltando se esquivan). Trampa viva: los golpes fuertes, las balas y las explosiones le quitan aguante y sin el queda mareado (no ataca) | el tramo de suelo que recorren las ondas (su lado de abajo es el suelo; el gigante, en el centro, mide unos 150 x 330) | `toughness` (60), `stun_ms` (3000), `min_strike_damage` (8), `blast_factor` (2), `period_ms` (4000) |
 | `chain` | Cadena suelta rompible: cuelga del centro del lado de arriba al de abajo; no se pisa; las balas que la cruzan le quitan aguante | la columna de la cadena (48 de ancho como minimo) | `toughness` (12), `min_strike_damage` (8), `blast_factor` (2) |
 
 `phase_ms` desfasa el ciclo: dos fantasmas con medio ciclo de diferencia se alternan (con el ciclo por defecto,
@@ -152,7 +153,10 @@ igual en todos los PCs. Cosas a saber al trazar con ellas:
   en la geometria fija que tenga justo debajo, o se va del mapa si no hay nada: lo tipico es lava, pinchos
   o vacio debajo.
 
-Lo que aun NO existe: armas fijas por mapa, barriles de serpientes, jefes. Si un tema las necesita, no lo
+Los guardianes del tema Jefes (`boss_*`) son trampas vivas: su zona es todo lo que alcanza su ataque, asi
+que las apariciones van fuera de ella (a 200 px como siempre). Un guardian por mapa.
+
+Lo que aun NO existe: armas fijas por mapa, barriles de serpientes, los otros tres guardianes (sub-fases L6-L7). Si un tema las necesita, no lo
 simules con otra pieza: avisa.
 
 ## 4. Como se valida

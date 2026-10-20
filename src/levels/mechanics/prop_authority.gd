@@ -125,6 +125,7 @@ func _physics_process(_delta: float) -> void:
 		watch_own_attacks()
 		if NetManager.is_host():
 			_host_watch_hangs(now_ms)
+			host_wake_bosses(now_ms)
 
 
 ## El reloj de los barriles encendidos a la hora de red `now_ms`: los que ya tocan explotan. Lo
@@ -280,7 +281,29 @@ func host_damage(prop: MechProp, part: int, loss: int, by: int, chain: bool = fa
 			return
 		state.toughness = maxi(prop.get_toughness(part) - loss, 0)
 		state.time_ms = now_ms
+		# Un guardian que se queda sin aguante: la hora es la de red a la que se le pasa el mareo.
+		var boss: MechBoss = prop as MechBoss
+		if boss != null and state.toughness == 0:
+			state.time_ms = now_ms + boss.spec.stun_ms
 	NetManager.broadcast_event(Protocol.Event.PROP_STATE, encode_state(state))
+
+
+## (Host) Los guardianes mareados cuya hora de despertar ya paso vuelven enteros (PROP_STATE con el aguante
+## entero). Lo llama cada tick de fisica en el host (las pruebas, con la hora que quieran).
+func host_wake_bosses(now_ms: int) -> void:
+	if not NetManager.is_host():
+		return
+	for prop: MechProp in _props:
+		var boss: MechBoss = prop as MechBoss
+		if boss == null or boss.get_toughness(0) > 0 or now_ms < boss.last_change_ms:
+			continue
+		var state: State = State.new()
+		state.trap_id = boss.trap_id
+		state.part = 0
+		state.toughness = boss.get_max_toughness(0)
+		state.time_ms = now_ms
+		state.by = -1
+		NetManager.broadcast_event(Protocol.Event.PROP_STATE, encode_state(state))
 
 
 ## (Host) Una bala con ese recorrido y ese dano.

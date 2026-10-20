@@ -25,6 +25,7 @@ const ANCHOR: Vector2 = Vector2(960.0, 270.0)
 ## ya se nota mucho mas de lo que dice el numero; con mas, se confunde con las plataformas.
 const ALPHA: float = 0.035
 const INK: Color = Color(0.78, 0.8, 0.88)
+const FILL_SHARE: float = 0.5
 const CROWN_INK: Color = Color(1.0, 0.82, 0.3)
 
 var _theme: int = LevelTheme.Id.CLASSIC
@@ -63,6 +64,8 @@ func _draw() -> void:
 	if not has_story(_theme):
 		return
 	var ink: Color = Color(INK, ALPHA)
+	# Lo relleno pesa mucho mas que un contorno: va con menos.
+	var fill: Color = Color(INK, ALPHA * FILL_SHARE)
 	var gold: Color = Color(CROWN_INK, ALPHA * 1.4)
 	draw_set_transform(ANCHOR, 0.0, Vector2.ONE)
 	match LevelTheme.get_key(_theme):
@@ -138,25 +141,25 @@ func _draw() -> void:
 		&"halloween":
 			for ghost: int in 2:
 				var at: Vector2 = Vector2(-120.0 + ghost * 240.0, 0.0)
-				draw_circle(at + Vector2(0.0, -60.0), 26.0, ink)
-				draw_rect(Rect2(at.x - 30.0, at.y - 40.0, 60.0, 110.0), ink)
+				draw_circle(at + Vector2(0.0, -60.0), 26.0, fill)
+				draw_rect(Rect2(at.x - 30.0, at.y - 40.0, 60.0, 110.0), fill)
 				_crown(at + Vector2(0.0, -88.0), 40.0, gold)
 		&"castle":
 			draw_rect(Rect2(-70.0, -140.0, 140.0, 240.0), ink, false, 8.0)
 			draw_rect(Rect2(-95.0, 40.0, 190.0, 30.0), ink, false, 8.0)
 			draw_line(Vector2(-140.0, 120.0), Vector2(140.0, 120.0), ink, 8.0)
 		&"boss":
-			draw_circle(Vector2(-300.0, -40.0), 60.0, ink)
-			draw_rect(Rect2(-360.0, 20.0, 120.0, 130.0), ink)
+			draw_circle(Vector2(-300.0, -40.0), 60.0, fill)
+			draw_rect(Rect2(-360.0, 20.0, 120.0, 130.0), fill)
 			draw_rect(Rect2(-130.0, -70.0, 60.0, 50.0), ink, false, 6.0)
 			draw_rect(Rect2(-140.0, -20.0, 80.0, 130.0), ink, false, 6.0)
 			draw_colored_polygon(
 				PackedVector2Array(
 					[Vector2(60.0, -40.0), Vector2(130.0, -40.0), Vector2(160.0, -10.0)]
 				),
-				ink,
+				fill,
 			)
-			draw_circle(Vector2(95.0, 0.0), 28.0, ink)
+			draw_circle(Vector2(95.0, 0.0), 28.0, fill)
 			draw_rect(Rect2(250.0, -110.0, 120.0, 220.0), ink, false, 8.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

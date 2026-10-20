@@ -221,7 +221,7 @@ $scenarios = @(
     # usarlas a mano, pero no caben en su tiempo. Al anadir el primer mapa de un tema, se anaden aqui sus
     # dos semillas (temas: 1 bosque, 2 desierto, 3 fabrica, 4 castillo, 5 invierno, 6 laser, 7 oeste,
     # 8 lava, 9 halloween, 10 jefes).
-    @{ Name = 'weapon_drops'; Seconds = 260; Seeds = @(1, 2, 3, 4, 501, 503, 504, 506, 508, 509, 601, 603, 604, 606, 608, 609) },
+    @{ Name = 'weapon_drops'; Seconds = 260; Seeds = @(1, 2, 3, 4, 501, 503, 504, 506, 508, 509, 510, 601, 603, 604, 606, 608, 609, 610) },
     # Recoger, soltar y lanzar armas con tres jugadores de este PC: una sola arma para dos que la piden,
     # arma lanzada (9 %), escudo, 8 direcciones, reaparicion del que la lleva y peticiones falsas.
     # Semilla par: el que lanza a la derecha (todo espejado).
@@ -282,7 +282,7 @@ $scenarios = @(
     # tiene su semilla y comprueba lo mismo, mapa por mapa. Al anadir el primer mapa de un tema, se anade
     # aqui su semilla (101 bosque, 102 desierto, 103 fabrica, 104 castillo, 105 invierno, 106 laser,
     # 107 oeste, 108 lava, 109 halloween, 110 jefes).
-    @{ Name = 'maps_smoke'; Seconds = 120; Seeds = @(101, 103, 104, 106, 108, 109) },
+    @{ Name = 'maps_smoke'; Seconds = 120; Seeds = @(101, 103, 104, 106, 108, 109, 110) },
     # Explosivas (6d). El marco de proyectiles, la explosion y el lanzacohetes con tres jugadores de este
     # PC: 16.0 % en el centro, el dano del borde a 8 px del radio y nada 12 px mas alla; una pared la tapa;
     # el que dispara tambien recibe; escudo; impacto directo; salto con cohete (60 px o mas) y peticiones
