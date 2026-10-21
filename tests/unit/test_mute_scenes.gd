@@ -5,6 +5,16 @@ extends GutTest
 
 const CONFIG: StickmanConfig = preload("res://data/stickman_config.tres")
 
+## Lo mas lejos que puede quedar el puno (o la onda) del pecho de quien recibe en el instante del golpe (px de
+## la escena; la intro va a escala 3, el mural a escala 1).
+const INTRO_CONTACT_PX: float = 30.0
+const MURAL_CONTACT_PX: float = 10.0
+## En una embestida chocan los cuerpos: lo mas lejos que pueden quedar los dos pechos.
+const INTRO_BODY_PX: float = 110.0
+## Angulo minimo entre torso y pierna mientras alguien cae y cuando queda tumbado (180 = recto).
+const FALL_MIN_FOLD: float = 100.0
+const LYING_MIN_FOLD: float = 150.0
+
 
 ## Una escena minima: un actor que anda de x = 0 a x = 100 en 1 s, la corona que salta y luego en su cabeza.
 class TinyScene:
@@ -169,14 +179,144 @@ func test_the_intro_tells_the_crown_story() -> void:
 	)
 	assert_false(scene.is_actor_visible(0, 1.0), "Amarillo aun no ha aparecido")
 	assert_true(scene.is_actor_visible(0, 3.1), "aparece de un Blink")
-	var blue_head: Vector2 = ScenePose.get_head(scene.get_actor_pose(3, 8.0)) * scene.figure_scale
+	var blue_head: Vector2 = ScenePose.get_head(scene.get_actor_pose(3, 8.6)) * scene.figure_scale
 	assert_almost_eq(
-		scene.get_crown_point(8.0).distance_to(blue_head),
+		scene.get_crown_point(8.6).distance_to(blue_head),
 		0.0,
 		60.0,
 		"Azul acaba con la corona",
 	)
 	assert_false(scene.is_crown_visible(12.5), "y al final se la llevan al cielo")
+
+
+func test_every_hit_of_the_intro_connects() -> void:
+	var intro: IntroOverlay = IntroOverlay.new()
+	add_child_autofree(intro)
+	var scene: IntroOverlay.IntroScene = intro.get_scene()
+	var contacts: Array[MuteScene.Contact] = scene.get_contacts()
+	assert_gte(contacts.size(), 4, "uppercut, onda del pisoton, onda de choque y embestida")
+	for contact: MuteScene.Contact in contacts:
+		var what: String = "golpe de %d a %d a los %.2f s" % [
+			contact.attacker,
+			contact.victim,
+			contact.at,
+		]
+		var victim_chest: Vector2 = scene.get_chest(contact.victim, contact.at)
+		var victim_head: Vector2 = (
+			ScenePose.get_head(scene.get_actor_pose(contact.victim, contact.at))
+			* scene.figure_scale
+		)
+		match contact.part:
+			MuteScene.Touch.HAND:
+				var hand: Vector2 = scene.get_hand(contact.attacker, contact.at)
+				var gap: float = minf(hand.distance_to(victim_chest), hand.distance_to(victim_head))
+				assert_lt(gap, INTRO_CONTACT_PX, "%s: el puno toca (%.1f px)" % [what, gap])
+			MuteScene.Touch.FOOT:
+				var foot: Vector2 = scene.get_foot(contact.attacker, contact.at)
+				var kick: float = minf(
+					foot.distance_to(victim_chest),
+					foot.distance_to(victim_head),
+				)
+				assert_lt(kick, INTRO_CONTACT_PX, "%s: el pie toca (%.1f px)" % [what, kick])
+			MuteScene.Touch.BODY:
+				var chests: float = scene.get_chest(contact.attacker, contact.at).distance_to(
+					victim_chest
+				)
+				assert_lt(chests, INTRO_BODY_PX, "%s: el cuerpo choca (%.1f px)" % [what, chests])
+			MuteScene.Touch.WAVE:
+				var front: float = absf(contact.front.x - victim_chest.x)
+				assert_lt(front, INTRO_CONTACT_PX, "%s: la onda llega (%.1f px)" % [what, front])
+	assert_gte(scene.get_hitstops().size(), 4, "cada impacto se nota: parones")
+	assert_gte(scene.get_effects(MuteScene.Fx.IMPACT).size(), 4, "y destellos")
+
+
+func test_every_hit_of_the_mural_connects() -> void:
+	var loop: CrownLoop = CrownLoop.new()
+	add_child_autofree(loop)
+	var hits: Array[float] = []
+	for stop: Vector2 in loop.get_hitstops():
+		hits.append(stop.x)
+	assert_eq(hits.size(), 4, "dos punetazos, el pisoton y su onda")
+	_assert_hit_connects(
+		loop,
+		1,
+		0,
+		1.35 + MuteScene.PUNCH_HIT,
+		MURAL_CONTACT_PX,
+		"Rojo toca a Amarillo",
+	)
+	_assert_hit_connects(loop, 1, 3, 5.4 + MuteScene.PUNCH_HIT, MURAL_CONTACT_PX, "y a Azul")
+	_assert_wave_connects(loop, 1, CrownLoop.WAVE_HITS, MURAL_CONTACT_PX)
+
+
+func test_no_fall_folds_the_body_in_half() -> void:
+	var intro: IntroOverlay = IntroOverlay.new()
+	add_child_autofree(intro)
+	var scene: IntroOverlay.IntroScene = intro.get_scene()
+	var falls: PackedVector3Array = scene.get_falls()
+	assert_gte(falls.size(), 3, "Amarillo, Rojo y Azul caen")
+	for fall: Vector3 in falls:
+		_assert_falls_straight(scene, int(fall.x), fall.y, fall.z, "actor %d" % int(fall.x))
+	var loop: CrownLoop = CrownLoop.new()
+	add_child_autofree(loop)
+	_assert_falls_straight(loop, 0, 1.6, 2.5, "Amarillo en el mural")
+	_assert_falls_straight(
+		loop,
+		1,
+		CrownLoop.WAVE_HITS,
+		CrownLoop.WAVE_HITS + 1.1,
+		"Rojo en el mural",
+	)
+	var ceremony: CrownCeremony = CrownCeremony.new()
+	ceremony.setup(Color.RED, [Color.YELLOW] as Array[Color])
+	add_child_autofree(ceremony)
+	assert_gte(
+		ScenePose.get_fold_degrees(ceremony.get_actor_pose(1, 1.0)),
+		LYING_MIN_FOLD,
+		"los que pierden, tumbados rectos",
+	)
+
+
+func _assert_hit_connects(
+	scene: MuteScene,
+	attacker: int,
+	victim: int,
+	at: float,
+	limit: float,
+	what: String,
+) -> void:
+	var gap: float = scene.get_hand(attacker, at).distance_to(scene.get_chest(victim, at))
+	assert_lt(gap, limit, "%s (%.1f px)" % [what, gap])
+
+
+func _assert_wave_connects(scene: MuteScene, victim: int, hits_at: float, limit: float) -> void:
+	var waves: Array[MuteScene.Effect] = scene.get_effects(MuteScene.Fx.WAVE)
+	assert_eq(waves.size(), 1, "una onda")
+	if waves.is_empty():
+		return
+	var wave: MuteScene.Effect = waves[0]
+	assert_almost_eq(wave.at + wave.length, hits_at, 0.01, "la onda llega cuando sale volando")
+	var gap: float = absf(wave.to.x - scene.get_chest(victim, hits_at).x)
+	assert_lt(gap, limit, "y donde esta (%.1f px)" % gap)
+
+
+## Mientras cae, el cuerpo no se dobla por la mitad (torso y pierna a mas de FALL_MIN_FOLD); al acabar, tumbado
+## casi recto.
+func _assert_falls_straight(
+	scene: MuteScene,
+	actor: int,
+	from: float,
+	to: float,
+	who: String,
+) -> void:
+	var lowest: float = 180.0
+	var at: float = from
+	while at <= to:
+		lowest = minf(lowest, ScenePose.get_fold_degrees(scene.get_actor_pose(actor, at)))
+		at += 0.02
+	assert_gte(lowest, FALL_MIN_FOLD, "%s no se dobla al caer (%.0f grados)" % [who, lowest])
+	var lying: float = ScenePose.get_fold_degrees(scene.get_actor_pose(actor, to))
+	assert_gte(lying, LYING_MIN_FOLD, "%s queda tumbado recto (%.0f grados)" % [who, lying])
 
 
 func test_skipping_the_intro_closes_it() -> void:
