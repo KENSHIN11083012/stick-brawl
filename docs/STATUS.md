@@ -4497,3 +4497,20 @@ como tarea aparte: hacer esas pruebas tolerantes a la granularidad del reloj sin
 los guardianes son justos y divertidos; ver la intro, la ceremonia y el final (para forzarlo: 10 victorias, o
 `progress` en `settings.cfg`); build nueva y prueba online con el portátil antes de subirla a itch.io (la versión de
 protocolo cambió: las builds viejas ya no se conectan con la nueva).
+
+**Intro rehecha (2026-10-20/21, commit `7000834`).** Erick vio la intro de L1 y la encontró fea: el muñeco "se partía
+por la mitad" al caer (la pose LIE tenía torso y piernas hacia el mismo lado) y Verde tiraba a Rojo sin tocarlo.
+Se rehízo en tres rondas, revisando cada una fotograma a fotograma (modo captura de `sc_lore_intro`: `--frames=`)
+y con su visto bueno en el juego antes del gate:
+- `MuteScene`: aceleración y frenado, seguimiento (cabeza y puntas llegan tarde), giro del cuerpo entero (`tilt`),
+  vuelos en arco, parones, cámara lenta, cámara virtual con zoom, imágenes fantasma, efectos (impacto con luz,
+  polvo, onda, grietas, líneas de velocidad, Blink, Onda de choque), sombras, brillo de la corona, fondo por capas
+  con profundidad y sonidos sincronizados (solo la intro: el mural es mudo).
+- `ScenePose`: poses tumbadas rectas y poses nuevas (patada, uppercut, embestida, derrape, onda, brazos cruzados,
+  enfado, burla...).
+- La intro (16 s de escena, ~19 s con la cámara lenta) cuenta una pelea completa con las cuatro habilidades; el
+  mural, la misma historia en pequeño. Pruebas: cada golpe declarado (`mark_contact`) toca de verdad y ninguna caída
+  (`mark_fall`) dobla el cuerpo.
+- El primer gate falló por mi culpa: `lore_intro` esperaba los tiempos viejos; ahora mira la hora de la escena.
+`Gate: import OK | lint OK | fmt OK | gut 1961/1961 | M1 262/262 | M2 176/176`.
+Quedó fuera (propuesto): un arma que cae del cielo en la intro.

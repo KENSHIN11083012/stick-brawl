@@ -73,9 +73,16 @@ El Trono enlaza con el final: es lo único que no quiere la corona.
 
 ## La introducción
 
-- **Al abrir el juego por primera vez**, una escena de unos 15 segundos, que se salta con cualquier botón: la corona
-  cae del cielo en el claro del Bosque, los cuatro clanes llegan corriendo cada uno a su manera, se pegan, uno la
-  coge y otro se la quita de un golpe. Corte al título.
+- **Al abrir el juego por primera vez**, una escena de unos 19 segundos (con la cámara lenta), que se salta con
+  cualquier botón. En el claro del Bosque, de noche, cae del cielo la corona. Amarillo aparece de un Blink y la coge;
+  Rojo llega con su Embestida y Amarillo la esquiva con otro Blink; Rojo encadena patada (Amarillo la salta),
+  puñetazo (se echa atrás) y un uppercut a cámara lenta que lo manda por los aires. Verde pisa y su onda lanza a
+  Rojo dando una voltereta; Azul, de brazos cruzados, frena a Verde con su Onda de choque y la corona le cae en la
+  mano. Rojo, enfadado, atraviesa otra Onda de Azul con una Embestida y la corona sale disparada al cielo. Todos
+  miran arriba y salen corriendo tras ella, cada uno a su manera. Título.
+- Hecha con los principios de animación de Alan Becker (anticipación, impacto, parones, seguimiento, estelas,
+  cámara que se acerca a cada golpe), sin copiar sus personajes ni escenas. Cada golpe toca de verdad (lo comprueban
+  las pruebas) y nadie se dobla al caer.
 - **Después**, la misma idea en **bucle detrás del menú**: no bloquea nada.
 
 ## La ceremonia al ganar
