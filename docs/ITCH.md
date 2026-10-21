@@ -14,12 +14,14 @@ gestiona Erick; las builds se suben con `tools\publish_itch.ps1`.
 
 ## Antes de hacer la página pública
 
-- [ ] Nombre comprobado en los registros de marcas (USPTO y EUIPO): "Super … Brawl" recuerda a *Super Smash Bros.
-      Brawl* (ver `docs/STATUS.md`, sub-fase 11a).
-- [ ] Política de privacidad publicada (Epic la pide para un juego con EOS): borrador en `docs/PRIVACIDAD.md`,
-      revisado por Erick.
-- [ ] En el Epic Developer Portal: un sandbox de desarrollo aparte del **Live** (hoy el juego usa el Live) y revisar
-      las pautas de Epic para juegos con EOS.
+- [x] Nombre comprobado (2026-10-21, WIPO Global Brand Database, que incluye USPTO y EUIPO): no hay ninguna marca
+      "Super Stick Brawl", "Stick Brawl" ni "Stickbrawl". Si existen "BRAWL" de Supercell en EE. UU. (2022, clases 9,
+      28 y 41), "SUPER SMASH BROS. BRAWL" de Nintendo y "Stick" de Stick Sports en el Reino Unido. Riesgo bajo para un
+      juego gratis en itch.io; si algun dia fuera de pago o a tiendas grandes, consultarlo (no es asesoria legal).
+- [x] Politica de privacidad publicada (2026-10-21, espanol e ingles): https://gist.github.com/KENSHIN11083012/cdc91ffcd9fd1fcb0b1a2c85f0d234a0
+      (Erick: poner ese enlace en la pagina de itch y en el Epic Developer Portal, Brand Settings).
+- [x] ~~Sandbox de desarrollo aparte del Live~~: descartado por Erick (2026-10-21): el proyecto tiene una vida corta y
+      no compensa. Las pruebas siguen usando el Live.
 - [ ] Saber que las credenciales de cliente de EOS van dentro del juego y se pueden extraer (ADR-008): para un
       juego gratis entre amigos se acepta.
 - [ ] Probar la build descargada desde itch.io en un PC que no sea el de desarrollo.
