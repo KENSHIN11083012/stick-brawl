@@ -27,6 +27,13 @@ const KEY_ANALYSIS: Key = KEY_F2
 const KEY_END_ROUND: Key = KEY_F6
 const KEY_END_MATCH: Key = KEY_F7
 
+## Herramientas de prueba: las teclas que cambian la partida (K golpe, R reaparecer y, en el anfitrion, F6 / F7) y
+## los datos de prueba de la ayuda en pantalla (DebugOverlay). Solo en builds de depuracion (el editor, las pruebas,
+## export -Debug); en el juego exportado no estan, para que nadie se lance con la K ni cierre la ronda. F3 (datos de
+## red) y F2 (panel de analisis) solo miran y van siempre. Los escenarios pueden apagarlas para jugar como el
+## juego exportado.
+static var test_tools_enabled: bool = OS.is_debug_build()
+
 var _was_pressed: Dictionary[Key, bool] = { }
 
 

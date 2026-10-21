@@ -83,7 +83,7 @@ $scenarios = @(
     @{ Name = 'run'; Seconds = 8; Seeds = @(1, 2, 3) },
     @{ Name = 'jump'; Seconds = 20; Seeds = @(1) },
     @{ Name = 'knockback'; Seconds = 21; Seeds = @(1, 2, 3) },
-    @{ Name = 'boot_local'; Seconds = 12; Seeds = @(1) },
+    @{ Name = 'boot_local'; Seconds = 12; Seeds = @(1, 2) },
     @{ Name = 'net_spawn'; Seconds = 4; Seeds = @(1) },
     @{ Name = 'codec_mirror'; Seconds = 6; Seeds = @(1) },
     @{ Name = 'net_sync'; Seconds = 6; Seeds = @(1) },

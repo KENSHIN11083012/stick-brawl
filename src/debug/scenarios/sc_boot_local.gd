@@ -5,6 +5,9 @@ extends Scenario
 ## Comprueba que hay nivel, jugador y ayuda en pantalla, que D corre, que W salta, que el golpe de
 ## prueba aturde, que reaparecer crea un jugador nuevo y que F3 muestra los datos de red.
 ## Los ticks del guion cuentan desde que empieza la ronda (tras la carga y la cuenta atras).
+## Semilla 2: como el juego exportado (DebugInput.test_tools_enabled apagado): K no aturde, R no crea otro
+## jugador, F7 no cierra la partida, F3 si muestra los datos de red, y la ayuda ensena solo los controles de
+## verdad (teclado 1, teclado 2 y mando), sin teclas ni datos de prueba.
 
 const SETTLE_TICK: int = 120
 const RUN_START_TICK: int = 130
@@ -13,6 +16,8 @@ const JUMP_TICK: int = 320
 const KNOCK_TICK: int = 440
 const RESPAWN_TICK: int = 640
 const NET_OVERLAY_TICK: int = 700
+const END_MATCH_TICK: int = 730
+const EXPORTED_SEED: int = 2
 const END_TICK: int = 780
 const KEY_HOLD_TICKS: int = 4
 ## Lo que puede tardar en empezar la ronda: la cuenta atras son 3 s (360 ticks).
@@ -27,6 +32,8 @@ var _run_distance: float = 0.0
 var _jumps: int = 0
 var _stunned_after_knock: bool = false
 var _net_overlay_hidden_at_start: bool = false
+## (Semilla 2) Juega como el juego exportado: sin herramientas de prueba.
+var _exported: bool = false
 ## Tick del harness en el que empezo la ronda, o -1 si aun no.
 var _start_tick: int = -1
 
@@ -37,6 +44,9 @@ func max_ticks() -> int:
 
 func setup() -> void:
 	_main = get_tree().current_scene as Main
+	_exported = seed_value == EXPORTED_SEED
+	DebugInput.test_tools_enabled = not _exported
+	metrics["test_tools"] = not _exported
 	_main.enable_quick()
 	_main.start_local_game()
 
@@ -74,6 +84,10 @@ func step(harness_tick: int) -> void:
 		DebugInput.simulate_key(DebugInput.KEY_NET_OVERLAY, true)
 	elif tick == NET_OVERLAY_TICK + KEY_HOLD_TICKS:
 		DebugInput.simulate_key(DebugInput.KEY_NET_OVERLAY, false)
+	elif tick == END_MATCH_TICK and _exported:
+		DebugInput.simulate_key(DebugInput.KEY_END_MATCH, true)
+	elif tick == END_MATCH_TICK + KEY_HOLD_TICKS and _exported:
+		DebugInput.simulate_key(DebugInput.KEY_END_MATCH, false)
 	elif tick == END_TICK:
 		_report(player)
 
@@ -135,13 +149,34 @@ func _report(player: Stickman) -> void:
 		)
 	if _jumps != 1:
 		problems.append("con la tecla W hay %d saltos (se esperaba 1)" % _jumps)
-	if not _stunned_after_knock:
-		problems.append("la tecla K no aturde")
-	if not respawned:
-		problems.append("la tecla R no crea un jugador nuevo")
+	if _exported:
+		_check_exported(overlay, player, problems)
+	else:
+		if not _stunned_after_knock:
+			problems.append("la tecla K no aturde")
+		if not respawned:
+			problems.append("la tecla R no crea un jugador nuevo")
 	if not standing_again:
 		problems.append("el jugador nuevo no acaba de pie")
 	finish(problems.is_empty(), "; ".join(problems))
+
+
+## (Semilla 2) Lo que no debe pasar en el juego exportado, y lo que se ve en su ayuda.
+func _check_exported(overlay: DebugOverlay, player: Stickman, problems: PackedStringArray) -> void:
+	metrics["match_phase_at_end"] = MatchState.get_phase_name()
+	if _stunned_after_knock:
+		problems.append("sin herramientas de prueba, la tecla K aturde")
+	if player != _first_player or _main.get_lives_spawned() != 1:
+		problems.append("sin herramientas de prueba, la tecla R crea otro jugador")
+	if MatchState.phase != MatchState.Phase.PLAYING:
+		problems.append("sin herramientas de prueba, F7 cierra la partida")
+	var help: String = overlay.text if overlay != null else ""
+	for wanted: String in ["Teclado 1", "Teclado 2", "Mando", "C atacar", "stick der. apuntar"]:
+		if not help.contains(wanted):
+			problems.append("la ayuda no dice '%s'" % wanted)
+	for unwanted: String in ["golpe de prueba", "reaparecer", "F6", "velocidad", "dispositivos"]:
+		if help.contains(unwanted):
+			problems.append("la ayuda del juego exportado dice '%s'" % unwanted)
 
 
 func _get_net_overlay() -> NetDebugOverlay:

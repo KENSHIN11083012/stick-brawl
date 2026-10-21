@@ -4,8 +4,20 @@ extends Label
 ## Fase 4), mas un aviso temporal (conectado, la partida esta llena...). Main lo muestra solo con la
 ## partida en marcha; en el lobby el aviso se ve en la pantalla del lobby. Solo escucha: no cambia
 ## nada del juego.
+## En el juego exportado (sin DebugInput.test_tools_enabled) solo se ven los controles de verdad de los
+## tres tipos de jugador (PLAYER_HELP) y el aviso: ni las teclas de prueba ni los datos de prueba.
 
 const HELP: String = "A / D  mover     W o Espacio  saltar     S + salto  bajar     Raton  apuntar     Clic izq.  jab (mantener y soltar = golpe fuerte)     Clic der.  bloquear\nF  lanzar     Q  habilidad     K  golpe de prueba     R  reaparecer     F3  datos de red     Anfitrion: F6 / F7 fin de ronda / partida     Esc o Start  menu"
+## Los controles, para quien juega (juego exportado): teclado 1, teclado 2 y mando.
+const PLAYER_HELP: String = (
+	"Teclado 1  A / D mover     W o Espacio saltar     Raton apuntar     "
+	+ "Clic izq. atacar (mantener = fuerte)     Clic der. bloquear     F lanzar     Q habilidad\n"
+	+ "Teclado 2  flechas mover y apuntar     flecha arriba o Ctrl saltar     C atacar     V bloquear     "
+	+ "B lanzar     N habilidad\n"
+	+ "Mando  stick izq. mover     stick der. apuntar     A saltar     X atacar     B bloquear     "
+	+ "RB lanzar     Y habilidad\n"
+	+ "Abajo + saltar  bajar de una plataforma     F3  datos de red     Esc o Start  menu"
+)
 const FONT_SIZE: int = 26
 const MARGIN: Vector2 = Vector2(32.0, 24.0)
 ## Lo que dura en pantalla un aviso (salvo los fijos, que duran hasta el siguiente).
@@ -57,6 +69,11 @@ func _process(_delta: float) -> void:
 
 ## Texto completo con el estado de este instante.
 func build_text() -> String:
+	if not DebugInput.test_tools_enabled:
+		var notice_only: String = get_notice()
+		if notice_only.is_empty():
+			return PLAYER_HELP
+		return "%s\n\n>> %s" % [PLAYER_HELP, notice_only]
 	var lines: String = HELP
 	if is_instance_valid(_target):
 		var velocity: Vector2 = _target.get_velocity()

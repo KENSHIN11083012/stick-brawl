@@ -24,8 +24,9 @@ extends Node
 ## el no; durante la carga y la cuenta atras la entrada esta bloqueada (InputRouter.frozen); al
 ## cargar un nivel se encuadra la camara. Las reglas de la partida (zona de muerte, vidas,
 ## reaparicion, quien gana) las lleva MatchReferee, otro hijo que crea este nodo. Y las teclas de
-## prueba: K golpe, R reaparecer, F3 datos de red, F2 panel de analisis y, en el anfitrion, F6
-## cerrar la ronda y F7 cerrar la partida.
+## prueba: F3 datos de red y F2 panel de analisis siempre; K golpe, R reaparecer y, en el anfitrion,
+## F6 cerrar la ronda y F7 cerrar la partida, solo con DebugInput.test_tools_enabled (no en el juego
+## exportado).
 ## Las habilidades de color las lleva AbilityAuthority (otro hijo que crea este nodo al arrancar);
 ## la opcion "sin habilidades" del lobby va en LobbyOptions.
 ## La teoria de decisiones aplicada a la partida (docs/DECISIONES.md) la lleva DecisionTracker, otro
@@ -180,7 +181,7 @@ func _physics_process(_delta: float) -> void:
 	_poll_host_keys(menu_open)
 	var knock: bool = _debug_input.just_pressed(DebugInput.KEY_KNOCKBACK)
 	var respawn: bool = _debug_input.just_pressed(DebugInput.KEY_RESPAWN)
-	if get_player() == null or menu_open:
+	if get_player() == null or menu_open or not DebugInput.test_tools_enabled:
 		return
 	if knock:
 		debug_knockback()
@@ -570,11 +571,12 @@ func _get_quick_level() -> int:
 	return level_id if LevelLoader.has_level(level_id) else LevelLoader.LEVEL_TEST
 
 
-## Teclas de prueba del anfitrion: cerrar la ronda y cerrar la partida. `ignore`: solo se leen.
+## Teclas de prueba del anfitrion: cerrar la ronda y cerrar la partida. `ignore`: solo se leen. En el
+## juego exportado no hacen nada (DebugInput.test_tools_enabled).
 func _poll_host_keys(ignore: bool) -> void:
 	var end_round: bool = _debug_input.just_pressed(DebugInput.KEY_END_ROUND)
 	var end_match: bool = _debug_input.just_pressed(DebugInput.KEY_END_MATCH)
-	if ignore or not NetManager.is_host():
+	if ignore or not DebugInput.test_tools_enabled or not NetManager.is_host():
 		return
 	if end_round:
 		_round_flow.host_end_round()
