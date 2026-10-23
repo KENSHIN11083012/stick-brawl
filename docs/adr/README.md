@@ -1,0 +1,30 @@
+# Registros de decisiones de arquitectura (ADR)
+
+Cada archivo de esta carpeta registra una decisión de arquitectura de Super Stick Brawl con el formato de Nygard (2011):
+título, estado, contexto, decisión, consecuencias y alternativas descartadas. Es la Tabla 23 de la guía del parcial y
+el apartado 4.6 del documento (`docs/parcial/04b_analisis_diseno.md`).
+
+Los ADR-001 a ADR-009 se tomaron mientras se construía el juego y están también, con sus mediciones completas, en
+`docs/DECISIONS.md`. Los ADR-010 a ADR-013 recogen las decisiones del equipo del 2026-10-23 para el parcial.
+
+| ID | Título | Fecha | Estado |
+|---|---|---|---|
+| [ADR-001](ADR-001-deteccion-errores-godot.md) | Cómo se detectan los errores de Godot por línea de comandos | 2026-10-07 | Aceptada |
+| [ADR-002](ADR-002-motor-fisicas-rapier.md) | Motor de físicas 2D: Rapier 2D 0.36.0 | 2026-10-07 | Aceptada |
+| [ADR-003](ADR-003-umbral-articulaciones-ragdoll.md) | Umbral de separación de articulaciones del ragdoll | 2026-10-07 | Aceptada |
+| [ADR-004](ADR-004-musculos-pd-implicito.md) | Músculos y límites con PD implícito | 2026-10-07 | Aceptada |
+| [ADR-005](ADR-005-ajustes-enet.md) | Ajustes obligatorios de ENet y de la red de Godot | 2026-10-07 | Aceptada |
+| [ADR-006](ADR-006-deteccion-caidas.md) | Las caídas bruscas las detecta el juego, no solo ENet | 2026-10-07 | Aceptada |
+| [ADR-007](ADR-007-reintento-pares-red.md) | Reintento de pares de red intermitentes en el gate | 2026-10-14 | Aceptada |
+| [ADR-008](ADR-008-eos-eosg.md) | Epic Online Services con la parte nativa de EOSG | 2026-10-18 | Aceptada |
+| [ADR-009](ADR-009-itch-butler.md) | Publicar en itch.io con butler | 2026-10-19 | Aceptada |
+| [ADR-010](ADR-010-ragdoll-sin-characterbody2d.md) | Ragdoll activo con `RigidBody2D` y articulaciones en lugar de `CharacterBody2D` | 2026-10-23 | Aceptada (pendiente de aprobación del docente) |
+| [ADR-011](ADR-011-godot-4-7-2.md) | Godot 4.7.2 en lugar de 4.5 | 2026-10-23 | Aceptada (pendiente de aprobación del docente) |
+| [ADR-012](ADR-012-input-map-tecla-fisica.md) | Teclado leído del Input Map por tecla física | 2026-10-23 | Aceptada |
+| [ADR-013](ADR-013-pausa-local.md) | Pausa solo en partida local con el árbol en pausa | Pendiente (P1) | Propuesta |
+
+Estados posibles: Propuesta, Aceptada, Reemplazada por ADR-NNN u Obsoleta. Un ADR aceptado no se edita: si la decisión
+cambia, se escribe uno nuevo que lo reemplaza.
+
+Referencia: Nygard, M. (2011, 15 de noviembre). *Documenting architecture decisions*. Cognitect.
+https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions

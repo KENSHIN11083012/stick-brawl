@@ -305,8 +305,8 @@ Las decisiones de arquitectura se registraron mientras se construía el juego, e
 se pasan al formato de Nygard (2011): título, estado, contexto, decisión, consecuencias y alternativas descartadas
 (Tabla 23 de la guía). Los ADR-001 a ADR-009 se escribieron durante un desarrollo dirigido con agentes de IA
 (Anthropic, s. f.) y los aprobó Erick Ocampo; los ADR-010 a ADR-013 recogen las decisiones del equipo del 2026-10-23
-para el parcial. Cada ADR está también como archivo Markdown en `docs/adr/` [PENDIENTE: crear los 13 archivos y
-`docs/adr/README.md` en el siguiente paso]. La @tab:adr es el índice.
+para el parcial. Cada ADR está también como archivo Markdown en `docs/adr/`, con su índice en `docs/adr/README.md`.
+La @tab:adr es el índice.
 
 Tabla: Índice de los registros de decisiones de arquitectura {#tab:adr}
 
