@@ -1,0 +1,36 @@
+@startuml est_sesion_red
+' DIAG-15. Maquina de estados (UML 2.5.1) de la sesion de red: NetManager.Mode (capitulo 4.3,
+' fig:d5-estados-red). Eventos: llamada o senal; [guarda]; / accion. Los motivos de fin son las constantes
+' REASON_* que lleva session_ended(reason).
+' Fuentes: src/autoload/net_manager.gd:22-27, :56-72, :136-145, :149-203, :586-611, :619-670;
+' src/net/silence_watch.gd:17-20.
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam ArrowColor #333333
+skinparam StateBorderColor #333333
+skinparam StateBackgroundColor #FFFFFF
+hide empty description
+
+state "OFFLINE\npartida local con OfflineMultiplayerPeer\n(is_host() verdadero)" as OFFLINE
+state "HOSTING\nanfitrión (peer 1)" as HOSTING
+state "CONNECTING\nesperando WELCOME" as CONNECTING
+state "CLIENT\ncliente admitido" as CLIENT
+
+[*] -down-> OFFLINE : arranque
+OFFLINE -down-> HOSTING : host(port, bind_ip)\n[_transport.create_host() no es null]\n/ session_started(HOSTING)
+OFFLINE -right-> CONNECTING : join(address, port)\n[_transport.create_client() no es null]\n/ HELLO al conectar
+CONNECTING -down-> CLIENT : WELCOME (_handle_welcome)\n[welcome.protocol == protocol_version]\n/ session_started(CLIENT)
+CONNECTING -up-> OFFLINE : WELCOME con otro protocolo / leave(REASON_VERSION_MISMATCH);\nconnection_failed o más de CONNECT_TIMEOUT_MS (8 s)\n/ leave(REASON_CONNECT_FAILED);\nGOODBYE / leave(REASON_MATCH_IN_PROGRESS,\nREASON_LOAD_TIMEOUT o REASON_KICKED)
+CLIENT -up-> OFFLINE : server_disconnected, o SilenceWatch:\n4000 ms sin oír al anfitrión\n/ leave(REASON_HOST_CLOSED);\nGOODBYE / leave(REASON_KICKED, …)
+HOSTING -up-> OFFLINE : leave() desde un menú o al cerrar\nla ventana (NOTIFICATION_WM_CLOSE_REQUEST)\n/ session_ended(REASON_LEFT)
+CLIENT -up-> OFFLINE : leave() / session_ended(REASON_LEFT)
+
+note right of HOSTING
+  En HOSTING el anfitrión expulsa al peer
+  que no envía HELLO en HELLO_TIMEOUT_MS (3 s)
+  y al que lleva 4000 ms callado (peer_left).
+  La sesión no cambia de estado.
+end note
+
+@enduml
