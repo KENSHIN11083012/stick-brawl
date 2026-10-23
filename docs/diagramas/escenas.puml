@@ -1,0 +1,72 @@
+@startuml escenas
+' DIAG-18. Diagrama de escenas (capitulo 4.4): que escena abre el motor, que escenas y datos instancia
+' LevelLoader y como se cambia de nivel sin change_scene_to_* ni reload_current_scene (no hay ninguna
+' llamada en src/). Todo cuelga de Main/World/LevelSlot dentro de la unica escena, main.tscn.
+' Fuentes: project.godot:15 (run/main_scene); src/levels/level_loader.gd:22-49 (LEVELS, TEST_LEVELS),
+' :99-106 (make_level), :138-164 (load_level, unload_level), :186-206 (_on_phase_changed, _send_report);
+' src/levels/level_catalog.gd:15, :116; src/levels/level_builder.gd:16-41; src/lobby/arena_lobby.gd:605-617
+' (_sync_room); src/levels/traps/trap_authority.gd:262-263, :562-575; src/game/round_flow.gd:200-215;
+' src/game/main.gd:145 (_on_level_loaded).
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam ArrowColor #333333
+skinparam ComponentBorderColor #333333
+skinparam ComponentBackgroundColor #FFFFFF
+skinparam ArtifactBackgroundColor #F2F2F2
+skinparam ArtifactBorderColor #555555
+skinparam PackageBorderColor #555555
+skinparam RectangleBorderColor #555555
+skinparam NoteBackgroundColor #FFFBE6
+skinparam NoteBorderColor #999999
+
+artifact "project.godot\nrun/main_scene" as PG
+
+package "Escenas de nivel (.tscn), precargadas con preload" as ESC {
+  artifact "level_test.tscn\n(LEVEL_TEST = 0)" as L0
+  artifact "level_01.tscn … level_05.tscn\n(1 … 5, tema Clasico)" as L15
+  artifact "level_mech.tscn (200)\nlevel_mech2.tscn (201)\nsolo pruebas" as LM
+}
+
+package "Mapas de datos (Resource)" as DAT {
+  artifact "data/maps/<tema>/*.tres\n55 LevelDef (ids 10-199)" as DEF
+  component "LevelCatalog.get_def(level_id)" as LC
+  component "LevelBuilder.build(def)" as LB
+}
+
+rectangle "main.tscn: la única escena que abre el motor" as MAIN {
+  component "Main\n(main.gd)" as M
+  component "LevelLoader\n(level_loader.gd)" as LL
+  component "ArenaLobby\n(creado por código)" as AL
+  rectangle "World/LevelSlot (Node2D)" as SLOT {
+    component "Level\n(nivel de la ronda)" as LV
+    component "Arena\n(ArenaRoom: la sala)" as AR
+  }
+}
+
+PG --> M : el motor la instancia
+L0 ..> LL : LEVELS[0]
+L15 ..> LL : LEVELS[1..5]
+LM ..> LL : TEST_LEVELS
+DEF ..> LC
+LC --> LB
+LL --> LV : make_level(level_id):\nscene.instantiate()
+LB --> LV : o lo construye\npor código
+AL --> AR : _sync_room:\nadd_child en LOBBY,\nremove_child al salir
+
+note right of LL
+  **Cambio de nivel, sin change_scene_to_***
+  1. MatchState.phase_changed → LOADING:
+     LevelLoader.load_level(MatchState.level_id)
+  2. unload_level(): remove_child + queue_free
+     del nivel anterior
+  3. make_level(level_id), name = "Level",
+     _slot.add_child(level)
+  4. level_loaded(level_id) → TrapAuthority.load_traps
+     (Trap<n> bajo Level), FxRig y Main (cámara)
+  5. Petición LEVEL_LOADED al anfitrión; RoundFlow
+     pasa a COUNTDOWN cuando cargaron todos (tope 10 s)
+  6. phase_changed → LOBBY: unload_level()
+     y ArenaLobby vuelve a meter la sala
+end note
+@enduml

@@ -1,0 +1,169 @@
+@startuml clases_jugador
+' Diagrama de clases (UML 2.5.1) del jugador y el combate de Super Stick Brawl (capitulo 4.3,
+' fig:d5-clases-jugador). Complementa a clases_nucleo.puml (DIAG-05); [PENDIENTE: id DIAG en el registro].
+' Estereotipo = tipo de Godot que extiende el script. Fuentes: src/stickman/stickman.gd:9-25, :92-157, :185,
+' :321, :366, :531, :1398; src/stickman/segment.gd:6-43; src/stickman/jump.gd:11-30;
+' src/stickman/attack_controller.gd:40-69, :104-168, :358; src/stickman/shield_controller.gd:17-80;
+' src/combat/hitbox.gd:20-91; src/combat/hurtbox.gd:12-19; src/combat/combat_authority.gd:46-95, :500-527,
+' :703-713, :833; src/combat/knockback.gd:45, :98; src/combat/attack_data.gd:33-62;
+' src/input/input_router.gd:27-59, :109, :184, :208; src/input/player_input.gd:9-56;
+' src/abilities/ability_controller.gd:25-58, :92, :288.
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassBorderColor #333333
+skinparam ArrowColor #333333
+skinparam nodesep 25
+skinparam ranksep 45
+hide empty members
+hide circle
+left to right direction
+
+class InputRouter <<Node>> {
+  +frozen: bool
+  +suspended: bool
+  +bind_device(local_index: int, kind: DeviceKind,\n  device_id: int): bool
+  +get_player_input(player_id: int): PlayerInput
+  +poll_tick(tick: int): void
+}
+
+class PlayerInput <<RefCounted>> {
+  +player_id: int
+  +move: Vector2
+  +aim: Vector2
+  +set_held(button: StringName, held: bool): void
+  +is_held(button: StringName): bool
+  +just_pressed(button: StringName): bool
+}
+
+class Stickman <<Node2D>> {
+  +player_id: int
+  +life_id: int
+  +segments: Array[Segment]
+  +joints: Array[PinJoint2D]
+  +input: PlayerInput
+  +ability: AbilityController
+  -_hitstun_ticks_left: int
+  +{static} create(config: StickmanConfig, p_player_id: int,\n  hip_position: Vector2, color: Color): Stickman
+  +apply_knockback(velocity: Vector2, hitstun_seconds: float,\n  hit_point: Vector2): void
+  +apply_flinch(direction: int, hitstun_seconds: float): void
+  +is_shield_blocking(from_point: Vector2): bool
+  +teleport(offset: Vector2): void
+  «signal» jumped(air: bool)
+  «signal» knocked_back(launch: Vector2)
+  «signal» hit_proposed(proposal: HitProposal)
+}
+
+class Segment <<RigidBody2D>> {
+  +segment_id: Id
+  +max_linear_speed: float = 3250.0
+  +_integrate_forces(state: PhysicsDirectBodyState2D): void
+}
+
+class Jump <<RefCounted>> {
+  +update(config: StickmanConfig, input: PlayerInput,\n  grounded: bool, on_oneway: bool): Action
+}
+enum "Jump.Action" as JumpAction {
+  NONE
+  GROUND_JUMP
+  AIR_JUMP
+  DROP
+}
+
+class AttackController <<RefCounted>> {
+  +phase: Phase
+  +attack_seq: int
+  +update(input: PlayerInput, blocked: bool): void
+  +can_start(): bool
+  +is_hitbox_active(): bool
+  -_pick(held_ticks: int): AttackData
+}
+enum "AttackController.Phase" as AttackPhase {
+  IDLE
+  STARTUP
+  ACTIVE
+  RECOVERY
+}
+
+class ShieldController <<RefCounted>> {
+  +state: State
+  +update(input: PlayerInput, blocked: bool): void
+  +drop(): void
+  +is_up(): bool
+}
+enum "ShieldController.State" as ShieldState {
+  DOWN
+  RAISING
+  UP
+}
+
+class AbilityController <<RefCounted>> {
+  +ability: Ability
+  +active: bool
+  +use_seq: int
+  +physics_update(stunned: bool): bool
+  -_try_use(): void
+  «signal» used(use: AbilityMessage)
+}
+
+class Hitbox <<Area2D>> {
+  +attack_id: int
+  +attack_seq: int
+  +{static} create(p_owner_player_id: int): Hitbox
+  +arm(attack: AttackData, p_attack_seq: int): void
+  +set_active(active: bool): void
+  «signal» victim_hit(hurtbox: Hurtbox)
+}
+
+class Hurtbox <<Area2D>> {
+  +player_id: int
+  +life_id: int
+  +segment_id: int
+}
+
+class AttackData <<Resource>> {
+  +id: int
+  +damage: float
+  +base_knockback: float
+  +knockback_growth: float
+  +charge_ticks: int
+  +cooldown_ticks: int
+}
+
+class CombatAuthority <<Node>> {
+  +ability_gate: AbilityAuthority
+  +host_open_hit(spec: HitSpec): int
+  +host_commit_expired(now_ms: int): void
+  -_find_discard_reason(sender: int,\n  request: Protocol.HitRequest, now_ms: int): int
+  -_host_commit(hit_id: int, result: int, now_ms: int): void
+  -_decide(hit: Protocol.HitEvent): int
+  «signal» hit_confirmed(hit: Protocol.HitEvent)
+  «signal» hit_committed(commit: Protocol.HitCommit)
+  «signal» hit_discarded(reason: Discard)
+}
+
+class Knockback <<RefCounted>> {
+  +{static} compute(percent_after: float, damage: float,\n  weight: float, growth: float, base: float): float
+  +{static} resolve(kb: float, angle_degrees: float, facing: int,\n  max_speed: float, gravity: float): Result
+}
+
+InputRouter *-- "0..4" PlayerInput
+Stickman --> "0..1" PlayerInput : input
+Stickman --> "0..1" AbilityController : ability
+Stickman *-- "11" Segment
+Stickman *-- "1" Jump
+Stickman *-- "1" AttackController
+Stickman *-- "1" ShieldController
+Stickman *-- "1" Hitbox
+Stickman *-- "3" Hurtbox
+Jump +-- JumpAction
+AttackController +-- AttackPhase
+ShieldController +-- ShieldState
+AttackController --> "2" AttackData : jab y golpe fuerte
+Hitbox ..> Hurtbox : victim_hit
+CombatAuthority ..> Stickman : «observa» hit_proposed
+CombatAuthority ..> Knockback : compute(), resolve()
+CombatAuthority ..> AttackData
+@enduml

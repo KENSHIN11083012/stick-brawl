@@ -1,0 +1,67 @@
+@startgantt
+' DIAG-22. Cronograma real por iteracion (fechas de autor de git, dias calendario) e hitos con fecha real.
+' Fuente: docs/parcial/_ids.md secciones 1 y 2; docs/parcial/_hechos/05_proceso.md secciones 2 y 3.
+' H-06, H-07, H-08 y el fin de I4 no tienen fecha todavia: no se dibujan.
+<style>
+ganttDiagram {
+  task {
+    FontSize 11
+  }
+  milestone {
+    FontSize 11
+  }
+  separator {
+    FontSize 11
+    FontStyle bold
+  }
+}
+</style>
+language es
+printscale daily
+Project starts 2026-10-07
+2026-10-09 to 2026-10-11 are colored in #E0E0E0
+2026-10-22 is colored in #E0E0E0
+
+-- I1: base jugable --
+[I1 (2 días)] as [I1] starts 2026-10-07 and ends 2026-10-08
+[I1] is colored in #1F4E79
+[Fase 0: entorno, GUT, lint y gate] starts 2026-10-07 and ends 2026-10-07
+[Fase 1: stickman ragdoll] starts 2026-10-07 and ends 2026-10-07
+[Fase 2: red ENet] starts 2026-10-07 and ends 2026-10-07
+[Fase 3: entrada y lobby] starts 2026-10-07 and ends 2026-10-07
+[Fase 4: combate tipo Smash] starts 2026-10-07 and ends 2026-10-08
+[Habilidades por color] starts 2026-10-08 and ends 2026-10-08
+[Sala jugable, ratón y escudo] starts 2026-10-08 and ends 2026-10-08
+[H-01 Stickman controlable] happens 2026-10-07
+[H-02 Combate local y en red] happens 2026-10-08
+
+-- I2: contenido --
+[I2 (5 días)] as [I2] starts 2026-10-12 and ends 2026-10-16
+[I2] is colored in #1F4E79
+[Música y cámara lenta del KO final] starts 2026-10-12 and ends 2026-10-12
+[Trampas y Teoría de Decisiones] starts 2026-10-13 and ends 2026-10-13
+[Armas y director de armas] starts 2026-10-13 and ends 2026-10-14
+[Mecánicas y catálogo de mapas] starts 2026-10-14 and ends 2026-10-14
+[Sonidos propios] starts 2026-10-14 and ends 2026-10-14
+[Primera build de Windows] starts 2026-10-15 and ends 2026-10-15
+[Mecánicas físicas] starts 2026-10-15 and ends 2026-10-16
+[H-03 Primera build probada en dos PCs] happens 2026-10-15
+
+-- I3: publicación y narrativa --
+[I3 (5 días)] as [I3] starts 2026-10-17 and ends 2026-10-21
+[I3] is colored in #1F4E79
+[Red local: IP real y búsqueda] starts 2026-10-17 and ends 2026-10-18
+[11a nombre y 11b EOS base] starts 2026-10-18 and ends 2026-10-18
+[11c internet con código y 11d itch.io (0.1.0)] starts 2026-10-19 and ends 2026-10-19
+[L1-L4 lore] starts 2026-10-19 and ends 2026-10-19
+[L5-L7 guardianes del trono] starts 2026-10-20 and ends 2026-10-20
+[Intro rehecha y versión 0.2.0] starts 2026-10-20 and ends 2026-10-21
+[H-04 Juego por internet entre dos redes] happens 2026-10-19
+[H-05 Versión 0.2.0] happens 2026-10-21
+
+-- I4: parcial (en curso, fin pendiente) --
+[I4 (desde 2026-10-23)] as [I4] starts 2026-10-23 and ends 2026-10-23
+[I4] is colored in #7F7F7F
+[P3 Input Map (sin commit)] starts 2026-10-23 and ends 2026-10-23
+[Documento del parcial] starts 2026-10-23 and ends 2026-10-23
+@endgantt

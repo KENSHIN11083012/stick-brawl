@@ -1,0 +1,31 @@
+@startsalt
+' DIAG-27. Wireframe del HUD de la partida (Hud + AbilityHudView + AmmoHud + DebugOverlay).
+' Textos y medidas: src/ui/hud.gd:1-60 y :91-108; src/weapons/ammo_hud.gd:1-20;
+' src/ui/debug_overlay.gd:11-19 (PLAYER_HELP, solo con "Ayuda en pantalla" = Si).
+' Los nombres, vidas, % y reloj son de ejemplo. Las rayas blancas solo sirven para centrar.
+{+
+  {
+    <size:9>Teclado 1  A / D mover     W o Espacio saltar     Raton apuntar     Clic izq. atacar (mantener = fuerte)     Clic der. bloquear     F lanzar     Q habilidad</size>
+    <size:9>Teclado 2  flechas mover y apuntar     flecha arriba o Ctrl saltar     C atacar     V bloquear     B lanzar     N habilidad</size>
+    <size:9>Mando  stick izq. mover     stick der. apuntar     A saltar     X atacar     B bloquear     RB lanzar     Y habilidad</size>
+    <size:9>Abajo + saltar  bajar de una plataforma     F3  datos de red     Esc o Start  menu</size>
+  }
+  { <color:white>_________________________________________________________________________________________________________________________________________________</color> | {+ <size:20><b>4:59</b></size> } }
+  .
+  { <color:white>_______________________________________________</color> | <i>el nivel y los jugadores: arco de enfriamiento sobre la cabeza de los jugadores</i> }
+  { <color:white>_______________________________________________</color> | <i>de este PC, corona del ganador anterior, parpadeo del invencible, brillo de la carga</i> }
+  .
+  { <color:white>______________________________________________________________________</color> | {
+    . | . | <size:9><&minus> 15</size> | . | .
+    {+ <color:#E6B800><&media-stop></color> Jugador 1
+       <&media-record><&media-record><&media-record>   <size:18><b>25.0%</b></size>
+       <color:#E6B800>________</color> } | . | {+ <color:#E05040><&media-stop></color> Jugador 2
+       <&media-record><&media-record><color:#CCCCCC><&media-record></color>   <size:18><b><color:#FF8524>112.4%</color></b></size>
+       <color:#E05040>___</color> } | . | {+ <color:#AAAAAA><&media-stop> Jugador 3</color>
+       <color:#CCCCCC><&media-record><&media-record><&media-record></color>   <b>ELIMINADO</b>
+       . }
+  } }
+  <i>Paneles abajo y centrados: color, nombre, un punto por vida y % (de blanco a rojo oscuro). La línea de color</i>
+  <i>es el enfriamiento de la habilidad; encima del panel, a la derecha, la munición del arma.</i>
+}
+@endsalt

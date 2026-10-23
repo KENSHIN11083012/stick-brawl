@@ -1,0 +1,55 @@
+@startuml sec_habilidad_blink
+' DIAG-09. Secuencia (UML 2.5.1): movimiento especial Blink (jugador amarillo) con la validacion del anfitrion
+' (capitulo 4.3, fig:d5-sec-blink). Flecha llena = llamada; flecha abierta = senal.
+' Fuentes: src/stickman/stickman.gd:263-265 (ability.physics_update), :1398-1412 (teleport);
+' src/abilities/ability_controller.gd:92-107, :284-347; src/abilities/ability_blink.gd:44-68;
+' src/abilities/ability_authority.gd:144-145, :313-334 (_on_request), :338-368 (_find_denial),
+' :373-395 (_send_denial), :400-437 (_on_event, _apply_use, _apply_denial), :455-477;
+' src/abilities/ability_fx.gd:132-133, :205-213; data/abilities/blink.tres (cooldown_ticks 720).
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam maxMessageSize 120
+skinparam ParticipantPadding 2
+skinparam BoxPadding 2
+autonumber
+hide footbox
+
+box "PC del jugador amarillo" #EEF3FB
+participant "Stickman" as ST
+participant "Ability-\nController" as AC
+participant "AbilityBlink" as AB
+participant "Ability-\nAuthority" as AA
+participant "AbilityFx" as FX
+end box
+participant "Net-\nManager" as NM
+box "Anfitrión" #F2F2F2
+participant "Ability-\nAuthority" as AH
+end box
+
+ST -> AC : physics_update(stunned)
+AC -> AC : _try_use()
+AC -> AA : gate: can_use_now()
+note right of AC : y cooldown cumplido\n(AbilityLedger)
+AC -> AB : prepare(ctx)
+AB -> AA : is_space_free(rect)
+AC -> AB : start(ctx)
+AB -> ST : teleport(use_vector)
+AC -> AC : _send(Stage.START)
+AC ->> AA : used(use)
+AA ->> FX : ability_predicted
+AC -> AA : sender: _send_use(use)
+AA -> NM : send_request(ABILITY)
+NM ->> AH : request_received
+AH -> AH : _find_denial()
+alt uso válido
+  AH -> NM : broadcast_event(ABILITY)
+  NM ->> AA : event_received
+  AA -> AC : on_accepted(seq, time_ms)
+  AA ->> FX : ability_used
+else Denial (PHASE, COOLDOWN...)
+  AH -> NM : send_event_to(ABILITY_DENIED)
+  NM ->> AA : event_received
+  AA -> AC : on_denied(seq, has_last, last_ms)
+end
+@enduml

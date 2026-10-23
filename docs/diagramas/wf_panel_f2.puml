@@ -1,0 +1,24 @@
+@startsalt
+' Wireframe del panel de analisis F2 (AnalysisPanel). 5 paginas; no para la partida.
+' Textos: src/ui/analysis_panel.gd:17-43; titulos y notas: src/decision/report_text.gd:15-28.
+{^"AnalysisPanel, página 1 de 5 (encima de cualquier pantalla)"
+  {+
+    <size:18><b>CADENAS DE MARKOV: LAS ACCIONES DE CADA JUGADOR</b></size> | *
+    <i>Estado = lo que hace el jugador. Se anota cada cambio de accion y se estima P mientras juega.</i> | *
+    {+ <i>bloque 1 (texto de ancho fijo)</i>
+       .
+       . } | {+ <i>bloque 2</i>
+               .
+               . }
+    {+ <i>bloque 3</i>
+       .
+       . } | {+ <i>bloque 4</i>
+               .
+               . }
+    F2  pagina siguiente (1 de 5); la ultima cierra el panel | *
+  }
+  <i>Páginas 2 a 5: CADENA DE MARKOV: LA PARTIDA / TEORIA DE JUEGOS: ATACAR / CUBRIRSE / ESPERAR /</i>
+  <i>DECISION CON INCERTIDUMBRE Y UTILIDAD / DIRECTOR DE ARMAS: LA DECISION EN VIVO. Sin datos:</i>
+  <i>"Aun no hay datos: juega una partida (F2 pasa de pagina)."</i>
+}
+@endsalt

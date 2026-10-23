@@ -1,0 +1,67 @@
+@startuml sec_golpe_fuerte
+' DIAG-07. Secuencia (UML 2.5.1): golpe fuerte que conecta, con la validacion del anfitrion (capitulo 4.3,
+' fig:d5-sec-golpe). Red con tres papeles: PC del atacante, anfitrion y PC de la victima; en partida local los
+' tres son el mismo proceso (OfflineMultiplayerPeer). Flecha llena = llamada; flecha abierta = senal.
+' Los parametros de cada llamada estan en el texto del capitulo.
+' Fuentes: src/stickman/stickman.gd:453-469 (_update_attack), :865-875 (_on_victim_hit), :321 (apply_knockback);
+' src/stickman/attack_controller.gd:104-125, :358-373; src/combat/hitbox.gd:60-91, :116-126;
+' src/combat/combat_authority.gd:211-217, :440-492, :518-524, :594-674, :676-738, :743-757, :784-844, :885-893;
+' src/autoload/net_manager.gd:311-326, :371-390; src/autoload/match_state.gd:207-223, :253-257;
+' src/ui/hud.gd:206-213, :408-413; data/attacks/strong_punch.tres (charge_ticks 36, startup 8, active 8).
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam maxMessageSize 120
+skinparam ParticipantPadding 2
+skinparam BoxPadding 2
+autonumber
+hide footbox
+
+box "PC del atacante" #EEF3FB
+participant "Stickman\n(atacante)" as SA
+participant "Hitbox" as HB
+participant "Combat-\nAuthority" as CA
+end box
+participant "Net-\nManager" as NM
+box "Anfitrión" #F2F2F2
+participant "Combat-\nAuthority" as CH
+end box
+box "PC de la víctima" #EEF8EE
+participant "Combat-\nAuthority" as CV
+participant "Stickman\n(víctima)" as SV
+end box
+box "Todos" #FFF8E8
+participant "Match-\nState" as MS
+participant "Hud" as HUD
+end box
+
+SA -> SA : _update_attack()
+SA -> HB : arm()
+SA -> HB : set_active(true)
+HB -> HB : _on_area_entered()
+HB ->> SA : victim_hit
+SA ->> CA : hit_proposed
+CA -> NM : send_request(HIT)
+NM ->> CH : request_received
+CH -> CH : _find_discard_reason()
+alt motivo
+  CH ->> CH : hit_discarded
+else válida
+  CH -> CH : _build_hit()
+  CH -> NM : broadcast_event(HIT)
+  NM ->> CV : event_received
+  CV -> CV : _decide(hit)
+  alt escudo
+    CV -> CV : _parry()
+  else
+    CV -> SV : apply_knockback()
+  end
+  CV -> NM : send_request(HIT_RESULT)
+  NM ->> CH : request_received
+  CH -> CH : _host_commit()
+  CH -> NM : broadcast_event(HIT_COMMIT)
+  NM ->> MS : event_received
+  MS ->> HUD : percent_changed
+  HUD -> HUD : _on_percent_changed()
+end
+@enduml

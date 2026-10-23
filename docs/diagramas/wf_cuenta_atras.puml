@@ -1,0 +1,30 @@
+@startsalt
+' Wireframe de la cuenta atras y del fin de ronda (CountdownOverlay, en Main/FxRig/Overlay).
+' Textos y tiempos: src/ui/countdown_overlay.gd:12-29. El HUD (Hud) se ve debajo en las tres fases.
+{
+{^"COUNTDOWN (3000 ms): 3, 2 y 1, un segundo cada uno"
+  . | . | .
+  . | <size:40><b>3</b></size> | .
+  . | . | .
+  <i>entrada bloqueada; pitido countdown_beep</i> | * | *
+  ---- | ---- | ----
+  <i>HUD: paneles abajo y reloj arriba</i> | * | *
+}
+{^"Entra en PLAYING (0,8 s)"
+  . | . | .
+  . | <size:40><b>¡YA!</b></size> | .
+  . | . | .
+  <i>sonido go; empieza la música play</i> | * | *
+  ---- | ---- | ----
+  <i>HUD: paneles abajo y reloj arriba</i> | * | *
+}
+{^"ROUND_END (2,4 s)"
+  . | . | .
+  . | <size:30><b>FIN DE RONDA</b></size> | .
+  . | . | .
+  <i>sonido round_end; sin música</i> | * | *
+  ---- | ---- | ----
+  <i>HUD: paneles abajo y reloj arriba</i> | * | *
+}
+}
+@endsalt

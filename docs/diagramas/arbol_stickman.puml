@@ -1,0 +1,39 @@
+@startsalt arbol_stickman
+' DIAG-20. Arbol de nodos de un jugador simulado en este PC: Main/World/Players/P<id>_L<vida>
+' (capitulo 4.4). Todo se crea por codigo; no hay escena .tscn del jugador.
+' Fuentes: src/stickman/stickman.gd:185-215 (Stickman.create), :878-886 (_build_combat);
+' src/stickman/stickman_builder.gd:14-60 (build_segments, build_joints); src/stickman/segment.gd:21-33 (NAMES);
+' src/stickman/stickman_config.gd:32-43 (JOINT_NAMES); src/combat/hurtbox.gd:25-57; src/combat/hitbox.gd:40-56;
+' src/weapons/weapon_authority.gd:596-603 (PickupSensor); src/abilities/ability_controller.gd:195-199 (AbilityHitbox);
+' src/game/spawn_manager.gd:188 (nombre P<id>_L<vida>). Capas: src/core/layers.gd.
+{
+{T!
++ **Nodo**                         | **Tipo (class_name)**              | **Capa / máscara**                  | **Lo crea**
++ **P<id>_L<vida>**                | Node2D (Stickman)                  | —                                   | SpawnManager._create → Stickman.create
+++ Head                            | RigidBody2D (Segment)              | body_p1..p4 / world_solid+oneway    | StickmanBuilder.build_segments
++++ Shape                          | CollisionShape2D                   | —                                   | StickmanBuilder.build_segments
++++ HurtboxHead                    | Area2D (Hurtbox)                   | hurtbox / 0                         | Stickman._build_combat
+++ Chest                           | RigidBody2D (Segment)              | body_p1..p4 / world_solid+oneway    | StickmanBuilder.build_segments
++++ Shape                          | CollisionShape2D                   | —                                   | StickmanBuilder.build_segments
++++ HurtboxChest                   | Area2D (Hurtbox)                   | hurtbox / 0                         | Stickman._build_combat
+++ Hip                             | RigidBody2D (Segment)              | body_p1..p4 / world_solid+oneway    | StickmanBuilder.build_segments
++++ Shape                          | CollisionShape2D                   | —                                   | StickmanBuilder.build_segments
++++ HurtboxHip                     | Area2D (Hurtbox)                   | hurtbox / 0                         | Stickman._build_combat
++++ PickupSensor                   | Area2D                             | 0 / pickup                          | WeaponAuthority._on_player_spawned
+++ UpperArmNear, ForearmNear       | RigidBody2D (Segment) ×2, con Shape | body_p1..p4 / world_solid+oneway   | StickmanBuilder.build_segments
+++ UpperArmFar, ForearmFar         | RigidBody2D (Segment) ×2, con Shape | body_p1..p4 / world_solid+oneway   | StickmanBuilder.build_segments
+++ ThighNear, ShinNear             | RigidBody2D (Segment) ×2, con Shape | body_p1..p4 / world_solid+oneway   | StickmanBuilder.build_segments
+++ ThighFar, ShinFar               | RigidBody2D (Segment) ×2, con Shape | body_p1..p4 / world_solid+oneway   | StickmanBuilder.build_segments
+++ JointWaist, JointNeck           | PinJoint2D ×2                      | —                                   | StickmanBuilder.build_joints
+++ JointShoulderNear, JointElbowNear | PinJoint2D ×2                    | —                                   | StickmanBuilder.build_joints
+++ JointShoulderFar, JointElbowFar | PinJoint2D ×2                      | —                                   | StickmanBuilder.build_joints
+++ JointHipNear, JointKneeNear     | PinJoint2D ×2                      | —                                   | StickmanBuilder.build_joints
+++ JointHipFar, JointKneeFar       | PinJoint2D ×2                      | —                                   | StickmanBuilder.build_joints
+++ View                            | Node2D (StickmanView)              | —                                   | Stickman.create
+++ Hitbox                          | Area2D (Hitbox)                    | hitbox / hurtbox                    | Hitbox.create, en _build_combat
++++ Shape                          | CollisionShape2D (cápsula)         | —                                   | Hitbox.create
+++ ShieldView                      | Node2D (ShieldView)                | —                                   | Stickman.create
+++ AbilityHitbox                   | Area2D (Hitbox)                    | hitbox / hurtbox                    | AbilityController.arm_hitbox (al primer uso)
+}
+}
+@endsalt

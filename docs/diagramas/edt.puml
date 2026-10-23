@@ -1,0 +1,68 @@
+@startwbs
+' DIAG-21. EDT de Super Stick Brawl v1.0.0 (3 niveles: proyecto, entregables, paquetes de trabajo).
+' Fuente: docs/parcial/_ids.md seccion 3. El nodo sin caja bajo la raiz solo reparte las ramas a los dos lados.
+<style>
+wbsDiagram {
+  node {
+    FontSize 11
+    MaximumWidth 175
+    Padding 3
+    Margin 2
+  }
+  boxless {
+    FontSize 1
+  }
+}
+</style>
+* <b>1 Super Stick Brawl v1.0.0</b>\nBuild de Windows, repositorio y documento
+**_ <color:white>.</color>
+***< <b>1.1 Gestión del proyecto</b>
+****< 1.1.1 Acta, interesados y metodología
+****< 1.1.2 Iteraciones, hitos y cronograma
+****< 1.1.3 Riesgos y RACI
+***< <b>1.2 Diseño del juego (GDD)</b>
+****< 1.2.1 Concepto, historia y personajes
+****< 1.2.2 Mecánicas, reglas y movimientos especiales
+****< 1.2.3 Niveles y progresión
+****< 1.2.4 Interfaz, wireframes y flujo de pantallas
+****< 1.2.5 Arte, audio y licencias
+***< <b>1.3 Núcleo jugable</b>
+****< 1.3.1 Stickman ragdoll y movimiento
+****< 1.3.2 Combate: %, knockback, golpes, escudo y apuntado
+****< 1.3.3 Reglas y fases de partida
+****< 1.3.4 Habilidades por color
+****< 1.3.5 Armas y director de armas
+***< <b>1.4 Mundo</b>
+****< 1.4.1 Niveles y catálogo de mapas
+****< 1.4.2 Trampas y mecánicas de mapa
+****< 1.4.3 Guardianes del trono
+***< <b>1.5 Interfaz y presentación</b>
+****< 1.5.1 Sala de entrada y menús (incluye P1 y P2)
+****< 1.5.2 HUD y resultados
+****< 1.5.3 Opciones, controles e Input Map (incluye P3)
+****< 1.5.4 Efectos visuales, cámara y ayudas
+****< 1.5.5 Audio: música y efectos
+****< 1.5.6 Narrativa muda
+***> <b>1.6 Red y persistencia</b>
+****> 1.6.1 Red local e IP
+****> 1.6.2 Internet con EOS
+****> 1.6.3 Persistencia de ajustes y progreso
+***> <b>1.7 Análisis y arranque</b>
+****> 1.7.1 Panel F2 y DecisionTracker
+****> 1.7.2 Arranque por argumentos
+***> <b>1.8 Calidad y pruebas</b>
+****> 1.8.1 Pruebas unitarias GUT
+****> 1.8.2 Escenarios M1/M2 y gate
+****> 1.8.3 Casos funcionales en el build
+****> 1.8.4 Rendimiento
+****> 1.8.5 Playtesting y defectos
+***> <b>1.9 Despliegue y cierre</b>
+****> 1.9.1 Exportación y prueba de humo
+****> 1.9.2 Release y publicación
+****> 1.9.3 Manuales y notas de versión
+****> 1.9.4 Retrospectiva y sustentación
+***> <b>1.10 Documentación técnica</b>
+****> 1.10.1 Requisitos y backlog
+****> 1.10.2 Análisis y diseño
+****> 1.10.3 Construcción
+@endwbs

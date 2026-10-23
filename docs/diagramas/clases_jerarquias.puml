@@ -1,0 +1,175 @@
+@startuml clases_jerarquias
+' DIAG-06. Diagrama de clases (UML 2.5.1) con las jerarquias de herencia de Super Stick Brawl (capitulo 4.3,
+' fig:d5-clases-2): proveedores de entrada (estrategia), habilidades (plantilla), trampas y guardianes,
+' transportes de red y recursos de datos. Las clases de Godot van en su paquete. Fuentes:
+' src/input/input_provider.gd:1-23; keyboard_input_provider.gd:16-24, :55, :82, :114; gamepad_input_provider.gd:24,
+' :36, :87; script_input_provider.gd:28, :50; src/net/transport.gd:1-35; enet_transport.gd:1-2;
+' eos_transport.gd:1-26; src/abilities/ability.gd:39-95; ability_dash.gd:27-72; ability_blink.gd:28-68;
+' ability_stomp.gd:32-63; ability_shockwave.gd:25-51; src/levels/traps/trap.gd:41-118;
+' src/levels/mechanics/mech_prop.gd:26-115; mech_boss.gd:21-170; boss_doorkeeper.gd:29-43; boss_armour.gd:43;
+' boss_jester.gd:74; boss_throne.gd:26; mech_guardian.gd:13-21; src/combat/attack_data.gd:33-62.
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassBorderColor #333333
+skinparam ArrowColor #333333
+skinparam PackageBorderColor #777777
+skinparam nodesep 20
+skinparam ranksep 40
+hide empty members
+hide circle
+left to right direction
+
+package "Motor Godot" #F2F2F2 {
+  class RefCounted
+  class Resource
+  class Node2D
+}
+RefCounted <|-- Resource
+
+package "Entrada: estrategia" {
+  class InputProvider {
+    +poll(_into: PlayerInput, _tick: int): void
+    +handle_event(_event: InputEvent): void
+    +reset(): void
+  }
+  class KeyboardInputProvider {
+    +layout: Layout
+    +{static} get_action_keys(p_layout: Layout,\n  name: StringName): Array[Key]
+    +poll(into: PlayerInput, _tick: int): void
+  }
+  class GamepadInputProvider {
+    +device: int
+    +{static} apply_deadzone(raw: Vector2,\n  deadzone: float): Vector2
+    +poll(into: PlayerInput, _tick: int): void
+  }
+  class ScriptInputProvider {
+    +press(tick: int, button: StringName): ScriptInputProvider
+    +poll(into: PlayerInput, tick: int): void
+  }
+}
+
+package "Red: transportes" {
+  class Transport {
+    +create_host(_port: int, _bind_ip: String,\n  _max_clients: int): MultiplayerPeer
+    +create_client(_address: String, _port: int): MultiplayerPeer
+  }
+  class EnetTransport {
+    +create_host(port: int, bind_ip: String,\n  max_clients: int): MultiplayerPeer
+  }
+  class EosTransport {
+    +local_user_id: String
+    +{static} is_available(): bool
+  }
+}
+
+package "Habilidades: plantilla" {
+  class Ability {
+    +id: int
+    +cooldown_ticks: int = 600
+    +attack: AttackData
+    +prepare(_ctx: AbilityController): bool
+    +start(_ctx: AbilityController): void
+    +tick(_ctx: AbilityController): bool
+    +finish(_ctx: AbilityController, _interrupted: bool): void
+    +blocks_actions(): bool
+  }
+  class AbilityDash {
+    +duration_ticks: int = 24
+    +ground_speed: float = 1250.0
+  }
+  class AbilityBlink {
+    +distance: float = 200.0
+    +min_distance: float = 40.0
+  }
+  class AbilityStomp {
+    +dive_speed: float = 1500.0
+    +radius: float = 150.0
+  }
+  class AbilityShockwave {
+    +cone_range: float = 170.0
+    +half_angle_degrees: float = 35.0
+  }
+}
+
+package "Trampas y guardianes" {
+  class Trap {
+    +trap_id: int
+    +zone: Rect2
+    +attack: AttackData
+    +is_active_at(_elapsed_ms: int): bool
+    +get_gap_at(point: Vector2, _elapsed_ms: int): float
+  }
+  class MechProp {
+    +last_change_ms: int
+    +get_toughness(part: int): int
+    +get_strike_loss(_part: int, attack: AttackData): int
+    +apply_state(part: int, toughness: int,\n  time_ms: int, by: int): bool
+  }
+  class MechBoss {
+    +spec: MechGuardian
+    +get_phase_at(elapsed_ms: int): int
+    +is_stunned_at(elapsed_ms: int): bool
+    +is_active_at(elapsed_ms: int): bool
+    +is_attacking_at(_elapsed_ms: int): bool
+    +draw_guardian(_elapsed_ms: int, _stunned: bool): void
+  }
+  class BossDoorkeeper {
+    +get_slam_phase(): int
+    +get_wave_reach_at(elapsed_ms: int): float
+    +is_attacking_at(elapsed_ms: int): bool
+  }
+  class BossArmour {
+    +is_attacking_at(elapsed_ms: int): bool
+  }
+  class BossJester {
+    +is_attacking_at(elapsed_ms: int): bool
+  }
+  class BossThrone {
+    +is_attacking_at(elapsed_ms: int): bool
+  }
+}
+
+package "Datos (Resource)" {
+  class MechGuardian {
+    +toughness: int = 60
+    +stun_ms: int = 3000
+    +min_strike_damage: float = 8.0
+    +blast_factor: float = 2.0
+    +period_ms: int = 4000
+    +validate(): PackedStringArray
+  }
+  class AttackData {
+    +damage: float
+    +charge_ticks: int
+    +validate(): PackedStringArray
+  }
+}
+
+RefCounted <|-- InputProvider
+InputProvider <|-- KeyboardInputProvider
+InputProvider <|-- GamepadInputProvider
+InputProvider <|-- ScriptInputProvider
+RefCounted <|-- Transport
+Transport <|-- EnetTransport
+Transport <|-- EosTransport
+Resource <|-- Ability
+Ability <|-- AbilityDash
+Ability <|-- AbilityBlink
+Ability <|-- AbilityStomp
+Ability <|-- AbilityShockwave
+Node2D <|-- Trap
+Trap <|-- MechProp
+MechProp <|-- MechBoss
+MechBoss <|-- BossDoorkeeper
+MechBoss <|-- BossArmour
+MechBoss <|-- BossJester
+MechBoss <|-- BossThrone
+Resource <|-- MechGuardian
+Resource <|-- AttackData
+MechBoss --> "1" MechGuardian : spec
+Ability --> "0..1" AttackData : attack
+Trap --> "1" AttackData : attack
+@enduml

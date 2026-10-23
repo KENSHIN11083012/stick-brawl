@@ -1,0 +1,29 @@
+@startuml
+' DIAG-24. Mapa del nivel completo: mapa 160 "La puerta del castillo".
+' Datos: data/maps/boss/la_puerta_del_castillo.tres (solids, platforms, spawns, pieces),
+' src/levels/level_def.gd (get_blast_rect: margenes AUTO_BLAST_* 600 / 700 / 600),
+' src/levels/mechanics/boss_doorkeeper.gd (BODY_SIZE, HEAD_RADIUS, SLAM_AT, WINDUP_MS, WAVE_*),
+' src/levels/mechanics/mech_guardian.gd (period_ms 4000), src/weapons/weapon_spawner.gd (DROP_HEIGHT 450,
+' EDGE_MARGIN 40). Coordenadas en px del mundo; y crece hacia abajo.
+' Esquema sin escala: cada columna es una franja de x y cada fila, una altura.
+skinparam defaultFontName Arial
+skinparam legendBackgroundColor white
+skinparam legendBorderColor white
+skinparam legendFontSize 14
+legend
+|= y \\ x |= -1640 a -1040 |= -1040 a -585 |= -585 a -280 |= -280 a 280 |= 280 a 585 |= 585 a 1040 |= 1040 a 1640 |
+|= -1170 |<#F4CCCC> |<#F4CCCC> |<#F4CCCC> |<#F4CCCC> **borde de arriba de la**\n**zona de muerte**: salir = KO |<#F4CCCC> |<#F4CCCC> |<#F4CCCC> |
+|= -920 | |<#FFF2CC> |<#FFF2CC> |<#FFF2CC> **caen las armas**\n(8 s y luego cada 8-12 s;\n3 sueltas como máximo) |<#FFF2CC> |<#FFF2CC> | |
+|= -470 | | | |<#6B8CB8> **plataforma alta**\natravesable\nx -140 a 140 | | | |
+|= -334 | | | |<#8A8C96> **el Portero**\ncabeza\nx -75 a 75 | | | |
+|= -200 | | |<#6B8CB8> **plataforma**\n**izquierda**\nx -560 a -280 |<#8A8C96> el Portero\ncuerpo 150 x 230 |<#6B8CB8> **plataforma**\n**derecha**\nx 280 a 560 | | |
+|= -46 a 0 | |las ondas\nno llegan |<#D9D1B2> **< onda**\nhasta x -585 |<#8A8C96> aviso: 1,6 s\ngolpe: 2,4 s\n(cada vuelta de 4 s) |<#D9D1B2> **onda >**\nhasta x 585 |las ondas\nno llegan | |
+|= 0 |<#EAD1DC> hueco:\nse cae |<#D9EAD3> **apariciones**\n(-940, 0)\n(-780, 0) |<#B7B7C2> suelo |<#B7B7C2> suelo |<#B7B7C2> suelo |<#D9EAD3> **apariciones**\n(780, 0)\n(940, 0) |<#EAD1DC> hueco:\nse cae |
+|= 0 a 64 | |<#9E9EAD> |<#9E9EAD> |<#9E9EAD> **suelo sólido**\nRect2(-1040, 0, 2080, 64) |<#9E9EAD> |<#9E9EAD> | |
+|= 664 |<#F4CCCC> |<#F4CCCC> |<#F4CCCC> |<#F4CCCC> **borde de abajo de la**\n**zona de muerte**: caer = KO |<#F4CCCC> |<#F4CCCC> |<#F4CCCC> |
+
+Zona de muerte (""LevelDef.get_blast_rect""): x -1640 a 1640, y -1170 a 664.
+Zona del guardián (""boss_doorkeeper""): Rect2(-480, -400, 960, 400). Ondas: 700 px/s, frente de 70 x 46 px, 16 % de daño.
+Las armas caen en cualquier tramo libre de suelo o de plataforma, a 40 px o más de sus bordes.
+endlegend
+@enduml

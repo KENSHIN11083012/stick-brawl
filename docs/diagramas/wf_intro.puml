@@ -1,0 +1,25 @@
+@startsalt
+' Wireframe de la introduccion muda (IntroOverlay; hijos Scene, Shade y Title).
+' Textos y tiempos: src/ui/intro_overlay.gd:1-21, :59-89 (tiempos de la escena) y :652-721.
+{
+{^"De 0 a 13,8 s: escena muda (IntroOverlay.IntroScene)"
+  {+
+    . | <i>claro del Bosque, de noche; la cámara sigue la acción</i> | .
+    . | . | .
+    . | <&star> <i>cae la corona</i> | .
+    <&person> <i>Amarillo</i> | <&person> <i>Rojo</i> | <&person> <i>Verde</i>  <&person> <i>Azul</i>
+    ==== | ==== | ====
+    . | <i>sin texto; suena por SfxPlayer; debajo, la música lobby</i> | .
+  }
+}
+{^"De 13,8 a 16 s: fundido al título"
+  {+
+    . | . | .
+    . | <size:30><b>SUPER STICK BRAWL</b></size> | .
+    . | . | .
+    . | <i>sonido round_end; a los 16 s emite closed</i> | .
+  }
+}
+<i>Sale solo la primera vez (progress/intro_seen = 0). Cualquier tecla, botón del ratón o del mando la salta.</i>
+}
+@endsalt

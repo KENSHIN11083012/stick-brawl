@@ -1,0 +1,34 @@
+@startsalt
+' DIAG-30. Wireframe de los resultados (ResultsOverlay + CrownCeremony), fase MATCH_END (3000 ms).
+' Textos: src/ui/results_overlay.gd:15-31 y :104-140; ceremonia: src/fx/crown_ceremony.gd:1-13, :37-52;
+' linea de probabilidad: src/decision/decision_tracker.gd:208-219. Nombres y cifras de ejemplo.
+{
+{^"Con ganador (victoria de uno, derrota de los demás)"
+  {+
+    . | <i>CeremonySlot: el ganador levanta la corona, se la pone (1,3 s)</i> | .
+    . | <i>y lo celebra; los demás quedan tirados a los lados (2,4 s)</i> | .
+    . | <&person>      <&star><&person>      <&person> | .
+    . | <size:24><b>GANADOR</b></size> | .
+    . | <size:34><b><color:#E05040>Jugador 2</color></b></size> | .
+    . | <size:10><color:#A3A8B8>probabilidad de victoria antes del ultimo KO:  Jugador 1 40 %   Jugador 2 60 %</color></size> | .
+  }
+  <i>banda oscura algo por encima del centro; el nombre va en el color del ganador</i>
+}
+{^"Sin ganador por las reglas"
+  {+
+    . | . | .
+    . | <size:34><b>EMPATE</b></size> | .
+    . | . | .
+  }
+  <i>la decidieron las reglas: tiempo agotado con mismas vidas y mismo %, o nadie en pie</i>
+}
+{^"Cerrada a mano (Salir al lobby)"
+  {+
+    . | . | .
+    . | <size:34><b>FIN DE LA PARTIDA</b></size> | .
+    . | . | .
+  }
+  <i>dura 1000 ms y vuelve a la sala</i>
+}
+}
+@endsalt

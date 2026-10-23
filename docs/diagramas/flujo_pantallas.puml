@@ -1,0 +1,62 @@
+@startuml
+' DIAG-17. Flujo de pantallas del build: arranque, sala, partida y resultados, con el evento de cada
+' transicion (detalle en la tabla de transiciones del cap. 2.6). Los menus de la sala y los recuadros de red
+' se detallan en flujo_menus.puml.
+' Fuentes: src/game/main.gd:194-229 (start_from_args, open_menu), :658-668 (_on_match_menu_leave);
+' src/lobby/arena_lobby.gd:429-503 (intro y final), :578-594 y :690-721 (eliminar y empezar), :672-685
+' (fin de sesion); src/game/round_flow.gd:38-55, :93-101, :200-255; src/game/match_referee.gd:348-389;
+' src/ui/match_menu.gd:33-47, :147-166.
+' En gris: pendiente de P1 (pausa y reinicio) y de P2 (creditos).
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F7F7F7
+skinparam ActivityBorderColor #555555
+skinparam ArrowColor #333333
+skinparam NoteBackgroundColor #FFFBE6
+skinparam NoteBorderColor #999999
+
+start
+if (¿primer arranque?\n(progress/intro_seen = 0)) then (sí)
+  :**IntroOverlay**
+  introducción muda;
+  note right: se salta con cualquier tecla o botón,\no termina sola a los 16 s
+else (no: intro ya vista)
+endif
+repeat
+  :**ArenaLobby**
+  sala de entrada (fase LOBBY);
+  note right
+    Sin salir de la sala:
+    · Esc o Start: **LobbyMenu** > **Options** > **ControlsScreen**;
+      <color:gray>Créditos (P2, pendiente)</color>; Salir del juego cierra el juego
+    · caja UNIRSE POR IP: **JoinOverlay**; caja INTERNET: **CodeOverlay**
+    · tras la 10.ª victoria, o golpeando la corona: **EndingOverlay** (15 s)
+    · fin de una sesión de red: vuelve aquí con el motivo
+  end note
+  :con 2 jugadores o más, el % de uno llega a 50
+  (host_eliminate) y pasan 500 ms;
+  :**Carga del nivel** (LOADING)
+  hasta que todos cargan, con tope de 10 s;
+  :**CountdownOverlay** 3, 2, 1 con el HUD
+  (COUNTDOWN, 3 s);
+  :**Ronda** con el HUD (PLAYING), tras ¡YA!;
+  note right
+    Esc o Start (también en la cuenta atrás y en el fin de ronda):
+    **MatchMenu** > Options; Seguir vuelve a la partida.
+    Hoy la partida sigue debajo del menú.
+    <color:gray>P1 (pendiente): en partida local el menú pausa y</color>
+    <color:gray>ofrece Reiniciar ronda; en red nunca hay pausa.</color>
+    Cliente: Salir de la partida lo devuelve a su sala.
+  end note
+  if (¿cómo acaba?) then (queda uno con vidas\no se acaba el tiempo)
+    :**FIN DE RONDA** con el HUD
+    (ROUND_END, 3 s);
+    :**ResultsOverlay**: GANADOR con la ceremonia,
+    o EMPATE (MATCH_END, 3 s);
+  else (MatchMenu: Salir al lobby\n+ Si, salir)
+    :**ResultsOverlay**: FIN DE LA PARTIDA
+    (MATCH_END, 1 s);
+  endif
+repeat while (vuelta a la sala) is (siempre)
+@enduml

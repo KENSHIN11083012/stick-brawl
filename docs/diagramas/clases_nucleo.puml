@@ -1,0 +1,164 @@
+@startuml clases_nucleo
+' DIAG-05. Diagrama de clases (UML 2.5.1) del nucleo de la partida de Super Stick Brawl: partida, red y mundo
+' (capitulo 4.3, fig:clases). El jugador y el combate estan en clases_jugador.puml y las jerarquias en
+' clases_jerarquias.puml.
+' Cada clase es un script GDScript: nombre = class_name (los autoloads no tienen class_name: se nombran como en
+' project.godot:23-27); el estereotipo dice de que tipo de Godot hereda (extends). Solo atributos, metodos y
+' senales principales, con sus tipos tal como estan en el codigo. Fuentes: src/game/main.gd:70-113, :194-243,
+' :418, :492; src/game/round_flow.gd:33-55, :129-200; src/game/match_referee.gd:56-60, :76-77, :201-461;
+' src/game/spawn_manager.gd:14-19, :52-101; src/autoload/match_state.gd:30-97, :134-156, :349;
+' src/autoload/net_manager.gd:40-81, :149-231, :311-318; src/autoload/player_registry.gd:20-24, :90-204;
+' src/levels/level_loader.gd:22-23, :99-168; src/levels/level.gd:65-67, :148, :242; src/ui/hud.gd:206-213, :330,
+' :404-408.
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassBorderColor #333333
+skinparam ArrowColor #333333
+skinparam nodesep 25
+skinparam ranksep 45
+hide empty members
+hide circle
+
+class Main <<Node>> {
+  +arena_enabled: bool
+  -_round_flow: RoundFlow
+  -_match_menu: MatchMenu
+  +start_from_args(): void
+  +start_host_game(port: int, bind_ip: String): Error
+  +start_join_game(address: String, port: int): Error
+  +refresh_input_gates(): void
+  -_update_view(): void
+}
+
+class RoundFlow <<Node>> {
+  +min_players: int = 2
+  +rounds_per_match: int = 1
+  +round_end_ms: int = 3000
+  +match_end_ms: int = 3000
+  +host_start_match(level_id: int, next_level: Callable): bool
+  +host_end_round(winner_player_id: int): bool
+  +host_end_match(winner_player_id: int): bool
+  -_step_loading(now_ms: int): void
+  -_enter_lobby(): void
+  «signal» start_refused(reason: StringName)
+  «signal» round_starting(round_number: int)
+}
+
+class MatchReferee <<Node>> {
+  +stocks_per_player: int
+  +time_limit_s: int
+  +host_step(now_ms: int): void
+  +host_update_crown(): void
+  -_report_own_kos(): void
+  -_host_ko(victim_id: int, position: Vector2,\n  cause: int, now_ms: int): void
+  -_host_respawn_due(now_ms: int): void
+  «signal» ko_decided(ko: Protocol.KoEvent)
+  «signal» round_decided(winner_id: int, by_time: bool)
+}
+
+class MatchState <<autoload, Node>> {
+  +phase: Phase
+  +round_number: int
+  +level_id: int
+  +start_time_ms: int
+  +winner_id: int
+  +crown_player_id: int
+  +host_announce(new_phase: Phase, new_round: int,\n  new_level_id: int, new_start_time_ms: int,\n  new_winner_id: int): void
+  +get_percent(player_id: int): float
+  +get_stocks(player_id: int): int
+  «signal» phase_changed(phase: Phase, previous: Phase)
+  «signal» percent_changed(player_id: int, percent: float)
+  «signal» stocks_changed(player_id: int, stocks: int)
+  «signal» player_ko(ko: Protocol.KoEvent)
+}
+
+enum "MatchState.Phase" as Phase {
+  LOBBY
+  LOADING
+  COUNTDOWN
+  PLAYING
+  ROUND_END
+  MATCH_END
+}
+
+class NetManager <<autoload, Node>> {
+  +mode: Mode
+  +clock: NetClock
+  +host(port: int, bind_ip: String): Error
+  +join(address: String, port: int): Error
+  +use_transport(transport: Transport): Error
+  +is_host(): bool
+  +now_ms(): int
+  +send_request(kind: int, data: PackedByteArray): void
+  +broadcast_event(kind: int, data: PackedByteArray): void
+  «signal» request_received(sender: int, kind: int, data: PackedByteArray)
+  «signal» event_received(seq: int, kind: int, data: PackedByteArray)
+  «signal» session_ended(reason: StringName)
+}
+
+class PlayerRegistry <<autoload, Node>> {
+  +host_add_player(peer_id: int, local_index: int,\n  color_preference: int): int
+  +get_player_ids(): PackedInt32Array
+  +is_local(player_id: int): bool
+  «signal» changed
+  «signal» player_added(player_id: int)
+  «signal» player_removed(player_id: int)
+}
+
+class SpawnManager <<Node>> {
+  +{static} CONFIG: StickmanConfig
+  +host_spawn_player(player_id: int, hip_position: Vector2): void
+  +host_despawn_player(player_id: int): void
+  +get_stickman(player_id: int): Stickman
+  +get_life_id(player_id: int): int
+  «signal» player_spawned(player_id: int, node: Node2D)
+  «signal» player_despawned(player_id: int)
+}
+
+class LevelLoader <<Node>> {
+  +{static} make_level(level_id: int): Level
+  +load_level(level_id: int): bool
+  +unload_level(): void
+  +get_level(): Level
+  «signal» level_loaded(level_id: int)
+  «signal» level_unloaded
+}
+
+class Level <<Node2D>> {
+  +display_name: String
+  +blast_rect: Rect2
+  +get_spawn_points(): Array[SpawnPoint]
+  +validate(): PackedStringArray
+}
+
+class Hud <<Control>> {
+  +rebuild(): void
+  -_on_percent_changed(player_id: int, _percent: float): void
+  -_on_stocks_changed(_player_id: int, _stocks: int): void
+}
+
+class Stickman <<Node2D>>
+
+Main *-- "1" RoundFlow
+Main *-- "1" MatchReferee
+Main *-- "1" SpawnManager
+Main *-- "1" LevelLoader
+Main *-- "1" Hud
+MatchState +-- Phase
+RoundFlow --> "1" SpawnManager : _spawner
+RoundFlow --> "1" LevelLoader : _loader
+RoundFlow ..> MatchState : host_announce()
+MatchReferee --> RoundFlow : host_end_round()
+MatchReferee --> SpawnManager : host_spawn_player()
+MatchReferee ..> MatchState : host_announce_ko()
+MatchState ..> NetManager : «observa» event_received
+PlayerRegistry ..> NetManager : «observa» request_received
+Hud ..> MatchState : «observa» percent_changed
+Hud ..> PlayerRegistry : «observa» changed
+LevelLoader ..> MatchState : «observa» phase_changed
+LevelLoader o-- "0..1" Level
+SpawnManager *-- "0..4" Stickman
+@enduml

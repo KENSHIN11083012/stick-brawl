@@ -1,0 +1,64 @@
+@startuml core_loop_gdd
+' DIAG-23. Core loop del GDD (capítulo 2.3). Clases, funciones, señales y fases con el nombre que tienen en src/.
+' Los textos en mayúsculas (COLOR, NIVEL, FIN DE RONDA, GANADOR, EMPATE, ELIMINADO) son los que ve el jugador.
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #333333
+skinparam ActivityDiamondBackgroundColor #F2F2F2
+skinparam PartitionBorderColor #666666
+skinparam ArrowColor #333333
+
+title Core loop de Super Stick Brawl: sesión, ronda y golpe
+
+start
+:Abrir el juego: sala LOCAL de ArenaLobby
+(la primera vez, antes, IntroOverlay);
+repeat
+  partition "Sala de entrada (MatchState.Phase.LOBBY)" {
+    :Unirse moviéndose o pulsando un botón
+    (DeviceJoin);
+    :Golpear la caja COLOR: el color decide la habilidad;
+    :El anfitrión golpea la caja NIVEL
+    (ArenaLobby._on_level_crate);
+    :Pegar a un amigo hasta 50 %
+    (ArenaLobby.host_eliminate);
+  }
+  :LOADING y COUNTDOWN: 3, 2, 1, ¡YA!
+  (RoundFlow, CountdownOverlay);
+  partition "Ronda (MatchState.Phase.PLAYING)" {
+    repeat
+      :Moverse, saltar, doble salto
+      o bajar de plataforma (Jump.update);
+      :Coger el arma que cae del cielo
+      (WeaponAuthority.request_pickup);
+      :Atacar: jab, golpe fuerte cargado, disparo,
+      lanzar el arma o habilidad del color;
+      :Bloquear con el escudo (ShieldController)
+      y esquivar trampas y guardián;
+      :Cada golpe confirmado sube el % de la víctima
+      (MatchState.percent_changed);
+      if (¿La cadera de alguien sale de Level.blast_rect?) then (sí)
+        :KO: pierde una vida
+        (MatchState.player_ko);
+        if (¿Le quedan vidas?) then (sí)
+          :Reaparece a los 1500 ms con 0 %
+          e invencible 2000 ms (MatchReferee, SpawnManager);
+        else (no)
+          :ELIMINADO hasta la ronda siguiente;
+        endif
+      else (no)
+      endif
+    repeat while (¿Quedan 2 o más con vidas y el reloj de 300 s no llegó a 0:00?) is (sí) not (no)
+  }
+  :ROUND_END: FIN DE RONDA
+  (MatchReferee.host_step, RoundFlow.host_end_round);
+  :MATCH_END: ResultsOverlay con GANADOR y CrownCeremony,
+  o EMPATE si nadie gana;
+  :Si hubo ganador, lleva la corona (Crown)
+  en la sala y en la partida siguiente;
+repeat while (¿Otra partida? Vuelta a la sala a los 3000 ms) is (sí) not (no)
+:LobbyMenu > Salir del juego;
+stop
+@enduml

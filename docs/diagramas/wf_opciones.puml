@@ -1,0 +1,33 @@
+@startsalt
+' DIAG-29. Wireframe de la pantalla de opciones (Options, nodo OptionsScreen).
+' Textos y orden: src/ui/options.gd:24-77 y :105-118 (Settings.KEYS + 3 filas); valores por defecto:
+' src/core/settings.gd:63-73; formato de los valores: options.gd:288-291.
+{^"Options (OptionsScreen): sin fondo propio, sobre el menú que la abre"
+  {
+    <size:22><b>OPCIONES</b></size> | . | .
+    [<b>Volumen general</b>] | ~<  80  > | <i>con el foco al abrir</i>
+    [Volumen de efectos] | ~<  100  > | .
+    [Volumen de musica] | ~<  70  > | .
+    [Pantalla completa] | No | .
+    [Sincronizacion vertical] | Si | .
+    [Sacudida de pantalla] | ~<  100  > | <i>paso 10</i>
+    [Ayuda en pantalla] | Si | .
+    [Brillo (glow)] | Si | .
+    [Zona muerta del mando] | ~<  25  > | <i>10 a 50</i>
+    [Calibrar mando] | Suelta los sticks y acepta | .
+    [Controles] | . | <i>abre ControlsScreen</i>
+    [Volver] | . | <i>sale y guarda</i>
+    Arriba / abajo: moverse     Izquierda / derecha: cambiar     Enter o A: alternar     Esc o B: volver | * | *
+  } | {
+    Nombre
+    "Jugador 1        "
+    .
+    Director de armas (anfitrion)
+    [Bayes]
+    .
+    <i>solo con ratón:</i>
+    <i>clic izquierdo, el siguiente;</i>
+    <i>clic derecho, el anterior</i>
+  }
+}
+@endsalt

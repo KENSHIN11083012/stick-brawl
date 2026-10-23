@@ -1,0 +1,51 @@
+@startuml c4_contenedores
+' DIAG-03. C4 nivel 2 (contenedores) de Super Stick Brawl (capitulo 4.1, fig:c4-contenedores).
+' Fuentes: export_presets.cfg (export_path .out/build/super-stick-brawl.exe, embed_pck=false, x86_64,
+' export_d3d12=2, include_filter, exclude_filter); addons/godot-rapier2d/godot-rapier2d.gdextension:12;
+' addons/epic-online-services-godot/eosg.gdextension:12, :28; VERSIONS.md (Godot 4.7.2, Rapier 0.36.0,
+' EOSG 2.3.1, EOS SDK 1.19.1.2); project.godot:17-18 (user://), :159 (Rapier2D), :163 (d3d12);
+' src/core/settings.gd:33, :144, :176; src/net/transports/eos_service.gd:12-14, :269 (eosg-cache);
+' src/net/transports/enet_transport.gd; src/net/transports/eos_transport.gd; tools/export.ps1:1-2.
+!include <C4/C4_Container>
+
+skinparam defaultFontName Arial
+skinparam wrapWidth 230
+LAYOUT_TOP_DOWN()
+
+UpdateLegendTitle("Leyenda")
+UpdateElementStyle("person", $legendText="Persona")
+UpdateElementStyle("container", $legendText="Contenedor (ejecutable, biblioteca o datos)")
+UpdateElementStyle("external_system", $legendText="Sistema externo")
+UpdateSystemBoundaryStyle($type="Sistema", $legendText="Límite del sistema")
+
+Person(jugador, "Jugador local", "Teclado, ratón y mandos")
+
+System_Boundary(ssb, "Super Stick Brawl (carpeta del zip super-stick-brawl-win64.zip y carpeta user://)") {
+  Container(exe, "super-stick-brawl.exe", "Plantilla de exportación release de Godot 4.7.2, Windows x86_64, D3D12", "Ejecuta el juego: carga el .pck, los scripts GDScript y las GDExtension")
+  ContainerDb(pck, "super-stick-brawl.pck", "Paquete de recursos de Godot (sin cifrar)", "Escenas, scripts, data/*.tres, los .gdextension y data/eos/credentials.cfg")
+  Container(rapier, "libgodot_rapier.windows.x86_64-\npc-windows-msvc.dll", "GDExtension Rapier 2D 0.36.0", "Motor de física 2D (physics_engine = Rapier2D)")
+  Container(eosg, "libeosg.windows.\ntemplate_release.x86_64.dll", "GDExtension EOSG 2.3.1", "Puente entre GDScript y el EOS SDK (singleton IEOS)")
+  Container(eossdk, "EOSSDK-Win64-Shipping.dll y x64/xaudio2_9redist.dll", "EOS SDK 1.19.1.2", "SDK nativo de Epic y su dependencia")
+  ContainerDb(cfg, "user://settings.cfg", "ConfigFile (texto)", "Ajustes, reposo de los mandos, nombre y progreso del lore. Al lado, user://eosg-cache")
+}
+
+System_Ext(otro, "Otro PC con Super Stick Brawl", "Anfitrión o cliente")
+System_Ext(eos, "Epic Online Services", "Connect (Device ID), salas, P2P y relay")
+System_Ext(itch, "itch.io", "Descarga del zip")
+
+Lay_L(jugador, itch)
+Lay_D(eossdk, eos)
+Lay_R(eos, otro)
+
+Rel_L(jugador, itch, "Descarga y descomprime el zip", "HTTPS")
+Rel(jugador, exe, "Juega")
+Rel_R(exe, pck, "Lo carga al arrancar")
+Rel(exe, rapier, "Simula los cuerpos y las juntas", "GDExtension")
+Rel(exe, eosg, "Llama a IEOS solo al usar la caja INTERNET", "GDExtension")
+Rel_R(eosg, eossdk, "Usa", "API C")
+Rel(eossdk, eos, "Login, sala y P2P", "Internet")
+Rel_L(exe, cfg, "Lee al arrancar y guarda al cerrar Opciones", "ConfigFile")
+Rel(exe, otro, "Peticiones, eventos y snapshots", "ENet UDP 24565 o P2P de EOS (socket SSBGAME)")
+
+SHOW_LEGEND()
+@enduml

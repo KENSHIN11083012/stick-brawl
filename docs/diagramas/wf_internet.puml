@@ -1,0 +1,15 @@
+@startsalt
+' Wireframe del recuadro para jugar por internet (CodeOverlay), desde la caja INTERNET (EOS).
+' Textos: src/lobby/code_overlay.gd:19-25 y :32-57.
+{^"CodeOverlay (sobre la sala oscurecida)"
+  {+
+    <size:20><b>JUGAR POR INTERNET</b></size> | * | *
+    "Codigo      " | * | *
+    <i>Codigo es el texto del campo vacío</i> | * | *
+    <color:#FFB84C>El codigo son 6 letras y numeros (lo ve quien crea la partida).</color> | * | *
+    [<b>Crear partida</b>] | [Unirse] | [Cancelar]
+    Crea una partida o escribe el codigo de un amigo     Enter: unirse     Esc: cancelar | * | *
+  }
+  <i>La línea de aviso solo sale con un código que no vale. Con mando se puede crear, pero no escribir el código.</i>
+}
+@endsalt

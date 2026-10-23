@@ -1,0 +1,26 @@
+@startsalt
+' DIAG-28. Wireframe del menu de la partida (MatchMenu), sobre el juego oscurecido y desenfocado (MenuBlur).
+' Textos: src/ui/match_menu.gd:31-47 y :96-114. Hoy la partida sigue debajo (no hay pausa).
+' P1 (pendiente): pausa real solo en partida local y la opcion Reiniciar ronda (RF-06, RF-07, ADR-013).
+{
+{^"MatchMenu, vista LIST (hoy)"
+  <size:20><b>MENU</b></size> | .
+  <color:#FFB84C>La partida sigue: aqui no hay pausa</color> | <color:red><i>PENDIENTE P1: en partida local, pausa</i></color>
+  [<b>Seguir</b>] | <i>con el foco al abrir</i>
+  [Opciones] | <i>abre Options encima</i>
+  [Reiniciar ronda] | <color:red><i>PENDIENTE P1: solo partida local</i></color>
+  [Salir al lobby] | <i>anfitrión o partida local (cliente: Salir de la partida)</i>
+  Flechas o cruceta: moverse     Enter o A: elegir | *
+  Esc, B o Start: cerrar | *
+}
+{^"MatchMenu, vista CONFIRM"
+  <size:20><b>SALIR</b></size> | .
+  <color:#FFB84C>La partida termina para todos</color> | <i>cliente: Dejas la partida y vuelves</i>
+  <color:#FFB84C>y se vuelve al lobby.</color> | <i>al menu principal.</i>
+  [<b>No, seguir jugando</b>] | <i>con el foco</i>
+  [Si, salir] | .
+  Flechas o cruceta: moverse     Enter o A: elegir | *
+  Esc o B: volver     Start: cerrar | *
+}
+}
+@endsalt

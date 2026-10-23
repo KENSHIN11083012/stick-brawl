@@ -1,0 +1,49 @@
+@startuml est_guardian
+' DIAG-12. Maquina de estados (UML 2.5.1) de un enemigo: el guardian BossDoorkeeper ("el Portero", mapa 160
+' La puerta del castillo), con las reglas comunes de MechBoss (capitulo 4.3, fig:estados-jefe).
+' No hay enum: el estado sale de funciones puras de t = ms de red desde el inicio de la ronda
+' (get_phase_at(t) = posmod(t, spec.period_ms)) y del aguante replicado (evento PROP_STATE).
+' Fuentes: src/levels/mechanics/mech_boss.gd:3-14, :39-52, :61-64, :101-102, :128-137;
+' src/levels/mechanics/boss_doorkeeper.gd:3-43, :100-106; src/levels/mechanics/mech_guardian.gd:13-17;
+' src/levels/mechanics/prop_authority.gd:119-128, :256-306; src/levels/traps/trap_authority.gd:426-467.
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam ArrowColor #333333
+skinparam StateBorderColor #333333
+skinparam StateBackgroundColor #FFFFFF
+hide empty description
+
+[*] --> ACTIVO : TrapAuthority.load_traps(level)\nal cargar el mapa 160 (aguante 60)
+
+state "Activo (patrón de period_ms = 4000 ms)" as ACTIVO {
+  state "REPOSO\nrespira" as REPOSO
+  state "AVISO\nlevanta los brazos" as AVISO
+  state "ATAQUE\ndos ondas a 700 px/s\n(is_attacking_at(t))" as ATAQUE
+  state fase <<choice>>
+  [*] --> fase
+  fase --> REPOSO : [fase < 1600 ms\no ondas fuera]
+  fase --> AVISO : [1600 <= fase < 2400 ms]
+  fase --> ATAQUE : [ondas dentro]
+  REPOSO --> AVISO : [get_phase_at(t) >=\nget_slam_phase() - WINDUP_MS\n(2400 - 800 = 1600 ms)]
+  AVISO --> ATAQUE : [get_phase_at(t) >=\nget_slam_phase() (2400 ms)]
+  ATAQUE --> REPOSO : [get_wave_reach_at(t) == -1:\nlas ondas pasaron el borde]
+  ATAQUE --> ATAQUE : la onda toca a un jugador [PLAYING]\n/ Touch al anfitrión (TrapAuthority),\ngolpe de 16 %
+}
+
+state "MAREADO\nestrellas, no ataca" as MAREADO
+
+ACTIVO --> ACTIVO : golpe con damage >= 8, bala o explosión\n[queda aguante] / host_damage(): PROP_STATE\n(aguante - pérdida)
+ACTIVO --> MAREADO : host_damage() [aguante llega a 0]\n/ PROP_STATE con time_ms = now_ms + stun_ms (3000)
+MAREADO --> ACTIVO : host_wake_bosses(now_ms)\n[now_ms >= last_change_ms]\n/ PROP_STATE con aguante 60
+ACTIVO --> [*] : fin de la ronda\n(el nivel se descarga)
+MAREADO --> [*] : fin de la ronda
+
+note right of MAREADO
+  is_stunned_at(t): get_toughness(0) <= 0 y
+  t + MatchState.start_time_ms < last_change_ms.
+  El reloj del patrón sigue corriendo: al despertar
+  entra en el estado que marque get_phase_at(t).
+  El jab (5) no quita aguante: min_strike_damage = 8.
+end note
+@enduml

@@ -1,0 +1,104 @@
+@startuml est_stickman
+' DIAG-11. Maquina de estados (UML 2.5.1) del jugador (Stickman) con sus movimientos especiales (capitulo 4.3,
+' fig:estados-jugador). Estado compuesto con regiones concurrentes (separadas por lineas discontinuas) que
+' Stickman._physics_process avanza en orden fijo cada tick (entrada y salto, habilidad, escudo, ataque). No hay un
+' enum unico: los nombres de codigo son Jump.Action, AttackController.Phase y ShieldController.State; los nombres
+' en mayusculas sin codigo (CONTROL, LANZADO, FLINCH, RECUPERANDO, EN EL SUELO, EN EL AIRE, REPOSO, CARGANDO,
+' CARGADO, LISTA, ACTIVA, EN COOLDOWN, KO, ELIMINADO, INVENCIBLE) son descriptivos. Numeros del golpe fuerte en
+' ticks de fisica (1 tick = 1/120 s).
+' Fuentes: src/stickman/stickman.gd:233-315, :321-373, :453-480, :1088-1100; src/stickman/jump.gd:11-61;
+' src/stickman/attack_controller.gd:40-45, :104-168, :358-389; src/stickman/shield_controller.gd:17-70;
+' src/abilities/ability_controller.gd:92-107, :288-330; src/abilities/ability_authority.gd:144-145;
+' data/stickman_config.tres:50-58; data/attacks/strong_punch.tres; data/shield.tres; data/abilities/*.tres;
+' src/game/match_referee.gd:201-222, :291-306, :435-461; src/core/match_rules.gd:14-26.
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam ArrowColor #333333
+skinparam StateBorderColor #333333
+skinparam StateBackgroundColor #FFFFFF
+skinparam ranksep 30
+skinparam nodesep 20
+hide empty description
+left to right direction
+
+[*] --> EN_JUEGO : SPAWN_PLAYER
+
+state "EN JUEGO (una vida: life_id)" as EN_JUEGO {
+
+  state "Control y aturdimiento" as R1 {
+    state CONTROL
+    state "LANZADO" as LANZADO
+    state FLINCH
+    state RECUPERANDO
+    [*] --> CONTROL
+    CONTROL --> LANZADO : apply_knockback()
+    CONTROL --> FLINCH : apply_flinch()\n[KB < 30]
+    LANZADO --> RECUPERANDO : [_hitstun_ticks_left == 0]
+    FLINCH --> CONTROL : [_hitstun_ticks_left == 0]
+    RECUPERANDO --> CONTROL : [_recover_ticks_left == 0]
+  }
+  --
+  state "Salto: Jump.Action" as R2 {
+    state "EN EL SUELO" as SUELO
+    state "EN EL AIRE\n(air_jumps = 1)" as AIRE1
+    state "EN EL AIRE\n(sin salto aéreo)" as AIRE0
+    [*] --> AIRE1
+    SUELO --> AIRE1 : jump [coyote 12 ticks,\nbuffer 18] / GROUND_JUMP
+    SUELO --> AIRE1 : abajo + jump [plataforma\natravesable] / DROP
+    AIRE1 --> AIRE0 : jump / AIR_JUMP\n(560 px/s), jumped(true)
+    AIRE1 --> SUELO : [is_grounded()]
+    SUELO --> AIRE1 : cae de un borde
+    AIRE0 --> SUELO : [is_grounded()]
+  }
+  --
+  state "Ataque: AttackController.Phase" as R3 {
+    state "IDLE" as IDLE {
+      state "REPOSO" as A_REPOSO
+      state "CARGANDO\nis_charging()" as CARGANDO
+      state "CARGADO\nis_charged()" as CARGADO
+      [*] --> A_REPOSO
+      A_REPOSO --> CARGANDO : attack pulsado
+      CARGANDO --> CARGADO : [_held_ticks >= 36]
+    }
+    state STARTUP
+    state ACTIVE
+    state RECOVERY
+    CARGANDO --> STARTUP : soltar [can_start()]\n/ jab (5 %)
+    CARGADO --> STARTUP : soltar [can_start()]\n/ golpe fuerte (13 %)
+    STARTUP --> ACTIVE : [8 ticks]
+    ACTIVE --> RECOVERY : [16 ticks]
+    RECOVERY --> IDLE : [34 ticks]
+    STARTUP --> IDLE : blocked / _end_attack()
+  }
+  --
+  state "Escudo: ShieldController.State" as R4 {
+    [*] --> DOWN
+    DOWN --> RAISING : pulsar block [sin cooldown\ny no blocked]
+    RAISING --> UP : [2 ticks]
+    RAISING --> DOWN : soltar o blocked / drop()
+    UP --> DOWN : soltar, [120 ticks] o blocked\n/ drop(): cooldown 120
+  }
+  --
+  state "Habilidad del color: AbilityController" as R5 {
+    state LISTA
+    state ACTIVA
+    state "EN COOLDOWN" as COOLDOWN
+    [*] --> LISTA
+    LISTA --> ACTIVA : ability [can_use_now(),\ncooldown cumplido,\nprepare()] / start()
+    ACTIVA --> COOLDOWN : [tick() == false]\n/ finish(ctx, false)
+    ACTIVA --> COOLDOWN : aturdido\n/ finish(ctx, true)
+    COOLDOWN --> LISTA : [cooldown_ticks:\n600, 720, 840 o 960]
+  }
+}
+
+state KO
+state ELIMINADO
+state "INVENCIBLE\n(2000 ms, 0 %)" as INVENCIBLE
+EN_JUEGO -up-> KO : fuera de\nget_blast_rect()
+KO -right-> INVENCIBLE : [stocks_left > 0]\ntras 1500 ms
+KO -up-> ELIMINADO : [stocks_left == 0]
+INVENCIBLE -down-> EN_JUEGO : [now_ms >= until_ms]
+ELIMINADO --> [*] : LOADING o LOBBY
+EN_JUEGO --> [*] : ROUND_END\no LOBBY
+@enduml

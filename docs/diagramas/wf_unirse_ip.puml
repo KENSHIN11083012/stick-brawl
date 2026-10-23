@@ -1,0 +1,15 @@
+@startsalt
+' Wireframe del recuadro para unirse por IP (JoinOverlay), desde la caja UNIRSE POR IP.
+' Textos: src/lobby/join_overlay.gd:18-25 y :34-54. Valores iniciales: --join (127.0.0.1) y Protocol.DEFAULT_PORT.
+{^"JoinOverlay (sobre la sala oscurecida)"
+  {+
+    <size:20><b>UNIRSE POR IP</b></size> | *
+    "127.0.0.1          " | "24565 "
+    <i>vacío: Direccion</i> | <i>vacío: Puerto</i>
+    <color:#FFB84C>El puerto es un numero entre 1 y 65535.</color> | *
+    [<b>Unirse</b>] | [Cancelar]
+    Escribe la IP del anfitrion     Enter: unirse     Esc: cancelar | *
+  }
+  <i>La línea de aviso solo sale si un dato no vale (ejemplo de texto de error).</i>
+}
+@endsalt

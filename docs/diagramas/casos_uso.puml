@@ -1,0 +1,76 @@
+@startuml casos_uso
+' DIAG-01. Diagrama UML de casos de uso de Super Stick Brawl (capitulo 3.6). Actores y CU-01 a CU-11 del
+' registro docs/parcial/_ids.md (seccion 8). Relaciones:
+'   <<extend>>  comportamiento opcional que se inserta en un punto de extension de CU-01.
+'   <<include>> comportamiento obligatorio y reutilizado: las partidas en red (CU-05, CU-06) siempre
+'               juegan el flujo de partida de CU-01.
+' En gris y con borde discontinuo: pendiente de construir (P1 = CU-09, P2 = CU-10).
+' Fuentes: src/game/main.gd:194-229, src/lobby/arena_lobby.gd:578-721, :1038-1110, :1259-1300,
+' src/game/round_flow.gd, src/abilities/ability_controller.gd:288-316, src/ui/options.gd:296-323,
+' src/core/settings.gd:144-200, src/weapons/weapon_authority.gd, src/levels/mechanics/prop_authority.gd,
+' src/ui/analysis_panel.gd, src/ui/match_menu.gd:36.
+left to right direction
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam ArrowColor #333333
+skinparam ActorBorderColor #333333
+skinparam UsecaseBackgroundColor #FFFFFF
+skinparam UsecaseBorderColor #333333
+skinparam RectangleBorderColor #555555
+
+actor "Jugador" as J
+actor "Jugador\nremoto" as JR
+actor "Anfitrión" as AN
+actor "Epic Online\nServices" as EOS
+actor "Sistema de\narchivos\n(user://)" as FS
+
+rectangle "Super Stick Brawl (build v0.2.0 + P3)" {
+  usecase U01 as "**CU-01** Jugar una partida local completa
+(flujo de pantallas)
+--
+puntos de extensión:
+Pelea (PLAYING)
+Nivel 160
+Menú de la sala (LobbyMenu)
+Menú de la partida (MatchMenu)"
+  usecase "**CU-05** Crear una partida en\nred local y unirse" as U05
+  usecase "**CU-06** Jugar por internet\ncon código de sala" as U06
+  usecase "**CU-11** Consultar el panel de\nanálisis F2 (en cualquier pantalla)" as U11
+  usecase "**CU-02** Ejecutar un movimiento\nespecial: Embestida" as U02
+  usecase "**CU-03** Cargar y soltar\nun golpe fuerte" as U03
+  usecase "**CU-07** Recoger, usar\ny lanzar un arma" as U07
+  usecase "**CU-08** Enfrentar al guardián\nen el nivel 160" as U08
+  usecase "**CU-09** Pausar y reiniciar la ronda\n(partida local; P1 pendiente)" as U09 #EEEEEE;line.dashed
+  usecase "**CU-04** Cambiar y guardar\nuna opción (persistencia)" as U04
+  usecase "**CU-10** Consultar los créditos\n(P2 pendiente)" as U10 #EEEEEE;line.dashed
+}
+
+J -- U01
+J -- U05
+J -- U06
+J -- U11
+
+U05 .> U01 : <<include>>
+U06 .> U01 : <<include>>
+
+U01 <.. U02 : <<extend>>\n(Pelea)
+U01 <.. U03 : <<extend>>\n(Pelea)
+U01 <.. U07 : <<extend>>\n(Pelea)
+U01 <.. U08 : <<extend>>\n(Nivel 160)
+U01 <.. U09 : <<extend>>\n(Menú de la partida)
+U01 <.. U04 : <<extend>>\n(Menú de la sala\no de la partida)
+U01 <.. U10 : <<extend>>\n(Menú de la sala)
+
+U02 -- AN
+U03 -- AN
+U07 -- AN
+U08 -- AN
+U01 -- AN
+U04 -- FS
+U01 -- FS
+JR -- U05
+JR -- U06
+EOS -- U06
+@enduml

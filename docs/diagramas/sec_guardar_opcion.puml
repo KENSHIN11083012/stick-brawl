@@ -1,0 +1,46 @@
+@startuml sec_guardar_opcion
+' DIAG-10. Secuencia (UML 2.5.1): lectura de los ajustes al arrancar y cambio y guardado de una opcion
+' (Volumen de musica) desde el menu de la partida (capitulo 4.3, fig:d5-sec-opcion). Flecha llena = llamada;
+' flecha abierta = senal. Fuentes: src/game/main.gd:117; src/core/settings.gd:144-200, :226-237, :318-332,
+' :360-418; src/ui/match_menu.gd:147-177, :328-337; src/ui/options.gd:153-185, :296-323, :348-372;
+' src/fx/sfx_player.gd:568 (value_changed).
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam maxMessageSize 130
+skinparam ParticipantPadding 4
+autonumber
+hide footbox
+
+actor "Jugador" as J
+participant "Main" as MA
+participant "MatchMenu" as MM
+participant "Options" as OP
+participant "Settings" as SE
+participant "AudioServer" as AU
+database "user://settings.cfg" as CF
+
+group Arranque
+  MA -> SE : boot()
+  SE -> SE : reread(): _read_file(_path)
+  SE -> CF : _parse_file(): FileAccess.open()
+  note right of SE : si falta o está roto,\nvalores por defecto
+  SE -> AU : apply_all(): apply_audio()
+end
+J -> MM : Esc: _unhandled_input()
+MM -> MM : open()
+J -> MM : "Opciones": _on_options()
+MM -> OP : open()
+J -> OP : flecha derecha (ui_right)
+OP -> OP : _on_row_input(): _step(index, 1)
+OP -> SE : set_value(key, before + direction * step)
+SE -> AU : apply_audio(): set_bus_volume_db()
+SE ->> OP : events.changed(key)
+OP ->>] : value_changed(key)
+J -> OP : Esc o B (ui_cancel)
+OP -> OP : _leave(): dismiss(): _save_if_dirty()
+OP -> SE : save()
+SE -> CF : config.save(_path)
+OP ->> MM : closed
+MM -> MM : _on_options_closed()
+@enduml

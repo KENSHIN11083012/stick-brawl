@@ -1,0 +1,73 @@
+@startsalt arbol_main
+' DIAG-19. Arbol de nodos de Main (capitulo 4.4): los 14 nodos de src/game/main.tscn y los que se crean
+' por codigo, con quien los crea. Nombres de nodo tal como los fija el codigo (`name = "..."`).
+' Tipo = clase nativa de Godot que extiende el script, y entre parentesis el class_name.
+' Fuentes: src/game/main.tscn:14-54; src/game/main.gd:116-157 (_ready), :442-486 (_begin);
+' src/lobby/arena_lobby.gd:254-357, :438-446, :605-617; src/levels/level_loader.gd:138-164;
+' src/levels/traps/trap_authority.gd:254-276, :568-575; src/game/spawn_manager.gd:173-195;
+' src/weapons/weapon_authority.gd:312-320, :1693, :1960; src/fx/fx_rig.gd:141, :176-192;
+' src/abilities/ability_authority.gd:131-134; src/ui/match_menu.gd:124-126; src/ui/options.gd:93-123.
+{
+{T!
++ **Nodo**                                   | **Tipo (class_name)**                          | **Origen**
++ **Main**                                   | Node (Main)                                    | **main.tscn**
+++ InputRouter                               | Node (InputRouter)                             | **main.tscn**
+++ DeviceJoin                                | Node (DeviceJoin)                              | **main.tscn**
+++ World                                     | Node2D                                         | **main.tscn**
++++ LevelSlot                                | Node2D                                         | **main.tscn**
+++++ Arena                                   | Node2D (ArenaRoom)                             | ArenaLobby._sync_room (solo en LOBBY)
+++++ Level                                   | Node2D (Level)                                 | LevelLoader.load_level (LOADING a MATCH_END)
++++++ Trap<n>                                | Node2D (Trap y subclases)                      | TrapAuthority.load_traps
++++ Players                                  | Node2D                                         | **main.tscn**
+++++ P<id>_L<vida>                           | Node2D (Stickman o StickmanPuppet)             | SpawnManager._create
++++ Entities                                 | Node2D                                         | **main.tscn**
+++++ Weapon<n>                               | Node2D (LooseWeapon)                           | WeaponAuthority
++++ Fx                                       | Node2D                                         | **main.tscn**
+++++ Particles                               | MultiMeshInstance2D (FxParticles)              | FxRig._ready
+++ SpawnManager                              | Node (SpawnManager)                            | **main.tscn**
+++ LevelLoader                               | Node (LevelLoader)                             | **main.tscn**
+++ RoundFlow                                 | Node (RoundFlow)                               | **main.tscn**
+++ CombatAuthority                           | Node (CombatAuthority)                         | **main.tscn**
+++ RagdollRelay                              | Node (RagdollRelay)                            | **main.tscn**
+++ WeaponAuthority                           | Node (WeaponAuthority)                         | **main.tscn**
++++ ShotFx                                   | Node2D (ShotFx)                                | WeaponAuthority._ready
++++ ProjectileAuthority                      | Node (ProjectileAuthority)                     | WeaponAuthority._ready
++++ WeaponDirectorNode                       | Node (WeaponDirectorNode)                      | WeaponAuthority._ready
+++ CameraRig                                 | Camera2D (CameraRig)                           | **main.tscn**
+++ UI                                        | CanvasLayer                                    | **main.tscn**
++++ MainMenu                                 | Control (MainMenu)                             | Main._begin (se ve con --classic-menu)
++++ Lobby                                    | Control (Lobby)                                | Main._begin (se ve con --classic-menu)
++++ Hud                                      | Control (Hud)                                  | Main._begin
++++ ResultsOverlay                           | Control (ResultsOverlay)                       | Main._begin
++++ DebugOverlay                             | Label (DebugOverlay)                           | Main._begin
++++ NetDebugOverlay                          | Label (NetDebugOverlay)                        | Main._begin
++++ AnalysisPanel                            | Control (AnalysisPanel)                        | Main._begin
++++ MatchMenu                                | Control (MatchMenu)                            | Main._begin
+++++ OptionsScreen                           | Control (Options)                              | MatchMenu (igual en LobbyMenu y MainMenu)
++++++ ControlsScreen                         | Control (ControlsScreen)                       | Options._init
++++ LobbyMenu                                | Control (LobbyMenu)                            | ArenaLobby
++++ JoinOverlay                              | Control (JoinOverlay)                          | ArenaLobby
++++ CodeOverlay                              | Control (CodeOverlay)                          | ArenaLobby
++++ IntroOverlay / EndingOverlay             | Control (IntroOverlay / EndingOverlay)         | ArenaLobby.show_intro / show_ending
+++ LobbyOptions                              | Node (LobbyOptions)                            | Main._ready
+++ MatchReferee                              | Node (MatchReferee)                            | Main._ready
+++ SfxPlayer                                 | Node (SfxPlayer); hijos Voice0 … Voice11       | Main._ready
+++ MusicPlayer                               | Node (MusicPlayer); hijo Voice                 | Main._ready (no en los escenarios de prueba)
+++ FxRig                                     | Node (FxRig)                                   | Main._ready
++++ Glow                                     | WorldEnvironment                               | FxRig._ready
++++ Backdrop                                 | CanvasLayer (Backdrop)                         | FxRig._ready
++++ Overlay / CountdownOverlay               | CanvasLayer / Control (CountdownOverlay)       | FxRig._ready
+++ HitFeel                                   | Node (HitFeel)                                 | Main._ready
+++ ConnectionMarks                           | Node2D (ConnectionMarks)                       | Main._ready
+++ AbilityAuthority                          | Node (AbilityAuthority)                        | Main._ready
++++ AbilityFx                                | Node2D (AbilityFx)                             | AbilityAuthority._ready
++++ AbilityCooldownView                      | Node2D (AbilityCooldownView)                   | AbilityAuthority._ready
+++ DecisionTracker                           | Node (DecisionTracker)                         | Main._ready
+++ TrapAuthority                             | Node (TrapAuthority)                           | Main._ready
++++ CrateAuthority, PillarAuthority, TrapSfx | Node (misma clase que el nombre)               | TrapAuthority._ready
++++ BoxAuthority, PropAuthority              | Node (misma clase que el nombre)               | TrapAuthority._ready
+++ ArenaLobby                                | Node (ArenaLobby)                              | Main._begin (no con --classic-menu)
++++ LanDiscovery, EosRoom, LoreProgress      | Node (misma clase que el nombre)               | ArenaLobby
+}
+}
+@endsalt

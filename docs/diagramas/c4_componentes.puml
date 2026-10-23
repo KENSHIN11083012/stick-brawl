@@ -1,0 +1,89 @@
+@startuml c4_componentes
+' DIAG-04. C4 nivel 3 (componentes del ejecutable) de Super Stick Brawl (capitulo 4.1, fig:c4-componentes).
+' Fuentes: project.godot:21-27 (5 autoloads); src/game/main.tscn:14-54 (hijos de Main en la escena);
+' src/game/main.gd:116-157 (_ready crea LobbyOptions, MatchReferee, SfxPlayer, MusicPlayer, FxRig, HitFeel,
+' ConnectionMarks, AbilityAuthority, DecisionTracker, TrapAuthority) y :442-486 (_begin crea Main/UI/* y
+' ArenaLobby); conexiones de senales de docs/parcial/_hechos/03_arquitectura.md §5 (todas por codigo).
+' La descripcion de cada componente esta en la tabla tab:d5-componentes del capitulo 4.1.
+!include <C4/C4_Component>
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam wrapWidth 200
+LAYOUT_LEFT_RIGHT()
+
+UpdateLegendTitle("Leyenda")
+UpdateElementStyle("component", $legendText="Componente (nodo o clase GDScript)")
+UpdateElementStyle("container", $legendText="Contenedor")
+UpdateElementStyle("container_db", $legendText="Contenedor de datos")
+UpdateElementStyle("external_system", $legendText="Sistema externo")
+
+UpdateBoundaryStyle($type="Grupo", $legendText="Grupo de componentes")
+
+Boundary(game, "super-stick-brawl.exe con su .pck (GDScript)", "Contenedor") {
+
+  Boundary(auto, "Autoloads") {
+    Component(net, "NetManager", "autoload")
+    Component(reg, "PlayerRegistry", "autoload")
+    Component(ms, "MatchState", "autoload")
+    Component(gf, "GameFeel", "autoload")
+    Component(dh, "DebugHarness", "autoload")
+  }
+
+  Boundary(svc, "Clases estáticas") {
+    Component(settings, "Settings", "RefCounted")
+    Component(datos, "ContentDB, AbilityDB,\nLevelCatalog, MatchRules,\nProtocol, CmdArgs", "RefCounted")
+  }
+
+  Boundary(mainb, "Main (main.tscn) y los nodos que crea") {
+    Component(main, "Main", "Node")
+    Component(arena, "ArenaLobby", "Node")
+    Component(input, "InputRouter,\nDeviceJoin", "Node")
+    Component(flow, "RoundFlow", "Node")
+    Component(ref, "MatchReferee", "Node")
+    Component(loader, "LevelLoader", "Node")
+    Component(spawn, "SpawnManager", "Node")
+    Component(stick, "Stickman", "Node2D")
+    Component(combat, "CombatAuthority", "Node")
+    Component(abil, "AbilityAuthority", "Node")
+    Component(weap, "WeaponAuthority", "Node")
+    Component(traps, "TrapAuthority", "Node")
+    Component(relay, "RagdollRelay", "Node")
+    Component(pres, "CameraRig, FxRig, HitFeel,\nSfxPlayer, MusicPlayer", "Node")
+    Component(ui, "Main/UI: Hud, MatchMenu,\nResultsOverlay, Options...", "Control")
+    Component(dec, "DecisionTracker,\nAnalysisPanel", "Node, Control")
+  }
+}
+
+Container(rapier, "Rapier 2D", "GDExtension")
+ContainerDb(cfg, "user://settings.cfg", "ConfigFile")
+System_Ext(otro, "Otro PC")
+
+Rel(main, input, "frozen, suspended")
+Rel(input, stick, "PlayerInput")
+Rel(arena, flow, "host_start_match()")
+Rel(arena, net, "use_transport()")
+Rel(flow, ms, "host_announce()")
+Rel(ref, flow, "host_end_round()")
+Rel(ref, ms, "host_announce_ko()")
+Rel(ref, spawn, "host_spawn_player()")
+Rel(ms, loader, "phase_changed")
+Rel(ms, ui, "phase_changed, percent_changed")
+Rel(spawn, stick, "create()")
+Rel(stick, combat, "hit_proposed")
+Rel(abil, combat, "ability_gate")
+Rel(weap, combat, "host_open_hit()")
+Rel(combat, net, "send_request()")
+Rel(net, ms, "event_received")
+Rel(net, reg, "request_received")
+Rel(loader, traps, "level_loaded")
+Rel(combat, pres, "hit_confirmed")
+Rel(combat, dec, "hit_committed")
+Rel(ui, settings, "set_value(), save()")
+Rel(settings, cfg, "ConfigFile")
+Rel(stick, rapier, "RigidBody2D")
+Rel(net, otro, "Transport")
+Rel(relay, net, "snapshots")
+
+SHOW_LEGEND()
+@enduml

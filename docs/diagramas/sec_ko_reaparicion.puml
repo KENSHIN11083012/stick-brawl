@@ -1,0 +1,63 @@
+@startuml sec_ko_reaparicion
+' DIAG-08. Secuencia (UML 2.5.1): KO, perdida de vida, reaparicion invencible y fin de partida (capitulo 4.3,
+' fig:d5-sec-ko). Flecha llena = llamada; flecha abierta = senal. Lo que llama el anfitrion sobre MatchState y
+' SpawnManager (host_*) viaja como evento (KO, DESPAWN_PLAYER, SPAWN_PLAYER, INVINCIBLE, MATCH_PHASE) y lo aplica
+' cada proceso. Fuentes: src/game/match_referee.gd:151-155, :201-222, :259-306, :348-394, :435-461, :516-524;
+' src/game/round_flow.gd:82-101, :147-159, :241-255; src/autoload/match_state.gd:134-152, :207-251;
+' src/game/spawn_manager.gd:52-77, :162-207; src/ui/hud.gd:404-405; src/ui/results_overlay.gd:100-101;
+' src/core/match_rules.gd:14-26 (RESPAWN_DELAY_MS 1500, INVINCIBLE_MS 2000, END_PAUSE_MS 700).
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam maxMessageSize 120
+skinparam ParticipantPadding 2
+skinparam BoxPadding 2
+autonumber
+hide footbox
+
+box "PC del jugador que cae" #EEF3FB
+participant "Match-\nReferee" as MR
+end box
+participant "Net-\nManager" as NM
+box "Anfitrión" #F2F2F2
+participant "Match-\nReferee" as MH
+participant "RoundFlow" as RF
+end box
+box "Todos" #FFF8E8
+participant "Match-\nState" as MS
+participant "Spawn-\nManager" as SM
+participant "Hud" as HUD
+participant "Results-\nOverlay" as RO
+end box
+
+MR -> MR : _report_own_kos()
+note right of MR : centro fuera de\nget_blast_rect()
+MR -> NM : send_request(KO)
+NM ->> MH : request_received
+MH -> MH : _find_discard_reason()
+MH -> MH : _host_ko()
+MH -> MS : host_announce_ko(ko)
+MS ->> HUD : stocks_changed
+MH -> SM : host_despawn_player()
+alt ko.stocks_left > 0
+  MH -> MH : host_step(): _host_respawn_due()
+  note right of MH : 1500 ms después
+  MH -> SM : host_spawn_player()
+  MH -> MS : host_announce_invincible()
+  note right of MS : 2000 ms sin daño
+else ko.stocks_left == 0: ELIMINADO
+  opt queda un solo jugador con vidas
+    MH -> MH : host_step(): MatchRules.is_decided()
+    MH ->> MH : round_decided
+    MH -> RF : host_end_round(_winner)
+    note right of MH : tras END_PAUSE_MS\n(700 ms)
+    RF -> MS : host_announce(ROUND_END)
+    RF -> RF : _announce_match_end()
+    note right of RF : round_end_ms\n(3000 ms)
+    MS ->> RO : winner_changed, phase_changed
+    RO -> RO : _on_changed()
+    RF -> RF : _enter_lobby()
+    note right of RF : match_end_ms\n(3000 ms): LOBBY
+  end
+end
+@enduml

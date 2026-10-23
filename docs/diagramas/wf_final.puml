@@ -1,0 +1,19 @@
+@startsalt
+' Wireframe del final oculto (EndingOverlay; hijos Scene y Shade). Mudo, 15 s.
+' Escena y tiempos: src/ui/ending_overlay.gd:1-18 y :59-92.
+{
+{^"EndingOverlay: sala del trono del Castillo (escena muda, sin texto)"
+  {+
+    . | . | <i>el trono</i> | . | .
+    <i>Portero</i> | <i>Armadura Vacia</i> | <&star> | <i>Bufon</i> | .
+    <i>(dormido)</i> | <i>(dormida)</i> | . | <i>(dormido)</i> | .
+    . | <&person> <i>Rojo entra con la corona</i> | * | <&person> <i>Amarillo (Blink)</i> | .
+    ==== | ==== | ==== | ==== | ====
+    <i>0,8 s: fundido de entrada; 6,4 s: Rojo deja la corona en el trono; 9,6 s: Amarillo la roba;</i> | * | * | * | *
+    <i>10,6 s: Rojo sale detrás; 13,6 s: fundido a negro; 15 s: emite closed</i> | * | * | * | *
+  }
+}
+<i>Sale al volver a la sala tras la décima victoria de un jugador de este PC; luego, golpeando la corona sin rótulo.</i>
+<i>Cualquier tecla, botón del ratón o del mando lo salta.</i>
+}
+@endsalt

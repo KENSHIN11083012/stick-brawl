@@ -1,0 +1,22 @@
+@startsalt
+' Wireframe de la pantalla de controles (ControlsScreen), hija de Options. Solo lectura.
+' Textos: src/ui/controls_screen.gd:24-103; celdas de teclado: get_keyboard_text (Input Map kb1_* / kb2_*,
+' project.godot:45-138, P3); mando: GamepadInputProvider.BUTTONS; menu: MatchMenu.OPEN_KEY / OPEN_PAD_BUTTON.
+{^"ControlsScreen: tapa las filas de Options mientras está abierta"
+  <size:22><b>CONTROLES</b></size>
+  {#
+    . | <b>Teclado 1 + raton</b> | <b>Teclado 2</b> | <b>Mando</b>
+    Mover | W A S D | Flechas | Stick izq. / Cruceta
+    Apuntar | Raton | Ultima direccion | Stick derecho
+    Saltar | W / Espacio | Flecha arriba / Ctrl | A
+    Atacar | Clic izquierdo | C | X
+    Bloquear | Clic derecho | V | B
+    Lanzar | F | B | RB
+    Habilidad | Q | N | Y
+    Menu | Esc | Esc | Start
+  }
+  Bajar de una plataforma: abajo + saltar     Golpe fuerte: mantener atacar y soltar
+  [<b>Volver</b>]
+  Enter, Esc, A o B: volver
+}
+@endsalt

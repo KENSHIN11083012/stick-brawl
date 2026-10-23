@@ -1,0 +1,40 @@
+@startsalt
+' DIAG-25. Wireframe de la sala de entrada (ArenaLobby + ArenaRoom): salas LOCAL y ONLINE.
+' Textos: src/lobby/arena_lobby.gd:111-162; posiciones: src/lobby/arena_room.gd:340-400 (rotulos),
+' arena_lobby.gd:283-326 (cajas, LevelPreview y CrownLoop), :79-86 (x de las cajas online).
+{
+{^"Sala LOCAL (ArenaRoom.ROOM_LOCAL): aquí abre el juego"
+  LOCAL | . | . | . | .
+  . | {+ <i>mural CrownLoop: la corona pasa de mano en mano</i>
+          <i>(bucle mudo de 9 s, detrás de los jugadores)</i> } | * | * | .
+  . | <size:22><b>MUEVETE PARA ENTRAR</b></size> | * | * | .
+  . | CON DOS JUGADORES, ELIMINA A UN AMIGO PARA EMPEZAR | * | * | .
+  . | <color:#996633><i>aviso corto (si lo hay)</i></color> | * | * | 1/4
+  {+ <b>TODOS</b>
+     <size:22>?</size>
+     GOLPE FUERTE: OTRA LISTA } | . | <&person> <size:10>12%</size> | <&person> | ONLINE >
+  [COLOR <&media-stop><&media-stop><&media-stop><&media-stop>] | [NIVEL  Aleatorio] | [<&star> sin rótulo] | . | [puerta >]
+  ==== | ==== | ==== | ==== | ====
+  <i>COLOR y NIVEL se golpean (NIVEL solo responde al anfitrión). Encima de NIVEL, el dibujo del nivel (LevelPreview).</i> | * | * | * | *
+  <i>Sobre cada jugador, su % si es mayor que 0. La corona sin rótulo solo aparece tras ver el final oculto.</i> | * | * | * | *
+}
+{^"Sala ONLINE (ArenaRoom.ROOM_ONLINE): a la derecha de la puerta"
+  ONLINE | . | . | . | .
+  1/4 | . | . | . | .
+  < LOCAL | . | . | . | .
+  . | <size:22><b>JUGAR ONLINE</b></size> | * | * | .
+  . | METETE EN UNA CAJA | * | * | .
+  . | . | . | . | .
+  [INTERNET] | {+ BUSCAR
+                 PARTIDA
+                 .
+                 . } | . | {+ CREAR
+                              PARTIDA
+                              .
+                              . } | [UNIRSE POR IP]
+  ==== | ==== | ==== | ==== | ====
+  <i>INTERNET abre CodeOverlay y UNIRSE POR IP abre JoinOverlay (cajas de golpear).</i> | * | * | * | *
+  <i>En BUSCAR PARTIDA y CREAR PARTIDA uno se mete y se queda quieto 0,4 s.</i> | * | * | * | *
+}
+}
+@endsalt

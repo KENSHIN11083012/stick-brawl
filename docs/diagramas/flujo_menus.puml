@@ -1,0 +1,44 @@
+@startuml
+' Flujo de los menus de la sala y de los recuadros de red, con el evento de cada transicion.
+' Completa flujo_pantallas.puml (DIAG-17), donde todo esto es el estado "Menus de la sala".
+' Fuentes: src/lobby/lobby_menu.gd:1-17, :264-271, :375-398; src/lobby/arena_lobby.gd:1038-1063, :1379-1389;
+' src/ui/options.gd:12-15, :120-123, :313-323; src/ui/controls_screen.gd:13; src/lobby/join_overlay.gd;
+' src/lobby/code_overlay.gd. Gris con borde de rayas: pendiente de P2 (creditos).
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F7F7F7
+  BorderColor #555555
+  ArrowColor #333333
+}
+hide empty description
+
+state "ArenaLobby\nsala de entrada (LOBBY)" as Sala
+state "LobbyMenu\nMENU" as LobbyMenu
+state "Confirmación\nSALIR DEL JUEGO" as Confirmar
+state "Options\nOPCIONES" as Opciones
+state "ControlsScreen\nCONTROLES" as Controles
+state "Créditos\n(P2, pendiente)" as Creditos #EEEEEE;line.dashed
+state "JoinOverlay\nUNIRSE POR IP" as JoinIP
+state "CodeOverlay\nJUGAR POR INTERNET" as CodeEOS
+
+Sala --> LobbyMenu : Esc / Start
+LobbyMenu --> Sala : Seguir, Esc, B, Start\no Salir de la sala
+LobbyMenu --> Opciones : Opciones
+Opciones --> LobbyMenu : Volver, Esc o B\n(guarda)
+Opciones --> Controles : Controles
+Controles --> Opciones : Volver, Enter,\nEsc, A o B
+LobbyMenu -[dashed]-> Creditos : Creditos
+Creditos -[dashed]-> LobbyMenu : volver
+LobbyMenu --> Confirmar : Salir del juego,\nCerrar o Salir\nde la partida
+Confirmar --> LobbyMenu : No, seguir aqui\n/ Esc / B
+Confirmar --> [*] : Si, salir\n(salir del juego)
+Confirmar --> Sala : Si, salir\n(red)
+
+Sala --> JoinIP : golpe a la caja\nUNIRSE POR IP
+JoinIP --> Sala : Unirse\no Cancelar
+Sala --> CodeEOS : golpe a la caja\nINTERNET
+CodeEOS --> Sala : Crear, Unirse\no Cancelar
+@enduml

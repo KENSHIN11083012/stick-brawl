@@ -1,0 +1,41 @@
+@startuml c4_contexto
+' DIAG-02. C4 nivel 1 (contexto) de Super Stick Brawl (capitulo 4.1, fig:c4-contexto).
+' Fuentes: src/input/input_router.gd:11-13 (hasta 4 jugadores por PC, 2 de teclado);
+' src/net/protocol.gd:11 (puerto 24565); src/net/lan_discovery.gd:14-19, :36-40 (balizas +1 y +2);
+' src/net/transports/eos_service.gd:1-17 (login anonimo con Device ID); src/net/transports/eos_room.gd:1-16
+' (sala con codigo SSB-); src/net/transports/eos_transport.gd:1-7 (P2P de EOS); docs/DECISIONS.md:291 (ADR-009,
+' butler); tools/publish_itch.ps1. Base: commit 76e0963 + P3 (0115940).
+!include <C4/C4_Context>
+
+skinparam defaultFontName Arial
+skinparam wrapWidth 220
+LAYOUT_TOP_DOWN()
+
+UpdateLegendTitle("Leyenda")
+UpdateElementStyle("person", $legendText="Persona")
+UpdateElementStyle("external_person", $legendText="Persona externa")
+UpdateElementStyle("system", $legendText="Sistema que se documenta")
+UpdateElementStyle("external_system", $legendText="Sistema externo")
+
+Person(equipo, "Equipo de desarrollo", "Exporta el build y lo publica")
+Person(jugador, "Jugador local", "1 a 4 por PC: teclado KB1 con ratón, teclado KB2 y mandos")
+Person_Ext(remoto, "Jugador remoto", "Juega desde otro PC con el mismo build")
+
+System_Ext(itch, "itch.io", "Página de descarga del zip de Windows")
+System(ssb, "Super Stick Brawl", "Juego de lucha de plataformas 2D para Windows x86_64 (Godot 4.7.2, GDScript). Stickmen ragdoll sobre Rapier 2D; el anfitrión decide la partida")
+System_Ext(otro, "Otro PC con Super Stick Brawl", "Hace de anfitrión o de cliente de la sesión")
+System_Ext(eos, "Epic Online Services", "Login anónimo con Device ID, sala con código SSB- y P2P con relay de Epic")
+
+Lay_R(itch, ssb)
+Lay_R(ssb, otro)
+
+Rel(equipo, itch, "Sube la build", "butler, canal windows")
+Rel(jugador, itch, "Descarga el zip", "HTTPS")
+Rel(jugador, ssb, "Juega", "teclado, ratón, mando; imagen y sonido")
+Rel(remoto, otro, "Juega")
+Rel_R(ssb, otro, "Partida en red por IP o red local", "ENet UDP 24565; balizas UDP 24566 y 24567")
+Rel(ssb, eos, "Crea o busca la sala y juega por P2P", "EOS SDK 1.19.1.2 vía EOSG 2.3.1")
+Rel(otro, eos, "Se une por código")
+
+SHOW_LEGEND()
+@enduml

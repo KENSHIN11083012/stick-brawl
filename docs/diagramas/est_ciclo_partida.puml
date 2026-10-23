@@ -1,0 +1,53 @@
+@startuml est_ciclo_partida
+' DIAG-13. Maquina de estados (UML 2.5.1) del ciclo del juego: MatchState.Phase con las guardas de RoundFlow y
+' MatchReferee (capitulo 4.3, fig:estados-juego). Eventos: llamada o tick que dispara la transicion; [guarda];
+' / accion. La pausa (P1) no existe en el build: va en gris y con borde discontinuo.
+' Fuentes: src/autoload/match_state.gd:28-42, :124-130, :299-322; src/game/round_flow.gd:3-16, :82-101,
+' :107-173, :188-255; src/game/match_referee.gd:348-394; src/lobby/arena_lobby.gd:96-98, :578-594, :702-721;
+' src/game/main.gd:64, :492-513, :658-668; src/ui/match_menu.gd:36; src/ui/results_overlay.gd:16-18;
+' docs/PLAN.md:329 y RN-17 (sin pausa en red); ADR-013 (Propuesta).
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam ArrowColor #333333
+skinparam StateBorderColor #333333
+skinparam StateBackgroundColor #FFFFFF
+hide empty description
+
+[*] -down-> LOBBY : arranque (sala ArenaLobby;\nIntroOverlay la primera vez)
+
+state "LOBBY\nsala de entrada y LobbyMenu" as LOBBY
+
+state "Partida" as PARTIDA {
+  state "En juego" as EN_JUEGO {
+    state LOADING
+    state COUNTDOWN
+    state PLAYING
+    state ROUND_END
+    LOADING -down-> COUNTDOWN : tick de RoundFlow\n[todos enviaron LEVEL_LOADED\no pasó LOAD_TIMEOUT_MS = 10 s]\n/ _begin_countdown()
+    COUNTDOWN -down-> PLAYING : tick de MatchState\n[now_ms >= start_time_ms\n(COUNTDOWN_MS = 3 s)]
+    PLAYING -down-> ROUND_END : host_end_round(winner)\n[MatchRules.is_decided() y\nEND_PAUSE_MS = 700 ms,\no tiempo agotado (300 s)]
+    ROUND_END -up-> LOADING : tick [now_ms >= _deadline_ms\ny quedan rondas]\n/ _begin_loading(round_number + 1)
+    state "PAUSA\n[PENDIENTE: P1]" as PAUSA #EEEEEE ##[dashed]
+    PLAYING -[dashed]right-> PAUSA : Esc o Start\n[partida local] (P1)
+    PAUSA -[dashed]left-> PLAYING : Seguir (P1)
+    note right of PAUSA
+      [PENDIENTE: P1] Solo en partida local; en red no hay
+      pausa (RN-17; ADR-013 Propuesta). "Reiniciar ronda":
+      la ronda empieza de nuevo; estado destino y valores
+      (nivel, vidas, % y reloj) por decidir al construir P1.
+      Hoy MatchMenu se abre en COUNTDOWN, PLAYING y ROUND_END
+      y dice "La partida sigue: aqui no hay pausa".
+    end note
+  }
+  state "MATCH_END\nResultsOverlay: GANADOR, EMPATE\no FIN DE LA PARTIDA" as MATCH_END
+  ROUND_END -down-> MATCH_END : tick [now_ms >= _deadline_ms (3 s) y\nround_number >= rounds_per_match (1)]\n/ _announce_match_end()
+  EN_JUEGO --> MATCH_END : host_end_match(winner)\n[Salir al lobby en MatchMenu]\n/ MATCH_END de 1 s
+}
+
+LOBBY -down-> LOADING : host_start_match(level_id, next_level)\n[get_start_problem() vacío: anfitrión, nivel existe,\n2 o más jugadores; en la sala, un jugador llegó a 50 %]\n/ _begin_loading(1)
+LOADING -up-> LOBBY : [el anfitrión no tiene el nivel]\n/ _enter_lobby()
+MATCH_END -up-> LOBBY : tick [now_ms >= _deadline_ms (3 s)]\n/ _enter_lobby()
+PARTIDA --> LOBBY : [get_player_count() == 0] / _enter_lobby();\nsession_ended / _reset()
+
+@enduml

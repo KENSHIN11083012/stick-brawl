@@ -1,0 +1,26 @@
+@startsalt
+' DIAG-26. Wireframe del menu de la sala (LobbyMenu), que hace de menu principal del build.
+' Textos: src/lobby/lobby_menu.gd:35-48 y :100-124; quien ve cada entrada: _refresh_entries (:264-271).
+' El boton Creditos es de la sub-fase P2, aun sin construir (RF-11).
+{
+{^"LobbyMenu, vista LIST (sobre la sala oscurecida)"
+  <size:20><b>MENU</b></size> | .
+  [<b>Seguir</b>] | <i>con el foco al abrir</i>
+  [Opciones] | <i>abre Options</i>
+  [Salir de la sala] | <i>solo si quien lo abrió maneja a un jugador</i>
+  [Cerrar la partida] | <i>solo en red: anfitrión (cliente: Salir de la partida)</i>
+  [Creditos] | <color:red><i>PENDIENTE P2: botón y pantalla por construir</i></color>
+  [Salir del juego] | <i>pide confirmar</i>
+  Flechas o cruceta: moverse     Enter o A: elegir | *
+  Esc, B o Start: cerrar | *
+}
+{^"LobbyMenu, vista CONFIRM"
+  <size:20><b>SALIR DEL JUEGO</b></size> | .
+  <color:#CC8800>Se cierra el juego.</color> | <i>o el texto de cerrar o salir de la partida</i>
+  [<b>No, seguir aqui</b>] | <i>con el foco</i>
+  [Si, salir] | .
+  Flechas o cruceta: moverse     Enter o A: elegir | *
+  Esc o B: volver     Start: cerrar | *
+}
+}
+@endsalt
