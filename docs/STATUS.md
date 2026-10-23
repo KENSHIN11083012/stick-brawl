@@ -1,3 +1,5 @@
+> **2026-10-23: parcial de la FESC.** Rama `feat/p3-input-map` (P3 Input Map y herramientas del documento) por
+> integrar en el PC de referencia, y P1 (pausa) y P2 (creditos) por hacer: ver la ultima seccion de este archivo.
 > **LEE PRIMERO `docs/HANDOFF.md`** (relevo del 2026-10-14, al día el 2026-10-16): estado exacto, decisiones de
 > Erick, lo pendiente, la deuda conocida y cómo trabajar con subagentes y candados. Luego `docs/ESTILO.md` y
 > `docs/DECISIONES.md` (PPA).
@@ -4514,3 +4516,80 @@ y con su visto bueno en el juego antes del gate:
 - El primer gate falló por mi culpa: `lore_intro` esperaba los tiempos viejos; ahora mira la hora de la escena.
 `Gate: import OK | lint OK | fmt OK | gut 1961/1961 | M1 262/262 | M2 176/176`.
 Quedó fuera (propuesto): un arma que cae del cielo en la intro.
+
+## Parcial de Diseño Multimedia y Videojuegos: P3 y relevo al PC de referencia (2026-10-23)
+
+Erick trabajó hoy en un PC distinto (AMD Ryzen 3 PRO 4350G, 4 núcleos, 8 GB, Windows 10 Pro), con un clon nuevo en
+`C:\Users\Usuario\Documents\stick-brawl`. Contexto: la guía del parcial (FESC, docente Yeison Sanabria Ascanio) pide un
+documento de ingeniería y un build con cinco elementos obligatorios. **Grupo de 3:** Erick Ocampo (líder técnico y
+desarrollo), Daniel Arteaga (calidad y pruebas) y Andres Rodriguez (diseño y documentación).
+
+**Decisiones de Erick de hoy** (van al documento; ADR-010 a ADR-013 en `docs/adr/` cuando llegue la documentación):
+- Se queda Godot 4.7.2 aunque la guía pide 4.5. Rapier 0.36 exige 4.7 (`compatibility_minimum = 4.7`).
+- Los stickman siguen siendo ragdoll (RigidBody2D + PinJoint2D). No se añade ningún CharacterBody2D.
+- La narrativa muda (intro, mural, ceremonia, final oculto) vale como "historia implementada". Referente: *Untitled Goose
+  Game*.
+- **Se usan ramas y pull requests desde ahora:** la guía pide al menos 8 PR revisados por otro integrante. `CLAUDE.md`
+  todavía dice "una sola rama": que Erick lo actualice.
+- El gate completo, las releases y la subida a itch.io se hacen en el PC de referencia (Ryzen 7 7800X3D).
+
+### Lo que trae esta rama (`feat/p3-input-map`)
+
+1. **P3, Input Map** (`wip(input)`): 18 acciones `kb1_*` y `kb2_*` en `project.godot` (`[input]`), con las mismas
+   teclas de antes. `KeyboardInputProvider` las lee del Input Map (`get_action_keys`, `get_action_mouse_buttons`, por
+   tecla física: las dos disposiciones comparten teclado) y `ControlsScreen` muestra lo que dice el Input Map. Prueba
+   nueva `tests/unit/test_input_map_actions.gd` (7 pruebas). El mando sigue con las constantes de `GamepadInputProvider`
+   (no está en el Input Map).
+   Gate en este PC: `Gate: FAIL en M1 perf4 seed 1 | import OK | lint OK | fmt OK | gut 1968/1968`. `perf4` dio 1,745
+   ms por tick (y 1,756 ms suelto, con `run_scene.ps1 -Seconds 32`), con un umbral de 1,5 ms medido en el Ryzen 7 (1,19
+   ms). `sc_perf4` no usa el teclado, así que el fallo es de este procesador, no de P3. Erick decidió no tocar el umbral
+   y pasar el gate completo en el PC de referencia.
+2. **Herramientas del documento** (`wip(docs)`): `tools/build_docs.ps1` (diagramas PlantUML a PNG, capítulos Markdown de
+   `docs/parcial/` a `.docx` y PDF con Word), `tools/docs/build_doc.py` (conversor con la biblioteca estándar de Python),
+   `tools/docs/word_update.js` (Word por JScript: aquí la interfaz COM tipada de Word no carga) y
+   `tools/docs/burndown_chart.py`. `VERSIONS.md` registra PlantUML 1.2025.4 y gh 2.102.0. También se descargaron, con su
+   hash comprobado, las plantillas de exportación 4.7.2, butler 15.32.0 y GDScript-formatter 0.27.0 (ya estaban en
+   `VERSIONS.md`).
+
+### Qué hacer en el PC de referencia
+
+1. **Integrar P3.** `tools\import.ps1` y `tools\gate.ps1` completos. Con el gate en verde, reescribir los dos commits
+   `wip` como `feat(input): read keyboard bindings from the Input Map` y `chore(docs): add the document build tools`,
+   con su línea `Gate:`, y entrar a `main` por un PR revisado por Daniel o Andres. Después, release intermedia
+   **v0.3.0**: tag anotado, `tools\export.ps1`, zip adjunto con `gh release create` y subida a itch.io (`docs/ITCH.md`).
+2. **P1: pausa y reinicio.** Solo en partida local (`NetManager` sin sesión de red): Esc o Start abren `MatchMenu` y
+   pausan el árbol de verdad (`get_tree().paused`). `MatchMenu`, la UI y `GameFeel` siguen con
+   `PROCESS_MODE_ALWAYS`; `DebugHarness` ya cuenta ticks en pausa. Hay que añadir la opción **"Reiniciar ronda"** (local
+   o anfitrión): todos a 0 % y con las vidas completas. En red no hay pausa, y el aviso pasa a decir "En linea la
+   partida no se pausa". De paso, corregir el texto del cliente "vuelves al menu principal" (vuelve a su sala; DT-12).
+   ADR-013 (pausa local) contradice `docs/PLAN.md:251-252`: hay que anotarlo.
+   Gate propuesto:
+   - Con pausa, ningún cuerpo se mueve más de 1 px en 240 ticks.
+   - Al reanudar, el movimiento vuelve en 2 ticks o menos.
+   - "Reiniciar ronda" deja a todos con 0 % y las vidas completas.
+   - Escenario nuevo con otro nombre, porque `pause` ya existe y es la sonda del motor (`sc_pause.gd`).
+3. **P2: créditos.** Botón **"Creditos"** en `LobbyMenu`, que es el menú que ve el jugador; `MainMenu` solo sale con
+   `--classic-menu`. Abre una pantalla con:
+   - el equipo (3 integrantes y su rol);
+   - el motor y las dependencias con su licencia: Godot (MIT), Godot Rapier Physics (MIT, más Apache 2.0 de `rapier` y
+     `salva` según `addons/godot-rapier2d/THIRDPARTY.txt`), EOSG (MIT), EOS SDK (licencia de Epic) y el redistribuible
+     `xaudio2_9redist.dll`;
+   - Open Sans (SIL OFL 1.1, la fuente por defecto de Godot);
+   - arte, sonido y música hechos por código;
+   - la declaración de uso de IA en el desarrollo.
+
+   GUT no va porque no entra en la build. Hay que corregir también `CREDITS.md` (falta Apache 2.0, y GUT trae fuentes
+   OFL). Gate: se abre y se cierra con teclado y con mando, y salen todas las licencias.
+4. **v1.0.0:** con P1, P2 y la documentación en `main` hay que hacer:
+   - tag anotado `v1.0.0`;
+   - release con el zip;
+   - subida a itch.io;
+   - video demo de 3 a 5 minutos en el nivel 160 "La puerta del castillo", el nivel completo elegido para la Tabla 3;
+   - Daniel ejecuta los casos funcionales y el playtesting con 5 testers externos.
+
+### Documentación (sigue en el PC de hoy)
+
+Se escribe en `docs/parcial/` (capítulos en Markdown, `_ids.md` con todos los ID y `_hechos/` con los inventarios),
+`docs/diagramas/` (PlantUML), `docs/adr/`, `README.md` y `CHANGELOG.md`. Llegará en otra rama. Describe P1 y P2 como
+pendientes (RF-06, RF-07 y RF-11, entre otros): al construirlos hay que pasar su estado a "Implementado" y rellenar
+sus `[PENDIENTE]`.
