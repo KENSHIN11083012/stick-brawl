@@ -4599,9 +4599,10 @@ sus `[PENDIENTE]`.
 - Gate completo en este PC (Ryzen 7 7800X3D, Windows 11): `Gate: import OK | lint OK | fmt OK | gut 1968/1968 |
   M1 262/262 | M2 176/176`, sin intermitentes. `perf4` pasa aqui (media 0,83 ms en tres corridas sueltas del mismo dia):
   el fallo del otro PC era de ese procesador, como se supuso. No se toco ningun umbral.
-- Los dos commits `wip` se reescribieron como `feat(input)` y `chore(docs)` con su linea `Gate:`. El de herramientas
-  lleva ademas un arreglo de una linea en `tools/docs/build_doc.py`: una viñeta de varias lineas se partia en el PDF,
-  porque la continuacion pedia 3 espacios y los capitulos usan 2.
+- Los dos commits `wip` no se reescribieron: la rama ya estaba en GitHub y reemplazarla exige un push forzado. Erick
+  eligio dejarlos y fusionar el pull request con "Squash and merge", que deja en `main` un solo commit `feat(input)`
+  con la linea `Gate:`. Encima va `c3b181f`, con un arreglo de una linea en `tools/docs/build_doc.py` (una viñeta de
+  varias lineas se partia en el PDF: la continuacion pedia 3 espacios y los capitulos usan 2).
 - Entra a `main` por pull request revisado por Daniel o Andres. Siguen, encadenadas sobre esta rama: P1 (pausa local y
   "Reiniciar ronda"), P2 (pantalla de creditos y licencia de Godot en el zip), P4 (golpes en todo el cuerpo y a un
   rival tumbado) y P5 (aviso de "sin balas"), cada una con su rama, su gate y su pull request.
