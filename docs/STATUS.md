@@ -4654,3 +4654,19 @@ sus `[PENDIENTE]`.
   pasa de 15 a 25 grados: a 300 px, 15 grados caen sobre una pierna. Es la montura de la prueba, no un umbral del
   juego; Erick lo revisa.
 - Gate: `import OK | lint OK | fmt OK | gut 1983/1983 | M1 267/267 | M2 176/176`.
+
+### P5: aviso de "sin balas" (2026-10-24, rama `feat/p5-empty-gun`)
+
+- `EmptyGunMarker` (`src/weapons/empty_gun_marker.gd`, lo crea `WeaponAuthority`): encima de la cabeza de cada jugador
+  de este PC que lleva un arma de gatillo vacia se escribe "SIN BALAS" y debajo la tecla o el boton para lanzarla ("F:
+  lanzar", "B: lanzar", "RB: lanzar"), sacada del dispositivo de ese jugador. Cada clic en vacio
+  (`WeaponAuthority.dry_fired`) lo hace latir 0,3 s. Cuenta las balas que predice este PC, asi que sale en el mismo tick
+  de la ultima bala. Nunca con la pistola dorada (balas infinitas) ni con armas cuerpo a cuerpo. Erick eligio el rotulo
+  sobre el jugador.
+- El contador del HUD con el arma vacia es un 0 rojo mas grande (`AmmoHud.FONT_SIZE_EMPTY`).
+- El aviso va a 82 px sobre la cabeza: a 58 la pistola apuntando hacia arriba tapaba "F: lanzar" (visto en la captura
+  `.out\shots\p5_sin_balas.png`).
+- Pruebas nuevas: `test_empty_gun_marker.gd` (4) y `sc_empty_gun` (M1): no sale con balas, sale en el tick de la ultima,
+  late con el clic en vacio, se va al lanzar el arma y nunca sale con la pistola dorada ni con la espada. Sin probar:
+  que en red solo lo vea el PC del jugador.
+- Gate: `import OK | lint OK | fmt OK | gut 1987/1987 | M1 268/268 | M2 176/176`.
