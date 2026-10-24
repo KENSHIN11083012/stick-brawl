@@ -4692,3 +4692,13 @@ sus `[PENDIENTE]`.
   mortales con aviso); P8 jefes mejorados (mas ataques con aviso, mas vistosos, mas castigo, fases segun el tiempo);
   agacharse o tumbarse con abajo; partidas que se encadenan al siguiente nivel sin volver al menu, con cada jugador
   apareciendo cerca de donde quedo; y el arte definitivo (otra sesion, en su propia copia).
+
+### P6b: efectos de golpe como el original (2026-10-24, rama `feat/p6b-strike-fx`)
+
+- **Media luna del golpe** (`StrikeTrail`, `src/fx/strike_trail.gd`): mientras el golpe sale, un arco blanco alrededor del
+  hombro que acaba en el puno; se apaga en 0.1 s. Tambien en los titeres (ventana deducida de su marca ATTACKING).
+- **Manchas** (`FxParticles.KIND_SPLAT`): ovalos del color del golpeado que caen; una rafaga por golpe flojo, dos por
+  golpe fuerte y una en cada KO. Viven 1-1.4 s. El humo blanco del ataque se queda.
+- Pruebas nuevas: `test_strike_trail.gd` y `strike_fx` (M1). `fx_showcase`, `test_fx_particles`, `test_fx_rig` y
+  `test_hit_feel` cuentan las manchas y el nodo nuevo de World/Fx. Detalle en `docs/TUNING.md`.
+- Gate: `import OK | lint OK | fmt OK | gut 1999/1999 | M1 271/271 | M2 176/176`.

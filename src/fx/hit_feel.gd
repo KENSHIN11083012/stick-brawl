@@ -17,6 +17,8 @@ extends Node
 ##                                              atacante, hacia donde sale la victima, y sonido de
 ##                                              contacto. En el proceso que ya lo predijo no se
 ##                                              repiten (mismo atacante, numero de ataque y victima)
+##   ... y en los dos casos, manchas del color de la victima (FxParticles.KIND_SPLAT): una rafaga
+##                                              si es flojo y dos si es fuerte (sub-fase P6b)
 ##   ... y si es fuerte (dano >= 8 %, no flinch) pausa de golpe en la vista del atacante y de la
 ##                                              victima, destello blanco corto de la victima y un
 ##                                              poco de sacudida de camara
@@ -66,6 +68,8 @@ const VIEW_NODE: NodePath = ^"View"
 ## Rafagas de chispas y sonidos de contacto pedidos, por tamano.
 var sparks_light: int = 0
 var sparks_heavy: int = 0
+## Rafagas de manchas pedidas (pruebas).
+var splats: int = 0
 var sounds_light: int = 0
 var sounds_heavy: int = 0
 ## Golpes de trampa, que suenan a su trampa (SfxTraps) y no cuentan como flojos ni fuertes.
@@ -181,6 +185,11 @@ static func get_spark_kind(damage: float, flinch: bool) -> StringName:
 	return FxParticles.KIND_HIT_HEAVY if is_heavy(damage, flinch) else FxParticles.KIND_HIT_LIGHT
 
 
+## Rafagas de manchas de un golpe: una si es flojo, dos si es fuerte.
+static func get_splat_bursts(damage: float, flinch: bool) -> int:
+	return 2 if is_heavy(damage, flinch) else 1
+
+
 static func get_contact_sound(damage: float, flinch: bool) -> StringName:
 	return SfxLibrary.HIT_HEAVY if is_heavy(damage, flinch) else SfxLibrary.HIT_LIGHT
 
@@ -257,7 +266,15 @@ func _on_hit_proposed(proposal: HitProposal) -> void:
 	var key: int = make_key(proposal.attacker_id, proposal.attack_seq, proposal.victim_id)
 	_predictions[key] = Engine.get_physics_frames() + PREDICTION_TICKS
 	predicted += 1
-	_play_contact(attack.damage, flinch, proposal.attacker_id, proposal.hit_position, direction)
+	_play_contact(
+		attack.damage,
+		flinch,
+		proposal.attacker_id,
+		proposal.hit_position,
+		direction,
+		&"",
+		proposal.victim_id,
+	)
 
 
 ## El host acepto un golpe. En todos los procesos.
@@ -281,6 +298,7 @@ func _on_hit_confirmed(hit: Protocol.HitEvent) -> void:
 			hit.hit_position,
 			direction,
 			get_trap_sound(hit),
+			hit.victim_id,
 		)
 	var seconds: float = get_hitstop_seconds(damage, hit.flinch)
 	if seconds <= 0.0:
@@ -298,6 +316,7 @@ func _play_contact(
 	at: Vector2,
 	direction: Vector2,
 	sound: StringName = &"",
+	victim_id: int = -1,
 ) -> void:
 	var heavy: bool = is_heavy(damage, flinch)
 	var color: Color = Color.WHITE
@@ -317,6 +336,11 @@ func _play_contact(
 		sounds_light += 1
 		sound = get_contact_sound(damage, flinch)
 	FxRig.spawn_burst(get_spark_kind(damage, flinch), at, color, direction)
+	if PlayerRegistry.is_joined(victim_id):
+		var victim_color: Color = PlayerRegistry.get_color(victim_id)
+		for _burst: int in get_splat_bursts(damage, flinch):
+			splats += 1
+			FxRig.spawn_burst(FxParticles.KIND_SPLAT, at, victim_color, direction)
 	if _sfx != null:
 		_sfx.play(sound, at.x)
 

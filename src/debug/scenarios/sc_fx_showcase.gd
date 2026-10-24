@@ -521,8 +521,16 @@ func _check_default_play() -> void:
 		"humo: %d rafagas para %d ataques con humo"
 		% [_particles.get_burst_count(FxParticles.KIND_SMOKE), smokes],
 	)
+	# Manchas del color de la victima (P6b): una rafaga por golpe flojo y dos por golpe fuerte.
+	var splats: int = light_hits + 2 * heavy_hits
 	_expect(
-		_particles.get_total_bursts() == jumps + lands + respawns + smokes + light_hits + heavy_hits,
+		_particles.get_burst_count(FxParticles.KIND_SPLAT) == splats,
+		"manchas: %d rafagas para %d golpes flojos y %d fuertes"
+		% [_particles.get_burst_count(FxParticles.KIND_SPLAT), light_hits, heavy_hits],
+	)
+	_expect(
+		_particles.get_total_bursts()
+		== (jumps + lands + respawns + smokes + light_hits + heavy_hits + splats),
 		"jugando tal cual salieron %d rafagas (%s)"
 		% [_particles.get_total_bursts(), _particles.describe_bursts()],
 	)
@@ -530,6 +538,7 @@ func _check_default_play() -> void:
 		(jumps + lands) * FxParticles.DUST_COUNT + respawns * FxParticles.SPAWN_COUNT
 		+ smokes * FxParticles.SMOKE_COUNT + light_hits * FxParticles.HIT_LIGHT_SPARKS
 		+ heavy_hits * (FxParticles.HIT_HEAVY_SPARKS + FxParticles.HIT_HEAVY_FLASHES)
+		+ splats * FxParticles.SPLAT_COUNT
 	)
 	_expect(
 		_particles.get_emitted_count() == expected and _particles.get_dropped_count() == 0,

@@ -2164,3 +2164,19 @@ ceden al caer): se endurecieron para que midan algo. El giro tras el golpe en el
   P6a ya iba a 5.8). El retraso y la apertura de los miembros bajan en linea desde 1000 px/s hasta el 25 % a 2600.
 - `punch` recolocaba al rival 8 ticks antes de cada golpe; el atacante sigue volviendo de la inclinacion del golpe
   anterior y su centro se movia ~2 px en ese tiempo (tolerancia 1.5). Se recoloca 3 ticks antes (`ALIGN_LEAD`).
+
+## Efectos de golpe como el original (sub-fase P6b, 2026-10-24)
+
+> En el video del original cada golpe deja un arco blanco curvo y los golpeados sueltan manchas de su color. Solo
+> dibujo: nada viaja por la red ni toca la fisica. Se mide con `strike_fx` (M1).
+
+- **Media luna del golpe** (`StrikeTrail`, bajo World/Fx): mientras el hitbox esta encendido se dibuja un arco blanco
+  alrededor del hombro que acaba en el puno, de 80 grados por detras de el, 12 px de grueso en el centro y fino en las
+  puntas; se apaga en 12 ticks (0.1 s) al acabar el golpe. En un titere sale en la ventana de golpe deducida de su
+  marca ATTACKING (ticks 8 a 15). Blanco con algo de HDR (1.15) para que el glow lo recoja sin emborronar. La primera
+  version seguia el recorrido del puno, que en un punetazo es corto y recto: quedaba una rayita pegada al brazo.
+- **Manchas** (`FxParticles.KIND_SPLAT`): 7 ovalos del color de la victima por rafaga, en abanico hacia donde va el
+  golpe y algo hacia arriba, con gravedad (900 px/s^2), de 5-8 px a la mitad, estirados a lo largo de su velocidad;
+  viven 1-1.4 s. Una rafaga por golpe flojo, dos por golpe fuerte (HitFeel) y una en cada KO (FxRig). Sin rebote en el
+  suelo (haria falta mirar la fisica). Cuatro KO con sus manchas a la vez caben en el tope de 160.
+- El humo blanco del ataque se queda (decision de Erick en `docs/ESTILO.md`).
