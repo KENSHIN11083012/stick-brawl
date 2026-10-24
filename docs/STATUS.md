@@ -4637,3 +4637,20 @@ sus `[PENDIENTE]`.
 - Pruebas nuevas: `test_credits_screen.gd` (5) y `sc_credits` (M1, semillas 1 y 2: teclado y mando, contenido y que
   todo quepa en pantalla). `arena_lobby` y `arena_rooms` cuentan la entrada nueva del menu.
 - Gate: `import OK | lint OK | fmt OK | gut 1980/1980 | M1 265/265 | M2 176/176`.
+
+### P4: golpes en todo el cuerpo y a un rival tumbado (2026-10-24, rama `feat/p4-hitbox`)
+
+- `Hurtbox` cubre ahora los 11 segmentos del stickman (cabeza, pecho, cadera, brazos y piernas), no solo cabeza, pecho y
+  cadera: un brazo estirado o una pierna reciben golpes y balas. El dano y el lanzamiento no cambian (se calculan con el
+  golpe, no con la zona tocada).
+- `Hitbox` lleva una segunda capsula, "LowShape", a la altura de los tobillos (`Stickman.get_hitbox_low_drop`). Se
+  enciende solo cuando el golpe va mas o menos en horizontal (pendiente <= 0,5): asi un golpe da a un rival tumbado en
+  el suelo, cosa que antes no pasaba (decision de 4c). Apuntando hacia arriba o hacia abajo no se usa.
+- Escenario nuevo `limb_hits` (M1, semillas 1 y 2) con un titere en poses hechas a mano: tumbado, con el brazo
+  estirado, en el aire, y disparos a la altura de la espinilla y del antebrazo.
+- Tres pruebas que ya existian cambiaron porque el blanco es mas grande. `test_hit_detection` cuenta 11 zonas propias
+  en vez de 3. En `aim_punch`, el caso "golpe hacia el lado contrario no da" pone al titere a 160 px en vez de 60
+  (a 60 sus piernas atravesaban al atacante y el golpe las tocaba). En `pistol`, el disparo desviado que debe fallar
+  pasa de 15 a 25 grados: a 300 px, 15 grados caen sobre una pierna. Es la montura de la prueba, no un umbral del
+  juego; Erick lo revisa.
+- Gate: `import OK | lint OK | fmt OK | gut 1983/1983 | M1 267/267 | M2 176/176`.

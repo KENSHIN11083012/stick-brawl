@@ -1,8 +1,8 @@
 class_name StickmanPuppet
 extends Node2D
 ## Stickman de un jugador que simula OTRO proceso: no tiene cuerpos fisicos ni articulaciones, solo
-## la vista, que se mueve con las poses que llegan por red (PuppetDriver), y tres hurtbox (cabeza,
-## pecho y cadera) colocados con esa misma pose, para que los ataques de los jugadores de este PC lo
+## la vista, que se mueve con las poses que llegan por red (PuppetDriver), y un hurtbox por segmento
+## (todo el cuerpo) colocados con esa misma pose, para que los ataques de los jugadores de este PC lo
 ## puedan detectar. No tiene hitbox: sus ataques los detecta su dueno.
 ## Si su dueno tiene el escudo levantado (marca BLOCKING del snapshot y su direccion), lo dibuja con
 ## el mismo ShieldView que el stickman simulado. El tiempo que le queda no viaja: el titere lo
@@ -199,7 +199,7 @@ func get_shield_view() -> ShieldView:
 	return _shield_view
 
 
-## Los tres hurtbox (cabeza, pecho, cadera), en el orden de Hurtbox.SEGMENTS.
+## Los hurtbox (uno por segmento), en el orden de Hurtbox.SEGMENTS.
 func get_hurtboxes() -> Array[Hurtbox]:
 	return _hurtboxes
 

@@ -39,6 +39,10 @@ const DUMMY_COLOR: Color = Color(0.3, 0.6, 1.0)
 const DUMMY_PARK: Vector2 = Vector2(0.0, -3000.0)
 const DIRECTIONS: int = 8
 const TARGET_DISTANCE: float = 60.0
+## Donde se pone el titere para el clic "al lado contrario". A 60 px, con todo el cuerpo recibiendo golpes
+## (P4), sus piernas atraviesan al atacante cuando esta encima de el y el golpe hacia abajo las toca de
+## verdad: el caso solo prueba que el golpe no va hacia atras si el titere esta entero fuera.
+const OPPOSITE_DISTANCE: float = 160.0
 const WAIT_TICKS: int = 1200
 ## Lo que tarda en asentarse un stickman recien aparecido (medido en `punch`).
 const SETTLE_TICKS: int = 600
@@ -267,7 +271,12 @@ func _check_directions(hold_ticks: int, with_opposite: bool, label: String) -> v
 		_expect_hit(row, direction, facing_before, where)
 		_expect_fist(row, direction, hold_ticks > 0, where)
 		if with_opposite:
-			var away: Dictionary = await _click_at_dummy(direction, -direction, hold_ticks)
+			var away: Dictionary = await _click_at_dummy(
+				direction,
+				-direction,
+				hold_ticks,
+				OPPOSITE_DISTANCE,
+			)
 			row["opposite_proposals"] = away["proposals"]
 			_expect(
 				_i(away, "proposals") == 0 and _i(away, "attacks") == 1,
@@ -282,16 +291,21 @@ func _check_directions(hold_ticks: int, with_opposite: bool, label: String) -> v
 
 ## Coloca el titere a 60 px del atacante hacia `toward`, apunta el raton a 60 px hacia `aim` y hace
 ## clic. Devuelve lo medido en ese ataque.
-func _click_at_dummy(toward: Vector2, aim: Vector2, hold_ticks: int) -> Dictionary:
+func _click_at_dummy(
+	toward: Vector2,
+	aim: Vector2,
+	hold_ticks: int,
+	distance: float = TARGET_DISTANCE,
+) -> Dictionary:
 	var seq_before: int = _attacker.get_attack_seq()
 	_proposals.clear()
-	_place_dummy(toward)
+	_place_dummy(toward, distance)
 	# El cursor sigue al punto del mundo en cada tick (ver _watch): si la camara se mueve, tambien.
 	_aim_direction = aim
 	_aim_tracking = true
 	_aim_mouse(aim)
 	await _wait(ALIGN_LEAD)
-	_place_dummy(toward)
+	_place_dummy(toward, distance)
 	var dummy_offset: Vector2 = _dummy.get_center() - _attacker.get_center()
 	if hold_ticks <= 0:
 		DebugInput.simulate_mouse_click(get_viewport(), _aim_mouse(aim), MOUSE_BUTTON_LEFT)
@@ -614,8 +628,8 @@ func _on_proposal(proposal: HitProposal) -> void:
 
 
 ## Deja al titere de pie con la cadera a TARGET_DISTANCE de la del atacante, hacia `direction`.
-func _place_dummy(direction: Vector2) -> void:
-	_dummy_home = _attacker.get_center() + direction * TARGET_DISTANCE
+func _place_dummy(direction: Vector2, distance: float = TARGET_DISTANCE) -> void:
+	_dummy_home = _attacker.get_center() + direction * distance
 	_dummy.set_pose(StickmanPuppet.make_standing_pose(CONFIG, _dummy_home))
 
 

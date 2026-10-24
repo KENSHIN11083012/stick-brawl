@@ -1,15 +1,28 @@
 class_name Hurtbox
 extends Area2D
-## Zona de un jugador que puede recibir golpes. Cada jugador tiene tres (cabeza, pecho y cadera), con
-## la misma forma que el cuerpo de ese segmento, tanto en el stickman simulado (cuelgan de sus cuerpos)
+## Zona de un jugador que puede recibir golpes. Cada jugador tiene una por segmento (los 11: cabeza,
+## pecho, cadera, brazos y piernas), con la misma forma que el cuerpo de ese segmento, tanto en el stickman simulado (cuelgan de sus cuerpos)
 ## como en el titere (las coloca la pose que llega por red).
 ##
 ## Solo se deja detectar: capa `hurtbox`, mascara 0 y sin `monitoring`. Quien detecta es el hitbox del
 ## atacante (Rapier detecta si cualquiera de los dos enmascara al otro, por eso aqui la mascara es 0).
 ## Nunca se desactiva: la invencibilidad sera una marca del host, no un hurtbox apagado.
 
-## Segmento que cubre cada hurtbox, en este orden.
-const SEGMENTS: Array[int] = [Segment.Id.HEAD, Segment.Id.CHEST, Segment.Id.HIP]
+## Segmento que cubre cada hurtbox, en este orden (el de Segment.Id: cabeza, pecho y cadera primero).
+## Todo el cuerpo recibe golpes y balas; el dano no depende de donde den.
+const SEGMENTS: Array[int] = [
+	Segment.Id.HEAD,
+	Segment.Id.CHEST,
+	Segment.Id.HIP,
+	Segment.Id.UPPER_ARM_NEAR,
+	Segment.Id.FOREARM_NEAR,
+	Segment.Id.UPPER_ARM_FAR,
+	Segment.Id.FOREARM_FAR,
+	Segment.Id.THIGH_NEAR,
+	Segment.Id.SHIN_NEAR,
+	Segment.Id.THIGH_FAR,
+	Segment.Id.SHIN_FAR,
+]
 
 ## Jugador al que pertenece (0-3).
 var player_id: int = -1
@@ -45,7 +58,7 @@ static func create(
 	return hurtbox
 
 
-## Los tres hurtbox de un jugador, en el orden de SEGMENTS, sin colgar de nada todavia.
+## Los hurtbox de un jugador (uno por segmento), en el orden de SEGMENTS, sin colgar de nada todavia.
 static func create_set(
 	config: StickmanConfig,
 	p_player_id: int,
