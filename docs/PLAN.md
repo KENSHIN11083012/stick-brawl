@@ -250,6 +250,9 @@ RUN: φ avanza `2π·clamp(|v|/70, 0.8, 3.2)` por segundo. PUÑO: 0.07 s prepara
 - **Parry**: toque, ventana 0.2 s, cooldown 0.8 s; anula el golpe y deja al atacante 0.5 s sin atacar; refleja proyectiles.
 - **Hit-stop**: solo visual y por personaje (60–120 ms en golpes ≥ 8 %). `Engine.time_scale ≠ 1` y `paused` prohibidos
   durante la partida; cámara lenta solo en el KO final.
+  *Cambio de la sub-fase P1 (2026-10-23, ADR-013):* en una partida en este PC, sin red, el menú de la partida pone el
+  árbol en pausa (`get_tree().paused`) y congela la hora de la partida (`NetManager.set_clock_frozen`). La regla de
+  arriba sigue valiendo para el hit-stop y para cualquier partida en red, donde nunca hay pausa.
 
 ### 5.5 Input
 

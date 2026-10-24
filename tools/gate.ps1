@@ -108,6 +108,8 @@ $scenarios = @(
     @{ Name = 'level_select'; Seconds = 80; Seeds = @(1, 2) },
     # Semilla 1: el menu de la partida de principio a fin. Semillas 2 y 3: quieto (lista y confirmacion).
     @{ Name = 'match_menu'; Seconds = 60; Seeds = @(1, 2, 3) },
+    # P1: pausa en una partida en este PC (nada se mueve, la hora no corre) y Reiniciar ronda.
+    @{ Name = 'pause_local'; Seconds = 60; Seeds = @(1) },
     # Semillas pares: el atacante a la derecha. Semilla 4: el dueno de la victima no responde (plazo
     # de 400 ms) y un golpe a una victima que reaparece antes de cerrarse.
     @{ Name = 'hit_pipeline'; Seconds = 45; Seeds = @(1, 2, 3, 4) },

@@ -35,11 +35,13 @@ extends Node
 ## defecto, que se abre y pasa de pagina con F2 en cualquier pantalla.
 ## Las trampas de los niveles las lleva TrapAuthority (otro hijo que crea este nodo al arrancar).
 ##
-## El menu de la partida es de cada proceso y no para nada: mientras esta abierto, los jugadores de
-## este PC se quedan sin entrada (InputRouter.suspended) y las teclas de prueba no hacen nada (F3
-## si). "Salir al lobby" (anfitrion o partida en este PC) cierra la partida para todos con
+## El menu de la partida es de cada proceso: mientras esta abierto, los jugadores de este PC se
+## quedan sin entrada (InputRouter.suspended) y las teclas de prueba no hacen nada (F3 si). En una
+## partida en este PC, ademas, la pone en pausa (_apply_pause); en red no para nada. "Reiniciar
+## ronda" (anfitrion o partida en este PC) vuelve a empezar la ronda con RoundFlow.host_restart_round.
+## "Salir al lobby" (anfitrion o partida en este PC) cierra la partida para todos con
 ## RoundFlow.host_end_match, con un MATCH_END corto (LEAVE_MATCH_END_MS); "Salir de la partida"
-## (cliente) deja la sesion y vuelve al menu.
+## (cliente) deja la sesion y vuelve a su sala.
 ##
 ## Si la sesion termina sin que este proceso lo pidiera (el host se fue, no se pudo conectar, la
 ## partida ya habia empezado), se vuelve al menu y el menu dice por que.
@@ -123,9 +125,13 @@ func _ready() -> void:
 	add_child(_lobby_options)
 	_referee = MatchReferee.new()
 	add_child(_referee)
-	add_child(SfxPlayer.create(_spawn_manager))
+	# Los sonidos de los menus y la musica siguen con la partida en pausa (ver _apply_pause).
+	var sfx: SfxPlayer = SfxPlayer.create(_spawn_manager)
+	sfx.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(sfx)
 	if MusicPlayer.is_wanted_by_args():
 		_music = MusicPlayer.create()
+		_music.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(_music)
 	add_child(FxRig.create(_spawn_manager, _level_loader))
 	add_child(HitFeel.new())
@@ -153,17 +159,22 @@ func _ready() -> void:
 	_device_join.abilities_toggle_pressed.connect(_on_abilities_toggle)
 	NetManager.session_started.connect(_on_session_started)
 	NetManager.session_ended.connect(_on_session_ended)
+	get_tree().physics_frame.connect(_poll_view_keys)
 	if not CmdArgs.has_flag("scenario"):
 		start_from_args()
 
 
-func _physics_process(_delta: float) -> void:
-	# Los datos de red se pueden mirar en cualquier pantalla.
+## Teclas que solo miran (F3 datos de red, F2 panel de analisis): van en cualquier pantalla, tambien
+## con la partida en pausa. Por eso no se leen en _physics_process (en pausa no corre) sino con la
+## senal physics_frame del arbol, que llega en cada tick aunque el arbol este en pausa.
+func _poll_view_keys() -> void:
 	if _net_overlay != null and _debug_input.just_pressed(DebugInput.KEY_NET_OVERLAY):
 		_net_overlay.toggle()
-	# El panel de analisis, igual: en partida, en los resultados y en el lobby.
 	if _analysis != null and _debug_input.just_pressed(DebugInput.KEY_ANALYSIS):
 		_analysis.advance()
+
+
+func _physics_process(_delta: float) -> void:
 	if not _started:
 		return
 	if _quick_armed:
@@ -469,10 +480,13 @@ func _begin() -> void:
 	_ui.add_child(_analysis)
 	# El ultimo: se dibuja encima de todo lo demas.
 	_match_menu = MatchMenu.new()
+	# Con la partida en pausa (el propio menu, en local) el menu y sus opciones siguen vivos.
+	_match_menu.process_mode = Node.PROCESS_MODE_ALWAYS
 	_ui.add_child(_match_menu)
 	_match_menu.opened.connect(_on_match_menu_toggled)
 	_match_menu.closed.connect(_on_match_menu_toggled)
 	_match_menu.leave_confirmed.connect(_on_match_menu_leave)
+	_match_menu.restart_confirmed.connect(_on_match_menu_restart)
 	_menu.play_local_pressed.connect(start_local_game)
 	_menu.host_pressed.connect(_on_menu_host)
 	_menu.join_pressed.connect(_on_menu_join)
@@ -647,14 +661,34 @@ func _on_abilities_toggle() -> void:
 
 
 ## El menu de la partida se abrio o se cerro: con el abierto, los jugadores de este PC no reciben
-## entrada; al cerrarlo, lo que siga pulsado no cuenta hasta soltarlo.
+## entrada; al cerrarlo, lo que siga pulsado no cuenta hasta soltarlo. En una partida en este PC,
+## ademas, la partida queda en pausa mientras esta abierto.
 func _on_match_menu_toggled() -> void:
 	refresh_input_gates()
+	_apply_pause()
+
+
+## Pausa de la partida: solo en este PC sin sesion de red (en red no hay pausa) y solo con el menu
+## de la partida abierto. Se para el arbol (fisica, reglas, trampas, camara) y la hora de la partida
+## (NetManager.set_clock_frozen), para que al seguir nada salte hacia delante: ni el reloj de la
+## ronda, ni las reapariciones, ni los cooldowns, ni las trampas. El menu, los sonidos, la musica,
+## NetManager, GameFeel y DebugHarness siguen (PROCESS_MODE_ALWAYS).
+func _apply_pause() -> void:
+	var paused: bool = _match_menu.is_open() and NetManager.mode == NetManager.Mode.OFFLINE
+	NetManager.set_clock_frozen(paused)
+	get_tree().paused = paused
+
+
+## Se confirmo "Reiniciar ronda" en el menu de la partida (anfitrion o partida en este PC): la ronda
+## vuelve a empezar para todos en el mismo nivel. El menu ya se cerro (y la pausa se quito).
+func _on_match_menu_restart() -> void:
+	if _in_session and NetManager.is_host():
+		_round_flow.host_restart_round()
 
 
 ## Se confirmo la salida en el menu de la partida. Si este proceso decide (anfitrion o partida en
 ## este PC), la partida termina para todos y se vuelve al lobby con los mismos jugadores; un cliente
-## deja la sesion y vuelve al menu principal.
+## deja la sesion y vuelve a su sala.
 func _on_match_menu_leave() -> void:
 	if not _in_session:
 		return

@@ -2,15 +2,17 @@ class_name MatchMenu
 extends Control
 ## Menu de la partida en marcha (interfaz de depuracion, como las demas pantallas). Es de este
 ## proceso y de nadie mas: se abre encima del juego con Esc o con Start de cualquier mando mientras
-## `available` esta activo (lo activa Main durante la cuenta atras, la ronda y el fin de ronda), y la
-## partida sigue: no hay pausa, ni en red ni en este PC. Quien lo abre (Main) deja sin entrada a los
-## jugadores de este proceso mientras esta abierto.
+## `available` esta activo (lo activa Main durante la cuenta atras, la ronda y el fin de ronda). En
+## una partida en este PC la partida queda en pausa mientras esta abierto (lo hace Main); en red no
+## hay pausa y la partida sigue. Quien lo abre (Main) deja sin entrada a los jugadores de este
+## proceso mientras esta abierto.
 ##   Seguir                cierra el menu
+##   Reiniciar ronda       (anfitrion o partida en este PC) la ronda vuelve a empezar para todos
 ##   Opciones              la pantalla de opciones, encima; al cerrarla se vuelve aqui
 ##   Salir al lobby        (anfitrion o partida en este PC) termina la partida para todos
-##   Salir de la partida   (cliente, en vez de la anterior) deja la sesion y vuelve al menu principal
-## Las dos salidas piden confirmar una vez ("No, seguir jugando" lleva el foco). Este nodo solo
-## avisa (leave_confirmed): lo que pasa despues lo hace Main.
+##   Salir de la partida   (cliente, en vez de la anterior) deja la sesion y vuelve a su sala
+## Reiniciar y salir piden confirmar una vez ("No, seguir jugando" lleva el foco). Este nodo solo
+## avisa (restart_confirmed, leave_confirmed): lo que pasa despues lo hace Main.
 ## Con el foco de Godot: flechas o cruceta para moverse, Enter, Espacio o A para elegir. Esc, B o
 ## Start cierran el menu; en la confirmacion, Esc y B vuelven a la lista. Mientras esta abierto,
 ## siempre hay una entrada con el foco.
@@ -21,6 +23,8 @@ signal opened
 signal closed
 ## El jugador confirmo la salida. El menu ya esta cerrado.
 signal leave_confirmed
+## El jugador confirmo "Reiniciar ronda". El menu ya esta cerrado.
+signal restart_confirmed
 
 enum View {
 	LIST,
@@ -28,21 +32,32 @@ enum View {
 	OPTIONS,
 }
 
+## Lo que se esta confirmando en la vista CONFIRM.
+enum Confirm {
+	LEAVE,
+	RESTART,
+}
+
 ## Lo que abre este menu (y lo cierra): una tecla fisica y un boton de cualquier mando. La pantalla
 ## de controles los lee de aqui.
 const OPEN_KEY: Key = KEY_ESCAPE
 const OPEN_PAD_BUTTON: JoyButton = JOY_BUTTON_START
 const TITLE: String = "MENU"
-const NOTE: String = "La partida sigue: aqui no hay pausa"
+const NOTE_PAUSED: String = "Partida en pausa"
+const NOTE_ONLINE: String = "En linea la partida no se pausa"
 const TEXT_RESUME: String = "Seguir"
+const TEXT_RESTART: String = "Reiniciar ronda"
 const TEXT_OPTIONS: String = "Opciones"
 const TEXT_LEAVE_HOST: String = "Salir al lobby"
 const TEXT_LEAVE_CLIENT: String = "Salir de la partida"
 const CONFIRM_TITLE: String = "SALIR"
+const CONFIRM_RESTART_TITLE: String = "REINICIAR"
 const CONFIRM_HOST: String = "La partida termina para todos\ny se vuelve al lobby."
-const CONFIRM_CLIENT: String = "Dejas la partida y vuelves\nal menu principal."
+const CONFIRM_CLIENT: String = "Dejas la partida y vuelves\na tu sala."
+const CONFIRM_RESTART: String = "La ronda vuelve a empezar:\ntodos al 0 % y con todas las vidas."
 const TEXT_CONFIRM_NO: String = "No, seguir jugando"
 const TEXT_CONFIRM_YES: String = "Si, salir"
+const TEXT_CONFIRM_RESTART: String = "Si, reiniciar"
 const HINT: String = "Flechas o cruceta: moverse     Enter o A: elegir\nEsc, B o Start: cerrar"
 const HINT_CONFIRM: String = "Flechas o cruceta: moverse     Enter o A: elegir\nEsc o B: volver     Start: cerrar"
 const VIEW_NAMES: PackedStringArray = ["LIST", "CONFIRM", "OPTIONS"]
@@ -55,11 +70,15 @@ var available: bool = false:
 	set = set_available
 
 var _view: View = View.LIST
+var _confirming: Confirm = Confirm.LEAVE
 var _panel: PanelContainer = null
 var _list_box: VBoxContainer = null
+var _note: Label = null
 var _confirm_box: VBoxContainer = null
+var _confirm_title: Label = null
 var _confirm_text: Label = null
 var _resume_button: Button = null
+var _restart_button: Button = null
 var _options_button: Button = null
 var _leave_button: Button = null
 var _no_button: Button = null
@@ -67,6 +86,8 @@ var _yes_button: Button = null
 var _options: Options = null
 ## Entrada que tenia el foco la ultima vez: si el foco se pierde, vuelve a ella.
 var _last_focus: Button = null
+## El orden del foco de la lista ya se hizo con las entradas que se ven ahora.
+var _list_linked: bool = false
 
 
 func _init() -> void:
@@ -94,17 +115,21 @@ func _init() -> void:
 	_list_box = _make_box("List")
 	stack.add_child(_list_box)
 	_list_box.add_child(UiTheme.make_heading(TITLE))
-	_list_box.add_child(_make_label(NOTE, NOTE_SIZE, COLOR_NOTE))
+	_note = _make_label(NOTE_PAUSED, NOTE_SIZE, COLOR_NOTE)
+	_note.name = "Note"
+	_list_box.add_child(_note)
 	_resume_button = _make_button(TEXT_RESUME, "Resume")
+	_restart_button = _make_button(TEXT_RESTART, "Restart")
 	_options_button = _make_button(TEXT_OPTIONS, "Options")
 	_leave_button = _make_button(TEXT_LEAVE_HOST, "Leave")
-	for button: Button in [_resume_button, _options_button, _leave_button]:
+	for button: Button in [_resume_button, _restart_button, _options_button, _leave_button]:
 		_list_box.add_child(button)
 	_list_box.add_child(UiTheme.make_hint(HINT))
 
 	_confirm_box = _make_box("Confirm")
 	stack.add_child(_confirm_box)
-	_confirm_box.add_child(UiTheme.make_heading(CONFIRM_TITLE))
+	_confirm_title = UiTheme.make_heading(CONFIRM_TITLE)
+	_confirm_box.add_child(_confirm_title)
 	_confirm_text = _make_label(CONFIRM_HOST, NOTE_SIZE, COLOR_NOTE)
 	_confirm_box.add_child(_confirm_text)
 	_no_button = _make_button(TEXT_CONFIRM_NO, "No")
@@ -114,6 +139,7 @@ func _init() -> void:
 	_confirm_box.add_child(UiTheme.make_hint(HINT_CONFIRM))
 
 	_resume_button.pressed.connect(close)
+	_restart_button.pressed.connect(_on_restart)
 	_options_button.pressed.connect(_on_options)
 	_leave_button.pressed.connect(_on_leave)
 	_no_button.pressed.connect(_on_confirm_no)
@@ -130,7 +156,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_link_focus([_resume_button, _options_button, _leave_button])
+	_refresh_entries()
 	_link_focus([_no_button, _yes_button])
 
 
@@ -138,10 +164,10 @@ func _process(_delta: float) -> void:
 	if not visible or _view == View.OPTIONS:
 		# Con las opciones abiertas, del foco se ocupan ellas.
 		return
-	_leave_button.text = get_leave_text()
+	_refresh_entries()
 	# El foco no se puede quedar fuera del menu (un clic en otro sitio, una ventana que vuelve).
 	if get_focused_text().is_empty():
-		_grab(_last_focus)
+		_grab(_last_focus if _last_focus.visible else _resume_button)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -160,8 +186,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		if _view == View.CONFIRM:
-			_show_view(View.LIST)
-			_grab(_leave_button)
+			_on_confirm_no()
 		else:
 			close()
 
@@ -170,7 +195,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func open() -> void:
 	if visible or not available:
 		return
-	_leave_button.text = get_leave_text()
+	_refresh_entries()
 	visible = true
 	_show_view(View.LIST)
 	_grab(_resume_button)
@@ -211,6 +236,11 @@ func get_leave_text() -> String:
 	return TEXT_LEAVE_HOST if NetManager.is_host() else TEXT_LEAVE_CLIENT
 
 
+## Aviso de debajo del titulo: en una partida en este PC el menu la pausa; en red, no.
+func get_note_text() -> String:
+	return NOTE_PAUSED if NetManager.mode == NetManager.Mode.OFFLINE else NOTE_ONLINE
+
+
 ## Textos de las entradas que se ven ahora, en orden (para pruebas). Con las opciones abiertas, vacio.
 func get_entry_texts() -> PackedStringArray:
 	var texts: PackedStringArray = PackedStringArray()
@@ -249,6 +279,18 @@ func get_panel_rect() -> Rect2:
 	return _panel.get_global_rect()
 
 
+## Pone al dia lo que depende de este proceso: "Reiniciar ronda" solo para quien decide, el texto
+## de la salida y el aviso de la pausa. Si cambian las entradas, rehace el orden del foco.
+func _refresh_entries() -> void:
+	_leave_button.text = get_leave_text()
+	_note.text = get_note_text()
+	var can_restart: bool = NetManager.is_host()
+	if _restart_button.visible != can_restart or not _list_linked:
+		_restart_button.visible = can_restart
+		_list_linked = true
+		_link_focus(_get_list_buttons())
+
+
 func _show_view(view: View) -> void:
 	_view = view
 	_list_box.visible = view == View.LIST
@@ -259,14 +301,30 @@ func _show_view(view: View) -> void:
 func _get_view_buttons() -> Array[Button]:
 	match _view:
 		View.LIST:
-			return [_resume_button, _options_button, _leave_button]
+			return _get_list_buttons()
 		View.CONFIRM:
 			return [_no_button, _yes_button]
 	return []
 
 
+func _get_list_buttons() -> Array[Button]:
+	var buttons: Array[Button] = [_resume_button]
+	if _restart_button.visible:
+		buttons.append(_restart_button)
+	buttons.append(_options_button)
+	buttons.append(_leave_button)
+	return buttons
+
+
 func _get_all_buttons() -> Array[Button]:
-	return [_resume_button, _options_button, _leave_button, _no_button, _yes_button]
+	return [
+		_resume_button,
+		_restart_button,
+		_options_button,
+		_leave_button,
+		_no_button,
+		_yes_button,
+	]
 
 
 func _grab(button: Button) -> void:
@@ -337,20 +395,40 @@ func _on_options_closed() -> void:
 	_grab(_options_button)
 
 
+func _on_restart() -> void:
+	_confirm(Confirm.RESTART)
+
+
 func _on_leave() -> void:
-	_confirm_text.text = CONFIRM_HOST if NetManager.is_host() else CONFIRM_CLIENT
+	_confirm(Confirm.LEAVE)
+
+
+func _confirm(what: Confirm) -> void:
+	_confirming = what
+	if what == Confirm.RESTART:
+		_confirm_title.text = CONFIRM_RESTART_TITLE
+		_confirm_text.text = CONFIRM_RESTART
+		_yes_button.text = TEXT_CONFIRM_RESTART
+	else:
+		_confirm_title.text = CONFIRM_TITLE
+		_confirm_text.text = CONFIRM_HOST if NetManager.is_host() else CONFIRM_CLIENT
+		_yes_button.text = TEXT_CONFIRM_YES
 	_show_view(View.CONFIRM)
 	_grab(_no_button)
 
 
+## Vuelve a la lista con el foco en la entrada que pidio confirmar.
 func _on_confirm_no() -> void:
 	_show_view(View.LIST)
-	_grab(_leave_button)
+	_grab(_restart_button if _confirming == Confirm.RESTART else _leave_button)
 
 
 func _on_confirm_yes() -> void:
 	close()
-	leave_confirmed.emit()
+	if _confirming == Confirm.RESTART:
+		restart_confirmed.emit()
+	else:
+		leave_confirmed.emit()
 
 
 func _on_button_focused(button: Button) -> void:

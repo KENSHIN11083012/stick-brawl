@@ -4606,3 +4606,21 @@ sus `[PENDIENTE]`.
 - Entra a `main` por pull request revisado por Daniel o Andres. Siguen, encadenadas sobre esta rama: P1 (pausa local y
   "Reiniciar ronda"), P2 (pantalla de creditos y licencia de Godot en el zip), P4 (golpes en todo el cuerpo y a un
   rival tumbado) y P5 (aviso de "sin balas"), cada una con su rama, su gate y su pull request.
+
+### P1: pausa local y "Reiniciar ronda" (2026-10-23/24, rama `feat/p1-pause`)
+
+- En una partida en este PC (sin red), Esc o Start abren el menu de la partida y la ponen en pausa: el arbol se para
+  (`get_tree().paused`) y tambien la hora de la partida (`NetManager.set_clock_frozen`), porque el reloj de la ronda, las
+  reapariciones, los cooldowns y las trampas se calculan con ella y saltarian al seguir. El menu, los sonidos, la
+  musica, NetManager, GameFeel y DebugHarness siguen (`PROCESS_MODE_ALWAYS`). En red no hay pausa y el menu dice "En
+  linea la partida no se pausa". `docs/PLAN.md` anota el cambio (antes `paused` estaba prohibido en partida).
+- "Reiniciar ronda" (partida local o anfitrion), con confirmacion: `RoundFlow.host_restart_round` vuelve a anunciar
+  LOADING con la misma ronda y el mismo nivel, y el resto es el camino de siempre (nivel recargado, todos al 0 % y con las
+  vidas completas, cuenta atras).
+- F2 y F3 se leen ahora con la senal `physics_frame` del arbol, para que funcionen tambien en pausa. El texto del
+  cliente al salir dice que vuelve a su sala (DT-12).
+- Pruebas nuevas: `test_pause_clock.gd` (5) y `sc_pause_local` (M1): con pausa ningun cuerpo se mueve mas de 1 px en 240
+  ticks y la hora no avanza; al quitarla, el stickman se mueve en 2 ticks; "Reiniciar ronda" deja 0 % y vidas completas.
+  `sc_match_menu` comprueba ademas la pausa en la cuenta atras y en el fin de ronda, y en red que no hay pausa.
+- Gate: `import OK | lint OK | fmt OK | gut 1975/1975 | M1 263/263 | M2 176/176 (intermitentes: ko_stocks/m3 5/5)`.
+  `ko_stocks/m3` ya era intermitente antes (relevo del 2026-10-14).

@@ -74,6 +74,7 @@ const REASON_KICKED: StringName = &"kicked"
 const KICK_GRACE_MS: int = 1000
 const NO_REFUSAL: int = 0
 const TICKS_PER_SECOND: int = 120
+const NOT_PAUSED: int = -1
 
 var mode: Mode = Mode.OFFLINE
 var clock: NetClock = NetClock.new()
@@ -105,6 +106,10 @@ var _refused_joins: int = 0
 ## corridas de un proceso con --fixed-fps el juego va mas deprisa que el reloj de la maquina, y asi
 ## 3 s de partida son siempre 360 ticks.
 var _tick_clock: bool = false
+## Pausa de la partida en este PC (solo en local, ver set_clock_frozen): ms del reloj local que se
+## llevan acumulados en pausas, y hora local en que empezo la pausa en curso (NOT_PAUSED = sin pausa).
+var _paused_total_ms: int = 0
+var _pause_started_ms: int = NOT_PAUSED
 
 
 func _ready() -> void:
@@ -149,6 +154,7 @@ func _notification(what: int) -> void:
 func host(port: int = Protocol.DEFAULT_PORT, bind_ip: String = "*") -> Error:
 	if mode != Mode.OFFLINE:
 		return ERR_ALREADY_IN_USE
+	set_clock_frozen(false)
 	var peer: MultiplayerPeer = _transport.create_host(port, bind_ip, Protocol.MAX_REMOTE_PEERS)
 	if peer == null:
 		_transport = EnetTransport.new()
@@ -166,6 +172,7 @@ func host(port: int = Protocol.DEFAULT_PORT, bind_ip: String = "*") -> Error:
 func join(address: String, port: int = Protocol.DEFAULT_PORT) -> Error:
 	if mode != Mode.OFFLINE:
 		return ERR_ALREADY_IN_USE
+	set_clock_frozen(false)
 	var peer: MultiplayerPeer = _transport.create_client(address, port)
 	if peer == null:
 		_transport = EnetTransport.new()
@@ -232,6 +239,27 @@ func now_ms() -> int:
 	if clock.is_reference():
 		return clock.get_time_ms(_reference_local_ms())
 	return clock.get_time_ms(Time.get_ticks_msec())
+
+
+## Congela (o suelta) la hora de la partida de este proceso: es la pausa de la partida en este PC.
+## Solo en partida local (sin sesion de red); con sesion no hay pausa y pedirla no hace nada.
+## Mientras esta congelada, now_ms() no avanza (ni el reloj de la ronda, ni las reapariciones, ni los
+## cooldowns, ni las trampas, que se calculan con ella); al soltarla sigue desde ahi, sin salto.
+func set_clock_frozen(frozen: bool) -> void:
+	if frozen == is_clock_frozen():
+		return
+	if frozen and mode != Mode.OFFLINE:
+		return
+	var raw_ms: int = _raw_reference_ms()
+	if frozen:
+		_pause_started_ms = raw_ms
+	else:
+		_paused_total_ms += raw_ms - _pause_started_ms
+		_pause_started_ms = NOT_PAUSED
+
+
+func is_clock_frozen() -> bool:
+	return _pause_started_ms != NOT_PAUSED
 
 
 ## (Host) Mientras `reason` (Protocol.Goodbye) no sea NO_REFUSAL, quien se conecte y salude recibe
@@ -505,8 +533,14 @@ func _begin_session() -> void:
 	_refused_joins = 0
 
 
-## Reloj local con el que se marca la hora cuando este proceso es la referencia (host o local).
+## Reloj local con el que se marca la hora cuando este proceso es la referencia (host o local),
+## sin el tiempo que la partida paso en pausa.
 func _reference_local_ms() -> int:
+	var raw_ms: int = _pause_started_ms if is_clock_frozen() else _raw_reference_ms()
+	return raw_ms - _paused_total_ms
+
+
+func _raw_reference_ms() -> int:
 	if _tick_clock:
 		@warning_ignore("integer_division")
 		return Engine.get_physics_frames() * 1000 / TICKS_PER_SECOND
