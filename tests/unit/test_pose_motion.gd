@@ -62,10 +62,13 @@ func test_idle_hip_only_goes_down_and_stays_inside_the_standing_tolerance() -> v
 	assert_almost_eq(lowest, -(CONFIG.idle_crouch + CONFIG.idle_breath_px), 0.01)
 	# Los escenarios dan por "de pie" una cadera a menos de 5 px de stand_height.
 	assert_gt(lowest, -4.0, "en reposo queda margen hasta los 5 px")
-	assert_gt(highest - lowest, 1.0, "respira")
+	# Desde P6a, quieto como en el original: la respiracion casi no se ve.
+	assert_lte(highest - lowest, 1.0, "casi quieto")
 
 
-func test_idle_pose_moves_but_stays_near_its_base_and_inside_the_limits() -> void:
+## Desde P6a la pose de reposo es la del original: recta y quieta (sin balanceo de brazos ni
+## rodillas que ceden). Las ondas siguen ahi por si se vuelven a querer: ver las pruebas de arriba.
+func test_idle_pose_stays_still_near_its_base_and_inside_the_limits() -> void:
 	var widest: float = 0.0
 	var low: PackedFloat32Array = CONFIG.pose_idle.duplicate()
 	var high: PackedFloat32Array = CONFIG.pose_idle.duplicate()
@@ -77,17 +80,19 @@ func test_idle_pose_moves_but_stays_near_its_base_and_inside_the_limits() -> voi
 			low[id] = minf(low[id], pose[id])
 			high[id] = maxf(high[id], pose[id])
 			widest = maxf(widest, absf(pose[id] - CONFIG.pose_idle[id]))
-	assert_lt(widest, 15.0, "ningun angulo se aleja 15 grados de la pose de reposo")
+	assert_lt(widest, 1.0, "ningun angulo se aleja 1 grado de la pose de reposo")
 	var arm: int = Segment.Id.UPPER_ARM_NEAR
-	assert_gt(high[arm] - low[arm], CONFIG.idle_arm_sway, "el brazo se mece")
-	assert_gt(high[Segment.Id.SHIN_NEAR] - low[Segment.Id.SHIN_NEAR], 1.0, "la rodilla cede")
+	assert_lt(high[arm] - low[arm], 1.0, "el brazo no se mece")
+	assert_lt(high[Segment.Id.SHIN_NEAR] - low[Segment.Id.SHIN_NEAR], 1.0, "la rodilla no cede")
 	assert_almost_eq(high[Segment.Id.HIP], low[Segment.Id.HIP], 0.0001, "la cadera no gira")
 
 
-func test_idle_pose_has_bent_knees() -> void:
+func test_idle_pose_has_almost_straight_legs_and_arms_down() -> void:
 	var pose: PackedFloat32Array = PoseMotion.idle_pose(CONFIG, 0)
-	assert_lt(pose[Segment.Id.SHIN_NEAR], PoseLibrary.STAND[Segment.Id.SHIN_NEAR] - 10.0)
-	assert_lt(pose[Segment.Id.SHIN_FAR], PoseLibrary.STAND[Segment.Id.SHIN_FAR] - 10.0)
+	for id: int in [Segment.Id.SHIN_NEAR, Segment.Id.SHIN_FAR]:
+		assert_gte(pose[id], PoseLibrary.STAND[id], "rodilla menos doblada que STAND")
+	for id: int in [Segment.Id.UPPER_ARM_NEAR, Segment.Id.UPPER_ARM_FAR]:
+		assert_lt(absf(pose[id]), 20.0, "el brazo cuelga junto al cuerpo")
 
 
 func test_run_lean_is_proportional_to_speed_and_capped() -> void:

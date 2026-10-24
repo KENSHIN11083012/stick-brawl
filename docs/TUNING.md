@@ -2095,3 +2095,72 @@ dura 400 ms o mas, el doble que la pequena, y es mas grave.
 - Que varios sonidos fuertes a la vez no saturen el bus Master: el mezclador del motor suma las voces sin limitar. Con
   12 voces y picos de hasta 0.85 podria pasar de 1.0 si suenan varios fuertes a la vez (explosion + golpe + disparo); es
   igual que antes de esta tanda (el golpe fuerte ya iba a 0.88) y no se ha tocado el bus.
+
+## Cuerpo como el original (sub-fase P6a, 2026-10-24)
+
+> Pedido de Erick: las animaciones se veian "planas" frente a *Stick Fight*. Se grabo el original (50 s, 1080p, solo
+> para medir, fuera del repo) y se comparo fotograma a fotograma; Gemini vio los dos videos. Lo que si se ve en el
+> original: de pie va recto e inmovil; en el aire el cuerpo gira libre; el punetazo lanza todo el cuerpo casi en
+> horizontal; al aterrizar cede hondo; un golpe fuerte lo deja como un muneco de trapo que da vueltas. Se mide con el
+> escenario `body_feel` (M1, semillas 1 y 2). `motion` invierte sus tres umbrales de reposo (OK de Erick).
+
+### Que cambia
+
+- **Reposo**: `pose_idle` recta (rodillas a 0, piernas casi juntas; los brazos, como antes, algo adelantados:
+  colgando rectos, en una rafaga de jabs el brazo tardaba mas en llegar y el titere en red lo mostraba desviado), sin agacharse (`idle_crouch` 0),
+  respiracion de 0.4 px y sin balanceo. De pie y recto el cuerpo se agarra mas al suelo: un propulsor solo arrastraba
+  73 px a una victima quieta (`thruster`, min 100). Abrir las piernas o doblar las rodillas lo arreglaba pero rompia
+  `oneway_stack` y `jelly`; se subio el empuje del propulsor de 800 a 950 px/s^2 (sigue por debajo de la gravedad, 980:
+  uno solo por debajo no levanta a nadie). Cabeza y brazos van firmes (`idle_calm_zeta` 1.0), pero solo tras 60 ticks quieto y en rampa
+  de 60: al frenar los brazos aun se bambolean (cuerpos de gelatina, `jelly`).
+- **Aire**: sin atacar, cargar ni bloquear, la fuerza de mantenerse derecho (cadera, pecho y muslos) queda al 10 %
+  (`air_upright_strength`). Al tocar suelo o atacar vuelve en rampa de 18 ticks. Blandura de base en el aire 0.55.
+- **Aterrizaje**: la cadera se sostiene hasta 14 px mas abajo (antes 5) y se deshace en 50 ticks (antes 28); el pecho
+  se inclina 24 grados. Con 38 ticks la cadera rebotaba 5.5 px despues de recuperarse (max 5 en `motion`); con 50, 3.2.
+- **Punetazo**: `strike_chest_degrees` 50 en el golpe fuerte (antes 20): es el que lanza todo el cuerpo. El jab sigue
+  en 0: con 25 o 12 grados, en una rafaga de jabs rapidos el cuerpo aun volvia del anterior y el titere en red mostraba
+  el brazo hasta 43 grados desviado (`attack_smoke/basic`, max 30; antes de P6a ya iba a 18-27, y asi sigue). La
+  cadera sigue el 60 % (`STYLE_HIP_FOLLOW`, antes 40 %) y el brazo apuntado descuenta esa inclinacion de la cadera
+  (`PoseLibrary.punch_aimed`): sin eso el golpe fuerte apuntado se desviaba hasta 30 grados.
+- **Lanzamiento**: todo el cuerpo gira como una pieza alrededor del centro de masas (el centro sale igual) con
+  `knockback_spin` 10 rad/s desde 1000 px/s y en proporcion por debajo (minimo 40 %); el torso gira 6 rad/s mas, brazos
+  y piernas otros 6 al reves y el brazo y el muslo de un lado se abren 14 rad/s hacia un lado y los del otro al reves
+  (salen despatarrados). Un lanzamiento que deja flojo del todo da 60 ticks de peso muerto (todos los musculos a 0),
+  dejando siempre 30 ticks de aturdimiento normal antes de levantarse; mientras se levanta, cabeza y brazos van con zeta
+  1.0 (`recover_hold_zeta`).
+- **Cambios de pose** en 4 ticks (antes 8).
+
+### Medido (`body_feel`, las dos semillas igual)
+
+| Medida | Antes | Ahora | Umbral |
+|---|---|---|---|
+| Reposo: lo que sube y baja la cadera | 2.15 px | 0.0 px | <= 1 |
+| Salto corriendo: inclinacion maxima del pecho | 24.5 grados | 32 grados | >= 30 |
+| Aterrizaje: lo que baja la cadera | 17.1 px | 25.6 px | 22-32 |
+| Aterrizaje: ticks hasta volver a su altura | 31 | 32 | <= 120 |
+| Golpe fuerte en lo alto del salto: giro hasta tocar suelo | 20 grados (golpe flojo) | 419 grados | >= 180 |
+| Golpe fuerte en horizontal: inclinacion del pecho | 47 grados | 77 grados | >= 65 |
+| Jab: inclinacion del pecho (dato) | 16 grados | 29 grados | - |
+| Golpe fuerte recibido: ticks de peso muerto | 0 | 60 | >= 60 |
+
+El plan decia aterrizaje 12-18 px y punetazo >= 35 grados, pero ya se cumplian antes del cambio (las piernas tambien
+ceden al caer): se endurecieron para que midan algo. El giro tras el golpe en el aire se mide con un golpe fuerte
+(950 px/s): con el giro proporcional a la fuerza, uno flojo gira poco, como en el original.
+
+### Lo que costo y como quedo
+
+- `jelly` pedia que al levantarse ningun cuerpo acelerase mas de 150 px/s en 30 ticks. Con el giro entero y el peso
+  muerto el cuerpo caia de cualquier manera y el antebrazo daba un latigazo (158-244 px/s). Se arreglo sin tocar el
+  umbral: giro proporcional al golpe, 30 ticks de aturdimiento normal tras el peso muerto y cabeza y brazos
+  amortiguados al levantarse. Ahora 0-68 px/s.
+- `jelly` pide tambien que en el vuelo las articulaciones cambien 0.25 rad de media: un muneco sin musculos que gira
+  entero no se deforma. Por eso el torso gira mas que el resto y los miembros se abren (0.27-0.62 rad).
+- Las trampas (golpes sin atacante) no hacen girar el cuerpo entero: con el giro, la victima de los pinchos volvia a caer
+  sobre ellos y se llevaba golpes de mas, y la sierra pasaba a otra hora (`trap_spikes`, `trap_saw`). Siguen como antes
+  de P6a (solo gira el torso); los golpes de jugadores y armas si giran el cuerpo entero.
+- El retroceso de las armas usa el mismo lanzamiento sin aturdimiento: con el giro entero, el que disparaba la escopeta
+  daba vueltas y se caia del nivel (`guns`). Un empujon que no aturde sale recto, solo con el giro del torso, como antes.
+- Contra el suelo a 2600 px/s (`knockback`, `air_slam_2600`) las articulaciones se separaban 6.64 px (max 6; antes de
+  P6a ya iba a 5.8). El retraso y la apertura de los miembros bajan en linea desde 1000 px/s hasta el 25 % a 2600.
+- `punch` recolocaba al rival 8 ticks antes de cada golpe; el atacante sigue volviendo de la inclinacion del golpe
+  anterior y su centro se movia ~2 px en ese tiempo (tolerancia 1.5). Se recoloca 3 ticks antes (`ALIGN_LEAD`).

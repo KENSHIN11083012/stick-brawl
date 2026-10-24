@@ -4670,3 +4670,25 @@ sus `[PENDIENTE]`.
   late con el clic en vacio, se va al lanzar el arma y nunca sale con la pistola dorada ni con la espada. Sin probar:
   que en red solo lo vea el PC del jugador.
 - Gate: `import OK | lint OK | fmt OK | gut 1987/1987 | M1 268/268 | M2 176/176`.
+
+### P6a: el cuerpo como el original (2026-10-24, rama `feat/p6a-body`)
+
+- Erick pidio que las animaciones no se vieran "planas" frente a *Stick Fight*. Se grabo el original (50 s, solo para
+  medir, fuera del repo) y Gemini comparo los dos videos. Lo que cambia (detalle y numeros en `docs/TUNING.md`, "Cuerpo
+  como el original"):
+  - de pie, recto y quieto (sin respirar ni balancearse); cabeza y brazos firmes tras 60 ticks quieto;
+  - en el aire el cuerpo gira libre (lo que lo mantiene derecho queda al 10 %);
+  - aterrizaje mas hondo y lento; el golpe fuerte lanza todo el cuerpo (77 grados de inclinacion);
+  - un golpe de jugador hace girar el cuerpo entero (mas cuanto mas fuerte) y abre brazos y piernas; uno fuerte deja
+    0,5 s de peso muerto. Las trampas no hacen girar el cuerpo entero (volvian a caer en los pinchos).
+- Escenario nuevo `body_feel` (M1) y `test_body_feel.gd`. `motion` invierte sus tres umbrales de reposo (OK de Erick).
+  El propulsor empuja 950 px/s^2 (antes 800; sigue sin levantar a nadie solo). `punch` recoloca al rival 3 ticks antes
+  de cada golpe (antes 8).
+- Costo seis gates: cada fallo destapo algo (retroceso de la escopeta, propulsor, trampas, brazo apuntado, jab en
+  rafaga en red, un valor de prueba olvidado). Todo esta en `docs/TUNING.md`.
+- Gate: `import OK | lint OK | fmt OK | gut 1996/1996 | M1 270/270 | M2 176/176 (intermitentes: mech_platform/rider_host 5/5)`.
+- Pedidos de Erick para despues, cada uno en su sub-fase: P6b (arco blanco del puno y manchas del color del golpeado,
+  ya escrito); P7 trampas que castigan (lava y laseres matan; pinchos, sierra y bola de pinchos mucho mas dano; paredes
+  mortales con aviso); P8 jefes mejorados (mas ataques con aviso, mas vistosos, mas castigo, fases segun el tiempo);
+  agacharse o tumbarse con abajo; partidas que se encadenan al siguiente nivel sin volver al menu, con cada jugador
+  apareciendo cerca de donde quedo; y el arte definitivo (otra sesion, en su propia copia).
