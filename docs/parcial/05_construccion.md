@@ -401,7 +401,9 @@ trabajo; no llega a `main`.
 Las versiones siguen el versionado semántico (Preston-Werner, s. f.). La versión del juego está en `project.godot`
 (`config/version`) y en `export_presets.cfg` (`application/file_version` y `application/product_version`). Ha
 cambiado dos veces: a 0.1.0 en `a2f084f` (2026-10-19, primera build para itch.io) y a 0.2.0 en `76e0963` (2026-10-21).
-Ninguna de las dos tiene tag ni release de GitHub. La @tab:d7-tags lista los tags que existen.
+La 0.1.0 no tiene tag. La 0.2.0 tiene el tag anotado `v0.2.0` (creado el 2026-10-23 sobre `76e0963`) y su release
+de GitHub, "Super Stick Brawl v0.2.0", con el build `super-stick-brawl-v0.2.0-win64.zip` (53 676 270 bytes) adjunto: es
+la release intermedia que pide la guía. La @tab:d7-tags lista los tags que existen.
 
 Tabla: Tags del repositorio {#tab:d7-tags}
 
@@ -416,10 +418,11 @@ Tabla: Tags del repositorio {#tab:d7-tags}
 | `wip-strike` | Ligero | `922086a` | 2026-10-08 | Trabajo aparcado, fuera de `main` (2 commits) |
 | `wip-weapons` | Ligero | `952dc0a` | 2026-10-08 | Trabajo aparcado, fuera de `main` (7 commits); integrado después con commits nuevos |
 | `wip-physics` | Ligero | `cbf3080` | 2026-10-14 | Trabajo aparcado, fuera de `main` (16 commits); integrado después con commits nuevos |
-| `v0.3.0` | Anotado | [PENDIENTE] | [PENDIENTE] | Release intermedia con P3 integrada |
+| `v0.2.0` | Anotado | `76e0963` | 2026-10-23 | "Super Stick Brawl 0.2.0"; release de GitHub con el zip del build |
+| `v0.3.0` | Anotado | [PENDIENTE] | [PENDIENTE] | Release intermedia con P3 integrada (opcional: `v0.2.0` ya cumple como intermedia) |
 | `v1.0.0` | Anotado | [PENDIENTE] | [PENDIENTE] | Versión entregada (H-07) |
 
-Nota. Fuente: `git tag -n9` y `git cat-file -t <tag>`. Las fechas de los tags ligeros son las de su commit. No hay tags
+Nota. Fuente: `git tag -n9`, `git cat-file -t <tag>` y `gh release view v0.2.0`. Las fechas de los tags ligeros son las de su commit. No hay tags
 `fase-5` a `fase-11`: desde la Fase 5 el trabajo se hizo en paralelo y por lotes.
 
 Plan de releases (`docs/STATUS.md`, commit `621930a`): las dos versiones que pide la guía son v0.3.0, con P3 en `main`,
