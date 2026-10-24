@@ -2,16 +2,19 @@
 
 Cada asset o dependencia que entre al repo se anota aquí en el mismo commit: origen, autor, licencia, URL y, si fue
 generado con IA, con qué herramienta y plan.
+Lo que va en la build se ve también dentro del juego, en la pantalla de créditos (menú de la sala > `Creditos`,
+`src/ui/credits_screen.gd`): si se añade algo aquí, se añade también allí.
 
 ## Motor y dependencias
 
 | Qué | Autor | Licencia | URL |
 |---|---|---|---|
-| Godot Engine 4.7.2 | Juan Linietsky, Ariel Manzur y colaboradores de Godot | MIT | https://godotengine.org/license |
+| Godot Engine 4.7.2 | Juan Linietsky, Ariel Manzur y colaboradores de Godot | MIT (`licenses/godot-LICENSE.txt`, va en el zip) | https://godotengine.org/license |
 | Godot Rapier Physics 2D 0.36.0 (motor de físicas; va en la build) | appsinacup y colaboradores; Rapier de Dimforge | MIT (`addons/godot-rapier2d/LICENSE`; terceros en `THIRDPARTY.txt`) | https://github.com/appsinacup/godot-rapier-physics |
+| Rapier y Salva (dentro de la DLL de Godot Rapier Physics 2D) | Dimforge | Apache 2.0 (`addons/godot-rapier2d/THIRDPARTY.txt`) | https://github.com/dimforge/rapier, https://github.com/dimforge/salva |
 | EOSG 2.3.1, Epic Online Services para Godot (va en la build: `libeosg`) | Delano Lourenco (3ddelano) | MIT (`addons/epic-online-services-godot/LICENSE.md`) | https://github.com/3ddelano/epic-online-services-godot |
 | EOS SDK 1.19.1.2 (`EOSSDK-Win64-Shipping.dll`, va en la build) y `xaudio2_9redist.dll` (Microsoft, redistribuible del SDK) | Epic Games | Licencia del EOS SDK de Epic (la acepta quien crea la organización en el Epic Developer Portal) | https://dev.epicgames.com/docs |
-| GUT 9.7.1 (solo desarrollo; no va en la build) | Butch Wesley | MIT (`addons/gut/LICENSE.md`) | https://github.com/bitwes/Gut |
+| GUT 9.7.1 (solo desarrollo; no va en la build) | Butch Wesley | MIT (`addons/gut/LICENSE.md`); sus fuentes AnonymousPro y CourierPrime, SIL OFL 1.1 (`addons/gut/fonts/OFL.txt`) | https://github.com/bitwes/Gut |
 
 ## Arte, sonido y música
 

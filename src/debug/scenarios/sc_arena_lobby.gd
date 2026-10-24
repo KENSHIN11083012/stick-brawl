@@ -752,7 +752,7 @@ func _check_menu() -> void:
 	_expect(not _join.join_enabled, "con el menu abierto se puede entrar")
 	_expect(
 		" | ".join(menu.get_entry_texts())
-		== "Seguir | Opciones | Salir de la sala | Salir del juego",
+		== "Seguir | Opciones | Creditos | Salir de la sala | Salir del juego",
 		"entradas del menu: %s" % " | ".join(menu.get_entry_texts()),
 	)
 	_expect(menu.get_focused_text() == LobbyMenu.TEXT_RESUME, "el foco no empieza en Seguir")
