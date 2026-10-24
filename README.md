@@ -1,0 +1,88 @@
+# Super Stick Brawl
+
+Juego de lucha de plataformas 2D para 2 a 4 jugadores, con muñecos de palo con física (ragdoll), daño en %, vidas,
+armas que caen del cielo y una habilidad por color. Se juega en el mismo PC (dos teclados y mandos), en la red local o
+por internet con un código de sala.
+
+Proyecto del parcial de Diseño Multimedia y Videojuegos (Ingeniería de Software, semestre IX, Fundación de Estudios
+Superiores Comfanorte, FESC). Docente: Yeison Sanabria Ascanio.
+
+## Grupo
+
+Grupo [PENDIENTE: número que asigne el docente], 3 integrantes:
+
+| Integrante | Rol |
+|---|---|
+| Erick Ocampo | Líder técnico y desarrollo |
+| Daniel Arteaga | Calidad y pruebas |
+| Andres Rodriguez | Diseño y documentación |
+
+## Enlaces
+
+- Release v1.0.0 con el build de Windows: [PENDIENTE: enlace a la release]
+- Descarga en itch.io: https://kenshin1108.itch.io/super-stick-brawl
+- Video demo: [PENDIENTE: enlace]
+- Documento del parcial: `docs/Parcial_GrupoN_SuperStickBrawl.pdf` [PENDIENTE: número de grupo y PDF final]
+
+## Versiones
+
+| Elemento | Versión |
+|---|---|
+| Godot Engine | 4.7.2-stable (no abre en 4.5: ver `docs/adr/ADR-011-godot-4-7-2.md`) |
+| Plantillas de exportación | 4.7.2-stable |
+| Motor de física 2D | Godot Rapier Physics 2D 0.36.0 (`addons/godot-rapier2d/`) |
+| Pruebas | GUT 9.7.1 (`addons/gut/`) |
+| Juego | ver `config/version` en `project.godot` y `CHANGELOG.md` |
+
+Versiones, orígenes y SHA-256 de todo lo que hay que descargar: `VERSIONS.md`.
+
+## Abrir y ejecutar
+
+1. Clonar el repositorio.
+2. Descargar Godot 4.7.2-stable para Windows de 64 bits y dejar sus dos ejecutables, sin renombrar, en
+   `.tools\godot\` (`Godot_v4.7.2-stable_win64.exe` y `Godot_v4.7.2-stable_win64_console.exe`).
+3. Abrir el editor, `Import` en el Project Manager y elegir `project.godot`. F5 ejecuta el juego.
+
+Sin el editor: `play.cmd` abre el juego en la sala de entrada; `host.cmd` y `join.cmd` abren un anfitrión y un cliente
+en el mismo PC. La partida por internet necesita `data/eos/credentials.cfg` (plantilla en
+`data/eos/credentials.example.cfg`); sin ese archivo todo lo demás funciona.
+
+El manual técnico completo (plantillas, complementos, exportación y publicación) está en el capítulo 7.2 del documento
+(`docs/parcial/07_despliegue_cierre.md`).
+
+## Ejecutar las pruebas
+
+Los scripts de `tools\` se lanzan así (la política de ejecución de Windows bloquea los `.ps1` sueltos):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\run_tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\gate.ps1
+```
+
+- `run_tests.ps1`: las pruebas unitarias de `tests/unit/` con GUT; deja el reporte JUnit en `.out\gut.xml`.
+- `gate.ps1`: import, lint, formato, pruebas unitarias, escenarios (M1) y pares de red en 127.0.0.1 (M2). Ningún commit
+  entra sin el gate en verde.
+
+## Estructura
+
+| Carpeta | Contenido |
+|---|---|
+| `src/` | Escenas y scripts del juego, por funcionalidad (`game`, `stickman`, `combat`, `net`, `ui`, `levels`…) |
+| `data/` | Recursos de datos `.tres`: ataques, armas, habilidades, mapas |
+| `tests/unit/` | Pruebas unitarias GUT |
+| `addons/` | Rapier 2D, EOSG y GUT |
+| `tools/` | Scripts de import, pruebas, gate, exportación y publicación |
+| `docs/` | Documento del parcial (`docs/parcial/`), diagramas (`docs/diagramas/`), ADR (`docs/adr/`) |
+
+## Créditos
+
+- Godot Engine 4.7.2 (MIT), de Juan Linietsky, Ariel Manzur y los colaboradores de Godot.
+- Godot Rapier Physics 2D 0.36.0 (MIT), de appsinacup y colaboradores, sobre Rapier de Dimforge (Apache 2.0).
+- EOSG 2.3.1 (MIT), de Delano Lourenco, con el EOS SDK 1.19.1.2 de Epic Games (licencia del EOS SDK) y
+  `xaudio2_9redist.dll` de Microsoft.
+- GUT 9.7.1 (MIT), de Butch Wesley (solo desarrollo; no va en el build).
+- Fuente por defecto de Godot, Open Sans (SIL OFL 1.1).
+- Todo el arte, la música y los efectos de sonido los genera el juego por código.
+- Desarrollo asistido por agentes de IA (Claude, de Anthropic); ver el capítulo 2.7.6 del documento.
+
+Detalle de licencias: `CREDITS.md`.
