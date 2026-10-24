@@ -4593,3 +4593,15 @@ Se escribe en `docs/parcial/` (capítulos en Markdown, `_ids.md` con todos los I
 `docs/diagramas/` (PlantUML), `docs/adr/`, `README.md` y `CHANGELOG.md`. Llegará en otra rama. Describe P1 y P2 como
 pendientes (RF-06, RF-07 y RF-11, entre otros): al construirlos hay que pasar su estado a "Implementado" y rellenar
 sus `[PENDIENTE]`.
+
+### P3 integrada en el PC de referencia (2026-10-23)
+
+- Gate completo en este PC (Ryzen 7 7800X3D, Windows 11): `Gate: import OK | lint OK | fmt OK | gut 1968/1968 |
+  M1 262/262 | M2 176/176`, sin intermitentes. `perf4` pasa aqui (media 0,83 ms en tres corridas sueltas del mismo dia):
+  el fallo del otro PC era de ese procesador, como se supuso. No se toco ningun umbral.
+- Los dos commits `wip` se reescribieron como `feat(input)` y `chore(docs)` con su linea `Gate:`. El de herramientas
+  lleva ademas un arreglo de una linea en `tools/docs/build_doc.py`: una viñeta de varias lineas se partia en el PDF,
+  porque la continuacion pedia 3 espacios y los capitulos usan 2.
+- Entra a `main` por pull request revisado por Daniel o Andres. Siguen, encadenadas sobre esta rama: P1 (pausa local y
+  "Reiniciar ronda"), P2 (pantalla de creditos y licencia de Godot en el zip), P4 (golpes en todo el cuerpo y a un
+  rival tumbado) y P5 (aviso de "sin balas"), cada una con su rama, su gate y su pull request.

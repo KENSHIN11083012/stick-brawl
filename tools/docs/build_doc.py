@@ -456,7 +456,7 @@ def convert(doc: Doc, text: str, src: Path) -> None:
                 mb = RE_BULLET.match(lines[k])
                 mn = RE_NUM.match(lines[k])
                 if not (mb or mn):
-                    if lines[k].startswith("   ") and lines[k].strip():
+                    if lines[k].startswith("  ") and lines[k].strip():
                         # Continuacion del elemento anterior.
                         doc.body[-1] = doc.body[-1].replace("</w:p>", doc.runs(" " + lines[k].strip()) + "</w:p>")
                         k += 1
