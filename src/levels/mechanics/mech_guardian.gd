@@ -8,13 +8,16 @@ extends Resource
 ##   stun_ms             lo que dura mareado al quedarse sin aguante; despues vuelve entero
 ##   min_strike_damage   golpes cuerpo a cuerpo de menos dano no le quitan nada (el jab no lo marea)
 ##   blast_factor        cuantas veces el dano de una explosion le quita
-##   period_ms           cada cuanto repite su ataque
+##   period_ms           cada cuanto repite su ataque (en la fase 1; las siguientes van mas rapido, MechBoss)
+##   stage_ms            cada cuanto de la ronda pasa a la fase siguiente (sub-fase P8a): la 2 empieza con la
+##                       primera vuelta que arranca a partir de stage_ms y la 3 a partir del doble
 
 @export var toughness: int = 60
 @export var stun_ms: int = 3000
 @export var min_strike_damage: float = 8.0
 @export var blast_factor: float = 2.0
 @export var period_ms: int = 4000
+@export var stage_ms: int = 40000
 
 
 ## Lista de problemas de los datos; vacia si valen.
@@ -30,4 +33,6 @@ func validate() -> PackedStringArray:
 		problems.append("blast_factor negativo")
 	if period_ms < 1500 or period_ms > 12000:
 		problems.append("period_ms %d fuera de 1500-12000" % period_ms)
+	if stage_ms < 10000 or stage_ms > 300000:
+		problems.append("stage_ms %d fuera de 10000-300000" % stage_ms)
 	return problems

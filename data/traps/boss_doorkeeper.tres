@@ -6,9 +6,9 @@
 script = ExtResource("1_attack")
 id = 47
 display_name = "Onda del Portero"
-damage = 16.0
-base_knockback = 100.0
-knockback_growth = 90.0
+damage = 30.0
+base_knockback = 10.0
+knockback_growth = 125.0
 angle_degrees = 70.0
 reach = 70.0
 hitbox_radius = 35.0

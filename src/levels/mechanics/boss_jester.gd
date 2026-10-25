@@ -4,7 +4,8 @@ extends MechBoss
 ## lado de abajo, en cada vuelta de su patron (MechGuardian.period_ms) tira THROWS cosas en arco a puntos del
 ## suelo de la zona: unas son tartas (caen y no hacen nada) y otras bombas de broma que explotan al caer y lanzan
 ## a quien pillen. Donde cae cada una cambia de una vuelta a otra pero sale de una cuenta fija (get_target_x), sin
-## azar: todos los procesos ven lo mismo. Se ve donde va a caer (una sombra en el suelo) mientras vuela.
+## azar: todos los procesos ven lo mismo. Se ve donde va a caer (una sombra en el suelo) mientras vuela, y una
+## bomba marca ademas en rojo lo que alcanza su explosion.
 ## Todo es funcion pura de la hora de la ronda (MechBoss).
 
 const THROWS: int = 3
@@ -26,11 +27,6 @@ const BLAST: Color = Color(1.0, 0.6, 0.25, 0.75)
 const SHADOW: Color = Color(0.0, 0.0, 0.0, 0.35)
 
 
-## Numero de vuelta del patron a esa hora.
-func get_turn_at(elapsed_ms: int) -> int:
-	return floori(float(elapsed_ms) / maxi(spec.period_ms, 1))
-
-
 ## Verdadero si el lanzamiento `index` de la vuelta `turn` es una bomba (si no, una tarta).
 func is_bomb(turn: int, index: int) -> bool:
 	return posmod(turn + index, 2) == 0
@@ -48,7 +44,7 @@ func get_target_x(turn: int, index: int) -> float:
 
 ## Ms desde que salio el lanzamiento `index` en la vuelta de esa hora (negativo si aun no ha salido).
 func get_since_throw(elapsed_ms: int, index: int) -> int:
-	return get_phase_at(elapsed_ms) - roundi(spec.period_ms * THROW_AT[index])
+	return get_phase_at(elapsed_ms) - roundi(get_period_at(elapsed_ms) * THROW_AT[index])
 
 
 ## Donde esta en el aire el lanzamiento `index` a esa hora (mundo), o Vector2.INF si no esta volando.
@@ -76,6 +72,32 @@ func is_attacking_at(elapsed_ms: int) -> bool:
 		if get_blast_point(elapsed_ms, index) != Vector2.INF:
 			return true
 	return false
+
+
+## Avisa mientras vuela una bomba (lo que lleva del vuelo la que va mas adelantada).
+func get_warning_at(elapsed_ms: int) -> float:
+	var turn: int = get_turn_at(elapsed_ms)
+	var progress: float = -1.0
+	for index: int in THROWS:
+		var since: int = get_since_throw(elapsed_ms, index)
+		if is_bomb(turn, index) and since >= 0 and since < FLIGHT_MS:
+			progress = maxf(progress, float(since) / FLIGHT_MS)
+	return progress
+
+
+## Donde va a explotar cada bomba que vuela: lo que alcanza, en rojo, mas fuerte cuanto antes va a caer.
+func draw_warning(elapsed_ms: int, _progress: float) -> void:
+	var turn: int = get_turn_at(elapsed_ms)
+	for index: int in THROWS:
+		var since: int = get_since_throw(elapsed_ms, index)
+		if not is_bomb(turn, index) or since < 0 or since >= FLIGHT_MS:
+			continue
+		var land: Vector2 = Vector2(get_target_x(turn, index), zone.end.y - BLAST_RADIUS * 0.3)
+		draw_circle(
+			land - zone.get_center(),
+			BLAST_RADIUS,
+			get_warn_color(float(since) / FLIGHT_MS, elapsed_ms),
+		)
 
 
 func get_attack_gap(point: Vector2, elapsed_ms: int) -> float:
@@ -145,6 +167,10 @@ func draw_guardian(elapsed_ms: int, stunned: bool) -> void:
 		draw_circle(head + Vector2(0.0, 14.0), 8.0, COAT)
 	else:
 		draw_arc(head + Vector2(0.0, 6.0), 18.0, 0.3, PI - 0.3, 10, COAT, 4.0)
+		# Desde la fase 2, los ojos del color de la fase.
+		if get_stage_at(elapsed_ms) > 0:
+			for side: float in [-1.0, 1.0]:
+				draw_circle(head + Vector2(side * 14.0, -8.0), 6.0, get_eye_color(elapsed_ms, COAT))
 	if stunned:
 		return
 	var turn: int = get_turn_at(elapsed_ms)

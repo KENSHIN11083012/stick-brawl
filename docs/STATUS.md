@@ -1,3 +1,10 @@
+> **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
+> `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
+> ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
+> plataformas de madera) para compararlo con el original. No se empieza mientras corra el gate de p6a ni antes
+> de su commit.
+> **2026-10-24: intro al estilo Alan Becker, PENDIENTE.** Lista de mejoras (tiempos, anticipación, smears,
+> impactos, follow-through) en `docs/ESTILO.md` ("Intro: animación al estilo Alan Becker").
 > **2026-10-23: parcial de la FESC.** Rama `feat/p3-input-map` (P3 Input Map y herramientas del documento) por
 > integrar en el PC de referencia, y P1 (pausa) y P2 (creditos) por hacer: ver la ultima seccion de este archivo.
 > **LEE PRIMERO `docs/HANDOFF.md`** (relevo del 2026-10-14, al día el 2026-10-16): estado exacto, decisiones de
@@ -4713,3 +4720,26 @@ sus `[PENDIENTE]`.
 - Escenarios de lava, laser, laser de barrido y paredes reescritos (KO por trampa, `TrapScenario.lethal_touch`); los de
   pinchos, sierra y bola, con el dano nuevo. `test_trap_lethal.gd` nuevo. `run_net_pair` cruza tambien `trap_kos`.
 - Gate: `import OK | lint OK | fmt OK | gut 2002/2002 | M1 271/271 | M2 176/176`.
+
+### P8a: guardianes con fases y mas castigo (2026-10-25, rama `feat/p8a-boss-stages`)
+
+- Erick pidio jefes mejorados (P8). Partido en dos: **P8a** fases, castigo y avisos; **P8b** un ataque nuevo con aviso
+  por guardian, que mata en la fase 3 (ADR-010c en `docs/DECISIONS.md`).
+- **Tres fases segun la hora de la ronda** (`MechBoss.get_stage_at`, `MechGuardian.stage_ms` 40000): 0-40 s, 40-80 s y
+  80 s o mas. La vuelta del patron dura 1, 0,85 y 0,7 veces `period_ms`; cada fase empieza con la primera vuelta que
+  arranca a partir de su hora (ninguna se corta: la 3 llega a los 80,8 s con 4000 ms). Los ojos y un aura toman el
+  color de la fase (naranja, rojo); al cambiar, destello blanco con anillo y rugido (`SfxTraps.BOSS_ROAR`, `TrapSfx`).
+- **Avisos en rojo** mientras avisa: el suelo de las ondas del Portero, la franja de la espada de la Armadura, lo que
+  alcanza cada bomba del Bufon y lo que aplasta el Trono. Los avisos duran lo mismo en todas las fases (600 ms o mas).
+- **Castigo:** 30, 26, 25 y 28 %; sacan del nivel desde ~75 % y nunca con menos del 30 % (no matan al tocarlos). Su
+  golpe aturde como el de un jugador (la formula, hasta 1,2 s), no con el tope de 0,3 s de las trampas. Detalle y
+  por que no vale la referencia de P7 en `docs/TUNING.md`.
+- **Arreglo destapado:** la espada de la Armadura volaba por encima de la cabeza de un stickman de pie y no daba a
+  nadie (130 px del suelo); ahora va a 90.
+- `Protocol.VERSION` 25. Pruebas nuevas: `test_boss_stages.gd` (11) y `boss_stages` (M1, una semilla por guardian, con
+  fases cortas solo en ese proceso): destella y ruge dos veces, al 0 % deja 25-30 %, al 30 % no sale y al 90 % sale
+  del nivel en menos de 240 ticks (el arbitro cuenta el KO al caer, 241-421 ticks despues del golpe).
+  `test_trap_lethal` ya no comprueba el dano viejo de los jefes.
+- Pendiente de Erick: jugar los cuatro mapas de Jefes (`play.cmd --quick=2 --level=160` a 163) mas de 80 s y decir si
+  las fases y el castigo se sienten bien. Siguiente: P8b.
+- Gate: `import OK | lint OK | fmt OK | gut 2012/2012 | M1 275/275 | M2 176/176`.

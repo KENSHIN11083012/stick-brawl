@@ -318,3 +318,20 @@ a partir del ~80 % y no con menos del 30 %. Los jefes del lore no cambian aquí 
 (`MatchReferee.host_trap_ko`, causa `KoCause.TRAP`, `Protocol.VERSION` 24). El KO se acredita a quien golpeó a la
 víctima hace poco, como cualquier KO. El escudo no salva de una trampa mortal. Las paredes avisan antes de cerrarse:
 los dientes parpadean en rojo y tiemblan, y el hueco se marca en rojo.
+
+## ADR-010c: los guardianes cambian de fase con el tiempo y castigan más (2026-10-25, sub-fase P8a)
+
+**Decisión de Erick (2026-10-24):** los jefes del lore (tema Jefes, 160-163) tienen **tres fases según la hora de la
+ronda: 0-40 s, 40-80 s y de 80 s en adelante**. Cada fase va más rápida (la vuelta del patrón dura 1, 0,85 y 0,7
+veces `period_ms`), lleva los ojos y un aura del color de la fase (naranja, rojo) y el cambio se anuncia con un
+destello y un rugido. Sus golpes castigan mucho más (25-30 %) pero **no matan al tocarlos**: sacan del nivel desde
+~75 % y nunca con menos del 30 %. Lo mortal llega en P8b, con un ataque nuevo por guardian que mata en la fase 3.
+P8 se partió en dos (P8a fases y castigo, P8b ataques nuevos), también por decisión de Erick.
+
+**Cómo.** Todo sigue siendo función pura de la hora de la ronda (`MechBoss.get_stage_at`, `get_turn_at`): el host y
+los clientes calculan lo mismo sin enviar nada; `Protocol.VERSION` 25 porque una build vieja calcularía otro patrón.
+Una fase nueva empieza con la primera vuelta que arranca a partir de los 40 s (o los 80 s): ninguna vuelta se corta
+a medias, así que la fase 3 puede llegar hasta una vuelta más tarde (con 4000 ms, a los 80,8 s). Los avisos duran
+lo mismo en todas las fases (solo se acorta la espera entre ataques) y, mientras avisa, cada guardian marca en rojo
+dónde va a pegar. El golpe de un guardian aturde como el de un jugador (la fórmula, hasta 1,2 s), no con el tope
+de 0,3 s de las trampas fijas: con ese tope nadie lanzado de lado salía del nivel.

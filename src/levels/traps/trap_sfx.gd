@@ -10,6 +10,7 @@ extends Node
 ##   plataforma (MechGhost)        empieza a avisar (va a irse)        aviso suave, GHOST_WARN
 ##   pendulo (MechPendulum)        la bola pasa por abajo con un       silbido bajo, PENDULUM_WHOOSH
 ##                                 jugador a menos de WHOOSH_NEAR_PX
+##   guardian (MechBoss)           pasa a la fase 2 o a la 3 (P8a)     rugido, BOSS_ROAR
 ##
 ## Solo suena lo que esta cerca de algun jugador (get_distance_db): un mapa con muchos laseres o
 ## paredes no suena entero a la vez.
@@ -85,6 +86,10 @@ func observe(trap: Trap, elapsed_ms: int, player_centers: PackedVector2Array) ->
 		state = 1 if pendulum.get_angle_at(float(elapsed_ms)) > 0.0 else 0
 		if _is_someone_near(pendulum.get_ball_at(float(elapsed_ms)), player_centers):
 			sound = SfxTraps.PENDULUM_WHOOSH
+	elif trap is MechBoss:
+		state = (trap as MechBoss).get_stage_at(elapsed_ms)
+		if state > 0:
+			sound = SfxTraps.BOSS_ROAR
 	else:
 		return &""
 	var before: int = _last_state.get(trap.trap_id, -1)
@@ -105,6 +110,8 @@ static func get_volume_db(sound: StringName) -> float:
 			return SfxTraps.GHOST_VOLUME_DB
 		SfxTraps.PENDULUM_WHOOSH:
 			return SfxTraps.WHOOSH_VOLUME_DB
+		SfxTraps.BOSS_ROAR:
+			return SfxTraps.ROAR_VOLUME_DB
 	return 0.0
 
 

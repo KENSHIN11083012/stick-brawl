@@ -49,13 +49,3 @@ func test_spikes_saw_and_pendulum_kill_from_eighty_percent_but_not_below_thirty(
 			strong,
 			"%s al %.0f %% aun no saca del nivel" % [attack.display_name, SURVIVES_BELOW],
 		)
-
-
-func test_bosses_hit_as_before() -> void:
-	var damages: Dictionary[int, float] = {
-		HazardAnchor.Kind.BOSS_DOORKEEPER: 16.0,
-		HazardAnchor.Kind.BOSS_ARMOUR: 14.0,
-	}
-	for kind: int in damages:
-		if TrapAuthority.ATTACKS.has(kind):
-			assert_eq(TrapAuthority.ATTACKS[kind].damage, damages[kind])

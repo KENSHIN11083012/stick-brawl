@@ -3,7 +3,8 @@ extends MechBoss
 ## El Portero (guardian 0, docs/LORE.md): un stickman de piedra enorme plantado en el centro de la zona, de pie
 ## sobre su lado de abajo. En cada vuelta de su patron (MechGuardian.period_ms):
 ##   reposo      respira
-##   aviso       levanta los brazos (WINDUP_MS antes del golpe): se ve venir
+##   aviso       levanta los brazos (WINDUP_MS antes del golpe) y el suelo que van a recorrer las ondas se
+##               marca en rojo: se ve venir
 ##   golpe       pega al suelo: dos ondas salen a ras de suelo, una a cada lado, a WAVE_SPEED px/s, hasta los
 ##               bordes de la zona. Quien este de pie donde pasa una onda sale lanzado; saltando se esquiva.
 ## Todo es funcion pura de la hora de la ronda (MechBoss). La zona es el tramo de suelo que recorren las ondas
@@ -25,14 +26,14 @@ const EYES: Color = Color(1.0, 0.55, 0.2)
 const WAVE: Color = Color(0.85, 0.82, 0.7, 0.85)
 
 
-## Hora (fase, ms) del golpe en cada vuelta.
-func get_slam_phase() -> int:
-	return roundi(spec.period_ms * SLAM_AT)
+## Hora (fase, ms) del golpe en la vuelta que corre a esa hora de la ronda (la fase del jefe la acelera).
+func get_slam_phase(elapsed_ms: int = 0) -> int:
+	return roundi(get_period_at(elapsed_ms) * SLAM_AT)
 
 
 ## Lo que han avanzado las ondas a esa hora (px desde el gigante), o -1 si no hay ondas.
 func get_wave_reach_at(elapsed_ms: int) -> float:
-	var since: int = get_phase_at(elapsed_ms) - get_slam_phase()
+	var since: int = get_phase_at(elapsed_ms) - get_slam_phase(elapsed_ms)
 	if since < 0:
 		return -1.0
 	var reach: float = since * WAVE_SPEED / 1000.0
@@ -41,6 +42,26 @@ func get_wave_reach_at(elapsed_ms: int) -> float:
 
 func is_attacking_at(elapsed_ms: int) -> bool:
 	return get_wave_reach_at(elapsed_ms) >= 0.0
+
+
+## Avisa los WINDUP_MS de antes del golpe.
+func get_warning_at(elapsed_ms: int) -> float:
+	var to_slam: int = get_slam_phase(elapsed_ms) - get_phase_at(elapsed_ms)
+	if to_slam <= 0 or to_slam > WINDUP_MS:
+		return -1.0
+	return 1.0 - float(to_slam) / WINDUP_MS
+
+
+## El suelo que van a recorrer las ondas, en rojo, a cada lado del gigante.
+func draw_warning(elapsed_ms: int, progress: float) -> void:
+	var floor_y: float = zone.size.y * 0.5
+	var half: float = zone.size.x * 0.5
+	var inner: float = BODY_SIZE.x * 0.5
+	var color: Color = get_warn_color(progress, elapsed_ms)
+	for side: float in [-1.0, 1.0]:
+		var near: float = side * inner
+		var far: float = side * half
+		draw_rect(Rect2(minf(near, far), floor_y - WAVE_HEIGHT, half - inner, WAVE_HEIGHT), color)
 
 
 ## Los dos frentes de onda a esa hora (rectangulos del mundo a ras de suelo); vacio si no hay ondas.
@@ -100,7 +121,7 @@ func get_head_point(_elapsed_ms: int) -> Vector2:
 func draw_guardian(elapsed_ms: int, stunned: bool) -> void:
 	var feet: Vector2 = Vector2(0.0, zone.size.y * 0.5)
 	var phase: int = get_phase_at(elapsed_ms)
-	var to_slam: int = get_slam_phase() - phase
+	var to_slam: int = get_slam_phase(elapsed_ms) - phase
 	var raised: float = 0.0
 	if not stunned and to_slam > 0 and to_slam <= WINDUP_MS:
 		raised = 1.0 - float(to_slam) / WINDUP_MS
@@ -128,11 +149,9 @@ func draw_guardian(elapsed_ms: int, stunned: bool) -> void:
 		if stunned:
 			draw_line(eye - Vector2(8.0, 0.0), eye + Vector2(8.0, 0.0), STONE_DARK, 4.0)
 		else:
-			draw_circle(
-				eye,
-				7.0,
-				EYES if raised > 0.0 or is_attacking_at(elapsed_ms) else STONE_DARK,
-			)
+			var lit: bool = raised > 0.0 or is_attacking_at(elapsed_ms)
+			lit = lit or get_stage_at(elapsed_ms) > 0
+			draw_circle(eye, 7.0, get_eye_color(elapsed_ms, EYES) if lit else STONE_DARK)
 	if stunned:
 		return
 	for rect: Rect2 in get_wave_rects_at(elapsed_ms):
