@@ -16,7 +16,9 @@ const BRAKE_LIMIT_TICKS: int = 36
 const MIN_DISTANCE: float = 600.0
 const BRAKE_SPEED: float = 30.0
 const MAX_SIDE_DIFFERENCE: float = 0.10
-const MAX_CHEST_TILT: float = 0.6
+## Era 0.6 (34 grados). Desde P6d se corre inclinado como el original (30-45 de media, picos de 45-60):
+## tope a 1.0 (57 grados), como en `motion` (OK de Erick, 2026-10-25).
+const MAX_CHEST_TILT: float = 1.0
 const MAX_AIRBORNE_RATIO: float = 0.25
 ## Las piernas deben balancearse de verdad: al menos la mitad de los 38 grados que pide la pose.
 const MIN_THIGH_SWING: float = 0.33

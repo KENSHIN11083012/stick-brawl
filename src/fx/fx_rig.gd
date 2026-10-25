@@ -17,8 +17,11 @@ extends Node
 ## Lo que sale solo, sin que nadie llame a burst (como SfxPlayer con los sonidos), y es poco a
 ## proposito:
 ##   - una bocanada pequena de polvo al saltar desde el suelo (senal `jumped` de cada stickman
-##     simulado aqui) y al aterrizar (mirando su suelo en cada tick). Correr, girar, frenar y el
-##     salto aereo no echan nada, y no hay ninguna emision continua;
+##     simulado aqui) y al aterrizar (mirando su suelo en cada tick). Girar, frenar y el salto
+##     aereo no echan nada, y no hay ninguna emision continua;
+##   - corriendo por el suelo (sub-fase P6d, como en el original), una bocanada pequena de polvo
+##     hacia atras cada RUN_DUST_STEP_PX px recorridos a RUN_DUST_MIN_SPEED px/s o mas: un rastro
+##     a pasos, no un chorro. Tambien en los titeres (su marca GROUNDED y lo que se mueven);
 ##   - una bocanada pequena de humo blanco en el puno que golpea, en el momento del golpe y hacia
 ##     donde va: una por ataque, de en el aire o no. En un stickman simulado aqui sale con el
 ##     hitbox encendido, en cuanto el brazo esta estirado (ver _step_attack); en un titere, unos
@@ -81,6 +84,7 @@ const AUTO_ATTACK: StringName = &"attack"
 const AUTO_SPAWN: StringName = &"spawn"
 const AUTO_HIT: StringName = &"hit"
 const AUTO_KO: StringName = &"ko"
+const AUTO_RUN: StringName = &"run"
 const AUTO_REASONS: Array[StringName] = [
 	AUTO_JUMP,
 	AUTO_LAND,
@@ -88,7 +92,13 @@ const AUTO_REASONS: Array[StringName] = [
 	AUTO_SPAWN,
 	AUTO_HIT,
 	AUTO_KO,
+	AUTO_RUN,
 ]
+## Polvo al correr (P6d): una bocanada cada RUN_DUST_STEP_PX px recorridos por el suelo a
+## RUN_DUST_MIN_SPEED px/s o mas (a toda velocidad, unas 4 por segundo), hacia atras y algo arriba.
+const RUN_DUST_MIN_SPEED: float = 250.0
+const RUN_DUST_STEP_PX: float = 100.0
+const RUN_DUST_KICK: Vector2 = Vector2(-1.0, -0.4)
 
 ## El FxRig que esta en el arbol (el de Main), o null.
 static var _current: FxRig = null
@@ -120,10 +130,18 @@ var _last_centers: Dictionary[int, Vector2] = { }
 var _last_velocities: Dictionary[int, Vector2] = { }
 
 
+## Lo que lleva recorrido corriendo por el suelo desde la ultima bocanada de polvo (px).
+class RunDust:
+	extends RefCounted
+
+	var distance: float = 0.0
+
+
 ## Lo que se recuerda de un stickman entre ticks.
 class Tracker:
 	extends RefCounted
 
+	var run: RunDust = RunDust.new()
 	var air_ticks: int = 0
 	var fall_speed: float = 0.0
 	var land_wait: int = 0
@@ -137,6 +155,7 @@ class Tracker:
 class PuppetTracker:
 	extends RefCounted
 
+	var run: RunDust = RunDust.new()
 	var was_attacking: bool = false
 	## Ticks desde que se encendio su marca ATTACKING (-1 = apagada).
 	var attack_ticks: int = -1
@@ -219,11 +238,22 @@ func _physics_process(delta: float) -> void:
 	# De los titeres: donde estan y hacia donde van (para situar su KO) y si acaban de atacar.
 	for player_id: int in _puppets:
 		_step_puppet_attack(player_id, _puppets[player_id], _puppet_trackers[player_id])
-		var center: Vector2 = _puppets[player_id].get_center()
+		var shown: StickmanPuppet = _puppets[player_id]
+		var center: Vector2 = shown.get_center()
 		var before: Vector2 = _last_centers.get(player_id, center)
+		var velocity: Vector2 = Vector2.ZERO
 		if delta > 0.0:
-			_last_velocities[player_id] = (center - before) / delta
+			velocity = (center - before) / delta
+			_last_velocities[player_id] = velocity
 		_last_centers[player_id] = center
+		_step_run_dust(
+			player_id,
+			_puppet_trackers[player_id].run,
+			shown.has_flag(RagdollCodec.Flag.GROUNDED),
+			velocity.x,
+			center + Vector2(0.0, FEET_FALLBACK),
+			delta,
+		)
 
 
 ## Emite una rafaga de particulas (ver FxParticles.KINDS). Devuelve cuantas salieron.
@@ -311,6 +341,7 @@ func _step_stickman(player_id: int, stickman: Stickman, tracker: Tracker) -> voi
 	if not stickman.is_grounded():
 		tracker.air_ticks += 1
 		tracker.fall_speed = velocity.y
+		tracker.run.distance = 0.0
 		return
 	var landed: bool = (
 		tracker.air_ticks >= LAND_MIN_AIR_TICKS
@@ -321,6 +352,38 @@ func _step_stickman(player_id: int, stickman: Stickman, tracker: Tracker) -> voi
 	if landed:
 		tracker.land_wait = LAND_COOLDOWN_TICKS
 		_auto(AUTO_LAND, FxParticles.KIND_DUST, get_feet(stickman), _color_of(player_id))
+	_step_run_dust(
+		player_id,
+		tracker.run,
+		true,
+		velocity.x,
+		get_feet(stickman),
+		1.0 / Engine.physics_ticks_per_second,
+	)
+
+
+## Polvo al correr (P6d): suma lo recorrido por el suelo a RUN_DUST_MIN_SPEED px/s o mas y, cada
+## RUN_DUST_STEP_PX px, una bocanada en los pies hacia atras. En el aire la cuenta vuelve a 0; mas
+## despacio no suma (asi quieto no sale nada).
+func _step_run_dust(
+	player_id: int,
+	run: RunDust,
+	grounded: bool,
+	speed_x: float,
+	feet: Vector2,
+	delta: float,
+) -> void:
+	if not grounded:
+		run.distance = 0.0
+		return
+	if absf(speed_x) < RUN_DUST_MIN_SPEED:
+		return
+	run.distance += absf(speed_x) * delta
+	if run.distance < RUN_DUST_STEP_PX:
+		return
+	run.distance -= RUN_DUST_STEP_PX
+	var kick: Vector2 = Vector2(RUN_DUST_KICK.x * signf(speed_x), RUN_DUST_KICK.y).normalized()
+	_auto(AUTO_RUN, FxParticles.KIND_DUST, feet, _color_of(player_id), kick)
 
 
 ## Humo de ataque de un stickman simulado aqui: una bocanada por ataque, en el puno que golpea y

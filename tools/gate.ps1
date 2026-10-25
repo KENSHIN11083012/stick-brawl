@@ -364,7 +364,11 @@ $scenarios = @(
     # Sub-fase P6c: el golpe con todo el cuerpo. Jab apuntado y sin apuntar: el pecho pasa de 55 grados
     # en 16 ticks como mucho y vuelve derecho; golpe fuerte de 75 grados o mas; los pies se separan al
     # menos el 35 % de la altura; 10 jabs seguidos sin dejar el suelo. Semilla 2: espejado.
-    @{ Name = 'punch_body'; Seconds = 25; Seeds = @(1, 2) }
+    @{ Name = 'punch_body'; Seconds = 25; Seeds = @(1, 2) },
+    # Sub-fase P6d: correr como el original. A fondo el pecho va a 30 grados o mas de media, los pies se
+    # separan al menos la mitad de la altura, pisa el suelo el 95 % de los ticks y al soltar queda parado
+    # y derecho en 90 ticks como mucho. Semilla 2: espejado.
+    @{ Name = 'run_body'; Seconds = 15; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.

@@ -76,7 +76,9 @@ const MIN_MIRROR_RATIO: float = 0.8
 # se echaba atras 0.04 rad; correlacion brazo-pierna -0.85. Control (no debe cambiar): 660 px en
 # 1.7 s, frena en 21 ticks y la cadera recorre 32 px desde que se suelta el mando.
 const MIN_RUN_LEAN: float = 0.3
-const MAX_RUN_CHEST_TILT: float = 0.6
+## Era 0.6 (34 grados). Desde P6d se corre inclinado como el original (30-45 de media, picos de 45-60):
+## tope a 1.0 (57 grados), que sigue detectando un muneco que se cae de bruces (OK de Erick, 2026-10-25).
+const MAX_RUN_CHEST_TILT: float = 1.0
 const MIN_HALF_LEAN_RATIO: float = 0.3
 const MAX_HALF_LEAN_RATIO: float = 0.8
 const MIN_BRAKE_BACK_LEAN: float = 0.08

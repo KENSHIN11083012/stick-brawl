@@ -25,8 +25,9 @@ const MAX_SOFT_STRENGTH: float = 4.0
 ## Lo mas que PoseMotion puede bajar la cadera (px): por debajo, la deteccion de suelo y los umbrales
 ## de "de pie" (cadera a 5 px de su altura en reposo) dejan de tener sentido.
 const MAX_HIP_DROP: float = 20.0
-## Tope de las inclinaciones del torso al correr y al frenar (grados; el escenario `run` admite 34).
-const MAX_LEAN_DEG: float = 30.0
+## Tope de las inclinaciones del torso al correr y al frenar (grados; el escenario `motion` admite 57).
+## Era 30. Desde P6d se corre inclinado como el original (OK de Erick, 2026-10-25).
+const MAX_LEAN_DEG: float = 50.0
 ## Tope de la blandura de base: es "pequena"; la entera (1) es la de un golpe.
 const MAX_BASE_SOFTNESS: float = 0.6
 const JOINT_NAMES: Array[StringName] = [
