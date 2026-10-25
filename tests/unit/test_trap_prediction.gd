@@ -137,7 +137,7 @@ func test_the_real_touch_launches_once_in_the_same_tick() -> void:
 	_combat._physics_process(0.0)
 	assert_eq(_commits.size(), 1)
 	assert_eq(_commits[0].result, Protocol.HitResult.HIT)
-	assert_eq(MatchState.get_percent_tenths(P0), 150)
+	assert_eq(MatchState.get_percent_tenths(P0), 350)
 	assert_eq(_launches.size(), 1, "el golpe del host no la vuelve a lanzar")
 	assert_eq(_combat.hits_applied, 1)
 	assert_eq(_combat.late_applies, 0)
@@ -162,7 +162,7 @@ func test_the_hit_that_arrives_later_confirms_without_launching_again() -> void:
 	_combat._physics_process(0.0)
 	assert_eq(_commits.size(), 1)
 	assert_eq(_commits[0].result, Protocol.HitResult.HIT, "responde HIT por lo que ya aplico")
-	assert_eq(MatchState.get_percent_tenths(P0), 150)
+	assert_eq(MatchState.get_percent_tenths(P0), 350)
 	assert_eq(_launches.size(), 1, "una sola vez")
 	assert_eq(_combat.hits_applied, 1)
 	assert_eq(_combat.late_applies, 0)
@@ -184,7 +184,7 @@ func test_a_commit_by_timeout_does_not_launch_again() -> void:
 	assert_eq(_commits[0].result, Protocol.HitResult.HIT)
 	assert_eq(_launches.size(), 1, "el plazo del host tampoco la lanza otra vez")
 	assert_eq(_combat.late_applies, 0)
-	assert_eq(MatchState.get_percent_tenths(P0), 150)
+	assert_eq(MatchState.get_percent_tenths(P0), 350)
 
 
 func test_a_touch_the_host_rejects_keeps_its_launch_and_no_percent() -> void:
@@ -215,7 +215,7 @@ func test_a_touch_the_host_rejects_keeps_its_launch_and_no_percent() -> void:
 	assert_eq(_commits.size(), 1)
 	assert_eq(_launches.size(), 2, "este no estaba predicho: lo lanza el golpe del host")
 	assert_eq(_combat.hits_applied, 2)
-	assert_eq(MatchState.get_percent_tenths(P0), 150)
+	assert_eq(MatchState.get_percent_tenths(P0), 350)
 
 
 func test_a_prediction_far_from_the_host_numbers_is_corrected() -> void:
@@ -234,7 +234,7 @@ func test_a_prediction_far_from_the_host_numbers_is_corrected() -> void:
 	assert_eq(_launches.size(), 1, "se corrige la velocidad, no se lanza otra vez")
 	assert_eq(_combat.predictions_corrected, 1)
 	assert_almost_eq(_combat.prediction_worst_error, _hits[0].velocity.distance_to(predicted), 0.01)
-	assert_eq(MatchState.get_percent_tenths(P0), 1150)
+	assert_eq(MatchState.get_percent_tenths(P0), 1350)
 
 
 func test_a_small_difference_is_not_corrected() -> void:
@@ -252,7 +252,7 @@ func test_a_small_difference_is_not_corrected() -> void:
 
 func test_prediction_counts_the_hits_not_yet_confirmed() -> void:
 	var now_ms: int = NetManager.now_ms()
-	# Un golpe de la trampa ya abierto por el host y sin confirmar (15 %): el host lo cuenta al
+	# Un golpe de la trampa ya abierto por el host y sin confirmar (35 %): el host lo cuenta al
 	# calcular el siguiente, y la prediccion tambien.
 	_combat.debug_never_answer = true
 	_deliver_touch(now_ms)
@@ -272,7 +272,7 @@ func test_prediction_counts_the_hits_not_yet_confirmed() -> void:
 	)
 	var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
 	var wanted: Vector2 = Knockback.get_launch_velocity(
-		trap.attack.compute_knockback(30.0),
+		trap.attack.compute_knockback(70.0),
 		trap.attack.angle_degrees,
 		1,
 		SpawnManager.CONFIG.max_launch_speed,

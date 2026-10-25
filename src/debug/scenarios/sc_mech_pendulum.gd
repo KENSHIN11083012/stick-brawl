@@ -11,7 +11,7 @@ extends TrapScenario
 ##   -  toda la ronda: en cada marca de 100 ms, donde dice la funcion que esta la bola (lo mismo en
 ##      todos los procesos) y que la bola dibujada esta justo ahi.
 ##   0  la victima de pie fuera del vaiven durante una oscilacion entera: nada.
-##   A  de pie a 60 px del eje, del lado hacia el que viene la bola: +20.0 % exactos y sale lanzada
+##   A  de pie a 60 px del eje, del lado hacia el que viene la bola: +40.0 % exactos (P7; antes 20) y sale lanzada
 ##      hacia donde iba la bola, con los numeros de la trampa.
 ##   B  sujeta bajo el eje durante dos oscilaciones: nada hasta que llega la bola y un golpe por
 ##      pasada, cuatro en total (80.0 %); el aviso sale cuando la funcion dice que toca.
@@ -19,7 +19,7 @@ extends TrapScenario
 
 const LEVEL: int = LevelLoader.LEVEL_MECH
 const TRAP_PENDULUM: int = 9
-const DAMAGE_TENTHS: int = 200
+const DAMAGE_TENTHS: int = 400
 const TRACK_EVERY_MS: int = 100
 const PIVOT_X: float = -3200.0
 const OUTSIDE_OFFSET: float = 360.0

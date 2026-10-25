@@ -2180,3 +2180,23 @@ ceden al caer): se endurecieron para que midan algo. El giro tras el golpe en el
   viven 1-1.4 s. Una rafaga por golpe flojo, dos por golpe fuerte (HitFeel) y una en cada KO (FxRig). Sin rebote en el
   suelo (haria falta mirar la fisica). Cuatro KO con sus manchas a la vez caben en el tope de 160.
 - El humo blanco del ataque se queda (decision de Erick en `docs/ESTILO.md`).
+
+## Trampas que castigan (sub-fase P7, 2026-10-24)
+
+> Pedido de Erick: las trampas castigaban muy poco frente al original. Decisión en `docs/DECISIONS.md` (ADR-010b).
+
+| Trampa | Antes | Ahora |
+|---|---|---|
+| Lava | 12 %, rebote recto hacia arriba | mata |
+| Láser y láser de barrido | 10 % por toque | matan |
+| Paredes que aplastan | 30 % y hacia arriba | matan (con aviso: dientes rojos que tiemblan y hueco en rojo) |
+| Pinchos | 15 %, bkb 60, kbg 60 | 35 %, bkb 60, kbg 60 |
+| Sierra | 14 %, bkb 70, kbg 80 | 30 %, bkb 70, kbg 60 |
+| Bola de pinchos | 20 %, bkb 110, kbg 100 | 40 %, bkb 60, kbg 50 |
+
+- **Cuánto lanzan las que no matan** (`test_trap_lethal`): se comparan con el golpe fuerte al 120 %, que ya saca del
+  nivel a un rival en el centro (4e). Pinchos, sierra y bola, con la víctima al 80 %, lanzan al menos eso; al 30 %,
+  menos. Con los números de antes la sierra y la bola mataban ya al 30 %, por eso bajan su crecimiento.
+- El propio daño ya sube el lanzamiento (entra en la fórmula), así que los pinchos no necesitan más.
+- Los escenarios de lava, láser, láser de barrido y paredes se reescribieron: ahora comprueban un KO por trampa
+  (`TrapScenario.lethal_touch`, `trap_kos`), sin golpes ni %, y lo mismo en el host y el cliente.

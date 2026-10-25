@@ -286,6 +286,17 @@ func _find_discard_reason(sender: int, report: Protocol.KoReport) -> int:
 	return NO_DISCARD
 
 
+## (Host) Una trampa mortal toco a ese jugador en esa vida (TrapAuthority ya valido el aviso): KO con
+## causa TRAP en `position`. Falso si no toca (fuera de la ronda, ya decidida, o en otra vida).
+func host_trap_ko(player_id: int, life_id: int, position: Vector2) -> bool:
+	if not NetManager.is_host() or MatchState.phase != MatchState.Phase.PLAYING or _decided:
+		return false
+	if not MatchState.is_in_match(player_id) or _spawner.get_life_id(player_id) != life_id:
+		return false
+	_host_ko(player_id, position, Protocol.KoCause.TRAP, NetManager.now_ms())
+	return true
+
+
 ## Decide el KO de un jugador que esta en juego: anuncia las vidas que le quedan, lo hace
 ## desaparecer y, si le quedan, apunta cuando reaparece.
 func _host_ko(victim_id: int, position: Vector2, cause: int, now_ms: int) -> void:

@@ -139,7 +139,7 @@ func test_spikes_numbers_are_the_plan_ones() -> void:
 	var attack: AttackData = _traps.get_trap(SPIKES_RIGHT).attack
 	assert_eq(attack.id, TrapAuthority.ATTACK_SPIKES)
 	assert_eq(attack.id, 40, "los ids de trampa empiezan en el 40 y no cambian")
-	assert_eq(attack.damage, 15.0)
+	assert_eq(attack.damage, 35.0, "sub-fase P7: castiga mas")
 	assert_eq(_traps.get_trap(SPIKES_RIGHT).get_cooldown_ms(), 500)
 	var problems: PackedStringArray = TrapAuthority.validate_attacks()
 	assert_eq(problems.size(), 0, "; ".join(problems))
@@ -237,7 +237,7 @@ func test_time_is_clamped_to_the_host_clock() -> void:
 # --- El host valida y abre el golpe ---
 
 
-func test_valid_touch_opens_a_hit_without_attacker_for_exactly_fifteen_percent() -> void:
+func test_valid_touch_opens_a_hit_without_attacker_for_exactly_thirty_five_percent() -> void:
 	_send(HOST, _touch(P0))
 	assert_eq(_traps.touches_accepted, 1)
 	assert_eq(_hits.size(), 1, "sale por el evento HIT de siempre")
@@ -246,14 +246,14 @@ func test_valid_touch_opens_a_hit_without_attacker_for_exactly_fifteen_percent()
 	assert_eq(hit.victim_id, P0)
 	assert_eq(hit.attack_id, 40)
 	assert_eq(hit.attack_seq, SPIKES_RIGHT, "el numero de la trampa viaja en el numero de ataque")
-	assert_eq(hit.damage_tenths, 150)
+	assert_eq(hit.damage_tenths, 350)
 	assert_false(hit.flinch)
 	assert_eq(hit.hitstun_ticks, Trap.MAX_HITSTUN_TICKS, "aturdimiento recortado")
 	assert_eq(hit.hit_position, Vector2(300.0, -24.0))
 	var attack: AttackData = _traps.get_trap(SPIKES_RIGHT).attack
 	var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
 	var wanted: Vector2 = Knockback.get_launch_velocity(
-		attack.compute_knockback(15.0),
+		attack.compute_knockback(35.0),
 		attack.angle_degrees,
 		1,
 		SpawnManager.CONFIG.max_launch_speed,
@@ -268,11 +268,11 @@ func test_valid_touch_opens_a_hit_without_attacker_for_exactly_fifteen_percent()
 	assert_eq(_commits.size(), 1)
 	assert_eq(_commits[0].result, Protocol.HitResult.HIT)
 	assert_eq(_commits[0].attacker_id, -1)
-	assert_eq(_commits[0].percent_tenths, 150)
-	assert_eq(MatchState.get_percent_tenths(P0), 150)
-	assert_eq(MatchState.get_percent(P0), 15.0)
+	assert_eq(_commits[0].percent_tenths, 350)
+	assert_eq(MatchState.get_percent_tenths(P0), 350)
+	assert_eq(MatchState.get_percent(P0), 35.0)
 	assert_eq(_combat.hits_applied, 1, "el lanzamiento lo aplica quien simula a la victima")
-	assert_eq(_traps.hit_log, PackedStringArray(["3>0:%d:150" % _spawner.get_life_id(P0)]))
+	assert_eq(_traps.hit_log, PackedStringArray(["3>0:%d:350" % _spawner.get_life_id(P0)]))
 	assert_eq(_traps.get_total_discards(), 0)
 	assert_eq(MatchState.get_percent_tenths(P1), 0)
 
@@ -299,7 +299,7 @@ func test_same_trap_hurts_the_same_player_again_only_after_its_cooldown() -> voi
 	_send(HOST, _touch(P0))
 	_combat._physics_process(0.0)
 	assert_eq(_traps.touches_accepted, 2)
-	assert_eq(MatchState.get_percent_tenths(P0), 300, "15.0 + 15.0")
+	assert_eq(MatchState.get_percent_tenths(P0), 700, "35.0 + 35.0")
 	# El mismo golpe a otro jugador no espera.
 	_send(REMOTE, _touch(P_REMOTE))
 	assert_eq(_traps.touches_accepted, 3)
@@ -316,7 +316,7 @@ func test_knockback_grows_with_the_percent_of_the_victim() -> void:
 	assert_gt(_hits[1].velocity.length(), _hits[0].velocity.length() * 1.5)
 	assert_eq(_hits[1].hitstun_ticks, Trap.MAX_HITSTUN_TICKS)
 	_combat._physics_process(0.0)
-	assert_eq(MatchState.get_percent_tenths(P0), 1150)
+	assert_eq(MatchState.get_percent_tenths(P0), 1350)
 
 
 func test_remote_victim_gets_the_hit_when_its_owner_answers() -> void:
@@ -329,7 +329,7 @@ func test_remote_victim_gets_the_hit_when_its_owner_answers() -> void:
 		Protocol.Request.HIT_RESULT,
 		Protocol.encode_hit_result(_hits[0].hit_id, Protocol.HitResult.HIT),
 	)
-	assert_eq(MatchState.get_percent_tenths(P_REMOTE), 150)
+	assert_eq(MatchState.get_percent_tenths(P_REMOTE), 350)
 	assert_eq(_combat.hits_applied, 0, "aqui es un titere: no se le aplica nada")
 
 

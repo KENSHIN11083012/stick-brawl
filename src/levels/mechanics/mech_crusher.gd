@@ -1,8 +1,8 @@
 class_name MechCrusher
 extends Trap
 ## Paredes que aplastan: dos bloques solidos, uno a cada lado, que se cierran de golpe en ciclo. A
-## quien pilla entre ellos le da un golpe fuerte de trampa (30 %) que lo lanza hacia arriba: nunca
-## muerte instantanea. Antes de cerrarse avisan (los dientes parpadean).
+## quien pillan entre ellos lo matan (Trap.LETHAL_KINDS, sub-fase P7; antes era un golpe del 30 %).
+## Antes de cerrarse avisan: los dientes parpadean en rojo, tiemblan y el hueco se marca en rojo.
 ##
 ## Se colocan con un HazardAnchor de tipo CRUSHER: su rectangulo es todo lo que ocupan abiertas (de
 ## la cara de fuera de un bloque a la del otro, y el alto de los bloques) y su `params` (un
@@ -31,6 +31,9 @@ const BLINK_MS: int = 160
 const TOOTH_STEP: float = 20.0
 const COLOR_TEETH: Color = Color(0.78, 0.8, 0.88)
 const COLOR_TEETH_WARNING: Color = Color(1.0, 0.3, 0.35)
+## Aviso: lo que tiemblan los dientes (px) y el rojo con que se marca el hueco.
+const WARNING_SHAKE: float = 2.5
+const COLOR_GAP_WARNING: Color = Color(1.0, 0.2, 0.25, 0.16)
 const LEFT: int = 0
 const RIGHT: int = 1
 
@@ -150,14 +153,21 @@ func is_clock_driven() -> bool:
 	return true
 
 
-## Solo el aviso (el color de los dientes): los bloques los mueve el tick de fisica.
+## Solo el aviso (el color de los dientes, su temblor y el hueco en rojo): los bloques los mueve el
+## tick de fisica. El temblor es de los dientes (dibujo), no de los bloques: no empuja a nadie.
 func sync_to(elapsed_ms: int) -> void:
-	var warning: bool = is_warning_lit_at(elapsed_ms)
-	if warning == _drawn_warning:
-		return
-	_drawn_warning = warning
-	for teeth: Polygon2D in _teeth:
-		teeth.color = COLOR_TEETH_WARNING if warning else COLOR_TEETH
+	var warning: bool = get_state_at(elapsed_ms) == State.WARNING
+	for index: int in _teeth.size():
+		var shake: float = 0.0
+		if warning:
+			shake = WARNING_SHAKE * sin(float(elapsed_ms) * 0.09 + index * PI)
+		_teeth[index].position = Vector2(shake, 0.0)
+	var lit: bool = is_warning_lit_at(elapsed_ms)
+	if lit != _drawn_warning:
+		_drawn_warning = lit
+		for teeth: Polygon2D in _teeth:
+			teeth.color = COLOR_TEETH_WARNING if lit else COLOR_TEETH
+	queue_redraw()
 
 
 ## Hacen dano mientras se cierran o estan cerradas y el hueco ya es estrecho.
@@ -204,9 +214,12 @@ func get_show_error() -> float:
 	return error
 
 
-## Los bloques los dibujan sus superficies; este nodo no pinta nada.
+## Los bloques los dibujan sus superficies; este nodo solo marca en rojo el hueco mientras avisan.
 func draw_trap(_rect: Rect2) -> void:
-	pass
+	if get_state_at(shown_ms) != State.WARNING:
+		return
+	var gap: Rect2 = get_gap_rect_at(shown_ms)
+	draw_rect(Rect2(gap.position - global_position, gap.size), COLOR_GAP_WARNING)
 
 
 ## Las dos superficies: [izquierda, derecha].
