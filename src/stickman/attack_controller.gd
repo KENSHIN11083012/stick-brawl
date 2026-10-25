@@ -62,6 +62,8 @@ const SEQ_MAX: int = 0xFFFF
 const STRIKE_BEND: float = 5.0
 ## No hay brazo que llevar (no se apunta, o no toca pose de ataque).
 const NO_BEND: float = -1.0
+## Parte del arranque en la que el pecho llega a toda la inclinacion del golpe (P6c).
+const LEAN_RAMP_RATIO: float = 0.5
 
 ## Fase del ataque en curso (IDLE = ninguno).
 var phase: Phase = Phase.IDLE
@@ -267,8 +269,17 @@ func get_chest_extra() -> float:
 	var style: AttackData = get_style_attack()
 	if style == null:
 		return 0.0
-	var strike: float = get_strike_blend()
-	return style.windup_chest_degrees * get_windup() + style.strike_chest_degrees * strike
+	return style.windup_chest_degrees * get_windup() + style.strike_chest_degrees * get_lean_blend()
+
+
+## Cuanto de la inclinacion del golpe pide el pecho (0..1): como get_strike_blend, pero llega entera a
+## mitad del arranque (LEAN_RAMP_RATIO): en el original el cuerpo se tumba antes de que el brazo acabe
+## de estirarse (P6c).
+func get_lean_blend() -> float:
+	if phase != Phase.STARTUP:
+		return get_strike_blend()
+	var span: float = maxf(float(_attack.startup_ticks) * LEAN_RAMP_RATIO, 1.0)
+	return smoothstep(0.0, 1.0, clampf(float(_elapsed) / span, 0.0, 1.0))
 
 
 ## Giro (grados) del brazo que golpea respecto a la linea del golpe en este tick: positivo = desde
@@ -281,13 +292,15 @@ func get_arm_line_offset_degrees() -> float:
 	return style.swing_arc_degrees * get_windup()
 
 
-## (Apuntando) Cuanto debe estar doblado el codo del brazo que golpea en este tick, en grados: lo
-## que este recogido (PoseLibrary.PUNCH_CHAMBER_BEND) mientras se carga y al principio del
-## arranque, STRIKE_BEND al golpear. NO_BEND si no se apunta o no hay pose de ataque: entonces el
-## brazo es de los musculos.
+## Cuanto debe estar doblado el codo del brazo que golpea en este tick, en grados: apuntando, lo que
+## este recogido (PoseLibrary.PUNCH_CHAMBER_BEND) mientras se carga y al principio del arranque, y
+## STRIKE_BEND al golpear. Sin apuntar, STRIKE_BEND solo al golpear (P6c): el cuerpo se tumba unos 70
+## grados y unos musculos que van respecto al pecho no llegaban a tiempo (el brazo que hacia de
+## contrapeso tenia que dar media vuelta), asi que Stickman lo lleva hacia donde mira, como al
+## apuntar. NO_BEND si no hay que llevarlo: entonces el brazo es de los musculos.
 func get_arm_bend_degrees() -> float:
 	if not aimed:
-		return NO_BEND
+		return STRIKE_BEND if get_pose_stage() == PoseStage.STRIKE else NO_BEND
 	match get_pose_stage():
 		PoseStage.PREP, PoseStage.CHAMBER:
 			return PoseLibrary.PUNCH_CHAMBER_BEND
@@ -318,6 +331,11 @@ func apply_pose(
 	if aimed and column == PoseLibrary.AttackPose.PUNCH:
 		var bend: float = 0.0 if stage == PoseStage.STRIKE else PoseLibrary.PUNCH_CHAMBER_BEND
 		overlay = PoseLibrary.punch_aimed(pitch_degrees, bend, chest_extra)
+		if stage == PoseStage.CHAMBER:
+			# En el arranque el pecho ya va hacia el golpe (P6c): no se queda en la pose de cargar.
+			var level: float = cos(deg_to_rad(clampf(pitch_degrees, -90.0, 90.0)))
+			var to_strike: float = PoseLibrary.PUNCH_STRIKE[Segment.Id.CHEST] - PoseLibrary.PUNCH_CHAMBER_CHEST
+			overlay[Segment.Id.CHEST] += to_strike * level * get_lean_blend()
 	else:
 		if stage == PoseStage.STRIKE:
 			overlay = PoseLibrary.attack_strike(column)
@@ -327,6 +345,19 @@ func apply_pose(
 		strike = 1.0
 	var style: AttackData = get_style_attack()
 	PoseLibrary.apply_counter_arm(overlay, style, strike)
+	# El brazo de contrapeso va respecto al pecho, y "adelante" del brazo y del pecho giran al reves:
+	# con el pecho tumbado hacia el golpe (P6c) se iba hacia atras y arriba, y en el golpe siguiente,
+	# que lo da el, tenia que dar casi una vuelta. Suma lo que el pecho se inclina de mas y se queda
+	# detras y abajo.
+	if style != null and style.counter_arm_degrees != 0.0:
+		var lean: float = maxf(
+			overlay[Segment.Id.CHEST] - PoseLibrary.PUNCH_STRIKE[Segment.Id.CHEST],
+			0.0,
+		)
+		overlay[Segment.Id.UPPER_ARM_FAR] = minf(
+			overlay[Segment.Id.UPPER_ARM_FAR] + lean,
+			PoseLibrary.PUNCH_SHOULDER_MAX,
+		)
 	if is_striking_far():
 		overlay = PoseLibrary.swap_arms(overlay)
 	var pose: PackedFloat32Array = PoseLibrary.overlay_attack(base, overlay, with_legs)
@@ -350,8 +381,20 @@ func get_muscle_scales(config: StickmanConfig) -> PackedFloat32Array:
 	scales.resize(Segment.COUNT)
 	scales.fill(1.0)
 	for id: int in PoseLibrary.get_striking_segments(column, is_striking_far()):
-		# Apuntando, a ese brazo lo lleva Stickman: sus musculos se sueltan para no tirar en contra.
-		scales[id] = 0.0 if aimed else config.attack_muscle_speed
+		# Si a ese brazo lo lleva Stickman (get_arm_bend_degrees), sus musculos se sueltan para no
+		# tirar en contra.
+		scales[id] = 0.0 if get_arm_bend_degrees() >= 0.0 else config.attack_muscle_speed
+	# Cargando, el brazo de contrapeso va atras deprisa (P6c): con el cuerpo tumbado, el brazo que
+	# acababa de golpear se quedaba balanceandose delante y el titere no sabia cual de los dos iba a
+	# golpear. Solo cargando: al golpear seguido, un contrapeso muy atras tardaba en volver a salir.
+	var style: AttackData = get_style_attack()
+	if stage == PoseStage.PREP and style != null and style.counter_arm_degrees != 0.0:
+		for id: int in PoseLibrary.get_striking_segments(column, not is_striking_far()):
+			scales[id] = config.attack_muscle_speed
+	# Al golpear, pecho y cadera se lanzan deprisa hacia el golpe (P6c): todo el cuerpo acompana.
+	if stage == PoseStage.STRIKE or stage == PoseStage.CHAMBER:
+		for id: int in PoseLibrary.LEAN_SEGMENTS:
+			scales[id] = config.attack_lean_speed
 	return scales
 
 

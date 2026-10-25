@@ -421,6 +421,10 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 ## Ticks, despues de acabar un ataque, en los que los dos brazos siguen con esos musculos (sin
 ## multiplicar): vuelven a su sitio sin oscilar antes de volver a ser blandos.
 @export var attack_firm_ticks: int = 40
+## Durante la pose de golpe, pecho y cadera van con los musculos del golpe multiplicados por esto: el
+## cuerpo entero se tumba hacia el golpe en unos 0.1 s, como en el original (P6c). Con 1, a su
+## velocidad de golpe sin multiplicar.
+@export var attack_lean_speed: float = 2.5
 
 @export_group("Dibujo")
 ## Solo afecta a como se ve (StickmanView/LimbPath): ni cuerpos, ni colisiones, ni articulaciones.
@@ -632,6 +636,10 @@ func validate() -> PackedStringArray:
 		problems.append(
 			"attack_muscle_speed %s fuera de [1, %s]"
 			% [attack_muscle_speed, MAX_ATTACK_MUSCLE_SPEED]
+		)
+	if not (attack_lean_speed >= 1.0 and attack_lean_speed <= MAX_ATTACK_MUSCLE_SPEED):
+		problems.append(
+			"attack_lean_speed %s fuera de [1, %s]" % [attack_lean_speed, MAX_ATTACK_MUSCLE_SPEED]
 		)
 	# Por encima de ~10:1 las articulaciones de Godot Physics se vuelven inestables; se disena para 5:1.
 	if heaviest / lightest > 5.0 + 0.001:

@@ -125,13 +125,14 @@ func test_without_aim_the_stages_are_the_old_ones() -> void:
 	assert_eq(_controller.get_arm_bend_degrees(), AttackController.NO_BEND)
 	_tick(false)
 	assert_eq(_controller.get_pose_stage(), AttackController.PoseStage.STRIKE)
+	# Desde P6c, al golpear tambien lo lleva Stickman hacia donde mira (el cuerpo se tumba ~70 grados).
 	assert_eq(
 		_controller.get_arm_bend_degrees(),
-		AttackController.NO_BEND,
-		"el brazo es de los musculos",
+		AttackController.STRIKE_BEND,
+		"al golpear, el brazo lo lleva Stickman",
 	)
 	var scales: PackedFloat32Array = _controller.get_muscle_scales(CONFIG)
-	assert_eq(scales[Segment.Id.UPPER_ARM_NEAR], CONFIG.attack_muscle_speed)
+	assert_eq(scales[Segment.Id.UPPER_ARM_NEAR], 0.0, "y sus musculos se sueltan")
 
 
 func test_aiming_chambers_the_arm_from_the_first_held_tick() -> void:

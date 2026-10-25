@@ -87,6 +87,8 @@ const MOTION_PLAYER_OFFSET_TICKS: int = 73
 ## asi de blando. Mientras dura el arranque y el golpe, el freno de quien esta quieto se afloja
 ## como con un flinch (`soft_brake_scale`) para que el avance no se corte en seco.
 const LUNGE_LEAN_RATIO: float = 0.35
+## Al golpear, distancia (px) desde el origen del apuntado del punto al que apunta el brazo (P6c).
+const STRIKE_TARGET_DISTANCE: float = 70.0
 const LUNGE_SOFTNESS: float = 0.5
 ## Freno de borde: de pie, el impulso no debe sacar al atacante de su plataforma (docs/ESTILO.md). El
 ## avance que dara el impulso se estima en LUNGE_SLIDE_SECONDS x lunge_speed (medido: jab 220 px/s =
@@ -841,6 +843,13 @@ func _drive_striking_arm() -> void:
 	if bend_degrees < 0.0:
 		_attack.arm_chambered = false
 		return
+	if bend_degrees == AttackController.STRIKE_BEND and not is_armed():
+		# Al golpear, el brazo apunta a un punto de la linea de apuntado (P6c): el cuerpo se tumba y el
+		# hombro baja, y con el brazo solo paralelo a la linea el puno salia hacia abajo.
+		var target: Vector2 = get_aim_origin() + aim * STRIKE_TARGET_DISTANCE
+		var from_shoulder: Vector2 = target - get_shoulder_position()
+		if from_shoulder.length_squared() > 1.0:
+			aim = from_shoulder.normalized()
 	var chest: Segment = segments[Segment.Id.CHEST]
 	var upper_id: int = _get_striking_upper_arm()
 	var upper: Segment = segments[upper_id]
