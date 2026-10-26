@@ -173,6 +173,24 @@ func host_end_match(winner_player_id: int = MatchState.NO_WINNER) -> bool:
 	return true
 
 
+## (Host) Vuelve a empezar la ronda en curso en el mismo nivel ("Reiniciar ronda" del menu de la
+## partida): se anuncia LOADING otra vez con la misma ronda y el mismo nivel, y de ahi sigue el camino
+## de siempre (nivel recargado, mundo vacio, cuenta atras, todos al 0 % y con las vidas completas).
+## Devuelve false si no se esta en COUNTDOWN, PLAYING o ROUND_END.
+func host_restart_round() -> bool:
+	var phase: int = MatchState.phase
+	var in_round: bool = (
+		phase == MatchState.Phase.COUNTDOWN or phase == MatchState.Phase.PLAYING
+		or phase == MatchState.Phase.ROUND_END
+	)
+	if not NetManager.is_host() or not in_round:
+		return false
+	_loaded_peers.clear()
+	_loading_since_ms = NetManager.now_ms()
+	MatchState.host_announce(MatchState.Phase.LOADING, MatchState.round_number, MatchState.level_id)
+	return true
+
+
 ## (Host) Peers echados por no avisar a tiempo de que tenian el nivel cargado.
 func get_load_timeout_count() -> int:
 	return _kicked_for_loading

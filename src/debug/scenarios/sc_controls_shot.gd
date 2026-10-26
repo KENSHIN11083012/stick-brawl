@@ -75,8 +75,13 @@ func _run_in_match() -> void:
 	var menu: MatchMenu = _main.get_match_menu()
 	await _tap_key(KEY_ESCAPE)
 	_expect(menu.is_open(), "Esc no abre el menu de la partida")
+	# Seguir > Reiniciar ronda > Opciones.
 	await _tap_key(KEY_DOWN)
-	_expect(menu.get_focused_text() == MatchMenu.TEXT_OPTIONS, "abajo no lleva a 'Opciones'")
+	await _tap_key(KEY_DOWN)
+	_expect(
+		menu.get_focused_text() == MatchMenu.TEXT_OPTIONS,
+		"abajo dos veces no lleva a 'Opciones'",
+	)
 	await _tap_key(KEY_ENTER)
 	var options: Options = menu.get_options()
 	_expect(options.is_open(), "Enter sobre 'Opciones' no abre las opciones")

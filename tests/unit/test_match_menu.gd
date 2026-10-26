@@ -9,6 +9,7 @@ var _menu: MatchMenu = null
 var _opened: int = 0
 var _closed: int = 0
 var _leaves: int = 0
+var _restarts: int = 0
 var _path: String = ""
 
 
@@ -23,9 +24,11 @@ func before_each() -> void:
 	_menu.opened.connect(_on_opened)
 	_menu.closed.connect(_on_closed)
 	_menu.leave_confirmed.connect(_on_leave)
+	_menu.restart_confirmed.connect(_on_restart)
 	_opened = 0
 	_closed = 0
 	_leaves = 0
+	_restarts = 0
 
 
 func after_each() -> void:
@@ -94,11 +97,19 @@ func test_losing_availability_closes_it() -> void:
 func test_entries_for_the_host_and_for_a_client() -> void:
 	_menu.available = true
 	_menu.open()
-	assert_eq(" | ".join(_menu.get_entry_texts()), "Seguir | Opciones | Salir al lobby")
+	assert_eq(
+		" | ".join(_menu.get_entry_texts()),
+		"Seguir | Reiniciar ronda | Opciones | Salir al lobby",
+		"en este PC (o anfitrion) se puede reiniciar la ronda",
+	)
 	_menu.close()
 	NetManager.mode = NetManager.Mode.CLIENT
 	_menu.open()
-	assert_eq(" | ".join(_menu.get_entry_texts()), "Seguir | Opciones | Salir de la partida")
+	assert_eq(
+		" | ".join(_menu.get_entry_texts()),
+		"Seguir | Opciones | Salir de la partida",
+		"un cliente no reinicia la ronda",
+	)
 
 
 func test_up_and_down_wrap_and_sideways_keep_the_focus() -> void:
@@ -109,8 +120,7 @@ func test_up_and_down_wrap_and_sideways_keep_the_focus() -> void:
 		_tap_action(&"ui_down")
 		seen.append(_menu.get_focused_text())
 		assert_eq(_menu.get_focused_count(), 1)
-	assert_eq(" > ".join(seen), "Opciones > Salir al lobby > Seguir > Opciones")
-	_tap_action(&"ui_up")
+	assert_eq(" > ".join(seen), "Reiniciar ronda > Opciones > Salir al lobby > Seguir")
 	_tap_action(&"ui_up")
 	assert_eq(_menu.get_focused_text(), "Salir al lobby", "arriba desde la primera da la vuelta")
 	_tap_action(&"ui_left")
@@ -135,7 +145,7 @@ func test_focus_comes_back_if_it_is_lost() -> void:
 	get_viewport().gui_release_focus()
 	assert_eq(_menu.get_focused_count(), 0)
 	await wait_process_frames(2)
-	assert_eq(_menu.get_focused_text(), "Opciones", "vuelve a la ultima entrada que lo tuvo")
+	assert_eq(_menu.get_focused_text(), "Reiniciar ronda", "vuelve a la ultima entrada que lo tuvo")
 
 # --- Opciones ---
 
@@ -143,6 +153,7 @@ func test_focus_comes_back_if_it_is_lost() -> void:
 func test_options_open_on_top_and_cancel_returns_to_the_list() -> void:
 	_menu.available = true
 	_menu.open()
+	_tap_action(&"ui_down")
 	_tap_action(&"ui_down")
 	_tap_action(&"ui_accept")
 	assert_true(_menu.get_options().is_open())
@@ -162,6 +173,7 @@ func test_options_open_on_top_and_cancel_returns_to_the_list() -> void:
 func test_start_closes_everything_from_the_options_and_saves() -> void:
 	_menu.available = true
 	_menu.open()
+	_tap_action(&"ui_down")
 	_tap_action(&"ui_down")
 	_tap_action(&"ui_accept")
 	_tap_action(&"ui_left")
@@ -220,6 +232,51 @@ func test_confirming_closes_and_tells() -> void:
 	_menu.open()
 	assert_eq(_menu.get_view_name(), "LIST", "al abrirlo otra vez se empieza por la lista")
 	assert_eq(_menu.get_focused_text(), "Seguir")
+
+# --- Pausa y reinicio ---
+
+
+func test_note_says_if_the_match_is_paused() -> void:
+	_menu.available = true
+	_menu.open()
+	assert_eq(_menu.get_note_text(), MatchMenu.NOTE_PAUSED, "en este PC la partida queda en pausa")
+	_menu.close()
+	NetManager.mode = NetManager.Mode.HOSTING
+	_menu.open()
+	assert_eq(_menu.get_note_text(), MatchMenu.NOTE_ONLINE, "en red no hay pausa")
+	assert_true(
+		_menu.get_entry_texts().has(MatchMenu.TEXT_RESTART),
+		"el anfitrion tambien reinicia",
+	)
+
+
+func test_restarting_asks_once_and_tells() -> void:
+	_menu.available = true
+	_menu.open()
+	_tap_action(&"ui_down")
+	assert_eq(_menu.get_focused_text(), "Reiniciar ronda")
+	_tap_action(&"ui_accept")
+	assert_eq(_menu.get_view_name(), "CONFIRM")
+	assert_eq(" | ".join(_menu.get_entry_texts()), "No, seguir jugando | Si, reiniciar")
+	assert_eq(_menu.get_focused_text(), "No, seguir jugando", "no es lo que tiene el foco")
+	_tap_action(&"ui_accept")
+	assert_eq(_menu.get_view_name(), "LIST")
+	assert_eq(_menu.get_focused_text(), "Reiniciar ronda", "al cancelar vuelve a la entrada")
+	assert_eq(_restarts, 0)
+	_tap_action(&"ui_accept")
+	_tap_action(&"ui_down")
+	_tap_action(&"ui_accept")
+	assert_eq(_restarts, 1)
+	assert_eq(_leaves, 0, "reiniciar no es salir")
+	assert_false(_menu.is_open(), "al confirmar se cierra")
+	_menu.open()
+	_tap_action(&"ui_up")
+	_tap_action(&"ui_accept")
+	assert_eq(
+		" | ".join(_menu.get_entry_texts()),
+		"No, seguir jugando | Si, salir",
+		"la salida vuelve a decir salir",
+	)
 
 # --- Entrada en suspenso ---
 
@@ -363,3 +420,7 @@ func _on_closed() -> void:
 
 func _on_leave() -> void:
 	_leaves += 1
+
+
+func _on_restart() -> void:
+	_restarts += 1
