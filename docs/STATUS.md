@@ -4829,3 +4829,22 @@ sus `[PENDIENTE]`.
 - Gate: 2 intentos (el 1 paró en ese par intermitente).
 - Pendiente de Erick: jugar dos o tres partidas seguidas y decir si se entiende el paso de una a otra.
 - Gate: `import OK | lint OK | fmt OK | gut 2041/2041 | M1 287/287 | M2 177/177`.
+
+### Video demo del parcial (2026-10-26, en `main`)
+
+- Tráiler de 3:14 a 1080p/60 fps hecho con tomas del propio juego: `.out\video\trailer\Super_Stick_Brawl_trailer.mp4`
+  (no se versiona: 60 MB). Cubre los cinco elementos de la tabla 3 de la guía, cada uno con su rótulo: historia
+  (intro y final), movimientos especiales (las 4 habilidades y el golpe cargado), física (ragdoll, cajas, barriles,
+  cadenas, hielo), dinámica (HUD, KO, pausa y reinicio, victoria, partidas encadenadas, menú, controles, créditos) y
+  música y sonido (los bucles del juego de fondo y los efectos de cada toma).
+- Cómo se hizo: `tools\run_scene.ps1 -Movie <ruta.avi>` graba un escenario con imagen y sonido (Movie Maker de Godot,
+  60 fps, hora por ticks). Con un `override.cfg` temporal en la raíz (ignorado por git) que pone
+  `window/size/window_*_override` a 2560x1440, la toma sale a esa resolución; se borró al acabar. Los ajustes de la
+  toma van en un archivo propio (`-Extra settings-file=...`): **los interruptores van como `true/false`**
+  (`show_help=false` quita la ayuda; con `0` se queda el valor por defecto). El montaje (cortes al ritmo de 90 bpm,
+  zoom sobre la acción, rótulos en Impact, mezcla) lo hacen unos scripts de Python con ffmpeg en `.out\video\trailer\`.
+- Nuevo: `sc_trailer_ending.gd` (el final oculto entero, se cierra solo; en el gate) y `test_sfx_export.gd` deja también
+  los bucles de música en `.out\sfx\music_lobby.wav` y `music_play.wav`.
+- Pendiente de Erick: verlo y decir qué cambiar; subirlo (público o no listado) y poner el enlace en el documento y en
+  la release. **Comprobar en el juego que la música suena al entrar:** grabando con Movie Maker, el fundido de entrada
+  tardaba ~2 minutos en vez de 1,5 s (puede ser solo del modo de grabación; no se investigó más).

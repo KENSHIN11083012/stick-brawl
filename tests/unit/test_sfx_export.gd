@@ -181,6 +181,26 @@ func test_wavs_readme_and_table_are_written() -> void:
 	gut.p("WAV, LEEME.txt y tabla.txt en %s" % dir)
 
 
+## Las dos pistas de musica (un bucle entero cada una, empezando en el primer pulso) en
+## `.out\sfx\music_<pista>.wav`, para oirlas y para el video del parcial.
+func test_music_tracks_are_written() -> void:
+	var dir: String = _get_dir()
+	assert_eq(DirAccess.make_dir_recursive_absolute(dir), OK)
+	for track: StringName in MusicSynth.NAMES:
+		var stream: AudioStreamWAV = MusicSynth.render(track)
+		assert_not_null(stream, "se genera %s" % track)
+		if stream == null:
+			continue
+		var path: String = dir.path_join("music_%s.wav" % String(track).to_lower())
+		assert_eq(stream.save_to_wav(path), OK, "se escribe %s" % path)
+		var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
+		assert_eq(bytes.slice(0, 4).get_string_from_ascii(), "RIFF", "%s: cabecera RIFF" % path)
+		assert_eq(bytes.decode_u32(24), MusicSynth.SAMPLE_RATE, "%s: frecuencia" % path)
+		@warning_ignore("integer_division")
+		var samples: int = (bytes.size() - HEADER_BYTES) / 2
+		assert_eq(samples, MusicSynth.get_loop_samples(track), "%s: un bucle entero" % path)
+
+
 func _describe(sound: StringName) -> String:
 	var parts: PackedStringArray = INFO[sound].split(" | ")
 	var stream: AudioStreamWAV = _get_stream(sound)

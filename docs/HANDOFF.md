@@ -10,8 +10,9 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
   #3 P2 créditos → #4 P4 golpes en todo el cuerpo → #5 P5 SIN BALAS → #6 P6a cuerpo como el original → #7 P6b media
   luna → #8 P7 trampas mortales → #9 P8a fases de los jefes → #10 P6c golpe con todo el cuerpo → #11 P6d correr →
   #12 P8b ataque nuevo de los jefes → #13 P9 agacharse → #14 P10 partidas encadenadas. Todas con gate completo en
-  verde (el último en `docs/STATUS.md`, sección "P10"). Se integran en orden, de #1 a #14; al cerrar una fase, su
-  tag `fase-N`.
+  verde (el último en `docs/STATUS.md`, sección "P10"). **Integradas en `main` el 2026-10-26**, en orden y con
+  merge commit (Erick pidió integrarlas sin esperar la revisión de Daniel y Andrés). Las ramas siguen en GitHub.
+  Las sub-fases P no son fases del plan (`docs/PLAN.md` sección 6): no cierran ninguna y no llevan tag `fase-N`.
 - `Protocol.VERSION` 26 (P8b). Lo hecho en cada sub-fase, en las últimas secciones de `docs/STATUS.md`; los números
   en `docs/TUNING.md`; las decisiones nuevas, ADR-010 (trampas y jefes) y ADR-011 (partidas encadenadas).
 - **Pendiente de Erick:** probar en el juego los jefes (mapas 160-163, más de 80 s), el agachado y las partidas
@@ -21,6 +22,7 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
   "Arte definitivo" de `docs/ESTILO.md`) y la intro al estilo Alan Becker. Sus archivos sin commitear (`AGENTS.md`,
   cambios de `docs/ESTILO.md`, la investigación) no van en los commits de las sub-fases.
 - La narrativa (`docs/LORE.md`) se queda como está.
+- **Video demo del parcial** hecho (tráiler de 3:14, ver la última sección de `docs/STATUS.md`): falta subirlo y enlazarlo.
 
 ## 1. Qué es y cómo trabaja Erick
 

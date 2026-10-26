@@ -353,6 +353,8 @@ $scenarios = @(
     # Sub-fase L3: el final oculto (la decima victoria lo desbloquea, sale al volver al lobby, una tecla lo
     # salta, queda la corona sin rotulo en la sala y golpearla lo vuelve a poner).
     @{ Name = 'lore_ending'; Seconds = 30; Seeds = @(1) },
+    # Video del parcial: el final oculto entero, abierto como al golpear la corona, se cierra solo.
+    @{ Name = 'trailer_ending'; Seconds = 25; Seeds = @(1) },
     # Sub-fase L7: los guardianes del trono en "La puerta del castillo" (160): la onda del Portero da una vez,
     # cinco golpes fuertes entre ondas lo marean, mareado no da y al pasar la hora vuelve entero. Semilla 2:
     # espejado.
