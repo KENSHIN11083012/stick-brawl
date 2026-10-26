@@ -4764,3 +4764,19 @@ sus `[PENDIENTE]`.
   de una línea del test nuevo.
 - Pendiente de Erick: probar los puñetazos en el juego y decir si ya se parece al original.
 - Gate: `import OK | lint OK | fmt OK | gut 2020/2020 | M1 277/277 | M2 176/176`.
+
+### P6d: correr como el original (2026-10-25, rama `feat/p6d-run-body`)
+
+- Erick, al probar P6c: correr era "totalmente diferente al original". En su video el original corre muy
+  inclinado, con zancadas largas, los brazos abiertos y un rastro de polvo; la velocidad se parece y no se tocó.
+- **Ahora:** el pecho va a 41° de media corriendo (antes 24°), los pies se abren al 0,66 de la altura (antes
+  0,33), los brazos ±55° (antes ±30°) y corriendo sale una bocanada pequeña de polvo hacia atrás cada 100 px
+  (~4/s; también en los títeres, sin red). Sigue pisando el suelo el 100 % del tiempo y se para derecho en 22
+  ticks. Escenario nuevo `run_body` (M1) y `test_run_body.gd`. Números, en `docs/TUNING.md`.
+- **Topes subidos con el OK de Erick** ("lo que logre que se vea más parecido al original"): inclinación
+  máxima corriendo en `motion` y `run`, 34° → 57°; `StickmanConfig.MAX_LEAN_DEG`, 30 → 50. `docs/ESTILO.md`:
+  correr ya levanta polvo a pasos (sigue sin haber emisión continua). `fx_showcase` cuenta ese polvo aparte.
+- Gate: 2 intentos (el 1 paró en `run`, que también tenía el tope de 34°).
+- Pendiente de Erick: probar la carrera en el juego. Siguen pendientes de un video a pantalla completa el reposo
+  y el salto.
+- Gate: `import OK | lint OK | fmt OK | gut 2024/2024 | M1 279/279 | M2 176/176`.

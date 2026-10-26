@@ -97,12 +97,12 @@ const NO_SEGMENTS: Array[int] = []
 ## Segmentos que se lanzan hacia el golpe con el cuerpo (StickmanConfig.attack_lean_speed).
 const LEAN_SEGMENTS: Array[int] = [Segment.Id.CHEST, Segment.Id.HIP]
 
-const RUN_HIP_LEAN: float = 6.0
+const RUN_HIP_LEAN: float = 18.0
 const RUN_CHEST_LEAN: float = 10.0
-const RUN_THIGH_SWING: float = 38.0
+const RUN_THIGH_SWING: float = 50.0
 const RUN_KNEE_BASE: float = 15.0
 const RUN_KNEE_LIFT: float = 50.0
-const RUN_ARM_SWING: float = 30.0
+const RUN_ARM_SWING: float = 55.0
 const RUN_ELBOW: float = 60.0
 
 

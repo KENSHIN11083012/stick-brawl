@@ -2282,3 +2282,33 @@ Qué cambia y por qué:
   (lo que se estira el brazo; desde la cadera, que se mueve con la inclinación, ya no medía el brazo) y el
   rival se recoloca 1 tick antes de cada pulsación (eran 3; el atacante aún se movía 1.5-1.9 px al volver de
   la inclinación).
+
+## Correr como el original (sub-fase P6d, 2026-10-25)
+
+> Erick, al probar P6c: "solamente el hecho de correr es totalmente diferente al original". En su video
+> (`.out\agent\comparacion.mkv`, 10 fps) el muñeco del original corre muy inclinado (30-45°, picos de
+> 45-60), con zancadas largas (los pies a más de la mitad de su altura), los brazos abiertos y un rastro de
+> polvo detrás. La velocidad se parece (~3 alturas/s frente a 3,8): no se toca. Se mide con `run_body`
+> (M1, semillas 1 y 2) y `test_run_body.gd`.
+
+| Medida (`run_body`, corriendo a fondo) | Antes | Ahora | Umbral |
+|---|---|---|---|
+| Inclinación media del pecho | 23,7° | 40,8° | >= 30° |
+| Inclinación máxima del pecho | 24,7° | 43,1° | (motion: <= 57°) |
+| Pies separados (parte de la altura, 110 px) | 0,33 | 0,66 | >= 0,5 |
+| Ticks pisando el suelo | 100 % | 100 % | >= 95 % |
+| Al soltar: ticks hasta quedarse parado y derecho | 19 | 22 | <= 90 |
+| Polvo corriendo a fondo (`test_run_body`) | 0 | ~4/s | >= 3/s; quieto y en el aire, 0 |
+
+- **Pose** (`PoseLibrary.run` y `data/stickman_config.tres`): `run_lean_max` 24 → 42; cadera 6 → 18° (con
+  los muslos a ±50 y la cadera a 12 el muslo de delante pasaba del límite de la articulación, 35°);
+  muslos ±38 → ±50; brazos ±30 → ±55.
+- **Topes que subieron** (OK de Erick, "lo que logre que se vea más parecido al original"): `motion`
+  y `run` admitían 34° de inclinación máxima corriendo (ahora 57°; en `run`, que cuenta también el
+  arranque, llega a 48°) y `StickmanConfig.MAX_LEAN_DEG` era 30 (ahora 50).
+- **Polvo al correr** (`FxRig`, `AUTO_RUN`): una bocanada pequeña (la del aterrizaje) hacia atrás cada
+  100 px recorridos por el suelo a 250 px/s o más. A pasos, no un chorro. También en los títeres (su marca
+  GROUNDED y lo que se mueven): no viaja nada por la red. `docs/ESTILO.md` decía "nada continuo": sigue sin
+  haber emisión continua, pero correr ya levanta polvo (cambia esa regla). `fx_showcase` cuenta este polvo
+  aparte; con todo, como mucho 41 partículas vivas a la vez.
+- Probado y descartado: la cabeza más derecha (`run_head_level` 0,6): casi no se nota.
