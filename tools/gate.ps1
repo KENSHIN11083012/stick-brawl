@@ -235,6 +235,8 @@ $scenarios = @(
     # La pistola con tres jugadores de este PC: cargador de 15, 6 % por disparo, cadencia, punteria en 8
     # direcciones, pared, escudo que devuelve la bala y peticiones falsas. Semilla par: todo espejado.
     @{ Name = 'pistol'; Seconds = 75; Seeds = @(1, 2, 3) },
+    # P5: aviso de sin balas sobre el jugador (pistola), y nunca con la pistola dorada ni la espada.
+    @{ Name = 'empty_gun'; Seconds = 60; Seeds = @(1) },
     # Las capturas de las armas, sin ventana: solo que la escena se monta (se miran con -Visual).
     @{ Name = 'weapon_shot'; Seconds = 15; Seeds = @(1, 2, 4, 5, 7) },
     # La espada y la lanza con tres jugadores de este PC: dano exacto de cada una (12 % y 8 %), alcance

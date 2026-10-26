@@ -2,13 +2,17 @@ class_name AmmoHud
 extends Control
 ## La municion del arma que lleva cada jugador: un numero pequeno y apagado pegado a su panel del
 ## HUD, justo encima de su esquina derecha, con una bala diminuta delante. Solo se ve mientras ese
-## jugador lleva un arma que gasta municion (rojo cuando le quedan 0) y mientras se ve el HUD.
+## jugador lleva un arma que gasta municion (rojo y mas grande cuando le quedan 0; ademas, sobre su
+## cabeza sale el aviso de EmptyGunMarker) y mientras se ve el HUD.
 ##
 ## No toca el HUD: lee de el donde esta cada panel (Hud.get_panel_ids y get_panel_rects) y de
 ## WeaponAuthority que lleva cada jugador. Lo crea WeaponAuthority, como hermano del HUD y justo
 ## encima de el. Solo dibuja: no recibe raton ni foco y no tiene logica de juego.
 
 const FONT_SIZE: int = 20
+## Con el arma vacia el numero crece para que se vea de un vistazo.
+const FONT_SIZE_EMPTY: int = 30
+const EMPTY_TEXT: String = "0"
 ## Del borde derecho del panel al final del numero, y del borde de arriba a la base del texto (px).
 const RIGHT_INSET: float = 8.0
 const RISE: float = 6.0
@@ -101,11 +105,13 @@ func _draw() -> void:
 	var font: Font = UiTheme.get_title_font()
 	for player_id: int in _texts:
 		var text: String = _texts[player_id]
-		var color: Color = COLOR_EMPTY if text == "0" else COLOR
-		var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x
+		var empty: bool = text == EMPTY_TEXT
+		var color: Color = COLOR_EMPTY if empty else COLOR
+		var size: int = FONT_SIZE_EMPTY if empty else FONT_SIZE
+		var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x
 		var end: Vector2 = get_text_end(player_id) - global_position
 		var start: Vector2 = Vector2(end.x - width, end.y)
-		draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, color)
+		draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, color)
 		draw_rect(
 			Rect2(
 				Vector2(start.x - BULLET_GAP - BULLET_SIZE.x, end.y - BULLET_SIZE.y - 1.0),
