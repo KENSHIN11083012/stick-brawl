@@ -92,7 +92,7 @@ const TEXT_MOUSE_AIM: String = "Raton"
 const TEXT_MOVE_AIM: String = "Ultima direccion"
 ## Separador entre dos teclas que hacen lo mismo.
 const TEXT_OR: String = " / "
-const NOTE: String = "Bajar de una plataforma: abajo + saltar     Golpe fuerte: mantener atacar y soltar"
+const NOTE: String = "Agacharse: abajo     Bajar de una plataforma: abajo + saltar     Golpe fuerte: mantener atacar y soltar"
 const HINT: String = "Enter, Esc, A o B: volver"
 const TEXT_BACK: String = "Volver"
 ## Ancho de la columna de acciones y de cada columna de teclas, y alto de una fila.

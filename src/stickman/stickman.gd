@@ -284,6 +284,9 @@ func _physics_process(delta: float) -> void:
 			facing,
 		)
 		standing_still = is_grounded() and move_target_speed == 0.0
+		# Agachado (P9): la pose agachada manda sobre la de reposo de PoseMotion.
+		if _locomotion.crouching:
+			_target_pose = PoseLibrary.crouch()
 	if stunned or input == null:
 		_motion.rest(_target_pose)
 	# La habilidad va despues de leer la entrada y antes del escudo y del ataque: en el tick en que
@@ -329,6 +332,8 @@ func _physics_process(delta: float) -> void:
 	if _attack.is_attacking() or _attack.is_charging():
 		_balance.release_anchor()
 	_balance.height_offset = _motion.hip_offset
+	if is_crouching():
+		_balance.height_offset -= _config.crouch_drop
 	_balance.apply(upright, move_target_speed)
 	if not stunned:
 		_drive_striking_arm()
@@ -462,6 +467,11 @@ func is_attacking() -> bool:
 
 
 ## Verdadero mientras mantiene el boton de atacar sin ningun ataque en curso.
+## Agachado en este tick (sub-fase P9): de pie, sin moverse, sin aturdir y con el mando hacia abajo.
+func is_crouching() -> bool:
+	return input != null and _hitstun_ticks_left <= 0 and _locomotion.crouching
+
+
 func is_charging() -> bool:
 	return _attack.is_charging()
 

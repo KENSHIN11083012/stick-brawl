@@ -9,6 +9,10 @@ var target_speed: float = 0.0
 var facing: int = 1
 ## Pose objetivo para este tick (11 angulos de PoseLibrary).
 var pose: PackedFloat32Array = PoseLibrary.stand()
+## Agachado en este tick: en el suelo, sin moverse y con el mando hacia abajo (sub-fase P9).
+var crouching: bool = false
+## Ticks seguidos con el mando hacia abajo (ver StickmanConfig.crouch_delay_ticks).
+var _down_ticks: int = 0
 
 var _phase: float = 0.0
 
@@ -27,9 +31,14 @@ func update(
 	if direction != 0.0:
 		facing = 1 if direction > 0.0 else -1
 
+	_down_ticks = _down_ticks + 1 if input.move.y > config.crouch_threshold else 0
+	crouching = grounded and direction == 0.0 and _down_ticks >= config.crouch_delay_ticks
 	if not grounded:
 		# Y negativa = subiendo.
 		pose = PoseLibrary.jump_rise() if velocity.y < 0.0 else PoseLibrary.fall()
+	elif crouching:
+		_phase = 0.0
+		pose = PoseLibrary.crouch()
 	elif direction != 0.0:
 		_phase = wrapf(_phase + get_cadence(config, velocity.x) * TAU * delta, 0.0, TAU)
 		pose = PoseLibrary.run(_phase)

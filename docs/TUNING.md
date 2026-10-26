@@ -2335,3 +2335,23 @@ Qué cambia y por qué:
   160 lanzaba tan lejos al 0 % que `boss` (L7) no llegaba a su paso siguiente. Al 30 % sigue sin sacar del nivel.
 - `boss_stages` busca solo el ataque de siempre (el nuevo lo mide `boss_attacks`) y `test_boss_stages` mide el
   ritmo de cada ataque cada dos vueltas desde la fase 2.
+
+## Agacharse con abajo (sub-fase P9, 2026-10-25)
+
+> Pedido de Erick (lista de P6a): "agacharse o tumbarse con abajo". Se mide con `crouch_body` (M1, semillas 1 y
+> 2) y `test_crouch.gd`.
+
+- **Cuándo:** en el suelo, sin moverse (sin mando a los lados) y con el mando hacia abajo pasado
+  `crouch_threshold` (0,5) durante `crouch_delay_ticks` (15, 0,125 s). Corriendo, en el aire o aturdido, no.
+  Abajo + salto sigue siendo bajar de una plataforma atravesable: el retardo es para que ese gesto no agache
+  (sin él, `oneway_stack` tardaba 117 ticks en quedar de pie abajo, máximo 115).
+- **Cómo:** `PoseLibrary.CROUCH` (rodillas muy dobladas, torso a 60° y guardia) y la cadera `crouch_drop` (32 px)
+  por debajo de su altura de pie (`Balance.height_offset`). `StickmanConfig` lo valida (como mucho 40 px). Un
+  ataque de pie sigue poniendo sus piernas (se levanta para pegar).
+- **Medido:** desde que empieza a agacharse, la cadera baja 18 px en 25 ticks; lo más alto del cuerpo, a 64,3 px del suelo (el tajo alto de la
+  Armadura va de 77 a 103: le pasa por encima); se mueve 2,45 px agachado; vuelve a su altura en 27 ticks; abajo +
+  salto atraviesa la plataforma (en 54-65 ticks; se pide solo que la atraviese, en 120 como mucho).
+- **Umbral corregido antes del primer gate:** el plan pedía bajar 18 px en 20 ticks, pero cayendo libre ya cuesta 23
+  (½·g·t²); queda en 30 ticks (0,25 s).
+- La pantalla de controles (`controls_screen`) dice ya "Agacharse: abajo". En la línea de ayuda de prueba de arriba
+  no cabe (`ui_style`: se salía 7 px de la pantalla).

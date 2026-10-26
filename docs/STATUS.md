@@ -4793,3 +4793,16 @@ sus `[PENDIENTE]`.
   mide solo el ataque de siempre; `test_boss_stages` mide el ritmo cada dos vueltas desde la fase 2.
 - Pendiente de Erick: jugar los mapas de Jefes (160-163) mas de 80 s y decir si los ataques nuevos son justos.
 - Gate: `import OK | lint OK | fmt OK | gut 2033/2033 | M1 283/283 | M2 177/177`.
+
+### P9: agacharse con abajo (2026-10-25/26, rama `feat/p9-crouch`)
+
+- Pedido de Erick (lista de P6a). De pie, sin moverse y con abajo mantenido 15 ticks, el stickman se agacha:
+  rodillas dobladas, torso adelante y guardia (`PoseLibrary.CROUCH`), con la cadera 32 px mas baja. Lo mas alto del
+  cuerpo queda a 64 px del suelo: el tajo alto de la Armadura le pasa por encima. Al soltar vuelve en 27 ticks.
+  Abajo + salto sigue bajando de una plataforma (el retardo de 15 ticks es para que ese gesto no agache).
+- Escenario nuevo `crouch_body` (M1) y `test_crouch.gd`. La pantalla de controles lo explica. Detalle en `docs/TUNING.md`.
+- Umbrales del plan corregidos antes de cerrar (eran mios y mal calculados): bajar 18 px en 30 ticks (no 20: cayendo
+  libre ya cuesta 23) y la bajada por la plataforma solo se exige que ocurra (120 ticks como mucho).
+- Gate: 3 intentos (1: `oneway_stack`, el gesto de bajar agachaba; 2: `ui_style`, la linea de ayuda se salia 7 px).
+- Pendiente de Erick: probar el agachado. Es local: no cambia la red.
+- Gate: `import OK | lint OK | fmt OK | gut 2038/2038 | M1 285/285 | M2 177/177`.

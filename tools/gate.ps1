@@ -372,7 +372,11 @@ $scenarios = @(
     # Sub-fase P8b: el ataque nuevo de cada guardian (1 Portero, 2 Armadura, 3 Bufon, 4 Trono), con fases
     # cortas: en la fase 2 deja 25-30 % y no saca del nivel; en la fase 3 mata aunque lleve el escudo; el
     # de siempre en la fase 3 sigue sin matar.
-    @{ Name = 'boss_attacks'; Seconds = 70; Seeds = @(1, 2, 3, 4) }
+    @{ Name = 'boss_attacks'; Seconds = 70; Seeds = @(1, 2, 3, 4) },
+    # Sub-fase P9: agacharse con abajo. La cadera baja 18 px en 30 ticks, nada del cuerpo pasa de 70 px (el
+    # tajo alto de la Armadura le pasa por encima), no deja el suelo ni se va del sitio, vuelve a su altura
+    # en 40 ticks y abajo + salto sigue atravesando una plataforma. Semilla 2: espejado.
+    @{ Name = 'crouch_body'; Seconds = 20; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
