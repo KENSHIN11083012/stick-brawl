@@ -2,7 +2,8 @@
 > y un ataque nuevo mortal en la fase 3, agacharse, partidas encadenadas). Cada una en su rama con PR encadenado
 > (#9-#14, sobre la cadena #1-#8 del parcial); resumen y orden de integración en `docs/HANDOFF.md`, sección 0;
 > detalle al final de este archivo. Último gate: `gut 2041/2041 | M1 287/287 | M2 177/177`, `Protocol.VERSION` 26.
-> Pendiente de Erick: probarlas en el juego y el video del original para el reposo y el salto.
+> Pendiente de Erick: probarlas en el juego. La comparación del reposo y el salto con el original quedó descartada
+> (Erick, 2026-10-26). Video demo del parcial hecho (tráiler v2, ver la última sección); falta subirlo y enlazarlo.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -4754,7 +4755,8 @@ sus `[PENDIENTE]`.
 - Erick grabó su juego y el original alternando ventanas (`.out\agent\comparacion.mkv`, fuera del repo) y lo
   pasó por Gemini. Revisado fotograma a fotograma: Gemini acertaba en el puñetazo (el cuerpo no acompañaba) y
   no en el reposo ni en el salto (en sus tiempos el muñeco estaba pegando, no quieto ni saltando). Reposo y
-  salto quedan para cuando haya un video a pantalla completa con 3 s quieto y saltos en cada juego.
+  salto necesitaban un video a pantalla completa con 3 s quieto y saltos en cada juego; el 2026-10-26 Erick
+  decidió no hacerlo (descartado).
 - **Jab:** el pecho se tumba ~73° (antes 16°), pasa de 55° en 14-15 ticks y vuelve derecho. **Golpe fuerte:**
   ~85°. **Zancada:** los pies se abren al 45-56 % de la altura (antes 5 %). Diez jabs seguidos sin dejar el
   suelo. Escenario nuevo `punch_body` (M1) y `test_punch_body.gd`. Números y por qué, en `docs/TUNING.md`.
@@ -4782,8 +4784,7 @@ sus `[PENDIENTE]`.
   máxima corriendo en `motion` y `run`, 34° → 57°; `StickmanConfig.MAX_LEAN_DEG`, 30 → 50. `docs/ESTILO.md`:
   correr ya levanta polvo a pasos (sigue sin haber emisión continua). `fx_showcase` cuenta ese polvo aparte.
 - Gate: 2 intentos (el 1 paró en `run`, que también tenía el tope de 34°).
-- Pendiente de Erick: probar la carrera en el juego. Siguen pendientes de un video a pantalla completa el reposo
-  y el salto.
+- Pendiente de Erick: probar la carrera en el juego. (Reposo y salto: descartado por Erick el 2026-10-26.)
 - Gate: `import OK | lint OK | fmt OK | gut 2024/2024 | M1 279/279 | M2 176/176`.
 
 ### P8b: un ataque nuevo por guardian, mortal en la fase 3 (2026-10-25, rama `feat/p8b-boss-attacks`)
