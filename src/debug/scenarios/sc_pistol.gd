@@ -15,7 +15,7 @@ extends Scenario
 ## Todo va por la hora de red desde el inicio de la ronda. Pasos:
 ##   A  cargador: 5 disparos que dan (30.0 % exacto), 10 al aire machacando el boton (cadencia),
 ##      el disparo 16 no sale (clic en seco), una peticion falsa sin balas y se lanza la pistola vacia
-##   B  punteria: a 300 px en 8 direcciones, el disparo da; desviado 15 grados, no. El tirador no
+##   B  punteria: a 300 px en 8 direcciones, el disparo da; desviado 25 grados, no. El tirador no
 ##      dispara hasta VER a la victima donde la acaban de poner (ver _until_shot)
 ##   C  una pared entre los dos para la bala (y una peticion falsa que dice atravesarla); una
 ##      plataforma atravesable, no
@@ -48,7 +48,9 @@ const SHOT_TENTHS: int = 60
 const MAGAZINE: int = 15
 const HIT_SHOTS: int = 5
 const DIRECTIONS: int = 8
-const MISS_DEGREES: float = 15.0
+## Desvio del disparo que debe fallar. Todo el cuerpo recibe balas (P4): a 300 px, 15 grados son unos 80 px
+## por debajo del pecho, que es una pierna; 25 grados (unos 140 px) quedan fuera del cuerpo.
+const MISS_DEGREES: float = 25.0
 const DEFAULT_SETTLE_MS: int = 150
 ## Paso B. A que distancia (px) de donde la acaban de poner hay que haber visto a la victima para dar
 ## por visto su teletransporte, cuantos ticks despues de verla ahi se le puede disparar (los hurtbox
@@ -277,7 +279,7 @@ func _step_magazine(from_ms: int) -> int:
 	return after_hits_ms + 5800
 
 
-## B: a 300 px en cada direccion, el disparo da; desviado 15 grados, no.
+## B: a 300 px en cada direccion, el disparo da; desviado 25 grados, no.
 func _step_directions(from_ms: int) -> int:
 	var spacing: int = 2 * _settle_ms + 1100
 	var at_ms: int = from_ms

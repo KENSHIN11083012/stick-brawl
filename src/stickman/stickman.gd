@@ -123,6 +123,9 @@ var _hitbox: Hitbox = null
 var _hurtboxes: Array[Hurtbox] = []
 ## De donde sale el hitbox respecto al centro de la cadera: a la altura del pecho.
 var _hitbox_offset: Vector2 = Vector2.ZERO
+## Cuanto mas abajo que el golpe (a la altura del pecho) va la capsula baja del hitbox: hasta los
+## tobillos estando de pie. Con ella un golpe casi horizontal alcanza a un rival tumbado.
+var _hitbox_low_drop: float = 0.0
 ## Direccion (unitaria) hacia la que va el ataque que se carga o esta en curso, si el jugador apunta
 ## (`_attack_aimed`). Mientras carga sigue al apuntado; al dispararse el ataque se queda fija.
 var _attack_aim: Vector2 = Vector2.RIGHT
@@ -430,7 +433,7 @@ func get_hitbox() -> Hitbox:
 	return _hitbox
 
 
-## Los tres hurtbox (cabeza, pecho, cadera), en el orden de Hurtbox.SEGMENTS.
+## Los hurtbox (uno por segmento), en el orden de Hurtbox.SEGMENTS.
 func get_hurtboxes() -> Array[Hurtbox]:
 	return _hurtboxes
 
@@ -463,7 +466,12 @@ func _update_attack(stunned: bool, standing_still: bool) -> void:
 		_apply_lunge(_attack.get_attack())
 	var active: bool = _attack.is_hitbox_active()
 	if active:
-		_hitbox.place(_get_hitbox_origin(), facing, _attack_aim if _attack_aimed else Vector2.ZERO)
+		_hitbox.place(
+			_get_hitbox_origin(),
+			facing,
+			_attack_aim if _attack_aimed else Vector2.ZERO,
+			_hitbox_low_drop,
+		)
 	_hitbox.set_active(active)
 	_attack.aimed = _attack_aimed
 	_attack.pitch_degrees = get_attack_pitch_degrees()
@@ -858,6 +866,16 @@ static func _spin_velocity(spin: float, arm: Vector2) -> Vector2:
 ## No se usa la cadera en horizontal porque retrocede varios px cuando el brazo sale disparado hacia
 ## delante (el cuerpo compensa), y el alcance del ataque se acortaria justo al golpear. El centro de
 ## masas no se mueve por eso; de pie y quieto queda a menos de 2 px de la cadera.
+## Punto del que sale el golpe: el centro del atacante a la altura del pecho (para pruebas).
+func get_hitbox_origin() -> Vector2:
+	return _get_hitbox_origin()
+
+
+## Cuanto mas abajo que el golpe va la capsula baja del hitbox (para pruebas).
+func get_hitbox_low_drop() -> float:
+	return _hitbox_low_drop
+
+
 func _get_hitbox_origin() -> Vector2:
 	return Vector2(get_center_of_mass().x, get_center().y + _hitbox_offset.y)
 
@@ -875,7 +893,7 @@ func _on_victim_hit(hurtbox: Hurtbox) -> void:
 	hit_proposed.emit(proposal)
 
 
-## Hurtbox sobre la cabeza, el pecho y la cadera (siguen a sus cuerpos), el hitbox y los ataques sin arma.
+## Un hurtbox por segmento (siguen a sus cuerpos), el hitbox y los ataques sin arma.
 func _build_combat(config: StickmanConfig) -> void:
 	_hurtboxes = Hurtbox.create_set(config, player_id, self)
 	for hurtbox: Hurtbox in _hurtboxes:
@@ -884,7 +902,12 @@ func _build_combat(config: StickmanConfig) -> void:
 	_hitbox = Hitbox.create(player_id)
 	add_child(_hitbox)
 	_hitbox.victim_hit.connect(_on_victim_hit)
-	_hitbox_offset = Vector2(0.0, config.get_center_offsets()[Segment.Id.CHEST].y)
+	var centers: PackedVector2Array = config.get_center_offsets()
+	_hitbox_offset = Vector2(0.0, centers[Segment.Id.CHEST].y)
+	var ankle_y: float = (
+		centers[Segment.Id.SHIN_NEAR].y + config.bone_lengths[Segment.Id.SHIN_NEAR] * 0.5
+	)
+	_hitbox_low_drop = ankle_y - _hitbox_offset.y
 	_attack.setup(
 		ContentDB.get_attack(ContentDB.ATTACK_JAB),
 		ContentDB.get_attack(ContentDB.ATTACK_STRONG_PUNCH),

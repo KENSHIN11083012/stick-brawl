@@ -25,9 +25,9 @@ func before_each() -> void:
 	_stickman.hit_proposed.connect(_on_hit_proposed)
 
 
-func test_stickman_has_three_hurtboxes_on_head_chest_and_hip() -> void:
+func test_stickman_has_a_hurtbox_on_every_segment() -> void:
 	var boxes: Array[Hurtbox] = _stickman.get_hurtboxes()
-	assert_eq(boxes.size(), 3)
+	assert_eq(boxes.size(), Segment.COUNT, "todo el cuerpo recibe golpes, brazos y piernas tambien")
 	for index: int in boxes.size():
 		var hurtbox: Hurtbox = boxes[index]
 		assert_eq(hurtbox.segment_id, Hurtbox.SEGMENTS[index])
@@ -50,6 +50,11 @@ func test_hurtbox_shapes_match_the_body() -> void:
 	assert_almost_eq(chest.height, CONFIG.capsule_heights[Segment.Id.CHEST], 0.001)
 	var hip: CapsuleShape2D = (boxes[2].get_node("Shape") as CollisionShape2D).shape as CapsuleShape2D
 	assert_almost_eq(hip.height, CONFIG.capsule_heights[Segment.Id.HIP], 0.001)
+	for limb: int in [Segment.Id.FOREARM_NEAR, Segment.Id.SHIN_FAR]:
+		var box: Hurtbox = boxes[Hurtbox.SEGMENTS.find(limb)]
+		var shape: CapsuleShape2D = (box.get_node("Shape") as CollisionShape2D).shape as CapsuleShape2D
+		assert_almost_eq(shape.radius, CONFIG.radii[limb], 0.001, Segment.NAMES[limb])
+		assert_almost_eq(shape.height, CONFIG.capsule_heights[limb], 0.001, Segment.NAMES[limb])
 
 
 func test_life_id_reaches_every_hurtbox() -> void:
@@ -64,7 +69,7 @@ func test_life_id_reaches_every_hurtbox() -> void:
 
 func test_puppet_hurtboxes_are_placed_by_the_pose() -> void:
 	var boxes: Array[Hurtbox] = _victim.get_hurtboxes()
-	assert_eq(boxes.size(), 3)
+	assert_eq(boxes.size(), Segment.COUNT, "el titere tambien, con la pose que llega por red")
 	var centers: PackedVector2Array = CONFIG.get_center_offsets()
 	for hurtbox: Hurtbox in boxes:
 		var expected: Vector2 = Vector2(160.0, -56.0) + centers[hurtbox.segment_id]
@@ -85,6 +90,56 @@ func test_puppet_hurtboxes_follow_a_new_pose_on_the_next_physics_tick() -> void:
 		assert_almost_eq(hurtbox.global_position, expected, Vector2(0.001, 0.001))
 	assert_almost_eq(_victim.get_hurtboxes()[1].global_rotation, 0.5, 0.0001, "el pecho, girado")
 	assert_almost_eq(_victim.get_hurtboxes()[0].global_rotation, 0.0, 0.0001)
+
+# --- Capsula baja (golpe a ras de suelo) ---
+
+
+func test_low_capsule_only_with_an_almost_horizontal_attack() -> void:
+	_hitbox.arm(ContentDB.get_attack(ContentDB.ATTACK_JAB), 1)
+	_hitbox.place(Vector2.ZERO, 1, Vector2.ZERO, 80.0)
+	assert_true(_hitbox.is_low_active(), "sin apuntar (horizontal) se usa")
+	_hitbox.place(Vector2.ZERO, -1, Vector2(-1.0, 0.4), 80.0)
+	assert_true(_hitbox.is_low_active(), "un poco inclinado, tambien")
+	_hitbox.place(Vector2.ZERO, 1, Vector2(1.0, 1.0), 80.0)
+	assert_false(_hitbox.is_low_active(), "apuntando a 45 grados abajo ya alcanza: no hace falta")
+	_hitbox.place(Vector2.ZERO, 1, Vector2(0.0, -1.0), 80.0)
+	assert_false(_hitbox.is_low_active(), "apuntando arriba, no")
+	_hitbox.place(Vector2.ZERO, 1, Vector2.ZERO, 0.0)
+	assert_false(_hitbox.is_low_active(), "sin altura de tobillos, no")
+
+
+func test_low_capsule_sits_straight_below_the_chest_one() -> void:
+	_hitbox.arm(ContentDB.get_attack(ContentDB.ATTACK_JAB), 1)
+	_hitbox.place(Vector2(10.0, -60.0), 1, Vector2(1.0, 0.3), 80.0)
+	var low: CollisionShape2D = _hitbox.get_node("LowShape") as CollisionShape2D
+	var main: CollisionShape2D = _hitbox.get_node("Shape") as CollisionShape2D
+	var offset: Vector2 = low.global_position - main.global_position
+	assert_almost_eq(
+		offset,
+		Vector2(0.0, 80.0),
+		Vector2(0.001, 0.001),
+		"80 px mas abajo, en vertical",
+	)
+
+
+func test_contact_point_uses_the_closest_capsule() -> void:
+	var jab: AttackData = ContentDB.get_attack(ContentDB.ATTACK_JAB)
+	_hitbox.arm(jab, 1)
+	_hitbox.place(Vector2.ZERO, 1, Vector2.ZERO, 80.0)
+	var on_floor: Vector2 = _hitbox.get_contact_point(Vector2(30.0, 85.0))
+	assert_almost_eq(
+		on_floor.y,
+		80.0,
+		jab.hitbox_radius + 0.001,
+		"un rival tumbado: da la de abajo",
+	)
+	var at_chest: Vector2 = _hitbox.get_contact_point(Vector2(30.0, -2.0))
+	assert_almost_eq(
+		at_chest.y,
+		0.0,
+		jab.hitbox_radius + 0.001,
+		"a la altura del pecho: la de arriba",
+	)
 
 
 func test_puppet_has_no_hitbox() -> void:
@@ -163,7 +218,7 @@ func test_own_hurtboxes_are_never_reported() -> void:
 		_hitbox.area_entered.emit(hurtbox)
 	assert_eq(_hits.size(), 0)
 	assert_eq(_proposals.size(), 0)
-	assert_eq(_hitbox.own_overlaps, 3, "se cuentan, pero se descartan")
+	assert_eq(_hitbox.own_overlaps, Segment.COUNT, "se cuentan, pero se descartan")
 
 
 func test_other_areas_are_ignored() -> void:

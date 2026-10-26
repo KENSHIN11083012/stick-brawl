@@ -97,6 +97,8 @@ $scenarios = @(
     @{ Name = 'lobby_shot'; Seconds = 4; Seeds = @(1, 2) },
     # Semillas pares: el atacante a la derecha, mirando a la izquierda.
     @{ Name = 'punch'; Seconds = 50; Seeds = @(1, 2, 3) },
+    # P4: golpes en todo el cuerpo (brazos y piernas) y a un rival tumbado. Semillas pares: a la izquierda.
+    @{ Name = 'limb_hits'; Seconds = 40; Seeds = @(1, 2) },
     @{ Name = 'camera_group'; Seconds = 40; Seeds = @(1, 2, 3) },
     # Los 6 niveles: validos, de pie en los 4 puntos, recorrido por todas las plataformas y caida por los lados.
     @{ Name = 'levels_all'; Seconds = 120; Seeds = @(1, 2, 3) },
