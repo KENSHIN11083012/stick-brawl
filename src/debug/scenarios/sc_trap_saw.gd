@@ -8,7 +8,7 @@ extends TrapScenario
 ##   -  toda la ronda: en cada marca de 250 ms, donde dice la funcion que esta la sierra (debe
 ##      salir lo mismo en todos los procesos) y que el nodo ensena justo eso.
 ##   0  la victima de pie en la isla, a 300 px: no pasa nada.
-##   C  a los 3.7 s, sujeta junto a la sierra cuando llega arriba: +14.0 % exactos y sale a 45
+##   C  a los 3.7 s, sujeta junto a la sierra cuando llega arriba: +30.0 % exactos (P7; antes 14) y sale a 45
 ##      grados hacia su lado.
 ##   A  de 8.3 a 11.7 s, sujeta abajo en el hueco (cadera en y = 250): la sierra solo llega alli a
 ##      mitad de cada vaiven. No recibe nada hasta que llega, un golpe cada 0.5 s mientras esta, y
@@ -17,7 +17,7 @@ extends TrapScenario
 
 const LEVEL: int = LevelLoader.LEVEL_02
 const TRAP_SAW: int = 1
-const DAMAGE_TENTHS: int = 140
+const DAMAGE_TENTHS: int = 300
 const ISLAND_X: float = 300.0
 const FAR_X: float = -600.0
 const SPAWN_HEIGHT: float = -70.0
@@ -154,7 +154,7 @@ func record() -> void:
 		track_points.size() == expected_marks,
 		"marcas de la sierra: %d (%d)" % [track_points.size(), expected_marks],
 	)
-	# Todos los golpes son de la sierra a la victima, HIT, y cada uno suma 14.0 %.
+	# Todos los golpes son de la sierra a la victima, HIT, y cada uno suma 30.0 % (P7; antes 14).
 	var c_tenths: int = _stats.get("c_tenths", -1)
 	expect(c_tenths == DAMAGE_TENTHS, "C: la victima quedo con %.1f %%" % (c_tenths / TENTHS))
 	var a_hits: int = _stats.get("a_hits", 0)

@@ -304,3 +304,17 @@ privacidad (`docs/PRIVACIDAD.md`) están en el repo.
 
 **Versión.** La primera build publicada es la **0.1.0** (`config/version`); `Protocol.VERSION` (20) es aparte y solo
 cambia con la red.
+
+## ADR-010b: las trampas pueden matar (2026-10-24, sub-fase P7)
+
+**Decisión de Erick (2026-10-24):** caer en una trampa castigaba muy poco (10-15 %). En el original casi todas matan.
+Eligió un término medio ("mixto"): **la lava, los dos láseres y las paredes que aplastan matan al tocarlos**; los
+pinchos, la sierra y la bola de pinchos hacen mucho más daño (35, 30 y 40 %) y lanzan más, de modo que sacan del nivel
+a partir del ~80 % y no con menos del 30 %. Los jefes del lore no cambian aquí (van en P8).
+
+**Sustituye** a lo que decía el plan (5.6/5.7 y `trap.gd`): "una trampa nunca mata por sí sola".
+
+**Cómo.** El PC de la víctima detecta el toque como siempre, pero no lo predice; el host lo valida y decide el KO
+(`MatchReferee.host_trap_ko`, causa `KoCause.TRAP`, `Protocol.VERSION` 24). El KO se acredita a quien golpeó a la
+víctima hace poco, como cualquier KO. El escudo no salva de una trampa mortal. Las paredes avisan antes de cerrarse:
+los dientes parpadean en rojo y tiemblan, y el hueco se marca en rojo.

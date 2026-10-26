@@ -13,11 +13,14 @@ extends AbilityScenario
 ## le toca. Semillas pares: todo espejado (`side` = -1).
 ##
 ## Lo que deben dar igual todos los procesos (lo cruza tools\run_net_pair.ps1): el % de cada
-## jugador, la lista de golpes confirmados y la de golpes de trampa.
+## jugador, la lista de golpes confirmados, la de golpes de trampa y la de KO por trampa mortal
+## (`trap_kos`, sub-fase P7: lava, laseres y paredes matan al tocarlos).
 
 ## Ticks que se espera, como mucho, a que un toque acabe en golpe confirmado (ida y vuelta al host).
 const HIT_WAIT_TICKS: int = 90
 const TENTHS: float = 10.0
+## Lo que se escribe en una lista que se cruza entre procesos cuando no tiene nada.
+const NONE_TEXT: String = "(ninguno)"
 ## Seguimiento de una trampa movil: lo mas que puede apartarse el nodo de su funcion (px) y lo mas
 ## vieja que puede ser la hora que ensena (ms): dos frames en local; en red, un tiron de la maquina.
 const MAX_SHOW_ERROR: float = 0.01
@@ -38,6 +41,12 @@ var trap_hit_times_ms: PackedInt32Array = PackedInt32Array()
 ## % (decimas) que ESTE proceso llevaba para la victima de cada golpe confirmado, mirado en el
 ## mismo instante en que se confirma (uno por entrada de `commit_log`). Ver tenths_at_commit.
 var commit_tenths: PackedInt32Array = PackedInt32Array()
+## KO por trampa mortal que llegaron a este proceso, en orden: "victima:vida".
+var trap_kos: PackedStringArray = PackedStringArray()
+## Avisos de verdad que salieron de este proceso hacia una trampa mortal (no se predicen).
+var lethal_touches: int = 0
+## Hora de la ronda (ms) a la que llego a este proceso cada KO de `trap_kos`.
+var trap_ko_times_ms: PackedInt32Array = PackedInt32Array()
 
 ## Seguimiento de una trampa que cambia con el reloj (track): lo que dice su funcion pura en cada
 ## marca de la hora de la ronda ("ms:descripcion"; debe salir igual en todos los procesos) y, de
@@ -68,6 +77,7 @@ func setup() -> void:
 	# Despues del de AbilityScenario (que apunta `commit_log`): las dos listas van a la par.
 	if combat != null:
 		combat.hit_committed.connect(_on_commit_seen)
+	MatchState.player_ko.connect(_on_ko_seen)
 
 
 func step(p_tick: int) -> void:
@@ -153,6 +163,34 @@ func wait_commits(count: int, what: String, timeout_ticks: int = HIT_WAIT_TICKS)
 	)
 
 
+## (Corrutina) KO por una trampa mortal: quien simula al jugador lo sujeta con la cadera en `hip`
+## (dentro de la trampa) hasta que el host lo mata; todos los procesos esperan a verlo reaparecer en
+## su vida nueva, donde decida el arbitro. Apunta un problema si no muere en
+## `timeout_ticks`.
+func lethal_touch(
+	player_id: int,
+	hip: Vector2,
+	what: String,
+	timeout_ticks: int = WAIT_TICKS,
+) -> void:
+	_expected_lives[player_id] = (_expected_lives.get(player_id, 0) + 1) % 256
+	var kos_before: int = trap_kos.size()
+	var waited: int = 0
+	while trap_kos.size() == kos_before and waited < timeout_ticks:
+		if owns(player_id) and spawner.get_player_node(player_id) != null:
+			place(player_id, hip)
+		await stepped
+		waited += 1
+	expect(trap_kos.size() > kos_before, "%s: la trampa no lo mato" % what)
+	# Solo que haya reaparecido (el KO ya lo dice trap_kos): si el guion pide otra reaparicion justo
+	# despues, la vida nueva llega sin invencibilidad y "reaparecido e invencible" no se cumpliria.
+	await wait_until(
+		has_reached_life.bind(player_id, _expected_lives[player_id]),
+		WAIT_TICKS,
+		"%s: que reaparezca el jugador %d" % [what, player_id],
+	)
+
+
 ## Envia al host, sin pasar por la deteccion, un aviso de trampa por lo demas valido. Solo lo envia
 ## el proceso que maneja a `sender_id` (asi sale una sola vez en red).
 func forge_touch(sender_id: int, player_id: int, trap_id: int, life_offset: int = 0) -> void:
@@ -190,12 +228,23 @@ func tenths_at_commit(count: int) -> int:
 	return commit_tenths[count - 1]
 
 
+## La lista de golpes confirmados, que se cruza entre procesos, nunca va vacia (run_net_pair toma
+## un valor vacio por una medida que falta): con una trampa mortal no hay golpes, y eso se escribe.
+func _record_common() -> void:
+	super._record_common()
+	if commit_log.is_empty():
+		metrics["commit_log"] = NONE_TEXT
+
+
 ## Lo comun de las trampas al terminar: llamar desde record().
 func record_traps() -> void:
 	_check_trap_sounds()
 	metrics["level"] = MatchState.level_id
 	metrics["trap_count"] = traps.get_traps().size()
-	metrics["trap_log"] = " ".join(traps.hit_log)
+	metrics["trap_log"] = " ".join(traps.hit_log) if not traps.hit_log.is_empty() else NONE_TEXT
+	# Con el numero delante: una lista vacia no se puede cruzar entre procesos (run_net_pair).
+	metrics["trap_kos"] = ("%d %s" % [trap_kos.size(), " ".join(trap_kos)]).strip_edges()
+	metrics["trap_ko_times_ms"] = trap_ko_times_ms
 	metrics["touches_sent"] = traps.touches_sent
 	metrics["touch_times_ms"] = touch_times_ms
 	metrics["touch_seen_late_ms"] = touch_seen_late_ms
@@ -241,10 +290,12 @@ func _record_predictions() -> void:
 			combat.prediction_worst_error,
 		]
 	)
-	# Los avisos falsos (forge_touch) no se predicen: solo cuentan los de verdad.
+	# Los avisos falsos (forge_touch) no se predicen: solo cuentan los de verdad. Tampoco los de una
+	# trampa mortal, que no lanza: el host decide el KO.
+	var predictable: int = touch_times_ms.size() - lethal_touches
 	expect(
-		combat.predictions_made == touch_times_ms.size(),
-		"%d predicciones para %d toques" % [combat.predictions_made, touch_times_ms.size()],
+		combat.predictions_made == predictable,
+		"%d predicciones para %d toques" % [combat.predictions_made, predictable],
 	)
 	expect(
 		combat.predictions_expired == 0,
@@ -309,6 +360,15 @@ func _on_touch_sent(touch: TrapAuthority.Touch) -> void:
 		return
 	touch_times_ms.append(touch.time_ms - start_ms)
 	_touches_unseen.append(touch.time_ms)
+	var trap: Trap = get_trap(touch.trap_id)
+	if trap != null and trap.is_lethal():
+		lethal_touches += 1
+
+
+func _on_ko_seen(ko: Protocol.KoEvent) -> void:
+	if ko.cause == Protocol.KoCause.TRAP:
+		trap_kos.append("%d:%d" % [ko.victim_id, ko.victim_life])
+		trap_ko_times_ms.append(now_ms())
 
 
 func _on_trap_hit(_trap_id: int, hit: Protocol.HitEvent) -> void:

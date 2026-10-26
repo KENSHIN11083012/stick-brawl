@@ -7,7 +7,7 @@ extends RefCounted
 ## va dentro de los bytes y sube VERSION.
 
 ## Subir en cada cambio de formato de mensajes, de snapshot o de reglas que deban coincidir.
-const VERSION: int = 23
+const VERSION: int = 24
 const DEFAULT_PORT: int = 24565
 ## Un host y hasta 3 peers remotos (4 jugadores en total).
 const MAX_REMOTE_PEERS: int = 3
@@ -265,6 +265,8 @@ enum KoCause {
 	HOST_OUTSIDE = 1,
 	## El host lleva demasiado tiempo sin recibir datos de ese jugador.
 	HOST_SILENCE = 2,
+	## Toco una trampa mortal (lava, laser, paredes: sub-fase P7).
+	TRAP = 3,
 }
 
 ## Que paso con un golpe aceptado por el host. Lo decide el PC de la victima (paso 3) y lo confirma
@@ -951,7 +953,7 @@ static func decode_ko_event(data: PackedByteArray) -> KoEvent:
 	if data.size() != KO_EVENT_BYTES or data[0] >= MAX_PLAYERS or data[2] > MAX_STOCKS:
 		return result
 	var attacker_ok: bool = data[3] < MAX_PLAYERS or data[3] == NONE_BYTE
-	if not attacker_ok or data[4] > KoCause.HOST_SILENCE:
+	if not attacker_ok or data[4] > KoCause.TRAP:
 		return result
 	var buffer: StreamPeerBuffer = StreamPeerBuffer.new()
 	buffer.data_array = data

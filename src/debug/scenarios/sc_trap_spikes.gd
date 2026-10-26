@@ -5,14 +5,14 @@ extends TrapScenario
 ##
 ## Guion (ms de red desde el inicio de la ronda):
 ##   0  la victima de pie a 40 px de los pinchos: no pasa nada.
-##   A  de pie dentro: un golpe, +15.0 % exactos en todos, sale lanzada hacia arriba y hacia su
+##   A  de pie dentro: un golpe, +35.0 % exactos en todos (sub-fase P7; antes 15), sale lanzada hacia arriba y hacia su
 ##      lado (60 grados) con el aturdimiento recortado a 0.3 s. Un aviso repetido en el acto se
 ##      descarta (COOLDOWN).
-##   B  sujeta dentro 1.3 s: un golpe cada 0.5 s, tres en total (45.0 %).
+##   B  sujeta dentro 1.3 s: un golpe cada 0.5 s, tres en total (105.0 %).
 ##   C  pierde una vida de verdad y reaparece invencible: sujeta dentro, no avisa y un aviso falso
 ##      se descarta (INVINCIBLE); en cuanto se le pasa, recibe el golpe.
 ##   D  con el escudo hacia abajo (hacia los pinchos): bloqueado, 0 %.
-##   E  con el escudo hacia arriba: le da igual, +15.0 %.
+##   E  con el escudo hacia arriba: le da igual, +35.0 %.
 ##   F  avisos falsos: trampa que no existe, otra vida, el jugador de otro y desde lejos.
 ## El otro jugador no se acerca a ninguna trampa y acaba en 0 %.
 
@@ -21,7 +21,7 @@ const SPIKES_X: float = 290.0
 const SPIKES_HALF_WIDTH: float = 70.0
 const TRAP_RIGHT: int = 3
 const TRAP_LEFT: int = 2
-const DAMAGE_TENTHS: int = 150
+const DAMAGE_TENTHS: int = 350
 ## Sitio libre junto a los pinchos (entre ellos y el bloque), y dentro, algo hacia fuera del centro.
 const OUTSIDE_OFFSET: float = 110.0
 const INSIDE_OFFSET: float = 20.0
@@ -58,7 +58,7 @@ const EXPECTED_RESULTS: Array[int] = [
 	Protocol.HitResult.PARRIED,
 	Protocol.HitResult.HIT,
 ]
-const EXPECTED_TENTHS: Array[int] = [150, 150, 300, 450, 150, 0, 150]
+const EXPECTED_TENTHS: Array[int] = [350, 350, 700, 1050, 350, 0, 350]
 const SHOT_VIEW: Rect2 = Rect2(-640.0, -480.0, 1280.0, 720.0)
 
 var _trap_id: int = TRAP_RIGHT

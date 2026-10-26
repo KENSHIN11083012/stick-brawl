@@ -41,7 +41,7 @@ func test_attack_numbers_are_registered() -> void:
 	var attack: AttackData = TrapAuthority.ATTACKS[HazardAnchor.Kind.PENDULUM]
 	assert_eq(attack.id, TrapAuthority.ATTACK_PENDULUM)
 	assert_eq(attack.id, 46)
-	assert_eq(attack.damage, 20.0)
+	assert_eq(attack.damage, 40.0, "sub-fase P7: castiga mas")
 	assert_eq(attack.validate().size(), 0)
 	assert_eq(TrapAuthority.validate_attacks().size(), 0)
 	assert_false(Knockback.is_flinch(attack.compute_knockback(attack.damage)), "al 0 % lanza")

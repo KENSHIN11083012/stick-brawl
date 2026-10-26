@@ -1,5 +1,5 @@
 extends GutTest
-## La sierra del nivel 2: 14 %, y un vaiven y un giro que son funcion pura de la hora de la ronda.
+## La sierra del nivel 2: 30 % (sub-fase P7; antes 14), y un vaiven y un giro que son funcion pura de la hora de la ronda.
 ## Partida local con un arbol minimo como el de Main (ver test_trap_spikes.gd, que prueba el marco).
 ## El jugador 0 esta abajo en el hueco entre las islas (donde la sierra llega a mitad de vaiven) y el
 ## 1, de pie en una isla.
@@ -89,7 +89,7 @@ func test_level_two_has_one_saw_with_the_plan_numbers() -> void:
 	assert_eq(saw.radius, 48.0)
 	assert_eq(saw.attack.id, TrapAuthority.ATTACK_SAW)
 	assert_eq(saw.attack.id, 42)
-	assert_eq(saw.attack.damage, 14.0)
+	assert_eq(saw.attack.damage, 30.0)
 	assert_eq(saw.get_cooldown_ms(), 500)
 	assert_true(saw.is_clock_driven())
 	var problems: PackedStringArray = TrapAuthority.validate_attacks()
@@ -194,7 +194,7 @@ func test_node_shows_what_the_clock_says() -> void:
 		assert_almost_eq(saw.get_show_error(), 0.0, 0.001)
 
 
-func test_saw_cuts_exactly_fourteen_percent_and_launches_away() -> void:
+func test_saw_cuts_exactly_thirty_percent_and_launches_away() -> void:
 	_play_at(2000)
 	_traps._watch_own_players(NetManager.now_ms())
 	assert_eq(_traps.touches_sent, 1, "el 0 esta donde la sierra; el 1, en la isla")
@@ -204,13 +204,13 @@ func test_saw_cuts_exactly_fourteen_percent_and_launches_away() -> void:
 	assert_eq(hit.victim_id, P0)
 	assert_eq(hit.attack_id, 42)
 	assert_eq(hit.attack_seq, SAW)
-	assert_eq(hit.damage_tenths, 140)
+	assert_eq(hit.damage_tenths, 300)
 	assert_false(hit.flinch)
 	assert_eq(hit.facing, 1, "esta a la derecha de la sierra")
 	var attack: AttackData = _saw().attack
 	var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
 	var wanted: Vector2 = Knockback.get_launch_velocity(
-		attack.compute_knockback(14.0),
+		attack.compute_knockback(30.0),
 		attack.angle_degrees,
 		1,
 		SpawnManager.CONFIG.max_launch_speed,
@@ -219,8 +219,8 @@ func test_saw_cuts_exactly_fourteen_percent_and_launches_away() -> void:
 	assert_almost_eq(hit.velocity.x, wanted.x, 0.01)
 	assert_almost_eq(hit.velocity.y, wanted.y, 0.01)
 	_combat._physics_process(0.0)
-	assert_eq(MatchState.get_percent_tenths(P0), 140)
-	assert_eq(MatchState.get_percent(P0), 14.0)
+	assert_eq(MatchState.get_percent_tenths(P0), 300)
+	assert_eq(MatchState.get_percent(P0), 30.0)
 	assert_eq(MatchState.get_percent_tenths(P1), 0)
 	assert_eq(_traps.get_total_discards(), 0)
 

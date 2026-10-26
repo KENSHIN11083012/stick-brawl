@@ -6,9 +6,9 @@
 script = ExtResource("1_attack")
 id = 42
 display_name = "Sierra"
-damage = 14.0
+damage = 30.0
 base_knockback = 70.0
-knockback_growth = 80.0
+knockback_growth = 60.0
 angle_degrees = 45.0
 reach = 96.0
 hitbox_radius = 48.0

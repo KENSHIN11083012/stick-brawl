@@ -6,7 +6,7 @@
 script = ExtResource("1_attack")
 id = 40
 display_name = "Pinchos"
-damage = 15.0
+damage = 35.0
 base_knockback = 60.0
 knockback_growth = 60.0
 angle_degrees = 60.0

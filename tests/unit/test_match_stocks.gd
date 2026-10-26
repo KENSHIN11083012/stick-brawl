@@ -80,7 +80,7 @@ func test_ko_event_without_attacker_and_bad_data() -> void:
 	data[3] = 9
 	assert_false(Protocol.decode_ko_event(data).valid, "atacante imposible")
 	data = Protocol.encode_ko_event(ko)
-	data[4] = 3
+	data[4] = 4
 	assert_false(Protocol.decode_ko_event(data).valid, "causa desconocida")
 	data = Protocol.encode_ko_event(ko)
 	data[2] = Protocol.MAX_STOCKS + 1

@@ -6,9 +6,9 @@
 script = ExtResource("1_attack")
 id = 46
 display_name = "Bola de pinchos"
-damage = 20.0
-base_knockback = 110.0
-knockback_growth = 100.0
+damage = 40.0
+base_knockback = 60.0
+knockback_growth = 50.0
 angle_degrees = 35.0
 reach = 96.0
 hitbox_radius = 34.0

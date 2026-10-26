@@ -4702,3 +4702,14 @@ sus `[PENDIENTE]`.
 - Pruebas nuevas: `test_strike_trail.gd` y `strike_fx` (M1). `fx_showcase`, `test_fx_particles`, `test_fx_rig` y
   `test_hit_feel` cuentan las manchas y el nodo nuevo de World/Fx. Detalle en `docs/TUNING.md`.
 - Gate: `import OK | lint OK | fmt OK | gut 1999/1999 | M1 271/271 | M2 176/176`.
+
+### P7: trampas que castigan (2026-10-24, rama `feat/p7-deadly-traps`)
+
+- Erick: caer en una trampa castigaba muy poco (10-15 %); en el original casi todas matan. Eligio "mixto" (ADR-010b
+  en `docs/DECISIONS.md`): **lava, laser, laser de barrido y paredes que aplastan matan al tocarlos**; pinchos 35 %,
+  sierra 30 % y bola de pinchos 40 %, que sacan del nivel desde ~80 % y no con menos del 30 %. Los jefes, en P8.
+- El host decide el KO (`MatchReferee.host_trap_ko`, `KoCause.TRAP`, `Protocol.VERSION` 24), acreditado a quien golpeo
+  hace poco. El escudo no salva. Las paredes avisan: dientes rojos que tiemblan y el hueco en rojo.
+- Escenarios de lava, laser, laser de barrido y paredes reescritos (KO por trampa, `TrapScenario.lethal_touch`); los de
+  pinchos, sierra y bola, con el dano nuevo. `test_trap_lethal.gd` nuevo. `run_net_pair` cruza tambien `trap_kos`.
+- Gate: `import OK | lint OK | fmt OK | gut 2002/2002 | M1 271/271 | M2 176/176`.

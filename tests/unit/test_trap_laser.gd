@@ -43,6 +43,7 @@ func before_each() -> void:
 	_combat = CombatAuthority.new()
 	_combat.name = "CombatAuthority"
 	_root.add_child(_combat)
+	_root.add_child(MatchReferee.new())
 	_traps = TrapAuthority.create(_spawner, null)
 	_root.add_child(_traps)
 	add_child_autofree(_root)
@@ -65,6 +66,17 @@ func _on_hit(hit: Protocol.HitEvent) -> void:
 	_hits.append(hit)
 
 
+## Mete a los dos jugadores en la partida con 3 vidas (lo que haria MatchReferee al empezar la ronda):
+## sin esto el KO de una trampa mortal no tiene a quien quitar la vida.
+func _enter_match() -> void:
+	var state: Protocol.MatchStocks = Protocol.MatchStocks.new()
+	state.valid = true
+	state.in_match_mask = 0b11
+	state.stocks_per_player = 3
+	state.stocks = PackedInt32Array([3, 3, 0, 0])
+	MatchState.host_announce_stocks(state)
+
+
 func _laser() -> TrapLaser:
 	return _traps.get_trap(LASER) as TrapLaser
 
@@ -77,6 +89,7 @@ func _play_at(elapsed_ms: int) -> void:
 		LevelLoader.LEVEL_03,
 		NetManager.now_ms() - elapsed_ms,
 	)
+	_enter_match()
 
 
 ## Aviso del jugador 0 con la hora de ahora mas `offset_ms`.
@@ -214,54 +227,27 @@ func test_node_draws_what_the_clock_says() -> void:
 	assert_eq(laser.global_position, laser.zone.get_center(), "no se mueve")
 
 
-func test_beam_burns_exactly_ten_percent_per_tick_and_pushes_away() -> void:
+## Desde la sub-fase P7 el rayo mata (antes, 10 % por tick y empujaba).
+func test_beam_kills_whoever_it_touches() -> void:
 	_play_at(ON_AT)
+	var life: int = _spawner.get_life_id(P0)
 	_traps._watch_own_players(NetManager.now_ms())
 	assert_eq(_traps.touches_sent, 1, "el 0 esta dentro; el 1, abajo")
-	assert_eq(_hits.size(), 1)
-	var hit: Protocol.HitEvent = _hits[0]
-	assert_eq(hit.attacker_id, -1)
-	assert_eq(hit.attack_id, 43)
-	assert_eq(hit.attack_seq, LASER)
-	assert_eq(hit.damage_tenths, 100)
-	assert_false(hit.flinch)
-	assert_eq(hit.facing, 1)
-	assert_eq(hit.hit_position, Vector2(0.0, INSIDE.y))
-	var attack: AttackData = _laser().attack
-	var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
-	var wanted: Vector2 = Knockback.get_launch_velocity(
-		attack.compute_knockback(10.0),
-		attack.angle_degrees,
-		1,
-		SpawnManager.CONFIG.max_launch_speed,
-		gravity,
-	)
-	assert_almost_eq(hit.velocity.x, wanted.x, 0.01)
-	assert_almost_eq(hit.velocity.y, wanted.y, 0.01)
-	assert_gt(hit.velocity.x, absf(hit.velocity.y), "sobre todo hacia el lado")
-	_combat._physics_process(0.0)
-	assert_eq(MatchState.get_percent_tenths(P0), 100)
-	assert_eq(MatchState.get_percent(P0), 10.0)
-	# Tres ticks de dano mas, uno por cooldown.
-	for tick: int in 3:
-		_age_accepted(250)
-		_send_touch()
-		_combat._physics_process(0.0)
-	assert_eq(MatchState.get_percent_tenths(P0), 400, "10.0 x 4")
-	assert_eq(MatchState.get_percent_tenths(P1), 0)
+	assert_eq(_hits.size(), 0, "no abre ningun golpe")
+	assert_true(_laser().is_lethal())
+	assert_eq(_traps.ko_log, PackedStringArray(["%d>%d:%d" % [LASER, P0, life]]))
+	assert_eq(MatchState.get_stocks(P0), 2, "pierde una vida")
+	assert_eq(MatchState.get_stocks(P1), 3)
 	assert_eq(_traps.get_total_discards(), 0)
 
 
-func test_next_tick_of_damage_waits_for_the_cooldown() -> void:
+## Muerto el jugador, otro aviso de esa vida ya no vale: no hay "segundo tick" del rayo.
+func test_a_second_touch_of_the_same_life_is_discarded() -> void:
 	_play_at(ON_AT)
 	_send_touch()
-	_combat._physics_process(0.0)
-	_age_accepted(150)
 	_send_touch()
-	assert_eq(_traps.describe_discards(), "COOLDOWN:1", "a los 150 ms, aun no")
-	_age_accepted(60)
-	_send_touch()
-	assert_eq(_traps.touches_accepted, 2, "a los 210 ms entra (250 menos 50 de tolerancia)")
+	assert_eq(_traps.describe_discards(), "LIFE:1", "esa vida ya acabo")
+	assert_eq(_traps.ko_log.size(), 1)
 
 
 func test_owner_does_not_report_while_the_laser_is_off_or_warning() -> void:
@@ -286,4 +272,4 @@ func test_host_discards_a_touch_claimed_while_the_laser_was_off() -> void:
 	_play_at(2940)
 	_send_touch()
 	assert_eq(_traps.touches_accepted, 1)
-	assert_eq(_hits.size(), 1)
+	assert_eq(_traps.ko_log.size(), 1, "y mata")
