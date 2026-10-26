@@ -355,6 +355,8 @@ $scenarios = @(
     @{ Name = 'lore_ending'; Seconds = 30; Seeds = @(1) },
     # Video del parcial: el final oculto entero, abierto como al golpear la corona, se cierra solo.
     @{ Name = 'trailer_ending'; Seconds = 25; Seeds = @(1) },
+    # Video del parcial: pelea de cuatro con pilotos en la fabrica y la lava (tiene que haber golpes).
+    @{ Name = 'trailer_brawl'; Seconds = 60; Seeds = @(43, 130) },
     # Sub-fase L7: los guardianes del trono en "La puerta del castillo" (160): la onda del Portero da una vez,
     # cinco golpes fuertes entre ondas lo marean, mareado no da y al pasar la hora vuelve entero. Semilla 2:
     # espejado.

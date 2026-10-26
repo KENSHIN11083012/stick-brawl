@@ -4832,8 +4832,11 @@ sus `[PENDIENTE]`.
 
 ### Video demo del parcial (2026-10-26, en `main`)
 
-- Tráiler de 3:14 a 1080p/60 fps hecho con tomas del propio juego: `.out\video\trailer\Super_Stick_Brawl_trailer.mp4`
-  (no se versiona: 60 MB). Cubre los cinco elementos de la tabla 3 de la guía, cada uno con su rótulo: historia
+- Tráiler de 3:04 a 1080p/60 fps hecho con tomas del propio juego: `.out\video\trailer\Super_Stick_Brawl_trailer_v2.mp4`
+  (no se versiona: 286 MB). Es la **versión 2**: la primera (3:14, casi todo en el nivel de pruebas) a Erick le pareció
+  aburrida y fea. Ahora el eje es una pelea de cuatro con pilotos (`sc_trailer_brawl.gd`, semilla = id del mapa) en
+  8 mapas de temas distintos, con zoom al grupo, cortes al pulso, cámara lenta en los KO (el escenario apunta sus
+  ticks: segundo del video = tick / 120), tarjetas cortas en Bahnschrift y grano en vez de resplandor. Cubre los cinco elementos de la tabla 3 de la guía, cada uno con su rótulo: historia
   (intro y final), movimientos especiales (las 4 habilidades y el golpe cargado), física (ragdoll, cajas, barriles,
   cadenas, hielo), dinámica (HUD, KO, pausa y reinicio, victoria, partidas encadenadas, menú, controles, créditos) y
   música y sonido (los bucles del juego de fondo y los efectos de cada toma).
@@ -4842,8 +4845,8 @@ sus `[PENDIENTE]`.
   `window/size/window_*_override` a 2560x1440, la toma sale a esa resolución; se borró al acabar. Los ajustes de la
   toma van en un archivo propio (`-Extra settings-file=...`): **los interruptores van como `true/false`**
   (`show_help=false` quita la ayuda; con `0` se queda el valor por defecto). El montaje (cortes al ritmo de 90 bpm,
-  zoom sobre la acción, rótulos en Impact, mezcla) lo hacen unos scripts de Python con ffmpeg en `.out\video\trailer\`.
-- Nuevo: `sc_trailer_ending.gd` (el final oculto entero, se cierra solo; en el gate) y `test_sfx_export.gd` deja también
+  zoom sobre la acción, rótulos, mezcla) lo hacen unos scripts de Python con ffmpeg en `.out\video\trailer\`.
+- Nuevo: `sc_trailer_ending.gd` (el final oculto entero, se cierra solo) y `sc_trailer_brawl.gd` (en el gate los dos); `test_sfx_export.gd` deja también
   los bucles de música en `.out\sfx\music_lobby.wav` y `music_play.wav`.
 - Pendiente de Erick: verlo y decir qué cambiar; subirlo (público o no listado) y poner el enlace en el documento y en
   la release. **Comprobar en el juego que la música suena al entrar:** grabando con Movie Maker, el fundido de entrada
