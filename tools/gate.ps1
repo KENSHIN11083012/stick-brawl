@@ -356,7 +356,11 @@ $scenarios = @(
     # Sub-fase L7: los guardianes del trono en "La puerta del castillo" (160): la onda del Portero da una vez,
     # cinco golpes fuertes entre ondas lo marean, mareado no da y al pasar la hora vuelve entero. Semilla 2:
     # espejado.
-    @{ Name = 'boss'; Seconds = 40; Seeds = @(1, 2) }
+    @{ Name = 'boss'; Seconds = 40; Seeds = @(1, 2) },
+    # Sub-fase P8a: fases y castigo de los guardianes, uno por semilla (1 Portero, 2 Armadura, 3 Bufon,
+    # 4 Trono), con fases cortas: destella y ruge al pasar a la 2 y a la 3; su golpe al 0 % da 25-30 % y no
+    # saca del nivel, al 30 % tampoco y al 90 % si.
+    @{ Name = 'boss_stages'; Seconds = 60; Seeds = @(1, 2, 3, 4) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.

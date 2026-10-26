@@ -3,7 +3,8 @@ extends MechBoss
 ## El Trono (guardian 3, docs/LORE.md): el propio trono ha cobrado vida y no quiere a nadie sentado. Esta en el
 ## centro de la zona, sobre su lado de abajo. En cada vuelta de su patron (MechGuardian.period_ms) abre los ojos
 ## tallados en el respaldo (aviso) y aplasta su asiento: quien este encima o cerca sale lanzado hacia fuera
-## (lejos del centro). Es lo unico del castillo que no quiere la corona (el final del lore).
+## (lejos del centro). Es lo unico del castillo que no quiere la corona (el final del lore). Mientras avisa, lo
+## que va a aplastar se marca en rojo.
 ## Todo es funcion pura de la hora de la ronda (MechBoss).
 
 const THRONE_SIZE: Vector2 = Vector2(200.0, 300.0)
@@ -19,13 +20,31 @@ const EYES: Color = Color(1.0, 0.85, 0.35)
 const DUST: Color = Color(0.85, 0.8, 0.7, 0.6)
 
 
-func get_slam_phase() -> int:
-	return roundi(spec.period_ms * SLAM_AT)
+## Hora (fase, ms) del aplastamiento en la vuelta que corre a esa hora de la ronda.
+func get_slam_phase(elapsed_ms: int = 0) -> int:
+	return roundi(get_period_at(elapsed_ms) * SLAM_AT)
 
 
 func is_attacking_at(elapsed_ms: int) -> bool:
-	var since: int = get_phase_at(elapsed_ms) - get_slam_phase()
+	var since: int = get_phase_at(elapsed_ms) - get_slam_phase(elapsed_ms)
 	return since >= 0 and since < CRUSH_MS
+
+
+## Avisa los WINDUP_MS de antes de aplastar.
+func get_warning_at(elapsed_ms: int) -> float:
+	var to_slam: int = get_slam_phase(elapsed_ms) - get_phase_at(elapsed_ms)
+	if to_slam <= 0 or to_slam > WINDUP_MS:
+		return -1.0
+	return 1.0 - float(to_slam) / WINDUP_MS
+
+
+## Lo que va a aplastar, en rojo.
+func draw_warning(elapsed_ms: int, progress: float) -> void:
+	var crush: Rect2 = get_crush_rect()
+	draw_rect(
+		Rect2(crush.position - zone.get_center(), crush.size),
+		get_warn_color(progress, elapsed_ms),
+	)
 
 
 ## Lo que aplasta (mundo): el asiento y un poco a los lados, a ras del asiento.
@@ -66,7 +85,7 @@ func draw_guardian(elapsed_ms: int, stunned: bool) -> void:
 		THRONE_SIZE.x * 0.8,
 		THRONE_SIZE.y - SEAT_HEIGHT,
 	)
-	var to_slam: int = get_slam_phase() - get_phase_at(elapsed_ms)
+	var to_slam: int = get_slam_phase(elapsed_ms) - get_phase_at(elapsed_ms)
 	var warning: bool = not stunned and to_slam > 0 and to_slam <= WINDUP_MS
 	var crushing: bool = not stunned and is_attacking_at(elapsed_ms)
 	var drop: float = 18.0 if crushing else 0.0
@@ -89,7 +108,7 @@ func draw_guardian(elapsed_ms: int, stunned: bool) -> void:
 	for side: float in [-1.0, 1.0]:
 		var eye: Vector2 = Vector2(side * 34.0, back.position.y + 70.0 + drop)
 		if warning or crushing:
-			draw_circle(eye, 14.0, EYES)
+			draw_circle(eye, 14.0, get_eye_color(elapsed_ms, EYES))
 		elif stunned:
 			draw_arc(eye, 12.0, 0.0, TAU * 0.8, 10, WOOD_DARK, 4.0)
 		else:

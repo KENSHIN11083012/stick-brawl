@@ -340,6 +340,7 @@ func _check_trap_sounds() -> void:
 		SfxTraps.CRUSH,
 		SfxTraps.GHOST_WARN,
 		SfxTraps.PENDULUM_WHOOSH,
+		SfxTraps.BOSS_ROAR,
 	]:
 		var got: int = sfx.get_request_count(sound)
 		if got > 0:

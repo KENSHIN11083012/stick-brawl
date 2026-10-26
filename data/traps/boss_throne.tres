@@ -6,9 +6,9 @@
 script = ExtResource("1_attack")
 id = 50
 display_name = "Aplastamiento del Trono"
-damage = 15.0
-base_knockback = 120.0
-knockback_growth = 80.0
+damage = 28.0
+base_knockback = 10.0
+knockback_growth = 110.0
 angle_degrees = 55.0
 reach = 70.0
 hitbox_radius = 35.0

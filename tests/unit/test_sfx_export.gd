@@ -48,6 +48,7 @@ const INFO: Dictionary[StringName, String] = {
 	SfxTraps.PENDULUM_HIT: "Golpe seco con clonc metalico | la bola del pendulo da a un jugador",
 	SfxTraps.GHOST_WARN: "Dos notas suaves que bajan | la plataforma fantasma empieza a avisar de que se va",
 	SfxTraps.BOSS_HIT: "Golpe de piedra grave con cascajo | el ataque de un guardian del trono (Jefes) da a un jugador",
+	SfxTraps.BOSS_ROAR: "Rugido grave que tiembla y sube | un guardian del trono pasa a la fase 2 o a la 3",
 }
 ## Rachas de ejemplo: archivo, sonido, intervalo (ms) y disparos.
 const BURSTS: Array = [

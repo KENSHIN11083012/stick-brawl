@@ -2200,3 +2200,35 @@ ceden al caer): se endurecieron para que midan algo. El giro tras el golpe en el
 - El propio daño ya sube el lanzamiento (entra en la fórmula), así que los pinchos no necesitan más.
 - Los escenarios de lava, láser, láser de barrido y paredes se reescribieron: ahora comprueban un KO por trampa
   (`TrapScenario.lethal_touch`, `trap_kos`), sin golpes ni %, y lo mismo en el host y el cliente.
+
+## Guardianes con fases y más castigo (sub-fase P8a, 2026-10-25)
+
+> Pedido de Erick: jefes con más ataques con aviso, más vistosos, más castigo y fases según el tiempo. Decisión en
+> `docs/DECISIONS.md` (ADR-010c). Los ataques nuevos van en P8b.
+
+| Guardian | Antes | Ahora (daño, bkb, kbg, ángulo) |
+|---|---|---|
+| Portero (onda) | 16 %, 100, 90, 70° | 30 %, 10, 125, 70° |
+| Armadura (espada) | 14 %, 90, 85, 35° | 26 %, 10, 120, 35° |
+| Bufón (bomba) | 12 %, 110, 80, 80° | 25 %, 10, 185, 80° |
+| Trono (aplastar) | 15 %, 120, 80, 55° | 28 %, 10, 110, 55° |
+
+- **Por qué no vale la referencia de P7** (golpe fuerte al 120 %): saca de la plataforma de 1200 px de `level_test`
+  porque la víctima resbala por el borde. Los mapas de Jefes tienen 2080 px de suelo firme (de -1040 a 1040) y la
+  zona de muerte a ±1640 y 1170 px por encima. Medido con los números de la primera tabla de esta sub-fase (bkb
+  90-105, kbg 45-55): al 90 % el Portero solo subía a 923 px y no salía. Ahora se mide en tiro parabólico (de pie en el
+  centro): sale si sube más de 1114 px o cae más allá del borde del suelo. Al 90 % se pasa un 28-34 %; al 30 % se
+  queda en el 37-39 % de lo que hace falta (`test_boss_stages`). Base casi nula y mucho crecimiento: al 0 % lanzan
+  como antes (KB 94-131).
+- **Aturdimiento:** `MechBoss.get_max_hitstun_ticks` = 0 (la fórmula, hasta 1,2 s). Con el tope de las trampas
+  (36 ticks) la víctima de la Armadura (35°) recuperaba el control a los 0,3 s, frenaba en el aire y se quedaba en
+  954 px. Con la fórmula sale por el borde.
+- **Medido en `boss_stages`** (golpe de verdad en la fase 3, un guardian por semilla): al 0 % deja 25-30 %; al 30 %
+  aterriza a 555-701 px del centro; al 90 % sale del nivel (más allá de 1040 px o por arriba) en menos de 240 ticks, y
+  el árbitro cuenta el KO 241-421 ticks después del golpe (lo que tarda en caer a la zona de muerte).
+- **Espada de la Armadura:** vuela a 90 px del suelo (antes 130). A 130 pasaba por encima de la cabeza de un
+  stickman de pie (la cabeza llega a ~118 px) y no daba a nadie; el escenario nuevo lo destapó. Se esquiva saltando
+  o tumbado.
+- **Fases:** `STAGE_PACE` 1 / 0,85 / 0,7. Con `period_ms` 4000, en la fase 3 (2800 ms) todo cabe: la espada vuelve a
+  la mano a los 2780 ms y la última bomba del Bufón acaba justo a los 2800. Avisos: Portero 800 ms, Armadura 700,
+  Trono 900 y Bufón 900 (el vuelo de la bomba), en todas las fases.
