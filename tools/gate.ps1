@@ -368,7 +368,11 @@ $scenarios = @(
     # Sub-fase P6d: correr como el original. A fondo el pecho va a 30 grados o mas de media, los pies se
     # separan al menos la mitad de la altura, pisa el suelo el 95 % de los ticks y al soltar queda parado
     # y derecho en 90 ticks como mucho. Semilla 2: espejado.
-    @{ Name = 'run_body'; Seconds = 15; Seeds = @(1, 2) }
+    @{ Name = 'run_body'; Seconds = 15; Seeds = @(1, 2) },
+    # Sub-fase P8b: el ataque nuevo de cada guardian (1 Portero, 2 Armadura, 3 Bufon, 4 Trono), con fases
+    # cortas: en la fase 2 deja 25-30 % y no saca del nivel; en la fase 3 mata aunque lleve el escudo; el
+    # de siempre en la fase 3 sigue sin matar.
+    @{ Name = 'boss_attacks'; Seconds = 70; Seeds = @(1, 2, 3, 4) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -664,7 +668,8 @@ $netPairs = @(
     @{ Scenario = 'boss'; Case = 'striker_host' },
     @{ Scenario = 'boss'; Case = 'striker_client' },
     @{ Scenario = 'boss'; Case = 'lag' },
-    @{ Scenario = 'boss'; Case = 'striker_host_late' }
+    @{ Scenario = 'boss'; Case = 'striker_host_late' },
+    @{ Scenario = 'boss_attacks'; Case = 'lethal_client' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

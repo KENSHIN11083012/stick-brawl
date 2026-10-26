@@ -2208,7 +2208,7 @@ ceden al caer): se endurecieron para que midan algo. El giro tras el golpe en el
 
 | Guardian | Antes | Ahora (daño, bkb, kbg, ángulo) |
 |---|---|---|
-| Portero (onda) | 16 %, 100, 90, 70° | 30 %, 10, 125, 70° |
+| Portero (onda) | 16 %, 100, 90, 70° | 30 %, 10, 125, 70° (140 desde P8b) |
 | Armadura (espada) | 14 %, 90, 85, 35° | 26 %, 10, 120, 35° |
 | Bufón (bomba) | 12 %, 110, 80, 80° | 25 %, 10, 185, 80° |
 | Trono (aplastar) | 15 %, 120, 80, 55° | 28 %, 10, 110, 55° |
@@ -2312,3 +2312,26 @@ Qué cambia y por qué:
   haber emisión continua, pero correr ya levanta polvo (cambia esa regla). `fx_showcase` cuenta este polvo
   aparte; con todo, como mucho 41 partículas vivas a la vez.
 - Probado y descartado: la cabeza más derecha (`run_head_level` 0,6): casi no se nota.
+
+## Ataque nuevo de los guardianes (sub-fase P8b, 2026-10-25)
+
+> Decisión en `docs/DECISIONS.md` (ADR-010d). Se mide con `test_boss_attacks.gd` y `boss_attacks` (M1 con los
+> cuatro guardianes y el caso de red `boss_attacks/lethal_client`).
+
+| Guardián | Ataque nuevo | Tiempos (fracción de la vuelta / ms) | Medidas |
+|---|---|---|---|
+| Portero | lluvia de rocas | caen al 0,55; aviso 900; caída visible 450; pegan 220 | 3 rocas de 70 px, a -0,78 / -0,40 / +0,58 de media zona (al revés cada dos vueltas) |
+| Armadura | tajo bajo | el mismo vuelo de la espada (sale al 0,35, 1800) | a 22 px del suelo (la de siempre, a 90) |
+| Bufón | bomba gigante | sale al 0,3; vuela 900; explota 260 | radio 190 (el doble), a 0,45 de media zona, a un lado y al otro cada dos vueltas |
+| Trono | rayo de los ojos | sale al 0,5; aviso 900; dura 300 | a 80 px del suelo, 34 de grueso, del borde del trono al de la zona |
+
+- En la fase 3 (vuelta de 2800 ms) todo cabe: las rocas acaban a los 1760, el rayo a los 1700, la bomba gigante
+  a los 2000 y la espada a los 2780. Ningún ataque se corta al cambiar de fase.
+- **Medido en `boss_attacks`:** el ataque nuevo en la fase 2 deja 30 / 26 / 25 / 28 % (los mismos números que el de
+  siempre); en la fase 3 mata con el escudo levantado (en red, el KO llega 19-25 ms después de que pega); el de
+  siempre en la fase 3 sigue dejando 25-30 % sin matar.
+- **Portero, `knockback_growth` 125 → 140:** `boss_stages` (P8a) mide ahora solo el ataque de siempre y le tocó
+  recibir la onda pegado al gigante (x = -100): al 90 % se quedaba a 20 px del borde del suelo. Con 140 sale; con
+  160 lanzaba tan lejos al 0 % que `boss` (L7) no llegaba a su paso siguiente. Al 30 % sigue sin sacar del nivel.
+- `boss_stages` busca solo el ataque de siempre (el nuevo lo mide `boss_attacks`) y `test_boss_stages` mide el
+  ritmo de cada ataque cada dos vueltas desde la fase 2.

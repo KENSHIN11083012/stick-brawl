@@ -4780,3 +4780,16 @@ sus `[PENDIENTE]`.
 - Pendiente de Erick: probar la carrera en el juego. Siguen pendientes de un video a pantalla completa el reposo
   y el salto.
 - Gate: `import OK | lint OK | fmt OK | gut 2024/2024 | M1 279/279 | M2 176/176`.
+
+### P8b: un ataque nuevo por guardian, mortal en la fase 3 (2026-10-25, rama `feat/p8b-boss-attacks`)
+
+- Cierra el pedido de los jefes (P8). Desde la fase 2 las vueltas impares son de un ataque nuevo con aviso en rojo:
+  lluvia de rocas del Portero, tajo bajo de la Armadura (se salta), bomba gigante del Bufon (doble de radio) y rayo
+  de los ojos del Trono (a la altura del pecho). En la fase 2 castiga como el de siempre; en la fase 3 mata al
+  tocarlo (lo decide el host con la hora del toque, `Trap.is_lethal_at`; el escudo no salva). ADR-010d.
+- `Protocol.VERSION` 26. Pruebas nuevas: `test_boss_attacks.gd` (10), `boss_attacks` (M1, una semilla por guardian) y
+  el par de red `boss_attacks/lethal_client` (el KO llega 19-25 ms despues del ataque, igual en los dos procesos).
+- Portero: `knockback_growth` 125 → 140 (al 90 % y pegado al gigante se quedaba a 20 px del borde). `boss_stages`
+  mide solo el ataque de siempre; `test_boss_stages` mide el ritmo cada dos vueltas desde la fase 2.
+- Pendiente de Erick: jugar los mapas de Jefes (160-163) mas de 80 s y decir si los ataques nuevos son justos.
+- Gate: `import OK | lint OK | fmt OK | gut 2033/2033 | M1 283/283 | M2 177/177`.

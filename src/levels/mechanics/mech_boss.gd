@@ -18,6 +18,10 @@ extends MechProp
 ## partir de MechGuardian.stage_ms y la 3 a partir del doble: una vuelta nunca se corta a medias. Al cambiar
 ## de fase destella y ruge (TrapSfx). Los avisos duran lo mismo en todas las fases: solo se acorta la espera
 ## entre ataques. Mientras avisa marca en rojo donde va a pegar.
+##
+## Ataque nuevo (sub-fase P8b, ADR-010d): desde la fase 2 las vueltas impares del patron son de un ataque
+## nuevo de cada guardian (is_new_attack_at), con su aviso en rojo. En la fase 2 castiga como el de
+## siempre; en la fase 3 mata al tocarlo (is_lethal_at): lo decide el host, como la lava (P7).
 
 const STARS: int = 3
 const STAR_RADIUS: float = 9.0
@@ -132,6 +136,17 @@ func get_warn_color(progress: float, elapsed_ms: int) -> Color:
 	var alpha: float = lerpf(WARN_ALPHA_FROM, WARN_ALPHA_TO, clampf(progress, 0.0, 1.0))
 	alpha *= 0.8 + 0.2 * sin(elapsed_ms * WARN_PULSE)
 	return Color(COLOR_WARN, alpha)
+
+
+## Verdadero si la vuelta que corre a esa hora es de su ataque nuevo (P8b): las impares, desde la
+## fase 2.
+func is_new_attack_at(elapsed_ms: int) -> bool:
+	return get_stage_at(elapsed_ms) > 0 and posmod(get_turn_at(elapsed_ms), 2) == 1
+
+
+## Su ataque nuevo mata en la fase 3 (P8b); el de siempre nunca.
+func is_lethal_at(elapsed_ms: int) -> bool:
+	return get_stage_at(elapsed_ms) == STAGES - 1 and is_new_attack_at(elapsed_ms)
 
 
 ## Verdadero si a esa hora avisa de un ataque (y no esta mareado).

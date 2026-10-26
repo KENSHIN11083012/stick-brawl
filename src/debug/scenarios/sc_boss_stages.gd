@@ -165,7 +165,9 @@ func _find_target(from_ms: int) -> Vector3:
 	var body: Rect2 = _boss.get_body_rect_at(from_ms).grow(BODY_CLEARANCE)
 	var zone: Rect2 = _boss.zone
 	for at: int in range(from_ms, from_ms + SEARCH_SPAN_MS, SEARCH_STEP_MS):
-		if not _boss.is_active_at(at):
+		# Se mide el ataque de siempre: el nuevo (P8b, vueltas impares desde la fase 2) lo mide
+		# boss_attacks, y en la fase 3 mata.
+		if not _boss.is_active_at(at) or _boss.is_new_attack_at(at):
 			continue
 		var x: float = zone.position.x + EDGE_MARGIN
 		while x <= zone.end.x - EDGE_MARGIN:

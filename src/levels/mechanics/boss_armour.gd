@@ -6,12 +6,15 @@ extends MechBoss
 ## izquierda. La espada llega al borde de la zona y vuelve a su mano como un bumeran (frena en el extremo), y da
 ## a quien cruce. Mareada se le cae el casco al suelo: no hay nadie dentro.
 ## Mientras avisa, la franja que va a recorrer la espada se marca en rojo.
+## Ataque nuevo (P8b, las vueltas impares desde la fase 2): tajo bajo. La lanza igual pero a ras de suelo,
+## a la altura de los tobillos (LOW_SWORD_HEIGHT): se esquiva saltando.
 ## Todo es funcion pura de la hora de la ronda (MechBoss).
 
 const BODY_SIZE: Vector2 = Vector2(110.0, 250.0)
 const HELMET_SIZE: Vector2 = Vector2(76.0, 70.0)
 ## La espada: altura sobre el suelo a la que vuela, su tamano y lo que dura el viaje de ida y vuelta.
 const SWORD_HEIGHT: float = 90.0
+const LOW_SWORD_HEIGHT: float = 22.0
 const SWORD_SIZE: Vector2 = Vector2(120.0, 26.0)
 const THROW_AT: float = 0.35
 const WINDUP_MS: int = 700
@@ -26,6 +29,12 @@ const GLOW: Color = Color(0.6, 0.8, 1.0)
 ## Hacia donde lanza en la vuelta de esa hora: +1 derecha las pares, -1 izquierda las impares.
 func get_throw_side_at(elapsed_ms: int) -> int:
 	return 1 if posmod(get_turn_at(elapsed_ms), 2) == 0 else -1
+
+
+## A que altura del suelo vuela la espada en la vuelta que corre a esa hora: al pecho, o a los tobillos
+## en el tajo bajo (P8b).
+func get_sword_height_at(elapsed_ms: int) -> float:
+	return LOW_SWORD_HEIGHT if is_new_attack_at(elapsed_ms) else SWORD_HEIGHT
 
 
 func get_throw_phase(elapsed_ms: int = 0) -> int:
@@ -54,7 +63,7 @@ func get_warning_at(elapsed_ms: int) -> float:
 
 ## La franja que va a recorrer la espada, en rojo, del lado al que la va a lanzar.
 func draw_warning(elapsed_ms: int, progress: float) -> void:
-	var y: float = zone.size.y * 0.5 - SWORD_HEIGHT - SWORD_SIZE.y * 0.5
+	var y: float = zone.size.y * 0.5 - get_sword_height_at(elapsed_ms) - SWORD_SIZE.y * 0.5
 	var inner: float = BODY_SIZE.x * 0.5
 	var length: float = zone.size.x * 0.5 - inner
 	var left: float = inner if get_throw_side_at(elapsed_ms) > 0 else -inner - length
@@ -63,7 +72,8 @@ func draw_warning(elapsed_ms: int, progress: float) -> void:
 
 ## Donde esta la espada a esa hora (centro, coordenadas del mundo).
 func get_sword_center_at(elapsed_ms: int) -> Vector2:
-	var hand: Vector2 = Vector2(zone.get_center().x, zone.end.y - SWORD_HEIGHT)
+	var height: float = get_sword_height_at(elapsed_ms)
+	var hand: Vector2 = Vector2(zone.get_center().x, zone.end.y - height)
 	var flight: float = maxf(get_flight_at(elapsed_ms), 0.0)
 	var reach: float = zone.size.x * 0.5 - SWORD_SIZE.x * 0.5
 	return hand + Vector2(get_throw_side_at(elapsed_ms) * reach * flight, 0.0)

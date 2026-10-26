@@ -71,6 +71,11 @@ Así no cambian las reglas y funciona igual con 2, 3 o 4 jugadores.
 
 El Trono enlaza con el final: es lo único que no quiere la corona.
 
+**Con el tiempo se enfadan** (solo juego, sin cambiar la historia; P8a y P8b, ADR-010c y 010d): a los 40 s y a los
+80 s de ronda cambian de fase (más rápidos, ojos naranjas y luego rojos, destello y rugido) y desde la segunda fase
+alternan su ataque con uno nuevo: rocas del Portero, tajo bajo de la Armadura, bomba gigante del Bufón y rayo de
+los ojos del Trono. En la tercera fase ese ataque nuevo mata.
+
 ## La introducción
 
 - **Al abrir el juego por primera vez**, una escena de unos 19 segundos (con la cámara lenta), que se salta con
