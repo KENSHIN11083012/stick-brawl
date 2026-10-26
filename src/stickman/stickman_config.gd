@@ -28,6 +28,8 @@ const MAX_HIP_DROP: float = 20.0
 ## Tope de las inclinaciones del torso al correr y al frenar (grados; el escenario `motion` admite 57).
 ## Era 30. Desde P6d se corre inclinado como el original (OK de Erick, 2026-10-25).
 const MAX_LEAN_DEG: float = 50.0
+## Lo mas que baja la cadera agachado (px, sub-fase P9): con mas, las piernas no llegan al suelo.
+const MAX_CROUCH_DROP: float = 40.0
 ## Tope de la blandura de base: es "pequena"; la entera (1) es la de un golpe.
 const MAX_BASE_SOFTNESS: float = 0.6
 const JOINT_NAMES: Array[StringName] = [
@@ -229,6 +231,15 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 @export var oneway_rest_tolerance: float = 3.0
 ## ...y una vez solida solo se suelta si el cuerpo queda mas de esto por debajo de su parte superior.
 @export var oneway_release_depth: float = 24.0
+
+@export_group("Agacharse")
+## Con el mando hacia abajo pasado este valor (0..1), de pie y sin moverse, se agacha (sub-fase P9)...
+@export var crouch_threshold: float = 0.5
+## ...y la cadera se sostiene esto (px) mas abajo de `stand_height`.
+@export var crouch_drop: float = 32.0
+## Ticks seguidos con el mando hacia abajo antes de agacharse: abajo + salto (bajar de una plataforma) no
+## llega a agachar.
+@export var crouch_delay_ticks: int = 15
 
 @export_group("Carrera")
 ## Velocidad de carrera (px/s) con el mando a fondo.
@@ -638,6 +649,13 @@ func validate() -> PackedStringArray:
 			"attack_muscle_speed %s fuera de [1, %s]"
 			% [attack_muscle_speed, MAX_ATTACK_MUSCLE_SPEED]
 		)
+	if crouch_delay_ticks < 0 or crouch_delay_ticks > 60:
+		problems.append("crouch_delay_ticks %d fuera de 0-60" % crouch_delay_ticks)
+	if (
+		crouch_threshold <= 0.0 or crouch_threshold >= 1.0
+		or crouch_drop < 0.0 or crouch_drop > MAX_CROUCH_DROP
+	):
+		problems.append("crouch_threshold en (0, 1) y crouch_drop en [0, %s]" % MAX_CROUCH_DROP)
 	if not (attack_lean_speed >= 1.0 and attack_lean_speed <= MAX_ATTACK_MUSCLE_SPEED):
 		problems.append(
 			"attack_lean_speed %s fuera de [1, %s]" % [attack_lean_speed, MAX_ATTACK_MUSCLE_SPEED]

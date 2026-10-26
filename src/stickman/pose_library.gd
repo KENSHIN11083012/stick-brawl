@@ -24,6 +24,22 @@ const JUMP_RISE: Array[float] = [
 	-35.0,
 ]
 const FALL: Array[float] = [0.0, 5.0, 0.0, 70.0, 40.0, 70.0, 40.0, 20.0, -40.0, -20.0, -40.0]
+## Agachado (sub-fase P9, abajo sin moverse): rodillas muy dobladas, el torso echado adelante y los
+## brazos en guardia delante del pecho. La cabeza queda baja: el tajo alto de la Armadura le pasa por
+## encima.
+const CROUCH: Array[float] = [
+	-25.0,
+	60.0,
+	30.0,
+	60.0,
+	90.0,
+	40.0,
+	100.0,
+	62.0,
+	-120.0,
+	50.0,
+	-110.0,
+]
 ## Lanzado y aturdido: encogido y suelto, con las rodillas dobladas. Con la fuerza del aturdimiento los
 ## musculos apenas tiran hacia ella, pero basta para que no vuele tieso ni caiga con las piernas
 ## estiradas (asi rebotaba en ellas como en una pertiga; medido en 4e).
@@ -128,6 +144,10 @@ static func run(phase: float) -> PackedFloat32Array:
 
 static func stand() -> PackedFloat32Array:
 	return PackedFloat32Array(STAND)
+
+
+static func crouch() -> PackedFloat32Array:
+	return PackedFloat32Array(CROUCH)
 
 
 static func jump_rise() -> PackedFloat32Array:
