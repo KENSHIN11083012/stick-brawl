@@ -2355,3 +2355,17 @@ Qué cambia y por qué:
   (½·g·t²); queda en 30 ticks (0,25 s).
 - La pantalla de controles (`controls_screen`) dice ya "Agacharse: abajo". En la línea de ayuda de prueba de arriba
   no cabe (`ui_style`: se salía 7 px de la pantalla).
+
+## Partidas encadenadas (sub-fase P10, 2026-10-26)
+
+> Decisión en `docs/DECISIONS.md` (ADR-011). Se mide con `chained_matches` (M1, semillas 1 y 2) y
+> `test_chained_matches.gd`.
+
+- **Medido:** al cerrar la partida (con `match_end_ms` a 1 s) la siguiente empieza en otro nivel (0 → 1) sin pasar por
+  la sala; el jugador que quedó en el punto más a la izquierda aparece en el de más a la izquierda del nivel nuevo y el
+  de la derecha en el de más a la derecha (a 1,5 px de su punto); "Salir al lobby" vuelve a la sala y allí se queda
+  (360 ticks sin encadenar).
+- **Sitio llevado:** la x de cada jugador como parte (0..1) de `Level.get_bounds()` del nivel anterior; en el nuevo, el
+  punto de aparición libre más cerca de esa parte. Quien estaba fuera (eliminado) aparece como siempre.
+- Un archivo `test_match_chain.gd` ya existía (la cadena de Markov de la teoría de decisiones): las pruebas de P10 van
+  en `test_chained_matches.gd` y el escenario es `chained_matches`.

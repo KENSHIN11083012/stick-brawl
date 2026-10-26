@@ -32,6 +32,9 @@ const MUTE_MS: int = 3000
 const HIT_SETTLE_TICKS: int = 5
 const KO_TICKS: int = 240
 const KO_WITHIN_MS: int = 500
+## C acaba a esta hora (ms tras el golpe) en todos los procesos: despues del KO, la reaparicion y su
+## invencibilidad (eventos seguidos del host), para que todos midan con los mismos eventos.
+const C_END_AFTER_MS: int = 3000
 const MIN_DAMAGE_TENTHS: int = 250
 const MAX_DAMAGE_TENTHS: int = 300
 
@@ -101,6 +104,7 @@ func _step_c() -> void:
 			late <= KO_WITHIN_MS,
 			"C: el KO llego %d ms despues del ataque (max %d)" % [late, KO_WITHIN_MS],
 		)
+	await until_ms(roundi(target.z) + C_END_AFTER_MS)
 
 
 ## D: el ataque de siempre en la fase 3 sigue sin matar.

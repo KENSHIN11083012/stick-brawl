@@ -353,3 +353,18 @@ de siempre (25-30 %) y en la **fase 3 mata al tocarlo**, como la lava (P7). El d
 nuevo (`MechBoss.is_new_attack_at`) y matar depende de la hora del toque (`Trap.is_lethal_at`): el PC de la víctima
 no predice el lanzamiento de un toque mortal y el host decide el KO con la hora del aviso (`MatchReferee.host_trap_ko`,
 `KoCause.TRAP`). El escudo no salva. `Protocol.VERSION` 26.
+
+## ADR-011: las partidas se encadenan sin volver a la sala (2026-10-26, sub-fase P10)
+
+**Pedido de Erick (lista de P6a):** "partidas que se encadenan al siguiente nivel sin volver al menú, con cada
+jugador apareciendo cerca de donde quedó".
+
+**Cómo.** Al acabar una partida (MATCH_END, con los resultados y la ceremonia de siempre) el host no vuelve a la sala:
+empieza la siguiente partida en el nivel siguiente (el de la regla del lobby; sin ella, el siguiente de la lista) con
+los mismos jugadores. Cada uno aparece en el punto de aparición libre más cerca de su sitio a lo ancho del nivel
+anterior (`RoundFlow.get_carried_spawn`). Se vuelve a la sala si quedan menos jugadores de los necesarios o si alguien lo
+pide con "Salir al lobby" (`host_end_match` con `to_lobby`). Lo decide el host: los clientes siguen lo que anuncia.
+
+**Alcance.** `RoundFlow.chain_matches` lo enciende Main al jugar; con `--scenario` queda apagado salvo que el escenario
+lo encienda (24 escenarios esperan volver a la sala). Consecuencia: el final oculto, que sale "al volver al lobby",
+sale cuando se sale a la sala.
