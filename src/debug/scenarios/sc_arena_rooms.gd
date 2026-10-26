@@ -597,10 +597,10 @@ func _check_close_session() -> void:
 	await _tap_key(KEY_ESCAPE)
 	_expect(
 		" | ".join(menu.get_entry_texts())
-		== "Seguir | Opciones | Salir de la sala | Cerrar la partida | Salir del juego",
+		== "Seguir | Opciones | Creditos | Salir de la sala | Cerrar la partida | Salir del juego",
 		"entradas del menu hosteando: %s" % " | ".join(menu.get_entry_texts()),
 	)
-	for index: int in 3:
+	for index: int in 4:
 		await _tap_key(KEY_DOWN)
 	_expect(
 		menu.get_focused_text() == LobbyMenu.TEXT_CLOSE_SESSION,

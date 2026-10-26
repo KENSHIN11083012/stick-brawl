@@ -4624,3 +4624,16 @@ sus `[PENDIENTE]`.
   `sc_match_menu` comprueba ademas la pausa en la cuenta atras y en el fin de ronda, y en red que no hay pausa.
 - Gate: `import OK | lint OK | fmt OK | gut 1975/1975 | M1 263/263 | M2 176/176 (intermitentes: ko_stocks/m3 5/5)`.
   `ko_stocks/m3` ya era intermitente antes (relevo del 2026-10-14).
+
+### P2: pantalla de creditos (2026-10-24, rama `feat/p2-credits`)
+
+- `CreditsScreen` (`src/ui/credits_screen.gd`): pantalla fija, sin animacion, con el equipo, cada dependencia con su
+  licencia (Godot MIT, Godot Rapier Physics 2D MIT, Rapier y Salva Apache 2.0, EOSG MIT, EOS SDK de Epic,
+  xaudio2_9redist.dll), Open Sans (SIL OFL 1.1), el arte y el sonido hechos por codigo y el uso de IA. Se abre desde el
+  menu de la sala (`LobbyMenu`, entrada "Creditos" debajo de "Opciones"), que es el menu principal del juego; Erick lo
+  eligio asi. "Volver", Enter, Esc o B la cierran; Start cierra todo el menu.
+- `licenses/godot-LICENSE.txt` va en el zip (carpeta `licenses`), junto a las de Rapier y EOSG: Godot pide que su
+  licencia viaje con el juego. `CREDITS.md` suma Rapier y Salva (Apache 2.0) y las fuentes OFL de GUT.
+- Pruebas nuevas: `test_credits_screen.gd` (5) y `sc_credits` (M1, semillas 1 y 2: teclado y mando, contenido y que
+  todo quepa en pantalla). `arena_lobby` y `arena_rooms` cuentan la entrada nueva del menu.
+- Gate: `import OK | lint OK | fmt OK | gut 1980/1980 | M1 265/265 | M2 176/176`.
