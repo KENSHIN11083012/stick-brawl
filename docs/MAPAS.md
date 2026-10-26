@@ -161,6 +161,9 @@ que las apariciones van fuera de ella (a 200 px como siempre). Un guardian por m
 Desde P8a (ADR-010c) pasan por tres fases segun la hora de la ronda (cada `stage_ms`, 40 s): cada una mas rapida
 (1, 0,85 y 0,7 veces `period_ms`), con los ojos y un aura del color de la fase, y al cambiar destellan y rugen.
 Mientras avisan, marcan en rojo donde van a pegar. Sus golpes no matan al tocarlos: sacan del nivel desde ~75 %.
+Desde P8b (ADR-010d), en las fases 2 y 3 alternan su ataque de siempre con uno nuevo: el Portero tira una lluvia de
+rocas, la Armadura un tajo bajo (se salta), el Bufon una bomba gigante y el Trono un rayo de los ojos a la altura del
+pecho. En la fase 3 el ataque nuevo mata al tocarlo. Ninguno pide datos nuevos en el mapa.
 
 Lo que aun NO existe: armas fijas por mapa, barriles de serpientes. Si un tema las necesita, no lo
 simules con otra pieza: avisa.

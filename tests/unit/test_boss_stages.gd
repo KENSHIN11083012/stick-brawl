@@ -103,7 +103,7 @@ func test_each_stage_is_faster() -> void:
 		for stage: int in MechBoss.STAGES:
 			var start: int = boss.get_stage_start(stage)
 			var wanted: int = boss.get_stage_period(stage)
-			var starts: PackedInt32Array = _attack_starts(boss, start, start + wanted * 3)
+			var starts: PackedInt32Array = _attack_starts(boss, start, start + wanted * 5)
 			assert_gte(starts.size(), 3, "%s fase %d: ataca en cada vuelta" % [label, stage + 1])
 			# Una vuelta nueva cada `wanted` ms.
 			var first: int = boss.get_turn_at(start)
@@ -113,12 +113,15 @@ func test_each_stage_is_faster() -> void:
 			# El Bufon tira varias bombas por vuelta, y no siempre las mismas: basta con lo de arriba.
 			if boss is BossJester:
 				continue
-			for index: int in range(1, starts.size()):
+			# Desde la fase 2 las vueltas alternan el ataque de siempre y el nuevo (P8b): el mismo
+			# ataque vuelve cada dos vueltas.
+			var step: int = 1 if stage == 0 else 2
+			for index: int in range(step, starts.size()):
 				assert_almost_eq(
-					starts[index] - starts[index - 1],
-					wanted,
+					starts[index] - starts[index - step],
+					wanted * step,
 					PERIOD_TOLERANCE_MS,
-					"%s fase %d: ataca cada %d ms" % [label, stage + 1, wanted],
+					"%s fase %d: cada %d ms" % [label, stage + 1, wanted * step],
 				)
 
 

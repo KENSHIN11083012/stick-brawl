@@ -362,7 +362,7 @@ func _on_touch_sent(touch: TrapAuthority.Touch) -> void:
 	touch_times_ms.append(touch.time_ms - start_ms)
 	_touches_unseen.append(touch.time_ms)
 	var trap: Trap = get_trap(touch.trap_id)
-	if trap != null and trap.is_lethal():
+	if trap != null and trap.is_lethal_at(touch.time_ms - start_ms):
 		lethal_touches += 1
 
 

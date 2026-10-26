@@ -460,7 +460,7 @@ func _watch_own_players(now_ms: int) -> void:
 			# El lanzamiento no espera al host: se aplica ya y el golpe del host solo lo confirma
 			# (CombatAuthority.predict_trap_hit). Antes de enviar: en el host el golpe llega dentro.
 			# Una trampa mortal no lanza: el host decide el KO y el jugador desaparece.
-			if _combat != null and not trap.is_lethal():
+			if _combat != null and not trap.is_lethal_at(elapsed_ms):
 				_combat.predict_trap_hit(
 					player_id,
 					touch.life_id,
@@ -495,12 +495,11 @@ func _on_request(sender: int, kind: int, data: PackedByteArray) -> void:
 		touch_discarded.emit(reason as Discard)
 		return
 	var trap: Trap = get_trap(touch.trap_id)
-	_accepted_at[make_key(touch.player_id, touch.life_id, touch.trap_id)] = clamp_time(
-		touch.time_ms,
-		now_ms,
-	)
+	var touch_ms: int = clamp_time(touch.time_ms, now_ms)
+	_accepted_at[make_key(touch.player_id, touch.life_id, touch.trap_id)] = touch_ms
 	touches_accepted += 1
-	if trap.is_lethal():
+	# Mortal o no, a la hora del toque (un guardian solo mata con su ataque nuevo en la fase 3).
+	if trap.is_lethal_at(touch_ms - MatchState.start_time_ms):
 		_host_lethal(trap, touch)
 		return
 	var hit_id: int = _combat.host_open_trap_hit(

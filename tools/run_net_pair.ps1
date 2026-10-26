@@ -1128,6 +1128,11 @@ $cases = @{
     'boss/striker_host_late'     = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6'); HostExit = 0
         ClientExit = 0; TimeoutSec = 110; Compare = $propCompare + @('boss_log', 'trap_log', 'commit_log')
         Show = $bossShow }
+    # Ataque nuevo de los guardianes (P8b), el Portero (160) con fases cortas: quien toca su lluvia de rocas
+    # en la fase 3 es del cliente; el host lo mata (KO por trampa) y los dos procesos ven el mismo KO.
+    'boss_attacks/lethal_client' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 110
+        Compare = $trapCompare; Show = $trapShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

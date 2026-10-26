@@ -188,6 +188,12 @@ func is_lethal() -> bool:
 	return LETHAL_KINDS.has(kind)
 
 
+## Verdadero si tocarla a esa hora de la ronda cuesta la vida. Casi todas matan siempre o nunca
+## (is_lethal); un guardian del trono mata solo con su ataque nuevo en la fase 3 (P8b, MechBoss).
+func is_lethal_at(_elapsed_ms: int) -> bool:
+	return is_lethal()
+
+
 func hurts() -> bool:
 	return attack != null
 

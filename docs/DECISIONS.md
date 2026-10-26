@@ -335,3 +335,21 @@ a medias, así que la fase 3 puede llegar hasta una vuelta más tarde (con 4000 
 lo mismo en todas las fases (solo se acorta la espera entre ataques) y, mientras avisa, cada guardian marca en rojo
 dónde va a pegar. El golpe de un guardian aturde como el de un jugador (la fórmula, hasta 1,2 s), no con el tope
 de 0,3 s de las trampas fijas: con ese tope nadie lanzado de lado salía del nivel.
+
+## ADR-010d: un ataque nuevo por guardián, mortal en la fase 3 (2026-10-25, sub-fase P8b)
+
+**Decisión de Erick (2026-10-24/25):** cada guardián del trono tiene un ataque nuevo con aviso. Desde la fase 2
+(ADR-010c) las vueltas del patrón alternan el ataque de siempre y el nuevo; en la fase 2 el nuevo castiga como el
+de siempre (25-30 %) y en la **fase 3 mata al tocarlo**, como la lava (P7). El de siempre nunca mata.
+
+| Guardián | Ataque nuevo | Aviso | Cómo se esquiva |
+|---|---|---|---|
+| Portero | lluvia de rocas: tres rocas caen del techo en sitios fijos | cuadros rojos en el suelo 900 ms antes | apartarse |
+| Armadura | tajo bajo: la espada vuela a ras de suelo | franja roja baja 700 ms antes | saltando |
+| Bufón | bomba gigante: una sola, con el doble de radio | círculo rojo grande mientras vuela (900 ms) | alejarse |
+| Trono | rayo de los ojos a la altura del pecho, a los dos lados | línea roja 900 ms antes | saltando o en una plataforma |
+
+**Cómo.** Sigue siendo función pura de la hora de la ronda: las vueltas impares desde la fase 2 son del ataque
+nuevo (`MechBoss.is_new_attack_at`) y matar depende de la hora del toque (`Trap.is_lethal_at`): el PC de la víctima
+no predice el lanzamiento de un toque mortal y el host decide el KO con la hora del aviso (`MatchReferee.host_trap_ko`,
+`KoCause.TRAP`). El escudo no salva. `Protocol.VERSION` 26.
