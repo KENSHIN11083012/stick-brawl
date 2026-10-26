@@ -13,7 +13,8 @@ extends Node
 ##              (lo aplica cada proceso con su reloj: MatchState) -> PLAYING
 ##   PLAYING    host_end_round(ganador)                       -> ROUND_END
 ##   ROUND_END  a los round_end_ms: otra ronda (LOADING) o, si era la ultima, MATCH_END
-##   MATCH_END  a los match_end_ms                            -> LOBBY (nadie queda "listo")
+##   MATCH_END  a los match_end_ms                            -> LOBBY (nadie queda "listo"), o con
+##              `chain_matches` la partida siguiente en otro nivel (LOADING, ronda 1)
 ##
 ## Partidas y rondas. Una partida son `rounds_per_match` rondas (1 por defecto: el modo por rondas
 ## queda fuera de v1); cada ronda carga un nivel, hace aparecer a todos y se juega hasta que alguien
@@ -24,6 +25,12 @@ extends Node
 ## dicen. host_end_round(ganador o -1) cierra la ronda; host_end_match(ganador o -1) cierra la
 ## partida ya, este como este. El ganador que se anuncia en MATCH_END es el de la ultima ronda, o el
 ## que se pase a host_end_match. Las reglas (vidas, tiempo: Fase 4) llaman a esas dos funciones.
+##
+## Partidas encadenadas (sub-fase P10, `chain_matches`, lo enciende Main al jugar): al acabar una partida no
+## se vuelve a la sala: empieza otra en el nivel siguiente (el de la regla del lobby) con los mismos
+## jugadores, y cada uno aparece en el punto de aparicion libre mas cerca de donde quedo (su sitio a lo
+## ancho del nivel, llevado al nuevo: get_carried_spawn). Solo se vuelve a la sala si no quedan jugadores
+## suficientes o si se pide (host_end_match con `to_lobby`, lo que hace "Salir al lobby").
 ##
 ## Mientras la fase no es LOBBY no entra nadie: el registro rechaza las altas y NetManager despide a
 ## quien se conecte (match_in_progress). Si un cliente se va a mitad, sus jugadores desaparecen y la
@@ -50,6 +57,8 @@ var min_players: int = DEFAULT_MIN_PLAYERS
 ## quien esta dentro de la sala ya cuenta como listo.
 var require_ready: bool = true
 var rounds_per_match: int = 1
+## Al acabar una partida empieza la siguiente en otro nivel, sin volver a la sala (P10).
+var chain_matches: bool = false
 ## Lo que dura ROUND_END y MATCH_END (ms de red). Solo cuenta el valor del host.
 var round_end_ms: int = 3000
 var match_end_ms: int = 3000
@@ -67,6 +76,13 @@ var _match_winner: int = MatchState.NO_WINNER
 var _spawn_turn: int = 1
 var _kicked_for_loading: int = 0
 var _ignored_reports: int = 0
+## Partida cerrada pidiendo volver a la sala: no se encadena la siguiente.
+var _force_lobby: bool = false
+## Donde quedo cada jugador al acabar la partida anterior (parte del ancho del nivel, 0..1): de ahi sale
+## su punto de aparicion en la partida encadenada. Se vacia al hacerles aparecer.
+var _carried: Dictionary[int, float] = { }
+## Partidas encadenadas hasta ahora (para las pruebas).
+var chained_matches: int = 0
 
 @onready var _spawner: SpawnManager = get_node("../SpawnManager") as SpawnManager
 @onready var _loader: LevelLoader = get_node("../LevelLoader") as LevelLoader
@@ -98,7 +114,10 @@ func _physics_process(_delta: float) -> void:
 					_begin_loading(MatchState.round_number + 1)
 		MatchState.Phase.MATCH_END:
 			if now_ms >= _deadline_ms:
-				_enter_lobby()
+				if _can_chain():
+					_chain_next_match()
+				else:
+					_enter_lobby()
 
 # --- Lo que puede pedir quien lleva las reglas (solo en el host) ---
 
@@ -160,14 +179,16 @@ func host_end_round(winner_player_id: int = MatchState.NO_WINNER) -> bool:
 
 
 ## (Host) Cierra la partida ya, queden las rondas que queden. `winner_player_id`: quien la gano, o
-## -1 (nadie). Devuelve false si no hay partida en marcha o ya estaba cerrada.
-func host_end_match(winner_player_id: int = MatchState.NO_WINNER) -> bool:
+## -1 (nadie). `to_lobby`: despues se vuelve a la sala aunque `chain_matches` este encendido. Devuelve
+## false si no hay partida en marcha o ya estaba cerrada.
+func host_end_match(winner_player_id: int = MatchState.NO_WINNER, to_lobby: bool = false) -> bool:
 	var phase: int = MatchState.phase
 	if (
 		not NetManager.is_host() or phase == MatchState.Phase.LOBBY
 		or phase == MatchState.Phase.MATCH_END
 	):
 		return false
+	_force_lobby = to_lobby
 	_match_winner = winner_player_id
 	_announce_match_end(NetManager.now_ms())
 	return true
@@ -252,8 +273,14 @@ func _begin_countdown(now_ms: int) -> void:
 		MatchState.level_id,
 		now_ms + COUNTDOWN_MS,
 	)
+	var taken: Array[Vector2] = []
 	for player_id: int in PlayerRegistry.get_player_ids():
-		_spawner.host_spawn_player(player_id, _pick_spawn_position(player_id))
+		var at: Vector2 = _pick_spawn_position(player_id)
+		if _carried.has(player_id):
+			at = get_carried_spawn(_carried[player_id], taken)
+			taken.append(at)
+		_spawner.host_spawn_player(player_id, at)
+	_carried.clear()
 
 
 func _announce_match_end(now_ms: int) -> void:
@@ -267,8 +294,60 @@ func _announce_match_end(now_ms: int) -> void:
 	)
 
 
+## Verdadero si al acabar la partida toca encadenar la siguiente (P10).
+func _can_chain() -> bool:
+	return (
+		chain_matches and not _force_lobby
+		and PlayerRegistry.get_player_count() >= maxi(min_players, 1)
+	)
+
+
+## (Host) La partida siguiente, sin volver a la sala: nivel siguiente (la regla del lobby, o el
+## siguiente de la lista) y cada jugador apuntado donde quedo.
+func _chain_next_match() -> void:
+	_carried.clear()
+	var level: Level = _loader.get_level()
+	if level != null:
+		var span: Rect2 = level.get_bounds()
+		for player_id: int in _spawner.get_spawned_ids():
+			var x: float = _spawner.get_player_center(player_id).x
+			_carried[player_id] = clampf((x - span.position.x) / maxf(span.size.x, 1.0), 0.0, 1.0)
+	var next: int = LevelLoader.get_round_level(_first_level, 2)
+	if _next_level.is_valid():
+		var wanted: int = _next_level.call()
+		next = wanted if LevelLoader.has_level(wanted) else MatchState.level_id
+	_first_level = next
+	_match_winner = MatchState.NO_WINNER
+	_spawn_turn = 1
+	chained_matches += 1
+	_begin_loading(1)
+
+
+## (Host) Punto de aparicion libre (no en `taken`) del nivel cargado mas cerca de la parte `ratio` (0..1)
+## de su ancho: donde quedo un jugador en la partida anterior, llevado a este nivel.
+func get_carried_spawn(ratio: float, taken: Array[Vector2]) -> Vector2:
+	var level: Level = _loader.get_level()
+	var span: Rect2 = level.get_bounds()
+	var wanted_x: float = span.position.x + ratio * span.size.x
+	var best: Vector2 = Vector2.INF
+	var best_gap: float = INF
+	for point: SpawnPoint in level.get_spawn_points():
+		var spot: Vector2 = point.global_position
+		if taken.has(spot):
+			continue
+		var gap: float = absf(spot.x - wanted_x)
+		if gap < best_gap:
+			best_gap = gap
+			best = spot
+	if best == Vector2.INF:
+		return level.get_spawn_points()[0].global_position
+	return best
+
+
 ## Vuelta al lobby con los mismos jugadores, y ninguno "listo": la siguiente partida hay que pedirla.
 func _enter_lobby() -> void:
+	_force_lobby = false
+	_carried.clear()
 	MatchState.host_announce(MatchState.Phase.LOBBY, 0, MatchState.NO_LEVEL)
 	PlayerRegistry.host_clear_ready()
 

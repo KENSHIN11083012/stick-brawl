@@ -3,6 +3,25 @@
 Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `docs/DECISIONS.md` y la cabecera de
 `docs/STATUS.md` se puede seguir sin el chat anterior. Sustituye al relevo del 2026-10-08.
 
+## 0. Al día el 2026-10-26 (léelo antes que lo demás: las secciones 1-8 son del 2026-10-14)
+
+- **Ramas encadenadas con PR** (decisión de Erick para el parcial, en contra de la "rama única" de `CLAUDE.md`): cada
+  sub-fase sale de la anterior y su PR apunta a ella. Cadena, de `main` hacia arriba: #1 P3 Input Map → #2 P1 pausa →
+  #3 P2 créditos → #4 P4 golpes en todo el cuerpo → #5 P5 SIN BALAS → #6 P6a cuerpo como el original → #7 P6b media
+  luna → #8 P7 trampas mortales → #9 P8a fases de los jefes → #10 P6c golpe con todo el cuerpo → #11 P6d correr →
+  #12 P8b ataque nuevo de los jefes → #13 P9 agacharse → #14 P10 partidas encadenadas. Todas con gate completo en
+  verde (el último en `docs/STATUS.md`, sección "P10"). Se integran en orden, de #1 a #14; al cerrar una fase, su
+  tag `fase-N`.
+- `Protocol.VERSION` 26 (P8b). Lo hecho en cada sub-fase, en las últimas secciones de `docs/STATUS.md`; los números
+  en `docs/TUNING.md`; las decisiones nuevas, ADR-010 (trampas y jefes) y ADR-011 (partidas encadenadas).
+- **Pendiente de Erick:** probar en el juego los jefes (mapas 160-163, más de 80 s), el agachado y las partidas
+  encadenadas; y un video a pantalla completa del original (3 s quieto y unos saltos) para comparar el reposo y el
+  salto, lo único de la lista de P6a que queda sin hacer.
+- **De otra sesión, no tocar aquí:** el arte definitivo (`docs/research/investigacion_arte_2026-10.md`, sección
+  "Arte definitivo" de `docs/ESTILO.md`) y la intro al estilo Alan Becker. Sus archivos sin commitear (`AGENTS.md`,
+  cambios de `docs/ESTILO.md`, la investigación) no van en los commits de las sub-fases.
+- La narrativa (`docs/LORE.md`) se queda como está.
+
 ## 1. Qué es y cómo trabaja Erick
 
 - Juego 2D para Windows en **Godot 4.7.2**: "un Smash con armas y habilidades" al estilo de *Stick Fight: The Game*

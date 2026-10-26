@@ -1,3 +1,8 @@
+> **2026-10-26: sub-fases P6c, P6d, P8a, P8b, P9 y P10 hechas** (golpe y carrera como el original, jefes con fases
+> y un ataque nuevo mortal en la fase 3, agacharse, partidas encadenadas). Cada una en su rama con PR encadenado
+> (#9-#14, sobre la cadena #1-#8 del parcial); resumen y orden de integración en `docs/HANDOFF.md`, sección 0;
+> detalle al final de este archivo. Último gate: `gut 2041/2041 | M1 287/287 | M2 177/177`, `Protocol.VERSION` 26.
+> Pendiente de Erick: probarlas en el juego y el video del original para el reposo y el salto.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -4806,3 +4811,21 @@ sus `[PENDIENTE]`.
 - Gate: 3 intentos (1: `oneway_stack`, el gesto de bajar agachaba; 2: `ui_style`, la linea de ayuda se salia 7 px).
 - Pendiente de Erick: probar el agachado. Es local: no cambia la red.
 - Gate: `import OK | lint OK | fmt OK | gut 2038/2038 | M1 285/285 | M2 177/177`.
+
+### P10: partidas encadenadas (2026-10-26, rama `feat/p10-match-chain`)
+
+- Pedido de Erick (lista de P6a): al acabar una partida no se vuelve a la sala. Tras los resultados empieza la
+  siguiente en el nivel siguiente (el de la regla del lobby, o el siguiente de la lista) con los mismos jugadores, y
+  cada uno aparece en el punto de aparición libre más cerca de donde quedó (su sitio a lo ancho del nivel, llevado al
+  nuevo). "Salir al lobby" sigue volviendo a la sala, y también se vuelve si no quedan jugadores suficientes. ADR-011.
+- Lo decide el host (`RoundFlow.chain_matches`, que enciende Main al jugar); los clientes siguen lo que anuncia, así
+  que no cambia el protocolo. Con `--scenario` queda apagado: 24 escenarios esperan volver a la sala.
+- Escenario nuevo `chained_matches` (M1, semillas 1 y 2) y `test_chained_matches.gd` (3). Detalle en `docs/TUNING.md`.
+  Ya existía un `test_match_chain.gd` (la cadena de Markov de la teoría de decisiones): no se toca.
+- **Arreglo de paso:** el par `boss_attacks/lethal_client` (P8b) fallaba a veces (1 de 5) con `last_event_seq` 13
+  frente a 12. Al reaparecer, el host manda dos eventos seguidos (reaparición e invencibilidad) y el cliente medía
+  entre los dos. Ahora el paso C acaba a la misma hora de la ronda en los dos procesos (3 s tras el golpe, como
+  `trap_lava`). Pasó 6 de 6 seguidas. No cambia ningún umbral.
+- Gate: 2 intentos (el 1 paró en ese par intermitente).
+- Pendiente de Erick: jugar dos o tres partidas seguidas y decir si se entiende el paso de una a otra.
+- Gate: `import OK | lint OK | fmt OK | gut 2041/2041 | M1 287/287 | M2 177/177`.

@@ -376,7 +376,11 @@ $scenarios = @(
     # Sub-fase P9: agacharse con abajo. La cadera baja 18 px en 30 ticks, nada del cuerpo pasa de 70 px (el
     # tajo alto de la Armadura le pasa por encima), no deja el suelo ni se va del sitio, vuelve a su altura
     # en 40 ticks y abajo + salto sigue atravesando una plataforma. Semilla 2: espejado.
-    @{ Name = 'crouch_body'; Seconds = 20; Seeds = @(1, 2) }
+    @{ Name = 'crouch_body'; Seconds = 20; Seeds = @(1, 2) },
+    # Sub-fase P10: partidas encadenadas. Al cerrar la partida no se pasa por la sala: la siguiente empieza en
+    # otro nivel en 6 s y cada uno aparece en el punto libre mas cerca de su sitio; "Salir al lobby" vuelve a
+    # la sala y alli se queda.
+    @{ Name = 'chained_matches'; Seconds = 60; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.

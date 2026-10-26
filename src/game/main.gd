@@ -125,6 +125,9 @@ func _ready() -> void:
 	add_child(_lobby_options)
 	_referee = MatchReferee.new()
 	add_child(_referee)
+	# Al jugar, las partidas se encadenan sin volver a la sala (P10). Los escenarios que lo quieran lo
+	# encienden; los demas siguen volviendo a la sala, como esperan.
+	_round_flow.chain_matches = not CmdArgs.has_flag("scenario")
 	# Los sonidos de los menus y la musica siguen con la partida en pausa (ver _apply_pause).
 	var sfx: SfxPlayer = SfxPlayer.create(_spawn_manager)
 	sfx.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -695,7 +698,8 @@ func _on_match_menu_leave() -> void:
 	if NetManager.is_host():
 		var usual_ms: int = _round_flow.match_end_ms
 		_round_flow.match_end_ms = mini(usual_ms, LEAVE_MATCH_END_MS)
-		_round_flow.host_end_match()
+		# A la sala aunque las partidas se encadenen (P10): es lo que se ha pedido.
+		_round_flow.host_end_match(MatchState.NO_WINNER, true)
 		_round_flow.match_end_ms = usual_ms
 	else:
 		leave_to_menu()
