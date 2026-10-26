@@ -152,11 +152,16 @@ func test_it_takes_over_the_hit_sounds_from_sfx_player() -> void:
 	assert_eq(_particles.get_total_bursts(), 0)
 
 
-func test_a_light_hit_is_sparks_and_a_sound_and_nothing_else() -> void:
+func test_a_light_hit_is_sparks_a_splat_and_a_sound_and_nothing_else() -> void:
 	_combat.hit_confirmed.emit(_hit(LOCAL_VICTIM, 1, JAB_TENTHS))
 	assert_eq(_feel.sparks_light, 1)
 	assert_eq(_particles.get_burst_count(FxParticles.KIND_HIT_LIGHT), 1)
-	assert_eq(_particles.get_live_count(), FxParticles.HIT_LIGHT_SPARKS, "5 chispas")
+	assert_eq(_particles.get_burst_count(FxParticles.KIND_SPLAT), 1, "una rafaga de manchas (P6b)")
+	assert_eq(
+		_particles.get_live_count(),
+		FxParticles.HIT_LIGHT_SPARKS + FxParticles.SPLAT_COUNT,
+		"5 chispas y las manchas",
+	)
 	assert_almost_eq(
 		_particles.get_particle_position(0),
 		Vector2(40.0, -80.0),
@@ -181,9 +186,12 @@ func test_a_heavy_hit_holds_both_views_flashes_and_shakes() -> void:
 	_combat.hit_confirmed.emit(_hit(LOCAL_VICTIM, 1, STRONG_TENTHS))
 	assert_eq(_feel.sparks_heavy, 1)
 	assert_eq(_particles.get_burst_count(FxParticles.KIND_HIT_HEAVY), 1)
+	# Y, desde P6b, dos rafagas de manchas del color de la victima.
+	assert_eq(_feel.splats, 2)
+	assert_eq(_particles.get_burst_count(FxParticles.KIND_SPLAT), 2)
 	assert_eq(
 		_particles.get_live_count(),
-		FxParticles.HIT_HEAVY_SPARKS + FxParticles.HIT_HEAVY_FLASHES,
+		FxParticles.HIT_HEAVY_SPARKS + FxParticles.HIT_HEAVY_FLASHES + 2 * FxParticles.SPLAT_COUNT,
 	)
 	assert_eq(_sfx.get_request_count(SfxLibrary.HIT_HEAVY), 1)
 	assert_eq(_sfx.get_request_count(SfxLibrary.HIT_LIGHT), 0)

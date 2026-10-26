@@ -139,7 +139,9 @@ func test_every_particle_expires() -> void:
 		_particles.step(STEP)
 		ticks += 1
 	assert_eq(_particles.get_live_count(), 0, "de %d no queda ninguna" % live_before)
-	assert_lt(ticks, 100, "la que mas dura (KO) no llega a 0.85 s")
+	# Desde P6b las que mas duran son las manchas (FxParticles.SPLAT_MAX_LIFE, 1.4 s).
+	var longest: int = ceili(FxParticles.SPLAT_MAX_LIFE / STEP) + 1
+	assert_lte(ticks, longest, "la que mas dura (una mancha) no pasa de SPLAT_MAX_LIFE")
 	gut.p("la ultima particula caduco a los %d ticks" % ticks)
 
 

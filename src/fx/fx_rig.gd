@@ -25,7 +25,10 @@ extends Node
 ##     ticks despues de que su marca ATTACKING se encienda, en el puno de la pose que muestra (ver
 ##     _step_puppet_attack). Un ataque que se corta antes de golpear no echa nada. Avisa con
 ##     `attack_smoke_emitted`;
-##   - un anillo pequeno cuando un jugador (simulado o titere) reaparece en plena ronda.
+##   - un anillo pequeno cuando un jugador (simulado o titere) reaparece en plena ronda;
+##   - la media luna blanca del golpe mientras sale (StrikeTrail, sub-fase P6b): en un stickman
+##     de este PC, con su hitbox encendido; en un titere, en la ventana de golpe que se deduce de
+##     su marca ATTACKING (PUPPET_STRIKE_FROM_TICKS a PUPPET_STRIKE_TO_TICKS).
 ## Golpes y KO los pide quien lleve el combate, con burst (hit_light, hit_heavy, ko). Mientras eso
 ## no exista se pueden encender dos apanos, apagados por defecto: `knockback_bursts_enabled`
 ## (chispas en cada `knocked_back`) y `ko_bursts_enabled` (estallido cuando un jugador desaparece
@@ -57,6 +60,10 @@ const SMOKE_MIN_REACH: float = 0.7
 ## ticks antes y 2 despues de que el ataque empezara de verdad: con 10, el humo sale entre el tick
 ## 8 y el 12 del ataque, dentro de los ticks de golpe de los dos ataques sin arma (8-13 y 8-15).
 const PUPPET_SMOKE_DELAY_TICKS: int = 10
+## Ventana de golpe de un titere para su estela: de estos ticks desde que se enciende su marca
+## ATTACKING a estos otros (los ticks de golpe de los ataques sin arma van del 8 al 15).
+const PUPPET_STRIKE_FROM_TICKS: int = 8
+const PUPPET_STRIKE_TO_TICKS: int = 15
 ## Un lanzamiento a esta velocidad (px/s) o mas echa chispas de golpe fuerte.
 const HEAVY_LAUNCH_SPEED: float = 500.0
 ## Aterrizaje: ticks minimos en el aire, velocidad minima de caida (px/s) y ticks entre dos.
@@ -96,6 +103,7 @@ var _level_loader: LevelLoader = null
 var _glow: WorldEnvironment = null
 var _backdrop: Backdrop = null
 var _particles: FxParticles = null
+var _strike_trail: StrikeTrail = null
 var _overlay: CountdownOverlay = null
 var _glow_forced_off: bool = false
 ## Stickmen simulados aqui, por jugador, y lo que hace falta para ver aterrizajes y frenazos.
@@ -130,6 +138,8 @@ class PuppetTracker:
 	extends RefCounted
 
 	var was_attacking: bool = false
+	## Ticks desde que se encendio su marca ATTACKING (-1 = apagada).
+	var attack_ticks: int = -1
 	## Ticks que faltan para el humo del ataque que se esta viendo (0 = ninguno pendiente).
 	var smoke_wait: int = 0
 
@@ -179,11 +189,14 @@ func _ready() -> void:
 	_backdrop = Backdrop.new()
 	add_child(_backdrop)
 	_particles = FxParticles.new()
+	_strike_trail = StrikeTrail.create()
 	var fx_root: Node = get_node_or_null("../World/Fx")
 	if fx_root != null:
 		fx_root.add_child(_particles)
+		fx_root.add_child(_strike_trail)
 	else:
 		add_child(_particles)
+		add_child(_strike_trail)
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.name = "Overlay"
 	layer.layer = OVERLAY_LAYER
@@ -233,6 +246,10 @@ func describe_auto() -> String:
 
 func get_particles() -> FxParticles:
 	return _particles
+
+
+func get_strike_trail() -> StrikeTrail:
+	return _strike_trail
 
 
 func get_backdrop() -> Backdrop:
@@ -315,6 +332,12 @@ func _step_stickman(player_id: int, stickman: Stickman, tracker: Tracker) -> voi
 func _step_attack(player_id: int, stickman: Stickman, tracker: Tracker) -> void:
 	var seq: int = stickman.get_attack_seq()
 	var striking: bool = stickman.get_attack_controller().is_hitbox_active()
+	_strike_trail.track(
+		player_id,
+		stickman.get_fist_position(),
+		stickman.get_shoulder_position(),
+		striking and stickman.is_attacking(),
+	)
 	var was_striking: bool = tracker.was_striking
 	tracker.was_striking = striking
 	if seq == tracker.smoked_seq:
@@ -338,6 +361,19 @@ func _step_puppet_attack(player_id: int, shown: StickmanPuppet, tracker: PuppetT
 	var attacking: bool = shown.has_flag(RagdollCodec.Flag.ATTACKING)
 	var started: bool = attacking and not tracker.was_attacking
 	tracker.was_attacking = attacking
+	tracker.attack_ticks = tracker.attack_ticks + 1 if attacking else -1
+	var window: bool = (
+		tracker.attack_ticks >= PUPPET_STRIKE_FROM_TICKS
+		and tracker.attack_ticks <= PUPPET_STRIKE_TO_TICKS
+	)
+	var shown_pose: PackedFloat32Array = shown.get_pose()
+	var shown_far: bool = shown.is_striking_far()
+	_strike_trail.track(
+		player_id,
+		get_pose_fist(shown_pose, shown_far),
+		get_pose_shoulder(shown_pose, shown_far),
+		window,
+	)
 	if started:
 		tracker.smoke_wait = PUPPET_SMOKE_DELAY_TICKS
 		return
@@ -513,6 +549,7 @@ func _on_player_despawned(player_id: int) -> void:
 	var velocity: Vector2 = _last_velocities.get(player_id, Vector2.ZERO)
 	_last_centers.erase(player_id)
 	_last_velocities.erase(player_id)
+	_strike_trail.forget(player_id)
 	if known and ko_bursts_enabled and _is_playing_phase():
 		_auto(
 			AUTO_KO,
@@ -520,6 +557,12 @@ func _on_player_despawned(player_id: int) -> void:
 			clamp_to_view(center),
 			_color_of(player_id),
 			# Hacia dentro: de donde venia, que es lo que se alcanza a ver desde la pantalla.
+			-velocity,
+		)
+		_particles.burst(
+			FxParticles.KIND_SPLAT,
+			clamp_to_view(center),
+			_color_of(player_id),
 			-velocity,
 		)
 

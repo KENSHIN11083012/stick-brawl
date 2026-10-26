@@ -43,7 +43,8 @@ func after_each() -> void:
 
 func test_pieces_hang_where_they_should() -> void:
 	assert_eq(_particles.get_parent(), _fx_root, "las particulas, bajo World/Fx")
-	assert_eq(_fx_root.get_child_count(), 1, "y son el unico nodo que hay ahi")
+	assert_eq(_rig.get_strike_trail().get_parent(), _fx_root, "y la estela del puno (P6b)")
+	assert_eq(_fx_root.get_child_count(), 2, "y no hay nada mas ahi")
 	assert_not_null(_rig.get_node_or_null("Glow") as WorldEnvironment)
 	assert_eq(_rig.get_backdrop().get_parent(), _rig)
 	assert_false(_rig.get_backdrop().visible, "sin nivel no hay fondo")
@@ -92,7 +93,7 @@ func test_stickman_signals_become_bursts() -> void:
 	stickman.knocked_back.emit(Vector2(200.0, -100.0))
 	assert_eq(_particles.get_burst_count(FxParticles.KIND_HIT_LIGHT), 1, "lanzamiento flojo")
 	assert_eq(_rig.get_auto_count(FxRig.AUTO_HIT), 2)
-	assert_eq(_fx_root.get_child_count(), 1, "ninguna rafaga crea nodos")
+	assert_eq(_fx_root.get_child_count(), 2, "ninguna rafaga crea nodos (particulas y estela)")
 	assert_string_contains(_rig.describe_auto(), "jump=1 land=0 attack=0 spawn=0 hit=2 ko=0")
 
 
