@@ -360,7 +360,11 @@ $scenarios = @(
     # Sub-fase P8a: fases y castigo de los guardianes, uno por semilla (1 Portero, 2 Armadura, 3 Bufon,
     # 4 Trono), con fases cortas: destella y ruge al pasar a la 2 y a la 3; su golpe al 0 % da 25-30 % y no
     # saca del nivel, al 30 % tampoco y al 90 % si.
-    @{ Name = 'boss_stages'; Seconds = 60; Seeds = @(1, 2, 3, 4) }
+    @{ Name = 'boss_stages'; Seconds = 60; Seeds = @(1, 2, 3, 4) },
+    # Sub-fase P6c: el golpe con todo el cuerpo. Jab apuntado y sin apuntar: el pecho pasa de 55 grados
+    # en 16 ticks como mucho y vuelve derecho; golpe fuerte de 75 grados o mas; los pies se separan al
+    # menos el 35 % de la altura; 10 jabs seguidos sin dejar el suelo. Semilla 2: espejado.
+    @{ Name = 'punch_body'; Seconds = 25; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.

@@ -266,8 +266,13 @@ func test_striking_arm_is_faster_only_during_the_strike_pose() -> void:
 	var scales: PackedFloat32Array = _controller.get_muscle_scales(CONFIG)
 	assert_eq(scales.size(), Segment.COUNT)
 	for id: int in Segment.COUNT:
-		var striking: bool = id == Segment.Id.UPPER_ARM_NEAR or id == Segment.Id.FOREARM_NEAR
-		var expected: float = CONFIG.attack_muscle_speed if striking else 1.0
+		# Desde P6c al brazo que golpea lo lleva Stickman (musculos sueltos, 0) y pecho y cadera se
+		# lanzan hacia el golpe (attack_lean_speed).
+		var expected: float = 1.0
+		if id == Segment.Id.UPPER_ARM_NEAR or id == Segment.Id.FOREARM_NEAR:
+			expected = 0.0
+		elif PoseLibrary.LEAN_SEGMENTS.has(id):
+			expected = CONFIG.attack_lean_speed
 		assert_almost_eq(scales[id], expected, 0.0001, "%s" % Segment.NAMES[id])
 	_idle(_jab.startup_ticks + _jab.strike_pose_ticks)
 	assert_true(_controller.is_attacking(), "sigue en recuperacion")

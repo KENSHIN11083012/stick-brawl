@@ -2232,3 +2232,53 @@ ceden al caer): se endurecieron para que midan algo. El giro tras el golpe en el
 - **Fases:** `STAGE_PACE` 1 / 0,85 / 0,7. Con `period_ms` 4000, en la fase 3 (2800 ms) todo cabe: la espada vuelve a
   la mano a los 2780 ms y la última bomba del Bufón acaba justo a los 2800. Avisos: Portero 800 ms, Armadura 700,
   Trono 900 y Bufón 900 (el vuelo de la bomba), en todas las fases.
+
+## El golpe con todo el cuerpo (sub-fase P6c, 2026-10-25)
+
+> Pedido de Erick tras comparar en video su juego con *Stick Fight*: el puñetazo no arrastraba el cuerpo.
+> En el original (15 fps) cada golpe, también el flojo, tumba el cuerpo ~70° en 2 fotogramas (0.133 s =
+> 16 ticks), abre las piernas (~la mitad de la altura) y vuelve derecho en ~0.3 s. Se mide con
+> `punch_body` (M1, semillas 1 y 2).
+
+| Medida (`punch_body`) | Antes | Ahora | Umbral |
+|---|---|---|---|
+| Jab: inclinación máxima del pecho | 16-17.5° | ~73° | >= 55° |
+| Jab: tick en que pasa de 55° | nunca | 14-15 | <= 16 (el plan decía 12, mal redondeado; OK de Erick) |
+| Jab: inclinación 36 ticks después de acabar | 0.3-0.9° | ~3° | <= 15° |
+| Pies separados al golpear (parte de la altura, 110 px) | 0.05-0.06 | 0.45-0.56 | >= 0.35 |
+| Golpe fuerte: inclinación máxima | 77.6° | ~85° | >= 75° |
+| 10 jabs seguidos: ticks sin suelo / de pie 60 ticks después | 0 / sí | 0 / sí | 0 / sí |
+
+Qué cambia y por qué:
+
+- **Jab** (`data/attacks/jab.tres`): `strike_chest_degrees` 0 → 48 y `windup_chest_degrees` -16 → -4 (sin
+  echarse atrás antes de tumbarse). P6a lo había dejado en 0 porque el brazo, que iba respecto al pecho, se
+  torcía; ahora el brazo lo lleva Stickman (abajo).
+- **La inclinación llega antes** (`AttackController.get_lean_blend`, `LEAN_RAMP_RATIO` 0.5): entera a mitad
+  del arranque, mientras el brazo aún sale. Apuntando, en el arranque el pecho ya no se queda en la pose de
+  cargar (-5°): sin eso el jab apuntado iba 20° por detrás.
+- **Pecho y cadera más rápidos al golpear** (`attack_lean_speed` 2.0, `PoseLibrary.LEAN_SEGMENTS`). Con 3-4
+  pasaba de 55° en 11-12 ticks, pero la cadera subía 6 px y el atacante dejaba el suelo en `punch` (near,
+  semilla 2: 19 ticks). Con 2.0 no sube: de ahí los 16 ticks. Un empujón mayor al empezar
+  (`LUNGE_LEAN_RATIO` 1.2-2.0) movía la cadera hacia atrás y el puño no llegaba: se quedó en 0.35.
+- **Zancada** (`PUNCH_STRIKE`, solo de pie y quieto): muslo de delante +35° con la rodilla a -30°, el de atrás
+  -35° con -5°. Bajar la cadera con las piernas abiertas (`height_offset`) la hacía rebotar más: descartado.
+- **El brazo que golpea lo lleva Stickman también sin apuntar** (`get_arm_bend_degrees` da `STRIKE_BEND` en
+  la pose de golpe). En "adelante", el brazo y el pecho giran al revés: con el pecho tumbado L grados, un brazo
+  que va respecto al pecho queda L grados más abajo. Compensarlo en la pose no bastaba: el brazo que había
+  hecho de contrapeso tenía que dar media vuelta y los músculos no llegaban (en `punch`, puños de -20 a 27 px).
+  Llevado por Stickman, todos los jabs llegan a ~40 px del hombro.
+- **El brazo apunta a un punto de la línea de apuntado** (`STRIKE_TARGET_DISTANCE` 70 px desde el origen),
+  no en paralelo: al tumbarse el hombro baja y el puño salía 25-26° hacia abajo (`aim_punch`, máximo 25).
+- **El brazo de contrapeso suma la inclinación de más del pecho** (`apply_pose`): va respecto al pecho, y con
+  el pecho tumbado 70° acababa apuntando atrás y arriba. En la ráfaga de red (`attack_smoke/basic`, jabs cada
+  40 ticks) ese brazo daba el golpe siguiente y tenía que dar casi una vuelta: la bocanada del títere salía a
+  76° (máximo 30). Ahora, como mucho 18°.
+- **Cargando, el contrapeso va con los músculos del golpe** (`get_muscle_scales`, solo en la pose de carga): el
+  brazo que acababa de golpear seguía balanceándose delante y el títere no sabía cuál iba a golpear
+  (`test_a_pose_tells_which_arm_strikes`: margen 0.6 px de 8). Ahora 25, 16 y 14 px (antes de P6c, 22, 12 y
+  17). También al golpear lo dejaba muy atrás para el golpe siguiente: por eso solo al cargar.
+- **`punch` (4c) mide de otra forma, con los mismos números** (OK de Erick): el puño se mide desde el hombro
+  (lo que se estira el brazo; desde la cadera, que se mueve con la inclinación, ya no medía el brazo) y el
+  rival se recoloca 1 tick antes de cada pulsación (eran 3; el atacante aún se movía 1.5-1.9 px al volver de
+  la inclinación).

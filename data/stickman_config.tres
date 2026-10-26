@@ -129,6 +129,7 @@ attack_muscle_speed = 3.0
 attack_muscle_freq_hz = 5.0
 attack_muscle_zeta = 1.0
 attack_firm_ticks = 40
+attack_lean_speed = 2.0
 line_width = 4.4
 head_draw_radius = 8.6
 limb_corner_px = 5.0

@@ -4743,3 +4743,24 @@ sus `[PENDIENTE]`.
 - Pendiente de Erick: jugar los cuatro mapas de Jefes (`play.cmd --quick=2 --level=160` a 163) mas de 80 s y decir si
   las fases y el castigo se sienten bien. Siguiente: P8b.
 - Gate: `import OK | lint OK | fmt OK | gut 2012/2012 | M1 275/275 | M2 176/176`.
+
+### P6c: el golpe con todo el cuerpo (2026-10-25, rama `feat/p6c-punch-body`)
+
+- Erick grabó su juego y el original alternando ventanas (`.out\agent\comparacion.mkv`, fuera del repo) y lo
+  pasó por Gemini. Revisado fotograma a fotograma: Gemini acertaba en el puñetazo (el cuerpo no acompañaba) y
+  no en el reposo ni en el salto (en sus tiempos el muñeco estaba pegando, no quieto ni saltando). Reposo y
+  salto quedan para cuando haya un video a pantalla completa con 3 s quieto y saltos en cada juego.
+- **Jab:** el pecho se tumba ~73° (antes 16°), pasa de 55° en 14-15 ticks y vuelve derecho. **Golpe fuerte:**
+  ~85°. **Zancada:** los pies se abren al 45-56 % de la altura (antes 5 %). Diez jabs seguidos sin dejar el
+  suelo. Escenario nuevo `punch_body` (M1) y `test_punch_body.gd`. Números y por qué, en `docs/TUNING.md`.
+- **Cambios de fondo:** el brazo que golpea lo lleva Stickman también sin apuntar, y apunta a un punto de la
+  línea de apuntado; el brazo de contrapeso suma la inclinación de más del pecho, y cargando va con los
+  músculos del golpe; pecho y cadera van más rápidos al golpear (`attack_lean_speed`).
+- **OK de Erick a mitad de la sub-fase:** el umbral de "lo deprisa que se tumba" pasa de 12 a 16 ticks (el
+  original mide 0,133 s = 16; los 12 del plan eran un redondeo mío) y `punch` (4c) mide de otra forma con los
+  mismos números (el puño desde el hombro y el rival recolocado 1 tick antes de cada pulsación).
+- Gate: 3 intentos. El 1 falló en `attack_smoke/basic` (la bocanada del títere salía a 76° en la ráfaga:
+  el contrapeso; arreglado) y `mech_boxes/lag` (intermitente, ángulo -180 frente a 180); el 2, por el formato
+  de una línea del test nuevo.
+- Pendiente de Erick: probar los puñetazos en el juego y decir si ya se parece al original.
+- Gate: `import OK | lint OK | fmt OK | gut 2020/2020 | M1 277/277 | M2 176/176`.

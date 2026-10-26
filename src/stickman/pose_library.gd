@@ -36,7 +36,9 @@ enum AttackPose {
 }
 
 ## Punetazo con el brazo cercano (docs/PLAN.md 5.3). Preparacion: torso algo hacia atras y brazo
-## recogido. Golpe: torso hacia delante y brazo estirado al frente.
+## recogido. Golpe: torso hacia delante y brazo estirado al frente, y (de pie y quieto) las piernas
+## abiertas en zancada como en el original (P6c): la de delante adelantada y doblada, la de atras
+## estirada hacia atras.
 const PUNCH_PREP: Array[float] = [
 	0.0,
 	-10.0,
@@ -50,7 +52,7 @@ const PUNCH_PREP: Array[float] = [
 	-15.0,
 	-15.0,
 ]
-const PUNCH_STRIKE: Array[float] = [0.0, 15.0, 8.0, 85.0, 5.0, 20.0, 5.0, 10.0, -15.0, -15.0, -15.0]
+const PUNCH_STRIKE: Array[float] = [0.0, 15.0, 8.0, 85.0, 5.0, 20.0, 5.0, 35.0, -30.0, -35.0, -5.0]
 
 ## Punetazo apuntado. Con el brazo doblado PUNCH_CHAMBER_BEND grados por el codo y el hombro girado
 ## la mitad hacia atras, el puno queda recogido delante del hombro, sobre la misma linea por la que
@@ -92,6 +94,8 @@ const LEG_SEGMENTS: Array[int] = [
 const PUNCH_STRIKING_SEGMENTS: Array[int] = [Segment.Id.UPPER_ARM_NEAR, Segment.Id.FOREARM_NEAR]
 const PUNCH_STRIKING_SEGMENTS_FAR: Array[int] = [Segment.Id.UPPER_ARM_FAR, Segment.Id.FOREARM_FAR]
 const NO_SEGMENTS: Array[int] = []
+## Segmentos que se lanzan hacia el golpe con el cuerpo (StickmanConfig.attack_lean_speed).
+const LEAN_SEGMENTS: Array[int] = [Segment.Id.CHEST, Segment.Id.HIP]
 
 const RUN_HIP_LEAN: float = 6.0
 const RUN_CHEST_LEAN: float = 10.0

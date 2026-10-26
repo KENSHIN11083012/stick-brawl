@@ -88,8 +88,10 @@ const WIRING_TAP_TICKS: int = 2
 const MAX_SPAWN_PUSH: float = 80.0
 ## El rival se recoloca estos ticks antes de cada pulsacion. Eran 8: desde P6a el golpe inclina mas
 ## el cuerpo y el atacante sigue volviendo de la inclinacion del golpe anterior (su centro se mueve
-## ~2 px en esos 8 ticks), asi que se recoloca mas cerca de la pulsacion.
-const ALIGN_LEAD: int = 3
+## ~2 px en esos 8 ticks), asi que se recoloca mas cerca de la pulsacion. Desde P6c cada jab tumba el
+## cuerpo unos 70 grados y en 3 ticks el atacante aun se movia 1.5-1.9 px: se recoloca el tick antes
+## de la pulsacion (OK de Erick, 2026-10-25; en el mismo tick la recolocacion aun no se ha aplicado).
+const ALIGN_LEAD: int = 1
 const STRONG_HOLD_TICKS: int = 40
 const MAX_EXTRA_HOLD_TICKS: int = 20
 const REST_TICKS: int = 90
@@ -97,10 +99,13 @@ const REST_TICKS: int = 90
 const DUMMY_SWAY: float = 1.0
 const MAX_PRESS_DISTANCE_ERROR: float = 1.5
 const IMPACT_TOLERANCE: float = 3.0
-## Lo que debe adelantarse el puno respecto a la cadera, como minimo, mientras el hitbox detecta: el
-## golpe se tiene que ver llegar. Medido: 42-44 px el primer jab y 33-35 los siguientes (el brazo aun
+## Lo que debe adelantarse el puno, como minimo, mientras el hitbox detecta: el golpe se tiene que ver
+## llegar. Medido (4c, desde la cadera): 42-44 px el primer jab y 33-35 los siguientes (el brazo aun
 ## esta volviendo del anterior); el brazo estirado del todo llega a 48. Sin acelerar el brazo
 ## (attack_muscle_speed = 1) se queda en 24 px el primer jab y en 13-15 los siguientes, y falla.
+## Desde P6c se mide desde el HOMBRO del brazo que golpea (lo que se estira el brazo): cada jab tumba
+## el cuerpo unos 70 grados y la cadera se mueve con el, asi que desde ella ya no media el brazo
+## (OK de Erick, 2026-10-25). El brazo de 40 px estirado llega a ~40.
 const MIN_FIST_REACH: float = 27.0
 
 ## Los limites de sc_stand.
@@ -432,7 +437,7 @@ func _measure() -> void:
 		_monitor_ticks[hitbox.attack_seq] = _monitor_ticks.get(hitbox.attack_seq, 0) + 1
 		# El puno del brazo que golpea (los toques alternan de brazo).
 		var fist: Vector2 = _attacker.get_fist_position()
-		var forward: float = (fist.x - _attacker.get_center().x) * _attacker.facing
+		var forward: float = (fist.x - _attacker.get_shoulder_position().x) * _attacker.facing
 		var best: float = -INF
 		if _fist_reach.has(hitbox.attack_seq):
 			best = _fist_reach[hitbox.attack_seq]

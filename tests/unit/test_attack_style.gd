@@ -155,9 +155,12 @@ func test_the_pose_has_the_other_arm_behind_and_the_chest_winds_then_follows() -
 		PoseLibrary.PUNCH_STRIKE[Segment.Id.CHEST],
 		"el pecho se pasa",
 	)
+	# El brazo va respecto al pecho y "adelante" de los dos gira al reves: en el mundo, el brazo esta
+	# a (brazo - pecho). Desde P6c el contrapeso suma la inclinacion de mas del pecho para no irse
+	# hacia atras y arriba; en el mundo sigue yendose mas atras.
 	assert_lt(
-		striking[Segment.Id.UPPER_ARM_FAR],
-		charging[Segment.Id.UPPER_ARM_FAR] + 0.001,
+		striking[Segment.Id.UPPER_ARM_FAR] - striking[Segment.Id.CHEST],
+		charging[Segment.Id.UPPER_ARM_FAR] - charging[Segment.Id.CHEST] + 0.001,
 		"y el otro brazo se va mas atras",
 	)
 
