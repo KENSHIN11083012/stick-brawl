@@ -86,8 +86,10 @@ const MAX_TAP_TICKS: int = 5
 const WIRING_TAP_TICKS: int = 2
 ## Empujon lateral al aparecer (px/s), distinto en cada semilla.
 const MAX_SPAWN_PUSH: float = 80.0
-## El rival se recoloca estos ticks antes de cada pulsacion.
-const ALIGN_LEAD: int = 8
+## El rival se recoloca estos ticks antes de cada pulsacion. Eran 8: desde P6a el golpe inclina mas
+## el cuerpo y el atacante sigue volviendo de la inclinacion del golpe anterior (su centro se mueve
+## ~2 px en esos 8 ticks), asi que se recoloca mas cerca de la pulsacion.
+const ALIGN_LEAD: int = 3
 const STRONG_HOLD_TICKS: int = 40
 const MAX_EXTRA_HOLD_TICKS: int = 20
 const REST_TICKS: int = 90

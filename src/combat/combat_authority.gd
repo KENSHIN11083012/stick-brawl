@@ -889,7 +889,15 @@ func _launch(victim: Stickman, hit: Protocol.HitEvent) -> void:
 		# Un golpe flojo no lanza: sacude a la victima en el sitio.
 		victim.apply_flinch(hit.facing, hitstun_seconds)
 	else:
-		victim.apply_knockback(hit.velocity, hitstun_seconds, hit.hit_position)
+		# Un golpe de otro jugador (punos, armas) hace girar el cuerpo entero, como en el original; uno del
+		# nivel (trampas, sin atacante) no: con el giro la victima volvia a caer sobre los pinchos o la
+		# sierra y se llevaba golpes de mas (medido en `trap_spikes` y `trap_saw`).
+		victim.apply_knockback(
+			hit.velocity,
+			hitstun_seconds,
+			hit.hit_position,
+			hit.attacker_id >= 0,
+		)
 	hit_applied.emit(hit)
 
 

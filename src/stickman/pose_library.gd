@@ -68,7 +68,7 @@ const PUNCH_SHOULDER_MIN: float = -60.0
 const PUNCH_SHOULDER_MAX: float = 175.0
 
 ## La cadera acompana al pecho en esta parte de su giro de la animacion del golpe.
-const STYLE_HIP_FOLLOW: float = 0.4
+const STYLE_HIP_FOLLOW: float = 0.6
 ## Brazo de compensacion durante un ataque con `counter_arm_degrees`: hombro y codo cuando cuelga atras
 ## (siempre algo detras del cuerpo: asi se distingue del brazo que golpea) y lo que se va mas atras al
 ## golpear, como parte de counter_arm_degrees.
@@ -173,12 +173,15 @@ static func punch_aimed(
 	chest += chest_extra * level
 	pose[Segment.Id.CHEST] = chest
 	var hip: float = PUNCH_STRIKE[Segment.Id.HIP] * level if bend_degrees <= 0.0 else 0.0
-	pose[Segment.Id.HIP] = hip + chest_extra * STYLE_HIP_FOLLOW * level
+	var hip_follow: float = chest_extra * STYLE_HIP_FOLLOW * level
+	pose[Segment.Id.HIP] = hip + hip_follow
 	var elbow: float = PUNCH_STRIKE[Segment.Id.FOREARM_NEAR] + bend_degrees
 	# Angulo, respecto a la vertical hacia abajo, de la linea hombro-puno que se quiere en el mundo.
 	var line: float = 90.0 + pitch + PUNCH_LINE_LIFT * level
-	# El hombro se pide respecto al pecho, y el puno queda medio codo por delante del brazo.
-	var shoulder: float = line - chest - elbow * 0.5
+	# El hombro se pide respecto al pecho, y el puno queda medio codo por delante del brazo. La cadera
+	# que acompana al pecho (`hip_follow`) tambien gira el brazo: se descuenta. Desde P6a el golpe la
+	# inclina hasta 30 grados y, sin esto, el brazo apuntado se desviaba otro tanto (`attack_smoke`).
+	var shoulder: float = line - chest - hip_follow - elbow * 0.5
 	pose[Segment.Id.UPPER_ARM_NEAR] = clampf(shoulder, PUNCH_SHOULDER_MIN, PUNCH_SHOULDER_MAX)
 	pose[Segment.Id.FOREARM_NEAR] = elbow
 	return pose

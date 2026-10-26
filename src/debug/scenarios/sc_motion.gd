@@ -1,9 +1,9 @@
 extends Scenario
 ## Mide con numeros lo "vivo" que se ve el stickman cuando nadie le pega (pase de animacion,
 ## docs/TUNING.md "Cuerpo vivo"), en cuatro fases y con un stickman nuevo en cada una:
-##   0 idle       de pie y sin tocar el mando: el cuerpo se mueve (respira, los brazos se balancean,
-##                las rodillas van flexionadas) pero ni se cae ni se va del sitio. Un titere que
-##                recibe su pose por el codec de red se mueve lo mismo
+##   0 idle       de pie y sin tocar el mando: recto y quieto, como en el original (desde P6a; antes
+##                respiraba y balanceaba los brazos), sin caerse ni irse del sitio. Un titere que
+##                recibe su pose por el codec de red se queda igual de quieto
 ##   1 run        correr a fondo y soltar: se inclina hacia donde corre, los brazos van al reves que
 ##                las piernas, y al frenar el torso se echa atras
 ##   2 run_half   correr con el mando a medias: se inclina menos que a fondo
@@ -55,11 +55,17 @@ const HEAD_RADIUS: float = 10.0
 const TICK_MS: float = 1000.0 / 120.0
 
 # --- Umbrales (fijados antes de afinar; docs/TUNING.md tiene la tabla de antes y despues) ---
-# Reposo. Antes: la cadera subia y bajaba 0.75 px (aun asentandose), el antebrazo se movia 0.03 rad,
-# las rodillas iban a 0.35 rad y el cuerpo se iba 10 px del sitio en los 5 s (resbalaba a 2 px/s).
-const MIN_IDLE_HIP_TRAVEL: float = 1.5
-const MIN_IDLE_ARM_TRAVEL: float = 0.1
-const MIN_IDLE_KNEE_FLEX: float = 0.5
+# Reposo. Antes del pase de animacion (2026-10-12): la cadera subia y bajaba 0.75 px, el antebrazo
+# se movia 0.03 rad, las rodillas iban a 0.35 rad y el cuerpo se iba 10 px del sitio en los 5 s. El
+# pase pedia moverse (cadera >= 1.5 px, antebrazo >= 0.1 rad, rodillas >= 0.5 rad: 2.15 / 0.21 /
+# 0.75). Desde P6a (2026-10-24, OK de Erick) es al reves, como en el original: recto y quieto.
+const MAX_IDLE_HIP_TRAVEL: float = 1.0
+const MAX_IDLE_ARM_TRAVEL: float = 0.1
+const MAX_IDLE_KNEE_FLEX: float = 0.25
+## Por debajo de esto el original casi no se mueve y la razon titere/original no dice nada: el
+## titere solo tiene que quedarse igual de quieto.
+const MIRROR_MIN_HIP: float = 0.5
+const MIRROR_MIN_ARM: float = 0.05
 const MAX_IDLE_DRIFT: float = 3.0
 const MAX_HEIGHT_ERROR: float = 5.0
 const MAX_CHEST_TILT: float = 0.15
@@ -453,20 +459,20 @@ func _close_idle(label: String, row: Dictionary) -> void:
 	row["ungrounded_ticks"] = _ungrounded_ticks
 	row["mirror_hip_ratio"] = snappedf(hip_ratio, 0.01)
 	row["mirror_arm_ratio"] = snappedf(arm_ratio, 0.01)
-	if _hip_height.get_range() < MIN_IDLE_HIP_TRAVEL:
+	if _hip_height.get_range() > MAX_IDLE_HIP_TRAVEL:
 		_problems.append(
-			"%s: la cadera solo sube y baja %.2f px (min %.1f)"
-			% [label, _hip_height.get_range(), MIN_IDLE_HIP_TRAVEL]
+			"%s: la cadera sube y baja %.2f px (max %.1f)"
+			% [label, _hip_height.get_range(), MAX_IDLE_HIP_TRAVEL]
 		)
-	if _arm_angle.get_range() < MIN_IDLE_ARM_TRAVEL:
+	if _arm_angle.get_range() > MAX_IDLE_ARM_TRAVEL:
 		_problems.append(
-			"%s: el antebrazo solo se mueve %.3f rad (min %.2f)"
-			% [label, _arm_angle.get_range(), MIN_IDLE_ARM_TRAVEL]
+			"%s: el antebrazo se mueve %.3f rad (max %.2f)"
+			% [label, _arm_angle.get_range(), MAX_IDLE_ARM_TRAVEL]
 		)
-	if knee < MIN_IDLE_KNEE_FLEX:
+	if knee > MAX_IDLE_KNEE_FLEX:
 		_problems.append(
-			"%s: rodillas flexionadas %.2f rad de media (min %.2f)"
-			% [label, knee, MIN_IDLE_KNEE_FLEX]
+			"%s: rodillas flexionadas %.2f rad de media (max %.2f)"
+			% [label, knee, MAX_IDLE_KNEE_FLEX]
 		)
 	if _max_drift > MAX_IDLE_DRIFT:
 		_problems.append(
@@ -492,7 +498,22 @@ func _close_idle(label: String, row: Dictionary) -> void:
 		)
 	if _ungrounded_ticks > 0:
 		_problems.append("%s: %d ticks sin suelo" % [label, _ungrounded_ticks])
-	if hip_ratio < MIN_MIRROR_RATIO or arm_ratio < MIN_MIRROR_RATIO:
+	var hip_still: bool = _hip_height.get_range() < MIRROR_MIN_HIP
+	var arm_still: bool = _arm_angle.get_range() < MIRROR_MIN_ARM
+	if hip_still and _mirror_height.get_range() > MAX_IDLE_HIP_TRAVEL:
+		_problems.append(
+			"%s: el titere sube y baja %.2f px (max %.1f)"
+			% [label, _mirror_height.get_range(), MAX_IDLE_HIP_TRAVEL]
+		)
+	if arm_still and _mirror_arm.get_range() > MAX_IDLE_ARM_TRAVEL:
+		_problems.append(
+			"%s: el antebrazo del titere se mueve %.3f rad (max %.2f)"
+			% [label, _mirror_arm.get_range(), MAX_IDLE_ARM_TRAVEL]
+		)
+	if (
+		(not hip_still and hip_ratio < MIN_MIRROR_RATIO)
+		or (not arm_still and arm_ratio < MIN_MIRROR_RATIO)
+	):
 		_problems.append(
 			"%s: el titere se mueve menos que el original (cadera x%.2f, brazo x%.2f; min x%.1f)"
 			% [label, hip_ratio, arm_ratio, MIN_MIRROR_RATIO]
