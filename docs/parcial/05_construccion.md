@@ -418,7 +418,7 @@ versiones publicadas:
   Stick Brawl v0.2.0", con el build `super-stick-brawl-v0.2.0-win64.zip` (53 676 270 bytes) adjunto: es la release
   intermedia que pide la guía.
 - 1.0.0, la versión entregada (2026-10-26), con el tag anotado `v1.0.0`, su release de GitHub con el zip de Windows
-  ({{ZIP_MB}} MB; SHA-256 `{{SHA_ZIP}}`) y la misma build en itch.io. Su gate: `{{GATE_V1}}`.
+  (51,3 MB; SHA-256 `2d8fba6cf818b2cb64e27ad8dbb85c8f984a0b9777a48ce6949b993b1ceb7c66`) y la misma build en itch.io. Su gate: `import OK | lint OK | fmt OK | gut 2042/2042 | M1 290/290 | M2 177/177 (intermitentes: weapon_pickup/client_throws 5/5, mech_boxes/puncher_host 5/5)`.
 
 `Protocol.VERSION` es aparte y solo sube cuando cambian los mensajes de red: 23 en la 0.2.0 y 26 en la 1.0.0 (24 en
 P7, 25 en P8a y 26 en P8b). Un build 0.2.0 no puede unirse a una partida 1.0.0. La @tab:d7-tags lista los tags.

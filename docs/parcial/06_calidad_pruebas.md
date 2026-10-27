@@ -39,7 +39,7 @@ No se prueba:
 
 - **Proyecto:** el repositorio en la versión 1.0.0 (tag `v1.0.0`), con Godot 4.7.2-stable (ADR-011) y Rapier 2D
   0.36.0 (ADR-002). Es la rama `main` con las sub-fases P1 a P10 integradas por los pull requests #1 a #14.
-- **Build:** `super-stick-brawl-win64.zip` ({{ZIP_MB}} MB, SHA-256 `{{SHA_ZIP}}`), exportado con `tools\export.ps1`
+- **Build:** `super-stick-brawl-win64.zip` (51,3 MB, SHA-256 `2d8fba6cf818b2cb64e27ad8dbb85c8f984a0b9777a48ce6949b993b1ceb7c66`), exportado con `tools\export.ps1`
   a partir del tag de la versión y adjunto a la release `v1.0.0` de GitHub.
 - **Escenas y scripts:** `src/game/main.tscn` (la única escena principal, 4.4.1), los niveles `src/levels/*.tscn`, los
   55 mapas de `data/maps/` y los 362 scripts `.gd` de `src/`.
@@ -138,7 +138,7 @@ pasan en la versión 1.0.0.
 
 La @tab:d8-pu-resultado muestra cómo creció el conjunto de pruebas en las sub-fases del parcial. Cada fila es la línea
 `Gate:` del commit que cerró la sub-fase, todas en verde. La línea del gate completo sobre la versión 1.0.0 es
-`{{GATE_V1}}`.
+`import OK | lint OK | fmt OK | gut 2042/2042 | M1 290/290 | M2 177/177 (intermitentes: weapon_pickup/client_throws 5/5, mech_boxes/puncher_host 5/5)`.
 
 Tabla: Resultado del gate en cada sub-fase del parcial {#tab:d8-pu-resultado}
 

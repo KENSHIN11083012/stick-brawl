@@ -22,7 +22,7 @@ Tabla: Requisitos del equipo para jugar {#tab:d9-requisitos}
 | Gráfica | Compatible con DirectX 12 |
 | Controles | Teclado y ratón; opcionalmente, un segundo jugador en el mismo teclado y hasta 4 mandos |
 | Red (opcional) | Red local para jugar en la misma casa; conexión a internet para jugar con código de sala |
-| Espacio | {{ZIP_MB}} MB para el zip de la versión 1.0.0, más lo que ocupa descomprimido |
+| Espacio | 51,3 MB para el zip de la versión 1.0.0, más lo que ocupa descomprimido |
 
 ### 7.1.3 Descarga y ejecución
 

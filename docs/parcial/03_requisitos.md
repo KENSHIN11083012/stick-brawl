@@ -295,7 +295,7 @@ Tabla: Requisitos funcionales {#tab:rf}
 | RF-57 | Partidas encadenadas | El sistema debe, al acabar una partida (3000 ms después de entrar en `MATCH_END`), empezar en el anfitrión la siguiente en el nivel siguiente según la regla de la caja `NIVEL` (o el siguiente de la lista) con los mismos jugadores, cada uno en el punto de aparición libre más cercano a su posición relativa en el nivel anterior; y volver a la sala solo si se pide con `Salir al lobby` o si quedan menos de 2 jugadores. Los clientes siguen lo que anuncia el anfitrión. | Should | Tras ganar una partida local de 2 jugadores, 3 s después empieza otra en otro nivel sin pasar por la sala, con la corona sobre el ganador; `Salir al lobby` lleva a la sala.<br>Fuente: `src/game/round_flow.gd:29-33`, `:61` (`chain_matches`), `:298-302` (`_can_chain`), `:307-323` (`_chain_next_match`), `:328` (`get_carried_spawn`); `src/game/main.gd:130` | GDD 2.3.2 y 2.5.4; HU-60; ADR-017 | Implementado |
 
 Nota. Elaboración propia a partir del código. Prioridad: estimación del equipo. `Implementado` = presente en la
-versión 1.0.0 y cubierto por las pruebas del gate {{GATE_V1}} (@tab:trazabilidad). Rutas de los scripts que la tabla cita solo por su nombre: `src/game/` (`main.gd`, `round_flow.gd`, `match_referee.gd`,
+versión 1.0.0 y cubierto por las pruebas del gate `import OK | lint OK | fmt OK | gut 2042/2042 | M1 290/290 | M2 177/177 (intermitentes: weapon_pickup/client_throws 5/5, mech_boxes/puncher_host 5/5)` (@tab:trazabilidad). Rutas de los scripts que la tabla cita solo por su nombre: `src/game/` (`main.gd`, `round_flow.gd`, `match_referee.gd`,
 `level_picker.gd`, `lobby_options.gd`); `src/lobby/` (`arena_lobby.gd`, `lobby_menu.gd`); `src/ui/` (`match_menu.gd`,
 `results_overlay.gd`, `countdown_overlay.gd`, `credits_screen.gd`); `src/input/` (`device_join.gd`, `keyboard_input_provider.gd`,
 `gamepad_input_provider.gd`, `debug_input.gd`); `src/core/` (`settings.gd`, `match_rules.gd`); `src/autoload/`
@@ -422,7 +422,7 @@ juego corra conectado al depurador del editor (Godot Engine, s. f.-b).
 ### 3.3.1 Estado de la verificación en la versión 1.0.0
 
 Los resultados se registran en el capítulo 6 (@tab:cp-resumen y @tab:rendimiento). Sobre la versión 1.0.0 el gate
-completo, corrido en el equipo de referencia, dio `{{GATE_V1}}`. Con él, el estado de cada RNF es este:
+completo, corrido en el equipo de referencia, dio `import OK | lint OK | fmt OK | gut 2042/2042 | M1 290/290 | M2 177/177 (intermitentes: weapon_pickup/client_throws 5/5, mech_boxes/puncher_host 5/5)`. Con él, el estado de cada RNF es este:
 
 - Verificados por el gate de la versión 1.0.0: RNF-02 (`perf4`), RNF-03, RNF-05, RNF-06, RNF-08, RNF-09, RNF-10,
   RNF-11, RNF-12, RNF-13, RNF-14 y RNF-16. RNF-04 también, con la métrica de la tabla: los tres ciclos completos de
