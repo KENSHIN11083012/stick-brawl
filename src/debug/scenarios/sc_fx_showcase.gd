@@ -463,6 +463,10 @@ func _check_default_play() -> void:
 	_expect_auto(FxRig.AUTO_LAND, lands, "aterrizajes")
 	_expect_auto(FxRig.AUTO_SPAWN, respawns, "reapariciones")
 	var smokes: int = _rig.get_auto_count(FxRig.AUTO_ATTACK)
+	# Polvo al correr (P6d): sale solo, a pasos; se cuenta aparte y entra en el polvo.
+	var runs: int = _rig.get_auto_count(FxRig.AUTO_RUN)
+	metrics["run_dust"] = runs
+	_expect(runs >= 1, "corriendo no salio nada de polvo")
 	metrics["attacks_seen"] = _attacks_seen
 	_expect(_attacks_seen >= 3, "solo hubo %d ataques" % _attacks_seen)
 	_expect(
@@ -507,9 +511,9 @@ func _check_default_play() -> void:
 		"silbidos: %d para %d ataques" % [_feel.whooshes, _attacks_seen],
 	)
 	_expect(
-		_particles.get_burst_count(FxParticles.KIND_DUST) == jumps + lands,
-		"polvo: %d rafagas para %d saltos y %d aterrizajes"
-		% [_particles.get_burst_count(FxParticles.KIND_DUST), jumps, lands],
+		_particles.get_burst_count(FxParticles.KIND_DUST) == jumps + lands + runs,
+		"polvo: %d rafagas para %d saltos, %d aterrizajes y %d pasos corriendo"
+		% [_particles.get_burst_count(FxParticles.KIND_DUST), jumps, lands, runs],
 	)
 	_expect(
 		_particles.get_burst_count(FxParticles.KIND_SPAWN) == respawns,
@@ -521,15 +525,24 @@ func _check_default_play() -> void:
 		"humo: %d rafagas para %d ataques con humo"
 		% [_particles.get_burst_count(FxParticles.KIND_SMOKE), smokes],
 	)
+	# Manchas del color de la victima (P6b): una rafaga por golpe flojo y dos por golpe fuerte.
+	var splats: int = light_hits + 2 * heavy_hits
 	_expect(
-		_particles.get_total_bursts() == jumps + lands + respawns + smokes + light_hits + heavy_hits,
+		_particles.get_burst_count(FxParticles.KIND_SPLAT) == splats,
+		"manchas: %d rafagas para %d golpes flojos y %d fuertes"
+		% [_particles.get_burst_count(FxParticles.KIND_SPLAT), light_hits, heavy_hits],
+	)
+	_expect(
+		_particles.get_total_bursts()
+		== (jumps + lands + runs + respawns + smokes + light_hits + heavy_hits + splats),
 		"jugando tal cual salieron %d rafagas (%s)"
 		% [_particles.get_total_bursts(), _particles.describe_bursts()],
 	)
 	var expected: int = (
-		(jumps + lands) * FxParticles.DUST_COUNT + respawns * FxParticles.SPAWN_COUNT
+		(jumps + lands + runs) * FxParticles.DUST_COUNT + respawns * FxParticles.SPAWN_COUNT
 		+ smokes * FxParticles.SMOKE_COUNT + light_hits * FxParticles.HIT_LIGHT_SPARKS
 		+ heavy_hits * (FxParticles.HIT_HEAVY_SPARKS + FxParticles.HIT_HEAVY_FLASHES)
+		+ splats * FxParticles.SPLAT_COUNT
 	)
 	_expect(
 		_particles.get_emitted_count() == expected and _particles.get_dropped_count() == 0,

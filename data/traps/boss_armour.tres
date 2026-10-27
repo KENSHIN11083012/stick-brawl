@@ -6,9 +6,9 @@
 script = ExtResource("1_attack")
 id = 48
 display_name = "Espada de la Armadura"
-damage = 14.0
-base_knockback = 90.0
-knockback_growth = 85.0
+damage = 26.0
+base_knockback = 10.0
+knockback_growth = 120.0
 angle_degrees = 35.0
 reach = 70.0
 hitbox_radius = 35.0

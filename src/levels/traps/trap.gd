@@ -1,7 +1,9 @@
 class_name Trap
 extends Node2D
-## Trampa de un nivel: una zona del mundo que hace dano y lanza a quien la toca. Nunca mata por si
-## sola (plan 5.7): suma % y empuja, como un golpe sin atacante.
+## Trampa de un nivel: una zona del mundo que hace dano y lanza a quien la toca, como un golpe sin
+## atacante. Las de LETHAL_KINDS (lava, laseres y paredes que aplastan) matan al tocarlas: el host
+## decide el KO (MatchReferee.host_trap_ko), como en el original. Hasta la sub-fase P7 ninguna mataba
+## por si sola (plan 5.7); lo cambio Erick el 2026-10-24.
 ##
 ## Esta clase es la trampa mas simple, una zona rectangular fija que pincha siempre: los PINCHOS.
 ## Las demas heredan de ella y cambian la forma de la zona, cuando esta activa, como se mueve o
@@ -28,6 +30,13 @@ const BODY_REACH: float = 90.0
 ## quien cae aturdido sobre la misma trampa encadenaria golpes sin poder salir: con este tope
 ## recupera el control a tiempo de apartarse.
 const MAX_HITSTUN_TICKS: int = 36
+## Las que matan al tocarlas (sub-fase P7).
+const LETHAL_KINDS: Array[int] = [
+	HazardAnchor.Kind.LAVA,
+	HazardAnchor.Kind.LASER,
+	HazardAnchor.Kind.SWEEP_LASER,
+	HazardAnchor.Kind.CRUSHER,
+]
 ## "No toca": lo que devuelve find_touch cuando ningun cuerpo esta dentro.
 const NO_TOUCH: Vector2 = Vector2.INF
 const POSE_STRIDE: int = 3
@@ -172,6 +181,17 @@ func draw_trap(rect: Rect2) -> void:
 		)
 
 # --- Comun a todas ---
+
+
+## Verdadero si tocarla cuesta la vida (LETHAL_KINDS) en vez de un golpe.
+func is_lethal() -> bool:
+	return LETHAL_KINDS.has(kind)
+
+
+## Verdadero si tocarla a esa hora de la ronda cuesta la vida. Casi todas matan siempre o nunca
+## (is_lethal); un guardian del trono mata solo con su ataque nuevo en la fase 3 (P8b, MechBoss).
+func is_lethal_at(_elapsed_ms: int) -> bool:
+	return is_lethal()
 
 
 func hurts() -> bool:

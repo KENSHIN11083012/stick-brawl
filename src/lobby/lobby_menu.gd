@@ -5,6 +5,7 @@ extends Control
 ## ya maneja a un jugador (Start en un mando libre es unirse) mientras `available` esta activo.
 ##   Seguir                 cierra el menu
 ##   Opciones               la pantalla de opciones (y de ahi, Controles); al cerrarla se vuelve aqui
+##   Creditos               la pantalla de creditos (CreditsScreen); al cerrarla se vuelve aqui
 ##   Salir de la sala       saca de la sala al jugador de quien abrio el menu (con Esc, el del
 ##                          teclado 1 o, si no esta, el del teclado 2). Solo si tiene jugador
 ##   Cerrar la partida      (anfitrion de una partida en red) la cierra para todos
@@ -30,11 +31,13 @@ enum View {
 	LIST,
 	CONFIRM,
 	OPTIONS,
+	CREDITS,
 }
 
 const TITLE: String = "MENU"
 const TEXT_RESUME: String = "Seguir"
 const TEXT_OPTIONS: String = "Opciones"
+const TEXT_CREDITS: String = "Creditos"
 const TEXT_LEAVE_ROOM: String = "Salir de la sala"
 const TEXT_CLOSE_SESSION: String = "Cerrar la partida"
 const TEXT_LEAVE_SESSION: String = "Salir de la partida"
@@ -46,7 +49,7 @@ const TEXT_CONFIRM_NO: String = "No, seguir aqui"
 const TEXT_CONFIRM_YES: String = "Si, salir"
 const HINT: String = "Flechas o cruceta: moverse     Enter o A: elegir\nEsc, B o Start: cerrar"
 const HINT_CONFIRM: String = "Flechas o cruceta: moverse     Enter o A: elegir\nEsc o B: volver     Start: cerrar"
-const VIEW_NAMES: PackedStringArray = ["LIST", "CONFIRM", "OPTIONS"]
+const VIEW_NAMES: PackedStringArray = ["LIST", "CONFIRM", "OPTIONS", "CREDITS"]
 const NOTE_SIZE: int = 30
 const BUTTON_SIZE: Vector2 = Vector2(560.0, 84.0)
 const ACTION_SESSION: StringName = &"session"
@@ -65,12 +68,14 @@ var _confirm_box: VBoxContainer = null
 var _confirm_text: Label = null
 var _resume_button: Button = null
 var _options_button: Button = null
+var _credits_button: Button = null
 var _leave_room_button: Button = null
 var _session_button: Button = null
 var _quit_button: Button = null
 var _no_button: Button = null
 var _yes_button: Button = null
 var _options: Options = null
+var _credits: CreditsScreen = null
 var _last_focus: Button = null
 var _confirm_action: StringName = &""
 var _opener_kind: InputRouter.DeviceKind = InputRouter.DeviceKind.NONE
@@ -104,6 +109,7 @@ func _init() -> void:
 	_list_box.add_child(UiTheme.make_heading(TITLE))
 	_resume_button = _make_button(TEXT_RESUME, "Resume")
 	_options_button = _make_button(TEXT_OPTIONS, "Options")
+	_credits_button = _make_button(TEXT_CREDITS, "Credits")
 	_leave_room_button = _make_button(TEXT_LEAVE_ROOM, "LeaveRoom")
 	_session_button = _make_button(TEXT_CLOSE_SESSION, "Session")
 	_quit_button = _make_button(TEXT_QUIT, "Quit")
@@ -125,6 +131,7 @@ func _init() -> void:
 
 	_resume_button.pressed.connect(close)
 	_options_button.pressed.connect(_on_options)
+	_credits_button.pressed.connect(_on_credits)
 	_leave_room_button.pressed.connect(_on_leave_room)
 	_session_button.pressed.connect(_ask.bind(ACTION_SESSION))
 	_quit_button.pressed.connect(_ask.bind(ACTION_QUIT))
@@ -140,13 +147,17 @@ func _init() -> void:
 	_options.visible = false
 	add_child(_options)
 	_options.closed.connect(_on_options_closed)
+	# Los creditos tambien ocupan la pantalla entera, sobre el mismo fondo.
+	_credits = CreditsScreen.new()
+	add_child(_credits)
+	_credits.closed.connect(_on_credits_closed)
 	_last_focus = _resume_button
 	_show_view(View.LIST)
 
 
 func _process(_delta: float) -> void:
-	if not visible or _view == View.OPTIONS:
-		# Con las opciones abiertas, del foco se ocupan ellas.
+	if not visible or _view == View.OPTIONS or _view == View.CREDITS:
+		# Con las opciones o los creditos abiertos, del foco se ocupan ellos.
 		return
 	# El foco no se puede quedar fuera del menu (un clic en otro sitio, una ventana que vuelve).
 	if get_focused_text().is_empty():
@@ -198,6 +209,7 @@ func close() -> void:
 	if not visible:
 		return
 	_options.dismiss()
+	_credits.dismiss()
 	visible = false
 	_show_view(View.LIST)
 	var focused: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
@@ -242,6 +254,8 @@ func get_focused_text() -> String:
 func get_focused_count() -> int:
 	if _view == View.OPTIONS:
 		return _options.get_focused_row_count()
+	if _view == View.CREDITS:
+		return 1 if _credits.has_focus_inside() else 0
 	var count: int = 0
 	for button: Button in _get_view_buttons():
 		if button.has_focus():
@@ -252,6 +266,11 @@ func get_focused_count() -> int:
 ## Pantalla de opciones (hija del menu; a la vista solo mientras esta abierta).
 func get_options() -> Options:
 	return _options
+
+
+## Pantalla de creditos (hija del menu; a la vista solo mientras esta abierta).
+func get_credits() -> CreditsScreen:
+	return _credits
 
 
 ## Rectangulo en pantalla del recuadro del menu (para comprobar que cabe).
@@ -303,11 +322,18 @@ func _show_view(view: View) -> void:
 	_view = view
 	_list_box.visible = view == View.LIST
 	_confirm_box.visible = view == View.CONFIRM
-	_panel.visible = view != View.OPTIONS
+	_panel.visible = view != View.OPTIONS and view != View.CREDITS
 
 
 func _get_list_buttons() -> Array[Button]:
-	return [_resume_button, _options_button, _leave_room_button, _session_button, _quit_button]
+	return [
+		_resume_button,
+		_options_button,
+		_credits_button,
+		_leave_room_button,
+		_session_button,
+		_quit_button,
+	]
 
 
 ## Las entradas que se ven ahora, en orden.
@@ -382,6 +408,19 @@ func _on_options_closed() -> void:
 		return
 	_show_view(View.LIST)
 	_grab(_options_button)
+
+
+## Los creditos tapan el menu, como las opciones.
+func _on_credits() -> void:
+	_show_view(View.CREDITS)
+	_credits.open()
+
+
+func _on_credits_closed() -> void:
+	if not visible:
+		return
+	_show_view(View.LIST)
+	_grab(_credits_button)
 
 
 func _on_leave_room() -> void:

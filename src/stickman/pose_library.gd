@@ -24,6 +24,22 @@ const JUMP_RISE: Array[float] = [
 	-35.0,
 ]
 const FALL: Array[float] = [0.0, 5.0, 0.0, 70.0, 40.0, 70.0, 40.0, 20.0, -40.0, -20.0, -40.0]
+## Agachado (sub-fase P9, abajo sin moverse): rodillas muy dobladas, el torso echado adelante y los
+## brazos en guardia delante del pecho. La cabeza queda baja: el tajo alto de la Armadura le pasa por
+## encima.
+const CROUCH: Array[float] = [
+	-25.0,
+	60.0,
+	30.0,
+	60.0,
+	90.0,
+	40.0,
+	100.0,
+	62.0,
+	-120.0,
+	50.0,
+	-110.0,
+]
 ## Lanzado y aturdido: encogido y suelto, con las rodillas dobladas. Con la fuerza del aturdimiento los
 ## musculos apenas tiran hacia ella, pero basta para que no vuele tieso ni caiga con las piernas
 ## estiradas (asi rebotaba en ellas como en una pertiga; medido en 4e).
@@ -36,7 +52,9 @@ enum AttackPose {
 }
 
 ## Punetazo con el brazo cercano (docs/PLAN.md 5.3). Preparacion: torso algo hacia atras y brazo
-## recogido. Golpe: torso hacia delante y brazo estirado al frente.
+## recogido. Golpe: torso hacia delante y brazo estirado al frente, y (de pie y quieto) las piernas
+## abiertas en zancada como en el original (P6c): la de delante adelantada y doblada, la de atras
+## estirada hacia atras.
 const PUNCH_PREP: Array[float] = [
 	0.0,
 	-10.0,
@@ -50,7 +68,7 @@ const PUNCH_PREP: Array[float] = [
 	-15.0,
 	-15.0,
 ]
-const PUNCH_STRIKE: Array[float] = [0.0, 15.0, 8.0, 85.0, 5.0, 20.0, 5.0, 10.0, -15.0, -15.0, -15.0]
+const PUNCH_STRIKE: Array[float] = [0.0, 15.0, 8.0, 85.0, 5.0, 20.0, 5.0, 35.0, -30.0, -35.0, -5.0]
 
 ## Punetazo apuntado. Con el brazo doblado PUNCH_CHAMBER_BEND grados por el codo y el hombro girado
 ## la mitad hacia atras, el puno queda recogido delante del hombro, sobre la misma linea por la que
@@ -68,7 +86,7 @@ const PUNCH_SHOULDER_MIN: float = -60.0
 const PUNCH_SHOULDER_MAX: float = 175.0
 
 ## La cadera acompana al pecho en esta parte de su giro de la animacion del golpe.
-const STYLE_HIP_FOLLOW: float = 0.4
+const STYLE_HIP_FOLLOW: float = 0.6
 ## Brazo de compensacion durante un ataque con `counter_arm_degrees`: hombro y codo cuando cuelga atras
 ## (siempre algo detras del cuerpo: asi se distingue del brazo que golpea) y lo que se va mas atras al
 ## golpear, como parte de counter_arm_degrees.
@@ -92,13 +110,15 @@ const LEG_SEGMENTS: Array[int] = [
 const PUNCH_STRIKING_SEGMENTS: Array[int] = [Segment.Id.UPPER_ARM_NEAR, Segment.Id.FOREARM_NEAR]
 const PUNCH_STRIKING_SEGMENTS_FAR: Array[int] = [Segment.Id.UPPER_ARM_FAR, Segment.Id.FOREARM_FAR]
 const NO_SEGMENTS: Array[int] = []
+## Segmentos que se lanzan hacia el golpe con el cuerpo (StickmanConfig.attack_lean_speed).
+const LEAN_SEGMENTS: Array[int] = [Segment.Id.CHEST, Segment.Id.HIP]
 
-const RUN_HIP_LEAN: float = 6.0
+const RUN_HIP_LEAN: float = 18.0
 const RUN_CHEST_LEAN: float = 10.0
-const RUN_THIGH_SWING: float = 38.0
+const RUN_THIGH_SWING: float = 50.0
 const RUN_KNEE_BASE: float = 15.0
 const RUN_KNEE_LIFT: float = 50.0
-const RUN_ARM_SWING: float = 30.0
+const RUN_ARM_SWING: float = 55.0
 const RUN_ELBOW: float = 60.0
 
 
@@ -124,6 +144,10 @@ static func run(phase: float) -> PackedFloat32Array:
 
 static func stand() -> PackedFloat32Array:
 	return PackedFloat32Array(STAND)
+
+
+static func crouch() -> PackedFloat32Array:
+	return PackedFloat32Array(CROUCH)
 
 
 static func jump_rise() -> PackedFloat32Array:
@@ -173,12 +197,15 @@ static func punch_aimed(
 	chest += chest_extra * level
 	pose[Segment.Id.CHEST] = chest
 	var hip: float = PUNCH_STRIKE[Segment.Id.HIP] * level if bend_degrees <= 0.0 else 0.0
-	pose[Segment.Id.HIP] = hip + chest_extra * STYLE_HIP_FOLLOW * level
+	var hip_follow: float = chest_extra * STYLE_HIP_FOLLOW * level
+	pose[Segment.Id.HIP] = hip + hip_follow
 	var elbow: float = PUNCH_STRIKE[Segment.Id.FOREARM_NEAR] + bend_degrees
 	# Angulo, respecto a la vertical hacia abajo, de la linea hombro-puno que se quiere en el mundo.
 	var line: float = 90.0 + pitch + PUNCH_LINE_LIFT * level
-	# El hombro se pide respecto al pecho, y el puno queda medio codo por delante del brazo.
-	var shoulder: float = line - chest - elbow * 0.5
+	# El hombro se pide respecto al pecho, y el puno queda medio codo por delante del brazo. La cadera
+	# que acompana al pecho (`hip_follow`) tambien gira el brazo: se descuenta. Desde P6a el golpe la
+	# inclina hasta 30 grados y, sin esto, el brazo apuntado se desviaba otro tanto (`attack_smoke`).
+	var shoulder: float = line - chest - hip_follow - elbow * 0.5
 	pose[Segment.Id.UPPER_ARM_NEAR] = clampf(shoulder, PUNCH_SHOULDER_MIN, PUNCH_SHOULDER_MAX)
 	pose[Segment.Id.FOREARM_NEAR] = elbow
 	return pose

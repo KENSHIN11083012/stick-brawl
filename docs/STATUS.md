@@ -1,3 +1,18 @@
+> **2026-10-26: sub-fases P6c, P6d, P8a, P8b, P9 y P10 hechas** (golpe y carrera como el original, jefes con fases
+> y un ataque nuevo mortal en la fase 3, agacharse, partidas encadenadas). Cada una en su rama con PR encadenado
+> (#9-#14, sobre la cadena #1-#8 del parcial); resumen y orden de integración en `docs/HANDOFF.md`, sección 0;
+> detalle al final de este archivo. Último gate: `gut 2041/2041 | M1 287/287 | M2 177/177`, `Protocol.VERSION` 26.
+> Pendiente de Erick: probarlas en el juego. La comparación del reposo y el salto con el original quedó descartada
+> (Erick, 2026-10-26). Video demo del parcial hecho (tráiler v2, ver la última sección); falta subirlo y enlazarlo.
+> **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
+> `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
+> ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
+> plataformas de madera) para compararlo con el original. No se empieza mientras corra el gate de p6a ni antes
+> de su commit.
+> **2026-10-24: intro al estilo Alan Becker, PENDIENTE.** Lista de mejoras (tiempos, anticipación, smears,
+> impactos, follow-through) en `docs/ESTILO.md` ("Intro: animación al estilo Alan Becker").
+> **2026-10-23: parcial de la FESC.** Rama `feat/p3-input-map` (P3 Input Map y herramientas del documento) por
+> integrar en el PC de referencia, y P1 (pausa) y P2 (creditos) por hacer: ver la ultima seccion de este archivo.
 > **LEE PRIMERO `docs/HANDOFF.md`** (relevo del 2026-10-14, al día el 2026-10-16): estado exacto, decisiones de
 > Erick, lo pendiente, la deuda conocida y cómo trabajar con subagentes y candados. Luego `docs/ESTILO.md` y
 > `docs/DECISIONES.md` (PPA).
@@ -4514,3 +4529,326 @@ y con su visto bueno en el juego antes del gate:
 - El primer gate falló por mi culpa: `lore_intro` esperaba los tiempos viejos; ahora mira la hora de la escena.
 `Gate: import OK | lint OK | fmt OK | gut 1961/1961 | M1 262/262 | M2 176/176`.
 Quedó fuera (propuesto): un arma que cae del cielo en la intro.
+
+## Parcial de Diseño Multimedia y Videojuegos: P3 y relevo al PC de referencia (2026-10-23)
+
+Erick trabajó hoy en un PC distinto (AMD Ryzen 3 PRO 4350G, 4 núcleos, 8 GB, Windows 10 Pro), con un clon nuevo en
+`C:\Users\Usuario\Documents\stick-brawl`. Contexto: la guía del parcial (FESC, docente Yeison Sanabria Ascanio) pide un
+documento de ingeniería y un build con cinco elementos obligatorios. **Grupo de 3:** Erick Ocampo (líder técnico y
+desarrollo), Daniel Arteaga (calidad y pruebas) y Andres Rodriguez (diseño y documentación).
+
+**Decisiones de Erick de hoy** (van al documento; ADR-010 a ADR-013 en `docs/adr/` cuando llegue la documentación):
+- Se queda Godot 4.7.2 aunque la guía pide 4.5. Rapier 0.36 exige 4.7 (`compatibility_minimum = 4.7`).
+- Los stickman siguen siendo ragdoll (RigidBody2D + PinJoint2D). No se añade ningún CharacterBody2D.
+- La narrativa muda (intro, mural, ceremonia, final oculto) vale como "historia implementada". Referente: *Untitled Goose
+  Game*.
+- **Se usan ramas y pull requests desde ahora:** la guía pide al menos 8 PR revisados por otro integrante. `CLAUDE.md`
+  todavía dice "una sola rama": que Erick lo actualice.
+- El gate completo, las releases y la subida a itch.io se hacen en el PC de referencia (Ryzen 7 7800X3D).
+
+### Lo que trae esta rama (`feat/p3-input-map`)
+
+1. **P3, Input Map** (`wip(input)`): 18 acciones `kb1_*` y `kb2_*` en `project.godot` (`[input]`), con las mismas
+   teclas de antes. `KeyboardInputProvider` las lee del Input Map (`get_action_keys`, `get_action_mouse_buttons`, por
+   tecla física: las dos disposiciones comparten teclado) y `ControlsScreen` muestra lo que dice el Input Map. Prueba
+   nueva `tests/unit/test_input_map_actions.gd` (7 pruebas). El mando sigue con las constantes de `GamepadInputProvider`
+   (no está en el Input Map).
+   Gate en este PC: `Gate: FAIL en M1 perf4 seed 1 | import OK | lint OK | fmt OK | gut 1968/1968`. `perf4` dio 1,745
+   ms por tick (y 1,756 ms suelto, con `run_scene.ps1 -Seconds 32`), con un umbral de 1,5 ms medido en el Ryzen 7 (1,19
+   ms). `sc_perf4` no usa el teclado, así que el fallo es de este procesador, no de P3. Erick decidió no tocar el umbral
+   y pasar el gate completo en el PC de referencia.
+2. **Herramientas del documento** (`wip(docs)`): `tools/build_docs.ps1` (diagramas PlantUML a PNG, capítulos Markdown de
+   `docs/parcial/` a `.docx` y PDF con Word), `tools/docs/build_doc.py` (conversor con la biblioteca estándar de Python),
+   `tools/docs/word_update.js` (Word por JScript: aquí la interfaz COM tipada de Word no carga) y
+   `tools/docs/burndown_chart.py`. `VERSIONS.md` registra PlantUML 1.2025.4 y gh 2.102.0. También se descargaron, con su
+   hash comprobado, las plantillas de exportación 4.7.2, butler 15.32.0 y GDScript-formatter 0.27.0 (ya estaban en
+   `VERSIONS.md`).
+
+### Qué hacer en el PC de referencia
+
+1. **Integrar P3.** `tools\import.ps1` y `tools\gate.ps1` completos. Con el gate en verde, reescribir los dos commits
+   `wip` como `feat(input): read keyboard bindings from the Input Map` y `chore(docs): add the document build tools`,
+   con su línea `Gate:`, y entrar a `main` por un PR revisado por Daniel o Andres. Después, release intermedia
+   **v0.3.0**: tag anotado, `tools\export.ps1`, zip adjunto con `gh release create` y subida a itch.io (`docs/ITCH.md`).
+2. **P1: pausa y reinicio.** Solo en partida local (`NetManager` sin sesión de red): Esc o Start abren `MatchMenu` y
+   pausan el árbol de verdad (`get_tree().paused`). `MatchMenu`, la UI y `GameFeel` siguen con
+   `PROCESS_MODE_ALWAYS`; `DebugHarness` ya cuenta ticks en pausa. Hay que añadir la opción **"Reiniciar ronda"** (local
+   o anfitrión): todos a 0 % y con las vidas completas. En red no hay pausa, y el aviso pasa a decir "En linea la
+   partida no se pausa". De paso, corregir el texto del cliente "vuelves al menu principal" (vuelve a su sala; DT-12).
+   ADR-013 (pausa local) contradice `docs/PLAN.md:251-252`: hay que anotarlo.
+   Gate propuesto:
+   - Con pausa, ningún cuerpo se mueve más de 1 px en 240 ticks.
+   - Al reanudar, el movimiento vuelve en 2 ticks o menos.
+   - "Reiniciar ronda" deja a todos con 0 % y las vidas completas.
+   - Escenario nuevo con otro nombre, porque `pause` ya existe y es la sonda del motor (`sc_pause.gd`).
+3. **P2: créditos.** Botón **"Creditos"** en `LobbyMenu`, que es el menú que ve el jugador; `MainMenu` solo sale con
+   `--classic-menu`. Abre una pantalla con:
+   - el equipo (3 integrantes y su rol);
+   - el motor y las dependencias con su licencia: Godot (MIT), Godot Rapier Physics (MIT, más Apache 2.0 de `rapier` y
+     `salva` según `addons/godot-rapier2d/THIRDPARTY.txt`), EOSG (MIT), EOS SDK (licencia de Epic) y el redistribuible
+     `xaudio2_9redist.dll`;
+   - Open Sans (SIL OFL 1.1, la fuente por defecto de Godot);
+   - arte, sonido y música hechos por código;
+   - la declaración de uso de IA en el desarrollo.
+
+   GUT no va porque no entra en la build. Hay que corregir también `CREDITS.md` (falta Apache 2.0, y GUT trae fuentes
+   OFL). Gate: se abre y se cierra con teclado y con mando, y salen todas las licencias.
+4. **v1.0.0:** con P1, P2 y la documentación en `main` hay que hacer:
+   - tag anotado `v1.0.0`;
+   - release con el zip;
+   - subida a itch.io;
+   - video demo de 3 a 5 minutos en el nivel 160 "La puerta del castillo", el nivel completo elegido para la Tabla 3;
+   - Daniel ejecuta los casos funcionales y el playtesting con 5 testers externos.
+
+### Documentación (sigue en el PC de hoy)
+
+Se escribe en `docs/parcial/` (capítulos en Markdown, `_ids.md` con todos los ID y `_hechos/` con los inventarios),
+`docs/diagramas/` (PlantUML), `docs/adr/`, `README.md` y `CHANGELOG.md`. Llegará en otra rama. Describe P1 y P2 como
+pendientes (RF-06, RF-07 y RF-11, entre otros): al construirlos hay que pasar su estado a "Implementado" y rellenar
+sus `[PENDIENTE]`.
+
+### P3 integrada en el PC de referencia (2026-10-23)
+
+- Gate completo en este PC (Ryzen 7 7800X3D, Windows 11): `Gate: import OK | lint OK | fmt OK | gut 1968/1968 |
+  M1 262/262 | M2 176/176`, sin intermitentes. `perf4` pasa aqui (media 0,83 ms en tres corridas sueltas del mismo dia):
+  el fallo del otro PC era de ese procesador, como se supuso. No se toco ningun umbral.
+- Los dos commits `wip` no se reescribieron: la rama ya estaba en GitHub y reemplazarla exige un push forzado. Erick
+  eligio dejarlos y fusionar el pull request con "Squash and merge", que deja en `main` un solo commit `feat(input)`
+  con la linea `Gate:`. Encima va `c3b181f`, con un arreglo de una linea en `tools/docs/build_doc.py` (una viñeta de
+  varias lineas se partia en el PDF: la continuacion pedia 3 espacios y los capitulos usan 2).
+- Entra a `main` por pull request revisado por Daniel o Andres. Siguen, encadenadas sobre esta rama: P1 (pausa local y
+  "Reiniciar ronda"), P2 (pantalla de creditos y licencia de Godot en el zip), P4 (golpes en todo el cuerpo y a un
+  rival tumbado) y P5 (aviso de "sin balas"), cada una con su rama, su gate y su pull request.
+
+### P1: pausa local y "Reiniciar ronda" (2026-10-23/24, rama `feat/p1-pause`)
+
+- En una partida en este PC (sin red), Esc o Start abren el menu de la partida y la ponen en pausa: el arbol se para
+  (`get_tree().paused`) y tambien la hora de la partida (`NetManager.set_clock_frozen`), porque el reloj de la ronda, las
+  reapariciones, los cooldowns y las trampas se calculan con ella y saltarian al seguir. El menu, los sonidos, la
+  musica, NetManager, GameFeel y DebugHarness siguen (`PROCESS_MODE_ALWAYS`). En red no hay pausa y el menu dice "En
+  linea la partida no se pausa". `docs/PLAN.md` anota el cambio (antes `paused` estaba prohibido en partida).
+- "Reiniciar ronda" (partida local o anfitrion), con confirmacion: `RoundFlow.host_restart_round` vuelve a anunciar
+  LOADING con la misma ronda y el mismo nivel, y el resto es el camino de siempre (nivel recargado, todos al 0 % y con las
+  vidas completas, cuenta atras).
+- F2 y F3 se leen ahora con la senal `physics_frame` del arbol, para que funcionen tambien en pausa. El texto del
+  cliente al salir dice que vuelve a su sala (DT-12).
+- Pruebas nuevas: `test_pause_clock.gd` (5) y `sc_pause_local` (M1): con pausa ningun cuerpo se mueve mas de 1 px en 240
+  ticks y la hora no avanza; al quitarla, el stickman se mueve en 2 ticks; "Reiniciar ronda" deja 0 % y vidas completas.
+  `sc_match_menu` comprueba ademas la pausa en la cuenta atras y en el fin de ronda, y en red que no hay pausa.
+- Gate: `import OK | lint OK | fmt OK | gut 1975/1975 | M1 263/263 | M2 176/176 (intermitentes: ko_stocks/m3 5/5)`.
+  `ko_stocks/m3` ya era intermitente antes (relevo del 2026-10-14).
+
+### P2: pantalla de creditos (2026-10-24, rama `feat/p2-credits`)
+
+- `CreditsScreen` (`src/ui/credits_screen.gd`): pantalla fija, sin animacion, con el equipo, cada dependencia con su
+  licencia (Godot MIT, Godot Rapier Physics 2D MIT, Rapier y Salva Apache 2.0, EOSG MIT, EOS SDK de Epic,
+  xaudio2_9redist.dll), Open Sans (SIL OFL 1.1), el arte y el sonido hechos por codigo y el uso de IA. Se abre desde el
+  menu de la sala (`LobbyMenu`, entrada "Creditos" debajo de "Opciones"), que es el menu principal del juego; Erick lo
+  eligio asi. "Volver", Enter, Esc o B la cierran; Start cierra todo el menu.
+- `licenses/godot-LICENSE.txt` va en el zip (carpeta `licenses`), junto a las de Rapier y EOSG: Godot pide que su
+  licencia viaje con el juego. `CREDITS.md` suma Rapier y Salva (Apache 2.0) y las fuentes OFL de GUT.
+- Pruebas nuevas: `test_credits_screen.gd` (5) y `sc_credits` (M1, semillas 1 y 2: teclado y mando, contenido y que
+  todo quepa en pantalla). `arena_lobby` y `arena_rooms` cuentan la entrada nueva del menu.
+- Gate: `import OK | lint OK | fmt OK | gut 1980/1980 | M1 265/265 | M2 176/176`.
+
+### P4: golpes en todo el cuerpo y a un rival tumbado (2026-10-24, rama `feat/p4-hitbox`)
+
+- `Hurtbox` cubre ahora los 11 segmentos del stickman (cabeza, pecho, cadera, brazos y piernas), no solo cabeza, pecho y
+  cadera: un brazo estirado o una pierna reciben golpes y balas. El dano y el lanzamiento no cambian (se calculan con el
+  golpe, no con la zona tocada).
+- `Hitbox` lleva una segunda capsula, "LowShape", a la altura de los tobillos (`Stickman.get_hitbox_low_drop`). Se
+  enciende solo cuando el golpe va mas o menos en horizontal (pendiente <= 0,5): asi un golpe da a un rival tumbado en
+  el suelo, cosa que antes no pasaba (decision de 4c). Apuntando hacia arriba o hacia abajo no se usa.
+- Escenario nuevo `limb_hits` (M1, semillas 1 y 2) con un titere en poses hechas a mano: tumbado, con el brazo
+  estirado, en el aire, y disparos a la altura de la espinilla y del antebrazo.
+- Tres pruebas que ya existian cambiaron porque el blanco es mas grande. `test_hit_detection` cuenta 11 zonas propias
+  en vez de 3. En `aim_punch`, el caso "golpe hacia el lado contrario no da" pone al titere a 160 px en vez de 60
+  (a 60 sus piernas atravesaban al atacante y el golpe las tocaba). En `pistol`, el disparo desviado que debe fallar
+  pasa de 15 a 25 grados: a 300 px, 15 grados caen sobre una pierna. Es la montura de la prueba, no un umbral del
+  juego; Erick lo revisa.
+- Gate: `import OK | lint OK | fmt OK | gut 1983/1983 | M1 267/267 | M2 176/176`.
+
+### P5: aviso de "sin balas" (2026-10-24, rama `feat/p5-empty-gun`)
+
+- `EmptyGunMarker` (`src/weapons/empty_gun_marker.gd`, lo crea `WeaponAuthority`): encima de la cabeza de cada jugador
+  de este PC que lleva un arma de gatillo vacia se escribe "SIN BALAS" y debajo la tecla o el boton para lanzarla ("F:
+  lanzar", "B: lanzar", "RB: lanzar"), sacada del dispositivo de ese jugador. Cada clic en vacio
+  (`WeaponAuthority.dry_fired`) lo hace latir 0,3 s. Cuenta las balas que predice este PC, asi que sale en el mismo tick
+  de la ultima bala. Nunca con la pistola dorada (balas infinitas) ni con armas cuerpo a cuerpo. Erick eligio el rotulo
+  sobre el jugador.
+- El contador del HUD con el arma vacia es un 0 rojo mas grande (`AmmoHud.FONT_SIZE_EMPTY`).
+- El aviso va a 82 px sobre la cabeza: a 58 la pistola apuntando hacia arriba tapaba "F: lanzar" (visto en la captura
+  `.out\shots\p5_sin_balas.png`).
+- Pruebas nuevas: `test_empty_gun_marker.gd` (4) y `sc_empty_gun` (M1): no sale con balas, sale en el tick de la ultima,
+  late con el clic en vacio, se va al lanzar el arma y nunca sale con la pistola dorada ni con la espada. Sin probar:
+  que en red solo lo vea el PC del jugador.
+- Gate: `import OK | lint OK | fmt OK | gut 1987/1987 | M1 268/268 | M2 176/176`.
+
+### P6a: el cuerpo como el original (2026-10-24, rama `feat/p6a-body`)
+
+- Erick pidio que las animaciones no se vieran "planas" frente a *Stick Fight*. Se grabo el original (50 s, solo para
+  medir, fuera del repo) y Gemini comparo los dos videos. Lo que cambia (detalle y numeros en `docs/TUNING.md`, "Cuerpo
+  como el original"):
+  - de pie, recto y quieto (sin respirar ni balancearse); cabeza y brazos firmes tras 60 ticks quieto;
+  - en el aire el cuerpo gira libre (lo que lo mantiene derecho queda al 10 %);
+  - aterrizaje mas hondo y lento; el golpe fuerte lanza todo el cuerpo (77 grados de inclinacion);
+  - un golpe de jugador hace girar el cuerpo entero (mas cuanto mas fuerte) y abre brazos y piernas; uno fuerte deja
+    0,5 s de peso muerto. Las trampas no hacen girar el cuerpo entero (volvian a caer en los pinchos).
+- Escenario nuevo `body_feel` (M1) y `test_body_feel.gd`. `motion` invierte sus tres umbrales de reposo (OK de Erick).
+  El propulsor empuja 950 px/s^2 (antes 800; sigue sin levantar a nadie solo). `punch` recoloca al rival 3 ticks antes
+  de cada golpe (antes 8).
+- Costo seis gates: cada fallo destapo algo (retroceso de la escopeta, propulsor, trampas, brazo apuntado, jab en
+  rafaga en red, un valor de prueba olvidado). Todo esta en `docs/TUNING.md`.
+- Gate: `import OK | lint OK | fmt OK | gut 1996/1996 | M1 270/270 | M2 176/176 (intermitentes: mech_platform/rider_host 5/5)`.
+- Pedidos de Erick para despues, cada uno en su sub-fase: P6b (arco blanco del puno y manchas del color del golpeado,
+  ya escrito); P7 trampas que castigan (lava y laseres matan; pinchos, sierra y bola de pinchos mucho mas dano; paredes
+  mortales con aviso); P8 jefes mejorados (mas ataques con aviso, mas vistosos, mas castigo, fases segun el tiempo);
+  agacharse o tumbarse con abajo; partidas que se encadenan al siguiente nivel sin volver al menu, con cada jugador
+  apareciendo cerca de donde quedo; y el arte definitivo (otra sesion, en su propia copia).
+
+### P6b: efectos de golpe como el original (2026-10-24, rama `feat/p6b-strike-fx`)
+
+- **Media luna del golpe** (`StrikeTrail`, `src/fx/strike_trail.gd`): mientras el golpe sale, un arco blanco alrededor del
+  hombro que acaba en el puno; se apaga en 0.1 s. Tambien en los titeres (ventana deducida de su marca ATTACKING).
+- **Manchas** (`FxParticles.KIND_SPLAT`): ovalos del color del golpeado que caen; una rafaga por golpe flojo, dos por
+  golpe fuerte y una en cada KO. Viven 1-1.4 s. El humo blanco del ataque se queda.
+- Pruebas nuevas: `test_strike_trail.gd` y `strike_fx` (M1). `fx_showcase`, `test_fx_particles`, `test_fx_rig` y
+  `test_hit_feel` cuentan las manchas y el nodo nuevo de World/Fx. Detalle en `docs/TUNING.md`.
+- Gate: `import OK | lint OK | fmt OK | gut 1999/1999 | M1 271/271 | M2 176/176`.
+
+### P7: trampas que castigan (2026-10-24, rama `feat/p7-deadly-traps`)
+
+- Erick: caer en una trampa castigaba muy poco (10-15 %); en el original casi todas matan. Eligio "mixto" (ADR-010b
+  en `docs/DECISIONS.md`): **lava, laser, laser de barrido y paredes que aplastan matan al tocarlos**; pinchos 35 %,
+  sierra 30 % y bola de pinchos 40 %, que sacan del nivel desde ~80 % y no con menos del 30 %. Los jefes, en P8.
+- El host decide el KO (`MatchReferee.host_trap_ko`, `KoCause.TRAP`, `Protocol.VERSION` 24), acreditado a quien golpeo
+  hace poco. El escudo no salva. Las paredes avisan: dientes rojos que tiemblan y el hueco en rojo.
+- Escenarios de lava, laser, laser de barrido y paredes reescritos (KO por trampa, `TrapScenario.lethal_touch`); los de
+  pinchos, sierra y bola, con el dano nuevo. `test_trap_lethal.gd` nuevo. `run_net_pair` cruza tambien `trap_kos`.
+- Gate: `import OK | lint OK | fmt OK | gut 2002/2002 | M1 271/271 | M2 176/176`.
+
+### P8a: guardianes con fases y mas castigo (2026-10-25, rama `feat/p8a-boss-stages`)
+
+- Erick pidio jefes mejorados (P8). Partido en dos: **P8a** fases, castigo y avisos; **P8b** un ataque nuevo con aviso
+  por guardian, que mata en la fase 3 (ADR-010c en `docs/DECISIONS.md`).
+- **Tres fases segun la hora de la ronda** (`MechBoss.get_stage_at`, `MechGuardian.stage_ms` 40000): 0-40 s, 40-80 s y
+  80 s o mas. La vuelta del patron dura 1, 0,85 y 0,7 veces `period_ms`; cada fase empieza con la primera vuelta que
+  arranca a partir de su hora (ninguna se corta: la 3 llega a los 80,8 s con 4000 ms). Los ojos y un aura toman el
+  color de la fase (naranja, rojo); al cambiar, destello blanco con anillo y rugido (`SfxTraps.BOSS_ROAR`, `TrapSfx`).
+- **Avisos en rojo** mientras avisa: el suelo de las ondas del Portero, la franja de la espada de la Armadura, lo que
+  alcanza cada bomba del Bufon y lo que aplasta el Trono. Los avisos duran lo mismo en todas las fases (600 ms o mas).
+- **Castigo:** 30, 26, 25 y 28 %; sacan del nivel desde ~75 % y nunca con menos del 30 % (no matan al tocarlos). Su
+  golpe aturde como el de un jugador (la formula, hasta 1,2 s), no con el tope de 0,3 s de las trampas. Detalle y
+  por que no vale la referencia de P7 en `docs/TUNING.md`.
+- **Arreglo destapado:** la espada de la Armadura volaba por encima de la cabeza de un stickman de pie y no daba a
+  nadie (130 px del suelo); ahora va a 90.
+- `Protocol.VERSION` 25. Pruebas nuevas: `test_boss_stages.gd` (11) y `boss_stages` (M1, una semilla por guardian, con
+  fases cortas solo en ese proceso): destella y ruge dos veces, al 0 % deja 25-30 %, al 30 % no sale y al 90 % sale
+  del nivel en menos de 240 ticks (el arbitro cuenta el KO al caer, 241-421 ticks despues del golpe).
+  `test_trap_lethal` ya no comprueba el dano viejo de los jefes.
+- Pendiente de Erick: jugar los cuatro mapas de Jefes (`play.cmd --quick=2 --level=160` a 163) mas de 80 s y decir si
+  las fases y el castigo se sienten bien. Siguiente: P8b.
+- Gate: `import OK | lint OK | fmt OK | gut 2012/2012 | M1 275/275 | M2 176/176`.
+
+### P6c: el golpe con todo el cuerpo (2026-10-25, rama `feat/p6c-punch-body`)
+
+- Erick grabó su juego y el original alternando ventanas (`.out\agent\comparacion.mkv`, fuera del repo) y lo
+  pasó por Gemini. Revisado fotograma a fotograma: Gemini acertaba en el puñetazo (el cuerpo no acompañaba) y
+  no en el reposo ni en el salto (en sus tiempos el muñeco estaba pegando, no quieto ni saltando). Reposo y
+  salto necesitaban un video a pantalla completa con 3 s quieto y saltos en cada juego; el 2026-10-26 Erick
+  decidió no hacerlo (descartado).
+- **Jab:** el pecho se tumba ~73° (antes 16°), pasa de 55° en 14-15 ticks y vuelve derecho. **Golpe fuerte:**
+  ~85°. **Zancada:** los pies se abren al 45-56 % de la altura (antes 5 %). Diez jabs seguidos sin dejar el
+  suelo. Escenario nuevo `punch_body` (M1) y `test_punch_body.gd`. Números y por qué, en `docs/TUNING.md`.
+- **Cambios de fondo:** el brazo que golpea lo lleva Stickman también sin apuntar, y apunta a un punto de la
+  línea de apuntado; el brazo de contrapeso suma la inclinación de más del pecho, y cargando va con los
+  músculos del golpe; pecho y cadera van más rápidos al golpear (`attack_lean_speed`).
+- **OK de Erick a mitad de la sub-fase:** el umbral de "lo deprisa que se tumba" pasa de 12 a 16 ticks (el
+  original mide 0,133 s = 16; los 12 del plan eran un redondeo mío) y `punch` (4c) mide de otra forma con los
+  mismos números (el puño desde el hombro y el rival recolocado 1 tick antes de cada pulsación).
+- Gate: 3 intentos. El 1 falló en `attack_smoke/basic` (la bocanada del títere salía a 76° en la ráfaga:
+  el contrapeso; arreglado) y `mech_boxes/lag` (intermitente, ángulo -180 frente a 180); el 2, por el formato
+  de una línea del test nuevo.
+- Pendiente de Erick: probar los puñetazos en el juego y decir si ya se parece al original.
+- Gate: `import OK | lint OK | fmt OK | gut 2020/2020 | M1 277/277 | M2 176/176`.
+
+### P6d: correr como el original (2026-10-25, rama `feat/p6d-run-body`)
+
+- Erick, al probar P6c: correr era "totalmente diferente al original". En su video el original corre muy
+  inclinado, con zancadas largas, los brazos abiertos y un rastro de polvo; la velocidad se parece y no se tocó.
+- **Ahora:** el pecho va a 41° de media corriendo (antes 24°), los pies se abren al 0,66 de la altura (antes
+  0,33), los brazos ±55° (antes ±30°) y corriendo sale una bocanada pequeña de polvo hacia atrás cada 100 px
+  (~4/s; también en los títeres, sin red). Sigue pisando el suelo el 100 % del tiempo y se para derecho en 22
+  ticks. Escenario nuevo `run_body` (M1) y `test_run_body.gd`. Números, en `docs/TUNING.md`.
+- **Topes subidos con el OK de Erick** ("lo que logre que se vea más parecido al original"): inclinación
+  máxima corriendo en `motion` y `run`, 34° → 57°; `StickmanConfig.MAX_LEAN_DEG`, 30 → 50. `docs/ESTILO.md`:
+  correr ya levanta polvo a pasos (sigue sin haber emisión continua). `fx_showcase` cuenta ese polvo aparte.
+- Gate: 2 intentos (el 1 paró en `run`, que también tenía el tope de 34°).
+- Pendiente de Erick: probar la carrera en el juego. (Reposo y salto: descartado por Erick el 2026-10-26.)
+- Gate: `import OK | lint OK | fmt OK | gut 2024/2024 | M1 279/279 | M2 176/176`.
+
+### P8b: un ataque nuevo por guardian, mortal en la fase 3 (2026-10-25, rama `feat/p8b-boss-attacks`)
+
+- Cierra el pedido de los jefes (P8). Desde la fase 2 las vueltas impares son de un ataque nuevo con aviso en rojo:
+  lluvia de rocas del Portero, tajo bajo de la Armadura (se salta), bomba gigante del Bufon (doble de radio) y rayo
+  de los ojos del Trono (a la altura del pecho). En la fase 2 castiga como el de siempre; en la fase 3 mata al
+  tocarlo (lo decide el host con la hora del toque, `Trap.is_lethal_at`; el escudo no salva). ADR-010d.
+- `Protocol.VERSION` 26. Pruebas nuevas: `test_boss_attacks.gd` (10), `boss_attacks` (M1, una semilla por guardian) y
+  el par de red `boss_attacks/lethal_client` (el KO llega 19-25 ms despues del ataque, igual en los dos procesos).
+- Portero: `knockback_growth` 125 → 140 (al 90 % y pegado al gigante se quedaba a 20 px del borde). `boss_stages`
+  mide solo el ataque de siempre; `test_boss_stages` mide el ritmo cada dos vueltas desde la fase 2.
+- Pendiente de Erick: jugar los mapas de Jefes (160-163) mas de 80 s y decir si los ataques nuevos son justos.
+- Gate: `import OK | lint OK | fmt OK | gut 2033/2033 | M1 283/283 | M2 177/177`.
+
+### P9: agacharse con abajo (2026-10-25/26, rama `feat/p9-crouch`)
+
+- Pedido de Erick (lista de P6a). De pie, sin moverse y con abajo mantenido 15 ticks, el stickman se agacha:
+  rodillas dobladas, torso adelante y guardia (`PoseLibrary.CROUCH`), con la cadera 32 px mas baja. Lo mas alto del
+  cuerpo queda a 64 px del suelo: el tajo alto de la Armadura le pasa por encima. Al soltar vuelve en 27 ticks.
+  Abajo + salto sigue bajando de una plataforma (el retardo de 15 ticks es para que ese gesto no agache).
+- Escenario nuevo `crouch_body` (M1) y `test_crouch.gd`. La pantalla de controles lo explica. Detalle en `docs/TUNING.md`.
+- Umbrales del plan corregidos antes de cerrar (eran mios y mal calculados): bajar 18 px en 30 ticks (no 20: cayendo
+  libre ya cuesta 23) y la bajada por la plataforma solo se exige que ocurra (120 ticks como mucho).
+- Gate: 3 intentos (1: `oneway_stack`, el gesto de bajar agachaba; 2: `ui_style`, la linea de ayuda se salia 7 px).
+- Pendiente de Erick: probar el agachado. Es local: no cambia la red.
+- Gate: `import OK | lint OK | fmt OK | gut 2038/2038 | M1 285/285 | M2 177/177`.
+
+### P10: partidas encadenadas (2026-10-26, rama `feat/p10-match-chain`)
+
+- Pedido de Erick (lista de P6a): al acabar una partida no se vuelve a la sala. Tras los resultados empieza la
+  siguiente en el nivel siguiente (el de la regla del lobby, o el siguiente de la lista) con los mismos jugadores, y
+  cada uno aparece en el punto de aparición libre más cerca de donde quedó (su sitio a lo ancho del nivel, llevado al
+  nuevo). "Salir al lobby" sigue volviendo a la sala, y también se vuelve si no quedan jugadores suficientes. ADR-011.
+- Lo decide el host (`RoundFlow.chain_matches`, que enciende Main al jugar); los clientes siguen lo que anuncia, así
+  que no cambia el protocolo. Con `--scenario` queda apagado: 24 escenarios esperan volver a la sala.
+- Escenario nuevo `chained_matches` (M1, semillas 1 y 2) y `test_chained_matches.gd` (3). Detalle en `docs/TUNING.md`.
+  Ya existía un `test_match_chain.gd` (la cadena de Markov de la teoría de decisiones): no se toca.
+- **Arreglo de paso:** el par `boss_attacks/lethal_client` (P8b) fallaba a veces (1 de 5) con `last_event_seq` 13
+  frente a 12. Al reaparecer, el host manda dos eventos seguidos (reaparición e invencibilidad) y el cliente medía
+  entre los dos. Ahora el paso C acaba a la misma hora de la ronda en los dos procesos (3 s tras el golpe, como
+  `trap_lava`). Pasó 6 de 6 seguidas. No cambia ningún umbral.
+- Gate: 2 intentos (el 1 paró en ese par intermitente).
+- Pendiente de Erick: jugar dos o tres partidas seguidas y decir si se entiende el paso de una a otra.
+- Gate: `import OK | lint OK | fmt OK | gut 2041/2041 | M1 287/287 | M2 177/177`.
+
+### Video demo del parcial (2026-10-26, en `main`)
+
+- Tráiler de 3:04 a 1080p/60 fps hecho con tomas del propio juego: `.out\video\trailer\Super_Stick_Brawl_trailer_v2.mp4`
+  (no se versiona: 286 MB). Es la **versión 2**: la primera (3:14, casi todo en el nivel de pruebas) a Erick le pareció
+  aburrida y fea. Ahora el eje es una pelea de cuatro con pilotos (`sc_trailer_brawl.gd`, semilla = id del mapa) en
+  8 mapas de temas distintos, con zoom al grupo, cortes al pulso, cámara lenta en los KO (el escenario apunta sus
+  ticks: segundo del video = tick / 120), tarjetas cortas en Bahnschrift y grano en vez de resplandor. Cubre los cinco elementos de la tabla 3 de la guía, cada uno con su rótulo: historia
+  (intro y final), movimientos especiales (las 4 habilidades y el golpe cargado), física (ragdoll, cajas, barriles,
+  cadenas, hielo), dinámica (HUD, KO, pausa y reinicio, victoria, partidas encadenadas, menú, controles, créditos) y
+  música y sonido (los bucles del juego de fondo y los efectos de cada toma).
+- Cómo se hizo: `tools\run_scene.ps1 -Movie <ruta.avi>` graba un escenario con imagen y sonido (Movie Maker de Godot,
+  60 fps, hora por ticks). Con un `override.cfg` temporal en la raíz (ignorado por git) que pone
+  `window/size/window_*_override` a 2560x1440, la toma sale a esa resolución; se borró al acabar. Los ajustes de la
+  toma van en un archivo propio (`-Extra settings-file=...`): **los interruptores van como `true/false`**
+  (`show_help=false` quita la ayuda; con `0` se queda el valor por defecto). El montaje (cortes al ritmo de 90 bpm,
+  zoom sobre la acción, rótulos, mezcla) lo hacen unos scripts de Python con ffmpeg en `.out\video\trailer\`.
+- Nuevo: `sc_trailer_ending.gd` (el final oculto entero, se cierra solo) y `sc_trailer_brawl.gd` (en el gate los dos); `test_sfx_export.gd` deja también
+  los bucles de música en `.out\sfx\music_lobby.wav` y `music_play.wav`.
+- Pendiente de Erick: verlo y decir qué cambiar; subirlo (público o no listado) y poner el enlace en el documento y en
+  la release. **Comprobar en el juego que la música suena al entrar:** grabando con Movie Maker, el fundido de entrada
+  tardaba ~2 minutos en vez de 1,5 s (puede ser solo del modo de grabación; no se investigó más).

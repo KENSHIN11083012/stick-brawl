@@ -43,7 +43,8 @@ func after_each() -> void:
 
 func test_pieces_hang_where_they_should() -> void:
 	assert_eq(_particles.get_parent(), _fx_root, "las particulas, bajo World/Fx")
-	assert_eq(_fx_root.get_child_count(), 1, "y son el unico nodo que hay ahi")
+	assert_eq(_rig.get_strike_trail().get_parent(), _fx_root, "y la estela del puno (P6b)")
+	assert_eq(_fx_root.get_child_count(), 2, "y no hay nada mas ahi")
 	assert_not_null(_rig.get_node_or_null("Glow") as WorldEnvironment)
 	assert_eq(_rig.get_backdrop().get_parent(), _rig)
 	assert_false(_rig.get_backdrop().visible, "sin nivel no hay fondo")
@@ -92,7 +93,7 @@ func test_stickman_signals_become_bursts() -> void:
 	stickman.knocked_back.emit(Vector2(200.0, -100.0))
 	assert_eq(_particles.get_burst_count(FxParticles.KIND_HIT_LIGHT), 1, "lanzamiento flojo")
 	assert_eq(_rig.get_auto_count(FxRig.AUTO_HIT), 2)
-	assert_eq(_fx_root.get_child_count(), 1, "ninguna rafaga crea nodos")
+	assert_eq(_fx_root.get_child_count(), 2, "ninguna rafaga crea nodos (particulas y estela)")
 	assert_string_contains(_rig.describe_auto(), "jump=1 land=0 attack=0 spawn=0 hit=2 ko=0")
 
 
@@ -222,8 +223,8 @@ func test_puppet_smoke_delay_falls_inside_the_strike() -> void:
 		)
 
 
-func test_running_turning_and_stopping_emit_nothing() -> void:
-	# De pie sobre un suelo, corre, da la vuelta y para: ni una particula.
+func test_running_kicks_dust_and_turning_and_stopping_do_not() -> void:
+	# De pie sobre un suelo, corre, da la vuelta y para: solo el polvo de correr (P6d), nada mas.
 	var floor_body: StaticBody2D = StaticBody2D.new()
 	floor_body.collision_layer = Layers.WORLD_SOLID
 	floor_body.collision_mask = 0
@@ -243,7 +244,7 @@ func test_running_turning_and_stopping_emit_nothing() -> void:
 	assert_true(stickman.is_grounded(), "esta de pie antes de correr")
 	# Lo que haya salido al asentarse no cuenta: se mira desde aqui.
 	var bursts_before: int = _particles.get_total_bursts()
-	var emitted_before: int = _particles.get_emitted_count()
+	var runs_before: int = _rig.get_auto_count(FxRig.AUTO_RUN)
 	var top_speed: float = 0.0
 	for direction: float in [1.0, -1.0, 0.0, 1.0, 0.0]:
 		input.move = Vector2(direction, 0.0)
@@ -251,8 +252,13 @@ func test_running_turning_and_stopping_emit_nothing() -> void:
 			await wait_physics_frames(1)
 			top_speed = maxf(top_speed, absf(stickman.get_velocity().x))
 	assert_gt(top_speed, 300.0, "llego a correr de verdad (%d px/s)" % top_speed)
-	assert_eq(_particles.get_total_bursts(), bursts_before, "correr, girar y frenar no echan nada")
-	assert_eq(_particles.get_emitted_count(), emitted_before)
+	var runs: int = _rig.get_auto_count(FxRig.AUTO_RUN) - runs_before
+	assert_gt(runs, 0, "corriendo levanta polvo")
+	assert_eq(
+		_particles.get_total_bursts() - bursts_before,
+		runs,
+		"girar y frenar no echan nada mas",
+	)
 
 
 func test_spawn_ring_and_ko_only_while_playing() -> void:

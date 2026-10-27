@@ -1,7 +1,7 @@
 extends GutTest
-## La lava del nivel 5: 12 % y recto hacia arriba, nunca muerte instantanea. Partida local con un
-## arbol minimo como el de Main (ver test_trap_spikes.gd, que prueba el marco). El jugador 0 esta
-## metido en la lava y el 1, de pie en un islote.
+## La lava del nivel 5: desde la sub-fase P7 mata al tocarla (antes, 12 % y recto hacia arriba). Partida
+## local con un arbol minimo como el de Main (ver test_trap_spikes.gd, que prueba el marco), con su
+## MatchReferee para decidir el KO. El jugador 0 esta metido en la lava y el 1, de pie en un islote.
 
 const HOST: int = 1
 const P0: int = 0
@@ -38,6 +38,7 @@ func before_each() -> void:
 	_combat = CombatAuthority.new()
 	_combat.name = "CombatAuthority"
 	_root.add_child(_combat)
+	_root.add_child(MatchReferee.new())
 	_traps = TrapAuthority.create(_spawner, null)
 	_root.add_child(_traps)
 	add_child_autofree(_root)
@@ -47,6 +48,7 @@ func before_each() -> void:
 	_spawner.host_spawn_player(P0, IN_LAVA)
 	_spawner.host_spawn_player(P1, ON_ISLAND)
 	MatchState.host_announce(MatchState.Phase.PLAYING, 1, LevelLoader.LEVEL_05)
+	_enter_match()
 	_hits.clear()
 	_combat.hit_confirmed.connect(_on_hit)
 
@@ -59,6 +61,17 @@ func after_each() -> void:
 
 func _on_hit(hit: Protocol.HitEvent) -> void:
 	_hits.append(hit)
+
+
+## Mete a los dos jugadores en la partida con 3 vidas (lo que haria MatchReferee al empezar la ronda):
+## sin esto el KO de una trampa mortal no tiene a quien quitar la vida.
+func _enter_match() -> void:
+	var state: Protocol.MatchStocks = Protocol.MatchStocks.new()
+	state.valid = true
+	state.in_match_mask = 0b11
+	state.stocks_per_player = 3
+	state.stocks = PackedInt32Array([3, 3, 0, 0])
+	MatchState.host_announce_stocks(state)
 
 
 ## Aviso de que el jugador 0 toca la lava, como si el anterior aceptado fuera de hace un segundo.
@@ -99,7 +112,7 @@ func test_level_five_has_one_lava_trap_with_the_plan_numbers() -> void:
 	assert_eq(lava.attack.id, TrapAuthority.ATTACK_LAVA)
 	assert_eq(lava.attack.id, 41)
 	assert_eq(lava.attack.damage, 12.0)
-	assert_eq(lava.attack.angle_degrees, 90.0, "recto hacia arriba")
+	assert_true(lava.is_lethal(), "mata al tocarla (sub-fase P7)")
 	assert_eq(lava.get_cooldown_ms(), 500)
 	var problems: PackedStringArray = TrapAuthority.validate_attacks()
 	assert_eq(problems.size(), 0, "; ".join(problems))
@@ -137,49 +150,41 @@ func test_glow_is_a_pure_function_of_the_round_clock() -> void:
 	assert_almost_eq(TrapLava.get_glow_at(period / 2), 1.0 - TrapLava.PULSE_DEPTH, 0.0001)
 
 
-func test_lava_burns_exactly_twelve_percent_and_launches_straight_up() -> void:
+func test_lava_kills_whoever_touches_it() -> void:
+	var life: int = _spawner.get_life_id(P0)
 	_burn()
-	assert_eq(_hits.size(), 1)
-	var hit: Protocol.HitEvent = _hits[0]
-	assert_eq(hit.attacker_id, -1)
-	assert_eq(hit.attack_id, 41)
-	assert_eq(hit.attack_seq, LAVA)
-	assert_eq(hit.damage_tenths, 120)
-	assert_false(hit.flinch)
-	assert_eq(hit.hitstun_ticks, Trap.MAX_HITSTUN_TICKS)
-	assert_almost_eq(hit.velocity.x, 0.0, 0.001, "nada hacia los lados")
-	assert_lt(hit.velocity.y, 0.0, "hacia arriba")
-	assert_almost_eq(hit.velocity.length(), _launch_speed(12.0), 0.01)
-	assert_eq(MatchState.get_percent_tenths(P0), 120)
-	assert_eq(MatchState.get_percent(P0), 12.0)
-	_burn()
-	_burn()
-	assert_eq(MatchState.get_percent_tenths(P0), 360, "12.0 + 12.0 + 12.0")
-	assert_gt(_hits[2].velocity.length(), _hits[0].velocity.length(), "cada rebote, mas fuerte")
-	assert_eq(MatchState.get_percent_tenths(P1), 0)
+	assert_eq(_hits.size(), 0, "no abre ningun golpe")
+	assert_eq(_traps.ko_log, PackedStringArray(["%d>%d:%d" % [LAVA, P0, life]]))
+	assert_eq(MatchState.get_stocks(P0), 2, "pierde una vida")
+	assert_eq(MatchState.get_stocks(P1), 3)
+	assert_eq(MatchState.get_percent_tenths(P0), 0, "sin dano: la vida entera")
 	assert_eq(_traps.get_total_discards(), 0)
 
 
-func test_owner_reports_only_the_player_in_the_lava() -> void:
+func test_owner_reports_only_the_player_in_the_lava_and_does_not_launch_it() -> void:
 	_traps._watch_own_players(NetManager.now_ms())
 	assert_eq(_traps.touches_sent, 1)
-	assert_eq(_hits.size(), 1)
-	assert_eq(_hits[0].victim_id, P0)
-	assert_eq(_hits[0].hit_position, Vector2(360.0, 230.0))
+	assert_eq(_hits.size(), 0, "una trampa mortal no se predice ni lanza")
+	assert_eq(_traps.ko_log.size(), 1)
+	assert_eq(MatchState.get_stocks(P0), 2)
 
 
-func test_the_bounce_never_reaches_the_top_blast_zone_at_playable_percents() -> void:
-	# La lava lanza hacia arriba: que el rebote no saque a nadie por arriba ni con un % absurdo.
-	var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity", 980.0)
-	var lava: Trap = _traps.get_trap(LAVA)
-	var room: float = lava.zone.position.y - _level.blast_rect.position.y
-	var last: float = 0.0
-	for percent: float in [12.0, 100.0, 200.0, 300.0]:
-		var speed: float = _launch_speed(percent)
-		var apex: float = speed * speed / (2.0 * gravity)
-		assert_lt(apex, room, "al %.0f %% sube %.0f px (hay %.0f)" % [percent, apex, room])
-		assert_gt(apex, last, "y cada vez mas")
-		last = apex
-	# Al 12 % (el primer rebote) sube lo que un salto: unos 200 px.
-	var first: float = _launch_speed(12.0)
-	assert_between(first * first / (2.0 * gravity), 180.0, 230.0)
+## El KO de la lava se apunta a quien le dio el ultimo golpe (lo empujo a la lava), como cualquier KO.
+func test_the_ko_goes_to_whoever_pushed_the_victim_in() -> void:
+	var kos: Array[Protocol.KoEvent] = []
+	var on_ko: Callable = func(ko: Protocol.KoEvent) -> void:
+		kos.append(ko)
+	MatchState.player_ko.connect(on_ko)
+	var commit: Protocol.HitCommit = Protocol.HitCommit.new()
+	commit.valid = true
+	commit.result = Protocol.HitResult.HIT
+	commit.attacker_id = P1
+	commit.victim_id = P0
+	commit.victim_life = _spawner.get_life_id(P0)
+	_combat.hit_committed.emit(commit)
+	_burn()
+	MatchState.player_ko.disconnect(on_ko)
+	assert_eq(kos.size(), 1)
+	assert_eq(kos[0].victim_id, P0)
+	assert_eq(kos[0].attacker_id, P1, "se apunta a quien lo empujo")
+	assert_eq(kos[0].cause, Protocol.KoCause.TRAP)

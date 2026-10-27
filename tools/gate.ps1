@@ -97,6 +97,10 @@ $scenarios = @(
     @{ Name = 'lobby_shot'; Seconds = 4; Seeds = @(1, 2) },
     # Semillas pares: el atacante a la derecha, mirando a la izquierda.
     @{ Name = 'punch'; Seconds = 50; Seeds = @(1, 2, 3) },
+    # P4: golpes en todo el cuerpo (brazos y piernas) y a un rival tumbado. Semillas pares: a la izquierda.
+    @{ Name = 'limb_hits'; Seconds = 40; Seeds = @(1, 2) },
+    @{ Name = 'body_feel'; Seconds = 60; Seeds = @(1, 2) },
+    @{ Name = 'strike_fx'; Seconds = 60; Seeds = @(1) },
     @{ Name = 'camera_group'; Seconds = 40; Seeds = @(1, 2, 3) },
     # Los 6 niveles: validos, de pie en los 4 puntos, recorrido por todas las plataformas y caida por los lados.
     @{ Name = 'levels_all'; Seconds = 120; Seeds = @(1, 2, 3) },
@@ -108,6 +112,8 @@ $scenarios = @(
     @{ Name = 'level_select'; Seconds = 80; Seeds = @(1, 2) },
     # Semilla 1: el menu de la partida de principio a fin. Semillas 2 y 3: quieto (lista y confirmacion).
     @{ Name = 'match_menu'; Seconds = 60; Seeds = @(1, 2, 3) },
+    # P1: pausa en una partida en este PC (nada se mueve, la hora no corre) y Reiniciar ronda.
+    @{ Name = 'pause_local'; Seconds = 60; Seeds = @(1) },
     # Semillas pares: el atacante a la derecha. Semilla 4: el dueno de la victima no responde (plazo
     # de 400 ms) y un golpe a una victima que reaparece antes de cerrarse.
     @{ Name = 'hit_pipeline'; Seconds = 45; Seeds = @(1, 2, 3, 4) },
@@ -182,6 +188,8 @@ $scenarios = @(
     # ciclos sala > partida > resultados > sala sin que crezcan los nodos, los huerfanos ni los objetos.
     # Semillas 101 a 103: capturas (resultados; opciones con el mando; controles con el mando).
     @{ Name = 'ui_cycle'; Seconds = 120; Seeds = @(1, 101, 102, 103) },
+    # P2: pantalla de creditos desde el menu de la sala, con teclado y con mando. Semilla 2: captura.
+    @{ Name = 'credits'; Seconds = 60; Seeds = @(1, 2) },
     # Cuerpo vivo sin que nadie le pegue: en reposo respira y no se va del sitio (tambien su titere),
     # corriendo se inclina segun la velocidad, al frenar se echa atras, y en el salto se estira, se
     # recoge y cede al aterrizar. Semillas pares: mirando a la izquierda.
@@ -229,6 +237,8 @@ $scenarios = @(
     # La pistola con tres jugadores de este PC: cargador de 15, 6 % por disparo, cadencia, punteria en 8
     # direcciones, pared, escudo que devuelve la bala y peticiones falsas. Semilla par: todo espejado.
     @{ Name = 'pistol'; Seconds = 75; Seeds = @(1, 2, 3) },
+    # P5: aviso de sin balas sobre el jugador (pistola), y nunca con la pistola dorada ni la espada.
+    @{ Name = 'empty_gun'; Seconds = 60; Seeds = @(1) },
     # Las capturas de las armas, sin ventana: solo que la escena se monta (se miran con -Visual).
     @{ Name = 'weapon_shot'; Seconds = 15; Seeds = @(1, 2, 4, 5, 7) },
     # La espada y la lanza con tres jugadores de este PC: dano exacto de cada una (12 % y 8 %), alcance
@@ -343,10 +353,38 @@ $scenarios = @(
     # Sub-fase L3: el final oculto (la decima victoria lo desbloquea, sale al volver al lobby, una tecla lo
     # salta, queda la corona sin rotulo en la sala y golpearla lo vuelve a poner).
     @{ Name = 'lore_ending'; Seconds = 30; Seeds = @(1) },
+    # Video del parcial: el final oculto entero, abierto como al golpear la corona, se cierra solo.
+    @{ Name = 'trailer_ending'; Seconds = 25; Seeds = @(1) },
+    # Video del parcial: pelea de cuatro con pilotos en la fabrica y la lava (tiene que haber golpes).
+    @{ Name = 'trailer_brawl'; Seconds = 60; Seeds = @(43, 130) },
     # Sub-fase L7: los guardianes del trono en "La puerta del castillo" (160): la onda del Portero da una vez,
     # cinco golpes fuertes entre ondas lo marean, mareado no da y al pasar la hora vuelve entero. Semilla 2:
     # espejado.
-    @{ Name = 'boss'; Seconds = 40; Seeds = @(1, 2) }
+    @{ Name = 'boss'; Seconds = 40; Seeds = @(1, 2) },
+    # Sub-fase P8a: fases y castigo de los guardianes, uno por semilla (1 Portero, 2 Armadura, 3 Bufon,
+    # 4 Trono), con fases cortas: destella y ruge al pasar a la 2 y a la 3; su golpe al 0 % da 25-30 % y no
+    # saca del nivel, al 30 % tampoco y al 90 % si.
+    @{ Name = 'boss_stages'; Seconds = 60; Seeds = @(1, 2, 3, 4) },
+    # Sub-fase P6c: el golpe con todo el cuerpo. Jab apuntado y sin apuntar: el pecho pasa de 55 grados
+    # en 16 ticks como mucho y vuelve derecho; golpe fuerte de 75 grados o mas; los pies se separan al
+    # menos el 35 % de la altura; 10 jabs seguidos sin dejar el suelo. Semilla 2: espejado.
+    @{ Name = 'punch_body'; Seconds = 25; Seeds = @(1, 2) },
+    # Sub-fase P6d: correr como el original. A fondo el pecho va a 30 grados o mas de media, los pies se
+    # separan al menos la mitad de la altura, pisa el suelo el 95 % de los ticks y al soltar queda parado
+    # y derecho en 90 ticks como mucho. Semilla 2: espejado.
+    @{ Name = 'run_body'; Seconds = 15; Seeds = @(1, 2) },
+    # Sub-fase P8b: el ataque nuevo de cada guardian (1 Portero, 2 Armadura, 3 Bufon, 4 Trono), con fases
+    # cortas: en la fase 2 deja 25-30 % y no saca del nivel; en la fase 3 mata aunque lleve el escudo; el
+    # de siempre en la fase 3 sigue sin matar.
+    @{ Name = 'boss_attacks'; Seconds = 70; Seeds = @(1, 2, 3, 4) },
+    # Sub-fase P9: agacharse con abajo. La cadera baja 18 px en 30 ticks, nada del cuerpo pasa de 70 px (el
+    # tajo alto de la Armadura le pasa por encima), no deja el suelo ni se va del sitio, vuelve a su altura
+    # en 40 ticks y abajo + salto sigue atravesando una plataforma. Semilla 2: espejado.
+    @{ Name = 'crouch_body'; Seconds = 20; Seeds = @(1, 2) },
+    # Sub-fase P10: partidas encadenadas. Al cerrar la partida no se pasa por la sala: la siguiente empieza en
+    # otro nivel en 6 s y cada uno aparece en el punto libre mas cerca de su sitio; "Salir al lobby" vuelve a
+    # la sala y alli se queda.
+    @{ Name = 'chained_matches'; Seconds = 60; Seeds = @(1, 2) }
 )
 
 # Pruebas de red (M2): host y cliente como dos procesos en 127.0.0.1, en tiempo real.
@@ -642,7 +680,8 @@ $netPairs = @(
     @{ Scenario = 'boss'; Case = 'striker_host' },
     @{ Scenario = 'boss'; Case = 'striker_client' },
     @{ Scenario = 'boss'; Case = 'lag' },
-    @{ Scenario = 'boss'; Case = 'striker_host_late' }
+    @{ Scenario = 'boss'; Case = 'striker_host_late' },
+    @{ Scenario = 'boss_attacks'; Case = 'lethal_client' }
 )
 
 # Escenarios M1 que corren solos (ningun otro Godot del gate a la vez) y antes que los demas, en el

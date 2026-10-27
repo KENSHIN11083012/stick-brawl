@@ -64,6 +64,20 @@ const ARM_SEGMENTS: Array[int] = [
 	Segment.Id.UPPER_ARM_FAR,
 	Segment.Id.FOREARM_FAR,
 ]
+## Brazos y piernas: al salir lanzado se quedan atras respecto al torso (ver apply_knockback).
+const LIMB_SEGMENTS: Array[int] = [
+	Segment.Id.UPPER_ARM_NEAR,
+	Segment.Id.FOREARM_NEAR,
+	Segment.Id.UPPER_ARM_FAR,
+	Segment.Id.FOREARM_FAR,
+	Segment.Id.THIGH_NEAR,
+	Segment.Id.SHIN_NEAR,
+	Segment.Id.THIGH_FAR,
+	Segment.Id.SHIN_FAR,
+]
+## Los que se abren hacia un lado y hacia el otro al salir lanzado (ver apply_knockback).
+const SPLAY_NEAR: Array[int] = [Segment.Id.UPPER_ARM_NEAR, Segment.Id.THIGH_NEAR]
+const SPLAY_FAR: Array[int] = [Segment.Id.UPPER_ARM_FAR, Segment.Id.THIGH_FAR]
 ## Cuerpos que un flinch lanza hacia el lado contrario: las manos se quedan atras respecto al pecho.
 const FLING_SEGMENTS: Array[int] = [Segment.Id.FOREARM_NEAR, Segment.Id.FOREARM_FAR]
 ## Ticks que separan las ondas de reposo (PoseMotion) de un jugador y las del siguiente.
@@ -73,6 +87,8 @@ const MOTION_PLAYER_OFFSET_TICKS: int = 73
 ## asi de blando. Mientras dura el arranque y el golpe, el freno de quien esta quieto se afloja
 ## como con un flinch (`soft_brake_scale`) para que el avance no se corte en seco.
 const LUNGE_LEAN_RATIO: float = 0.35
+## Al golpear, distancia (px) desde el origen del apuntado del punto al que apunta el brazo (P6c).
+const STRIKE_TARGET_DISTANCE: float = 70.0
 const LUNGE_SOFTNESS: float = 0.5
 ## Freno de borde: de pie, el impulso no debe sacar al atacante de su plataforma (docs/ESTILO.md). El
 ## avance que dara el impulso se estima en LUNGE_SLIDE_SECONDS x lunge_speed (medido: jab 220 px/s =
@@ -123,6 +139,9 @@ var _hitbox: Hitbox = null
 var _hurtboxes: Array[Hurtbox] = []
 ## De donde sale el hitbox respecto al centro de la cadera: a la altura del pecho.
 var _hitbox_offset: Vector2 = Vector2.ZERO
+## Cuanto mas abajo que el golpe (a la altura del pecho) va la capsula baja del hitbox: hasta los
+## tobillos estando de pie. Con ella un golpe casi horizontal alcanza a un rival tumbado.
+var _hitbox_low_drop: float = 0.0
 ## Direccion (unitaria) hacia la que va el ataque que se carga o esta en curso, si el jugador apunta
 ## (`_attack_aimed`). Mientras carga sigue al apuntado; al dispararse el ataque se queda fija.
 var _attack_aim: Vector2 = Vector2.RIGHT
@@ -166,6 +185,13 @@ var _firm_segments: Array[int] = []
 var _firm_ticks_left: int = 0
 var _soft_was_grounded: bool = false
 var _soft_was_hitting: bool = false
+## Ticks que quedan de peso muerto (todos los musculos a 0) tras un lanzamiento fuerte.
+var _dead_ticks_left: int = 0
+## Fraccion de la fuerza de mantenerse derecho que queda por estar en el aire (ver
+## _update_air_upright): `air_upright_strength` en el aire, sube a 1 al tocar suelo o al atacar.
+var _air_upright: float = 1.0
+## Ticks seguidos de pie y quieto (ver _update_calm).
+var _still_ticks: int = 0
 ## Ticks que quedan con el freno aflojado por el impulso de un golpe (ver _apply_lunge).
 var _lunge_brake_left: int = 0
 ## Lo que se empujo al cuerpo en el ultimo impulso de golpe (px/s), para pruebas y escenarios.
@@ -258,6 +284,9 @@ func _physics_process(delta: float) -> void:
 			facing,
 		)
 		standing_still = is_grounded() and move_target_speed == 0.0
+		# Agachado (P9): la pose agachada manda sobre la de reposo de PoseMotion.
+		if _locomotion.crouching:
+			_target_pose = PoseLibrary.crouch()
 	if stunned or input == null:
 		_motion.rest(_target_pose)
 	# La habilidad va despues de leer la entrada y antes del escudo y del ataque: en el tick en que
@@ -276,7 +305,7 @@ func _physics_process(delta: float) -> void:
 	_update_softness(stunned)
 	# Orden fijo: limites, musculos y equilibrio.
 	var strength: float = get_effective_strength()
-	var upright: float = get_upright_strength()
+	var upright: float = get_upright_strength() * _update_air_upright()
 	_limits.apply(facing)
 	# Flojo por un lanzamiento, la blandura no cuenta: el cuerpo ya esta suelto. Vuelve al levantarse.
 	_muscles.softness = 0.0 if stunned and _stun_limp else _softness
@@ -287,6 +316,9 @@ func _physics_process(delta: float) -> void:
 	_muscles.upright_strength = upright
 	_muscles.max_error = get_recover_max_error()
 	_muscles.firm_segments = _update_firm_segments()
+	# De pie y quieto, cabeza y brazos firmes (como en el original); un golpe los ablanda igual.
+	_muscles.calm_zeta = _update_calm(standing_still and not stunned)
+	_muscles.hold_zeta = _config.recover_hold_zeta if _recover_ticks_left > 0 else 0.0
 	_muscles.apply(_target_pose, facing, strength, _get_muscle_scales())
 	# El freno solo se afloja por un flinch; recuperandose de un lanzamiento vuelve antes que el resto.
 	var brake_softness: float = minf(_sway, _softness) if _recover_ticks_left <= 0 else 0.0
@@ -300,9 +332,13 @@ func _physics_process(delta: float) -> void:
 	if _attack.is_attacking() or _attack.is_charging():
 		_balance.release_anchor()
 	_balance.height_offset = _motion.hip_offset
+	if is_crouching():
+		_balance.height_offset -= _config.crouch_drop
 	_balance.apply(upright, move_target_speed)
 	if not stunned:
 		_drive_striking_arm()
+	if _dead_ticks_left > 0:
+		_dead_ticks_left -= 1
 	if stunned:
 		_hitstun_ticks_left -= 1
 		if _hitstun_ticks_left == 0:
@@ -314,14 +350,17 @@ func _physics_process(delta: float) -> void:
 		_recover_ticks_left -= 1
 
 
-## Lanza al stickman (knockback) y lo deja aturdido `hitstun_seconds`.
-## Todos los cuerpos salen con la misma velocidad, asi las articulaciones no se estiran y el resultado
-## depende solo del golpe: `velocity` (recortada al tope) mas una pequena parte de la que ya llevaba.
-## El cuerpo mas cercano a `hit_point` recibe un extra y el torso un giro, para que se note donde dio.
+## Lanza al stickman (knockback) y lo deja aturdido `hitstun_seconds`. Con `whole_spin` en falso (un
+## golpe del nivel, sin atacante) el cuerpo no gira entero: solo el torso, como antes de P6a.
+## El centro de masas sale con `velocity` (recortada al tope) mas una pequena parte de la que ya
+## llevaba, y el cuerpo gira alrededor de el (Stickman.compute_spin): las articulaciones no se
+## estiran y el resultado depende solo del golpe. El cuerpo mas cercano a `hit_point` recibe un extra
+## y el torso gira algo mas, para que se note donde dio.
 func apply_knockback(
 	velocity: Vector2,
 	hitstun_seconds: float,
 	hit_point: Vector2 = Vector2.INF,
+	whole_spin: bool = true,
 ) -> void:
 	var launch: Vector2 = velocity.limit_length(_config.max_launch_speed)
 	# Un golpe hacia abajo a alguien que esta en el suelo rebota hacia arriba, amortiguado (como en Smash).
@@ -330,18 +369,45 @@ func apply_knockback(
 	if launch.y > 0.0 and is_grounded():
 		launch.y = -launch.y * _config.knockback_ground_bounce
 	var base: Vector2 = launch + get_velocity() * _config.knockback_carry
-	var spin: float = _config.knockback_spin * (1.0 if launch.x >= 0.0 else -1.0)
+	var stuns: bool = hitstun_seconds > 0.0
+	# Un empujon que no aturde (el retroceso de un arma) no hace girar al cuerpo entero: sale recto y
+	# solo el torso gira un poco, como antes de P6a. Si girase como un golpe, el que dispara la
+	# escopeta daba vueltas y se caia del nivel (medido en `guns`).
+	var spin: float = compute_spin(_config, launch) if stuns and whole_spin else 0.0
+	var torso: float = _config.knockback_torso_spin * (1.0 if launch.x >= 0.0 else -1.0)
+	# Todo el cuerpo gira como una pieza alrededor de su centro de masas (cada cuerpo con la velocidad
+	# que le toca por el giro): las articulaciones no se estiran y el centro de masas sale igual.
+	var center: Vector2 = get_center_of_mass()
 	for segment: Segment in segments:
-		segment.linear_velocity = base
-		segment.angular_velocity = 0.0
-	segments[Segment.Id.CHEST].angular_velocity = spin
-	segments[Segment.Id.HIP].angular_velocity = spin
+		var arm: Vector2 = segment.global_position - center
+		segment.linear_velocity = base + Vector2(-arm.y, arm.x) * spin
+		segment.angular_velocity = spin
+	# Y el torso gira algo mas que el resto (como antes de P6a).
+	segments[Segment.Id.CHEST].angular_velocity += torso
+	segments[Segment.Id.HIP].angular_velocity += torso
+	if stuns:
+		# Brazos y piernas se quedan atras y los de un lado se abren hacia un lado y los del otro al
+		# reves: sale despatarrado, como en el original (un muneco sin musculos que gira en el aire no
+		# cambia de forma solo). Menos en los lanzamientos mas fuertes: contra el suelo a 2600 px/s
+		# separaba las articulaciones 6.6 px (`knockback`, max 6), y a esa velocidad no se ve.
+		var amount: float = get_splay_ratio(_config, launch.length())
+		for id: int in LIMB_SEGMENTS:
+			segments[id].angular_velocity -= torso * _config.knockback_leg_lag * amount
+		for id: int in SPLAY_NEAR:
+			segments[id].angular_velocity += _config.knockback_limb_splay * amount
+		for id: int in SPLAY_FAR:
+			segments[id].angular_velocity -= _config.knockback_limb_splay * amount
 	if hit_point.is_finite():
 		get_nearest_segment(hit_point).linear_velocity += launch * _config.knockback_hit_bonus
 	_hitstun_ticks_left = maxi(roundi(hitstun_seconds * Engine.physics_ticks_per_second), 0)
 	_recover_ticks_left = 0
 	_stun_limp = _hitstun_ticks_left > 0
 	_stun_limpness = compute_limpness(_config, launch.length())
+	# Lanzado fuerte, peso muerto un rato: la fisica sola decide como gira y cae.
+	_dead_ticks_left = 0
+	if _stun_limpness >= 1.0:
+		var room: int = _hitstun_ticks_left - _config.hitstun_dead_margin_ticks
+		_dead_ticks_left = clampi(room, 0, _config.hitstun_dead_ticks)
 	add_softness(1.0)
 	knocked_back.emit(launch)
 
@@ -401,6 +467,11 @@ func is_attacking() -> bool:
 
 
 ## Verdadero mientras mantiene el boton de atacar sin ningun ataque en curso.
+## Agachado en este tick (sub-fase P9): de pie, sin moverse, sin aturdir y con el mando hacia abajo.
+func is_crouching() -> bool:
+	return input != null and _hitstun_ticks_left <= 0 and _locomotion.crouching
+
+
 func is_charging() -> bool:
 	return _attack.is_charging()
 
@@ -430,7 +501,7 @@ func get_hitbox() -> Hitbox:
 	return _hitbox
 
 
-## Los tres hurtbox (cabeza, pecho, cadera), en el orden de Hurtbox.SEGMENTS.
+## Los hurtbox (uno por segmento), en el orden de Hurtbox.SEGMENTS.
 func get_hurtboxes() -> Array[Hurtbox]:
 	return _hurtboxes
 
@@ -463,7 +534,12 @@ func _update_attack(stunned: bool, standing_still: bool) -> void:
 		_apply_lunge(_attack.get_attack())
 	var active: bool = _attack.is_hitbox_active()
 	if active:
-		_hitbox.place(_get_hitbox_origin(), facing, _attack_aim if _attack_aimed else Vector2.ZERO)
+		_hitbox.place(
+			_get_hitbox_origin(),
+			facing,
+			_attack_aim if _attack_aimed else Vector2.ZERO,
+			_hitbox_low_drop,
+		)
 	_hitbox.set_active(active)
 	_attack.aimed = _attack_aimed
 	_attack.pitch_degrees = get_attack_pitch_degrees()
@@ -777,6 +853,13 @@ func _drive_striking_arm() -> void:
 	if bend_degrees < 0.0:
 		_attack.arm_chambered = false
 		return
+	if bend_degrees == AttackController.STRIKE_BEND and not is_armed():
+		# Al golpear, el brazo apunta a un punto de la linea de apuntado (P6c): el cuerpo se tumba y el
+		# hombro baja, y con el brazo solo paralelo a la linea el puno salia hacia abajo.
+		var target: Vector2 = get_aim_origin() + aim * STRIKE_TARGET_DISTANCE
+		var from_shoulder: Vector2 = target - get_shoulder_position()
+		if from_shoulder.length_squared() > 1.0:
+			aim = from_shoulder.normalized()
 	var chest: Segment = segments[Segment.Id.CHEST]
 	var upper_id: int = _get_striking_upper_arm()
 	var upper: Segment = segments[upper_id]
@@ -858,6 +941,16 @@ static func _spin_velocity(spin: float, arm: Vector2) -> Vector2:
 ## No se usa la cadera en horizontal porque retrocede varios px cuando el brazo sale disparado hacia
 ## delante (el cuerpo compensa), y el alcance del ataque se acortaria justo al golpear. El centro de
 ## masas no se mueve por eso; de pie y quieto queda a menos de 2 px de la cadera.
+## Punto del que sale el golpe: el centro del atacante a la altura del pecho (para pruebas).
+func get_hitbox_origin() -> Vector2:
+	return _get_hitbox_origin()
+
+
+## Cuanto mas abajo que el golpe va la capsula baja del hitbox (para pruebas).
+func get_hitbox_low_drop() -> float:
+	return _hitbox_low_drop
+
+
 func _get_hitbox_origin() -> Vector2:
 	return Vector2(get_center_of_mass().x, get_center().y + _hitbox_offset.y)
 
@@ -875,7 +968,7 @@ func _on_victim_hit(hurtbox: Hurtbox) -> void:
 	hit_proposed.emit(proposal)
 
 
-## Hurtbox sobre la cabeza, el pecho y la cadera (siguen a sus cuerpos), el hitbox y los ataques sin arma.
+## Un hurtbox por segmento (siguen a sus cuerpos), el hitbox y los ataques sin arma.
 func _build_combat(config: StickmanConfig) -> void:
 	_hurtboxes = Hurtbox.create_set(config, player_id, self)
 	for hurtbox: Hurtbox in _hurtboxes:
@@ -884,7 +977,12 @@ func _build_combat(config: StickmanConfig) -> void:
 	_hitbox = Hitbox.create(player_id)
 	add_child(_hitbox)
 	_hitbox.victim_hit.connect(_on_victim_hit)
-	_hitbox_offset = Vector2(0.0, config.get_center_offsets()[Segment.Id.CHEST].y)
+	var centers: PackedVector2Array = config.get_center_offsets()
+	_hitbox_offset = Vector2(0.0, centers[Segment.Id.CHEST].y)
+	var ankle_y: float = (
+		centers[Segment.Id.SHIN_NEAR].y + config.bone_lengths[Segment.Id.SHIN_NEAR] * 0.5
+	)
+	_hitbox_low_drop = ankle_y - _hitbox_offset.y
 	_attack.setup(
 		ContentDB.get_attack(ContentDB.ATTACK_JAB),
 		ContentDB.get_attack(ContentDB.ATTACK_STRONG_PUNCH),
@@ -895,6 +993,8 @@ func _build_combat(config: StickmanConfig) -> void:
 ## Fuerza muscular que se aplica de verdad en este tick: la base, reducida por el aturdimiento de un
 ## lanzamiento (un flinch no afloja).
 func get_effective_strength() -> float:
+	if _dead_ticks_left > 0:
+		return minf(muscle_strength, _config.hitstun_dead_strength)
 	return ramp_strength(
 		muscle_strength,
 		_config.hitstun_strength,
@@ -908,6 +1008,8 @@ func get_effective_strength() -> float:
 ## Como la muscular, pero aturdido por un lanzamiento cae a `hitstun_upright_strength` si el golpe fue
 ## fuerte, a `hitstun_light_upright` si fue flojo, y a algo intermedio entre los dos.
 func get_upright_strength() -> float:
+	if _dead_ticks_left > 0:
+		return 0.0
 	return ramp_strength(
 		muscle_strength,
 		lerpf(_config.hitstun_light_upright, _config.hitstun_upright_strength, _stun_limpness),
@@ -915,6 +1017,61 @@ func get_upright_strength() -> float:
 		_recover_ticks_left,
 		_recover_total,
 	)
+
+
+## Giro (rad/s, con el signo del lado al que sale) que da un lanzamiento: crece con su velocidad,
+## de `knockback_spin_min_ratio` x `knockback_spin` a `knockback_spin` desde `knockback_spin_full_speed`
+## px/s. Un golpe flojo lo hace girar poco; uno fuerte, como en el original, da vueltas.
+static func compute_spin(config: StickmanConfig, launch: Vector2) -> float:
+	var ratio: float = 1.0
+	if config.knockback_spin_full_speed > 0.0:
+		ratio = clampf(
+			launch.length() / config.knockback_spin_full_speed,
+			config.knockback_spin_min_ratio,
+			1.0,
+		)
+	return config.knockback_spin * ratio * (1.0 if launch.x >= 0.0 else -1.0)
+
+
+## Parte (0..1) del retraso y la apertura de los miembros que da un lanzamiento a `launch_speed`
+## px/s: entera hasta `knockback_spin_full_speed`, y baja en linea hasta `knockback_splay_min_ratio`
+## a `max_launch_speed`.
+static func get_splay_ratio(config: StickmanConfig, launch_speed: float) -> float:
+	var span: float = config.max_launch_speed - config.knockback_spin_full_speed
+	if span <= 0.0:
+		return 1.0
+	var over: float = (launch_speed - config.knockback_spin_full_speed) / span
+	return lerpf(1.0, config.knockback_splay_min_ratio, clampf(over, 0.0, 1.0))
+
+
+## Fraccion de la fuerza de mantenerse derecho que deja el aire en este tick (y la pone al dia): en el
+## aire, sin atacar, cargar ni bloquear, `air_upright_strength` (el cuerpo gira libre, como en el
+## original); en el suelo o atacando sube en rampa a 1 en `air_upright_return_ticks`, para que al caer
+## de lado o de cabeza se enderece sin latigazo.
+func _update_air_upright() -> float:
+	var busy: bool = _attack.is_attacking() or _attack.is_charging() or _shield.is_active()
+	if not is_grounded() and not busy:
+		_air_upright = clampf(_config.air_upright_strength, 0.0, 1.0)
+	elif _air_upright < 1.0:
+		var ticks: int = maxi(_config.air_upright_return_ticks, 1)
+		var step: float = (1.0 - _config.air_upright_strength) / ticks
+		_air_upright = minf(_air_upright + maxf(step, 0.0001), 1.0)
+	return _air_upright
+
+
+## Amortiguamiento minimo de cabeza y brazos en este tick (y pone al dia cuanto lleva quieto): 0 al
+## pararse, para que los brazos aun se bamboleen un poco al frenar (cuerpos de gelatina), y sube a
+## `idle_calm_zeta` entre `idle_calm_delay_ticks` e `idle_calm_delay_ticks + idle_calm_ramp_ticks`.
+func _update_calm(still: bool) -> float:
+	_still_ticks = _still_ticks + 1 if still else 0
+	var ramp: float = float(_still_ticks - _config.idle_calm_delay_ticks)
+	var weight: float = clampf(ramp / maxi(_config.idle_calm_ramp_ticks, 1), 0.0, 1.0)
+	return _config.idle_calm_zeta * weight
+
+
+## Fraccion de la fuerza de mantenerse derecho que deja el aire ahora (1 en el suelo).
+func get_air_upright() -> float:
+	return _air_upright
 
 
 ## Lo flojo que deja un lanzamiento a `launch_speed` px/s: 0 hasta `limp_min_speed`, 1 desde

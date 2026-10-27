@@ -116,7 +116,7 @@ $rulesShow = @('sword_after_ko', 'hits_refused_while_invincible', 'invincible_un
 $hitCompare = @('percent_after_jabs', 'percents', 'commit_log', 'registry', 'player_nodes', 'last_event_seq')
 $hitShow = @('launches', 'reaction_ms', 'discards', 'commit_delays_ms', 'forged_sent')
 # Medidas que comparan y ensenan los casos de las trampas (Fase 8).
-$trapCompare = @('percents', 'commit_log', 'trap_log', 'level', 'trap_count', 'registry', 'last_event_seq')
+$trapCompare = @('percents', 'commit_log', 'trap_log', 'trap_kos', 'level', 'trap_count', 'registry', 'last_event_seq')
 $trapShow = @('launch', 'launch_speed', 'hitstun_ticks', 'touches_sent', 'touch_times_ms', 'touch_seen_late_ms',
     'b_gaps_ms', 'trap_hit_times_ms', 'trap_predictions',
     'trap_discards', 'touches_accepted', 'discards', 'peak_separation_px')
@@ -696,7 +696,7 @@ $cases = @{
             'tracker_usec_per_tick', 'panel_page_ms_max', 'rejected_requests', 'rejected_snapshots_bad') }
     # Trampas de los niveles (Fase 8). Pinchos (nivel 4): la victima es del host y el otro jugador del
     # cliente. Quien simula a la victima detecta el toque y avisa; el host valida (cooldown, vida,
-    # invencible, distancia) y abre un golpe sin atacante por la cadena de siempre: +15.0 % exactos, el
+    # invencible, distancia) y abre un golpe sin atacante por la cadena de siempre: +35.0 % exactos (P7), el
     # mismo % y los mismos registros en los dos procesos.
     'trap_spikes/victim_host'    = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         TimeoutSec = 90; Compare = $trapCompare; Show = $trapShow }
@@ -704,9 +704,8 @@ $cases = @{
     'trap_spikes/victim_client'  = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
         ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $trapCompare; Show = $trapShow }
-    # Lava (nivel 5): la victima es del host. Cae a la lava y rebota recta hacia arriba tres veces
-    # (+12.0 % cada una, exactos en los dos procesos) sin perder la vida; rebota y vuelve al islote; con
-    # el escudo hacia abajo el golpe queda bloqueado.
+    # Lava (nivel 5): la victima es del host. Desde P7 la lava mata: cae y pierde una vida (KO por
+    # trampa, 'trap_kos' igual en los dos procesos), y con el escudo hacia abajo tambien.
     'trap_lava/victim_host'      = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         TimeoutSec = 90; Compare = $trapCompare; Show = $trapShow + $lavaShow }
     # Al reves: la victima es del cliente.
@@ -714,24 +713,18 @@ $cases = @{
         ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $trapCompare; Show = $trapShow + $lavaShow }
     # Regresion de una carrera del guion: el cliente (que simula a la victima) llega 6 ticks tarde al
-    # cierre del paso A, cuando el host ya la ha hecho reaparecer (otra vida, 0 %). Lo medido en A se
-    # cierra en el instante en que se confirma el tercer golpe, asi que sale lo mismo: 36.0 %, sin
-    # perder la vida.
+    # cierre del paso A. Los KO se apuntan al llegar el evento, asi que sale lo mismo.
     'trap_lava/victim_client_late' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
         ClientArgs = @('--user=1', '--rival=0', '--late=6'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $trapCompare; Show = $trapShow + $lavaShow }
-    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido), la victima en el cliente. En el gate desde
-    # que el PC de la victima aplica el lanzamiento al tocar la lava (el host solo lo confirma): la cadera
-    # baja hasta y = 156 y el primer rebote sube 196 px, como sin latencia. Antes el lanzamiento llegaba una
-    # ida y vuelta tarde (108-133 ms): y = 216-231 y 130-141 px, sin cumplir "sube 150 px". Con -SimSeed 1,
-    # 3 o 6 el HIT_COMMIT del tercer rebote y la reaparicion del guion llegan al cliente en el mismo frame
-    # (a_commit_to_respawn_ticks = 0).
+    # Con mala red (50 ms, +-10, 3 % de perdida en cada sentido), la victima en el cliente: los mismos
+    # dos KO por trampa en los dos procesos.
     'trap_lava/lag'              = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0', $lagSim)
         ClientArgs = @('--user=1', '--rival=0', $lagSim); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $trapCompare; Show = $trapShow + $lavaShow }
     # Sierra (nivel 2): la victima es del host. La sierra se mueve y gira con el reloj de la ronda: en
     # cada marca de 250 ms los dos procesos calculan la misma posicion y el mismo giro ('track'), y el
-    # nodo de cada uno ensena lo que dice su reloj. Junto a ella, +14.0 % exactos; abajo en el hueco,
+    # nodo de cada uno ensena lo que dice su reloj. Junto a ella, +30.0 % exactos (P7); abajo en el hueco,
     # golpes solo mientras pasa.
     'trap_saw/victim_host'       = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         TimeoutSec = 90; Compare = $trapCompare + $trackCompare; Show = $trapShow + $trackShow + $sawShow }
@@ -741,7 +734,7 @@ $cases = @{
         Compare = $trapCompare + $trackCompare; Show = $trapShow + $trackShow + $sawShow }
     # Laser (nivel 3): la victima es del host. El ciclo (apagado, aviso, encendido) sale del reloj de la
     # ronda: en cada marca de 100 ms los dos procesos dicen lo mismo ('track'). Dentro de la columna no
-    # recibe nada hasta que se enciende, y entonces +10.0 % cada 0.25 s: cuatro golpes por rayo.
+    # recibe nada hasta que se enciende, y entonces muere (desde P7).
     'trap_laser/victim_host'     = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         TimeoutSec = 90; Compare = $trapCompare + $trackCompare; Show = $trapShow + $trackShow + $laserShow }
     # Al reves: la victima es del cliente, que detecta con su reloj; el host comprueba con el suyo que el
@@ -958,8 +951,8 @@ $cases = @{
         ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $mechCompare; Show = $mechShow + $ghostShow }
     # Paredes que aplastan: la victima es del host. El hueco entre las paredes sale del reloj de la ronda
-    # (la misma huella en los dos procesos). Al cerrarse sobre ella, +30.0 % exactos y lanzada hacia arriba:
-    # el mismo %, los mismos golpes confirmados y la misma lista de golpes de trampa en los dos procesos.
+    # (la misma huella en los dos procesos). Desde P7, al cerrarse sobre ella muere: los mismos KO por
+    # trampa en los dos procesos.
     'mech_crusher/victim_host'   = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         TimeoutSec = 100; Compare = $trapCompare + @('mech_marks'); Show = $trapShow + $mechShow + $crusherShow }
     # Al reves: la victima es del cliente, que detecta con su reloj; el host valida con el suyo.
@@ -978,8 +971,7 @@ $cases = @{
         ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $mechCompare + @('pillar_log', 'pillar_changes'); Show = $mechShow + $pillarShow }
     # Laser de barrido: la victima es del host. El angulo del rayo sale del reloj de la ronda (la misma
-    # huella en los dos procesos). +10.0 % exactos por golpe, empujada hacia donde barre el rayo; bajo el
-    # emisor, un golpe por pasada. El mismo %, los mismos golpes y la misma lista de golpes de trampa.
+    # huella en los dos procesos). Desde P7 el rayo mata: los mismos KO por trampa en los dos procesos.
     'mech_sweep/victim_host'     = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         TimeoutSec = 90; Compare = $trapCompare + @('mech_marks'); Show = $trapShow + $mechShow + $sweepShow }
     # Al reves: la victima es del cliente, que detecta con su reloj; el host valida con el suyo.
@@ -987,7 +979,7 @@ $cases = @{
         ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 90
         Compare = $trapCompare + @('mech_marks'); Show = $trapShow + $mechShow + $sweepShow }
     # Bola de pinchos en pendulo: la victima es del host. Donde esta la bola sale del reloj de la ronda (la
-    # misma huella en los dos procesos). +20.0 % exactos, lanzada hacia donde va la bola; bajo el eje, un
+    # misma huella en los dos procesos). +40.0 % exactos (P7), lanzada hacia donde va la bola; bajo el eje, un
     # golpe por pasada. El mismo %, los mismos golpes y la misma lista de golpes de trampa.
     'mech_pendulum/victim_host'  = @{ Clients = 1; HostArgs = @(); ClientArgs = @(); HostExit = 0; ClientExit = 0
         TimeoutSec = 90; Compare = $trapCompare + @('mech_marks'); Show = $trapShow + $mechShow + $pendulumShow }
@@ -1003,9 +995,8 @@ $cases = @{
         HostExit = 0; ClientExit = 0; TimeoutSec = 180
         Compare = @('level_log', 'loaded_log', 'options_log', 'registry', 'last_event_seq')
         Show = @('level_log', 'options_log', 'rounds', 'load_ms_max') }
-    # Regresion de una carrera del guion: el cliente llega 6 ticks tarde a cada cierre de paso, cuando el
-    # host ya ha hecho reaparecer a la victima (su % vuelve a 0). El % de cada golpe se apunta en el instante
-    # en que se confirma (TrapScenario.tenths_at_commit), asi que sale lo mismo: 30.0 % por golpe.
+    # Regresion de una carrera del guion: el cliente llega 6 ticks tarde a cada cierre de paso. Los KO
+    # se apuntan al llegar el evento, asi que salen los mismos.
     'mech_crusher/victim_host_late' = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6'); HostExit = 0
         ClientExit = 0; TimeoutSec = 100; Compare = $trapCompare + @('mech_marks')
         Show = $trapShow + $mechShow + $crusherShow }
@@ -1137,6 +1128,11 @@ $cases = @{
     'boss/striker_host_late'     = @{ Clients = 1; HostArgs = @(); ClientArgs = @('--late=6'); HostExit = 0
         ClientExit = 0; TimeoutSec = 110; Compare = $propCompare + @('boss_log', 'trap_log', 'commit_log')
         Show = $bossShow }
+    # Ataque nuevo de los guardianes (P8b), el Portero (160) con fases cortas: quien toca su lluvia de rocas
+    # en la fase 3 es del cliente; el host lo mata (KO por trampa) y los dos procesos ven el mismo KO.
+    'boss_attacks/lethal_client' = @{ Clients = 1; HostArgs = @('--user=1', '--rival=0')
+        ClientArgs = @('--user=1', '--rival=0'); HostExit = 0; ClientExit = 0; TimeoutSec = 110
+        Compare = $trapCompare; Show = $trapShow }
 }
 $key = "$Scenario/$Case"
 if (-not $cases.ContainsKey($key)) { Write-Output "No existe el caso $key"; exit 2 }

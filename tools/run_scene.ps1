@@ -14,7 +14,10 @@ param(
     [string]$Extra = '',
     # Con -Visual la ventana corre muda (controlador de audio "Dummy"): las pruebas no tienen por que sonar
     # en el PC de quien esta trabajando. -Audio la deja sonar (para escuchar algo a proposito).
-    [switch]$Audio
+    [switch]$Audio,
+    # Con -Visual: graba la ventana con su sonido en ese .avi (Movie Maker de Godot, a 60 fps). La hora de la
+    # partida va por ticks (--tick-clock), porque el motor no corre en tiempo real mientras graba.
+    [string]$Movie = ''
 )
 
 . "$PSScriptRoot\_godot.ps1"
@@ -31,13 +34,14 @@ $engineArgs = @('--quit-after', "$safetyFrames")
 if ($Visual) {
     $engineArgs += @('--resolution', '1280x720', '--position', '40,40')
     if (-not $Audio) { $engineArgs += @('--audio-driver', 'Dummy') }
+    if ($Movie) { $engineArgs += @('--write-movie', ($Movie -replace '\\', '/')) }
 } else {
     $engineArgs += @('--headless', '--fixed-fps', '120')
 }
 $userArgs = @('--', "--scenario=$Scenario", "--seed=$Seed", "--out=$dump")
 # Con --fixed-fps el juego corre mas deprisa que el reloj de la maquina: la hora de partida se cuenta
 # en ticks de fisica (3 s de cuenta atras = 360 ticks, siempre). Con ventana va en tiempo real.
-if (-not $Visual) { $userArgs += '--tick-clock' }
+if (-not $Visual -or $Movie) { $userArgs += '--tick-clock' }
 if ($Visual) { $userArgs += "--shot=$shot" }
 if ($Visual -and $ShotTick -gt 0) { $userArgs += "--shot-tick=$ShotTick" }
 foreach ($item in ($Extra -split ';')) { if ($item.Trim()) { $userArgs += ('--' + $item.Trim()) } }

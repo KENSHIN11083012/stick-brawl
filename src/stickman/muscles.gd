@@ -19,6 +19,14 @@ enum Space {
 }
 
 const MAX_STABILITY: float = 2.0
+## Los que van firmes de pie y quieto (`calm_zeta`).
+const CALM_SEGMENTS: Array[int] = [
+	Segment.Id.HEAD,
+	Segment.Id.UPPER_ARM_NEAR,
+	Segment.Id.FOREARM_NEAR,
+	Segment.Id.UPPER_ARM_FAR,
+	Segment.Id.FOREARM_FAR,
+]
 const MAX_STABILITY_WITH_LIMIT: float = 3.0
 
 ## Blandura de este tick (0 = normal, 1 = recien golpeado): baja la rigidez y el amortiguamiento de
@@ -37,6 +45,12 @@ var max_error: float = INF
 ## Segmentos "firmes" en este tick (los del brazo que da un golpe, mientras dura el ataque): su musculo
 ## va a `attack_muscle_freq_hz` y `attack_muscle_zeta`, sin blandura, aunque ya no se acelere.
 var firm_segments: Array[int] = []
+## Amortiguamiento minimo (zeta) de cabeza y brazos en este tick: de pie y quieto van firmes, como en el
+## original. 0 = nada. Se pierde en proporcion a la blandura (un golpe los deja sueltos igual).
+var calm_zeta: float = 0.0
+## Amortiguamiento minimo de cabeza y brazos que no quita la blandura: el que llevan mientras se
+## levanta tras un lanzamiento, para que al volver la fuerza no den un latigazo. 0 = nada.
+var hold_zeta: float = 0.0
 
 var _config: StickmanConfig = null
 var _segments: Array[Segment] = []
@@ -130,6 +144,10 @@ func get_segment_damping(segment: int, strength: float, striking: bool = false) 
 			get_segment_softness(segment),
 		)
 		zeta = _config.muscle_zetas[segment] * soft
+		if calm_zeta > zeta and CALM_SEGMENTS.has(segment):
+			zeta = lerpf(calm_zeta, zeta, get_segment_softness(segment))
+		if hold_zeta > zeta and CALM_SEGMENTS.has(segment):
+			zeta = hold_zeta
 	return lerpf(base, zeta, clampf(power, 0.0, 1.0))
 
 

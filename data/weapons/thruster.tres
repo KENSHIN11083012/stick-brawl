@@ -19,7 +19,7 @@ edge_damage = 1.0
 edge_knockback_scale = 0.5
 lift = 0.2
 crate_damage = 3.0
-push_acceleration = 800.0
+push_acceleration = 950.0
 push_ticks = 150
 
 [resource]

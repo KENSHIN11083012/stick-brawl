@@ -15,6 +15,8 @@ extends MultiMeshInstance2D
 ##                   `direccion`, que se quedan atras y se apagan en 0.2 s
 ##   blink       7   un anillo pequeno de 6 puntos del color del jugador y un fogonazo flojo:
 ##                   donde desaparece y donde aparece quien se teletransporta
+##   splat       7   manchas ovaladas del color del golpeado (sub-fase P6b, como el original):
+##                   salen hacia donde va el golpe, caen con gravedad y se apagan en 1-1.4 s
 ## Lo de cada dia (saltar, aterrizar, atacar) es discreto a proposito; lo grande queda para golpes y KO,
 ## que son raros. Un tipo desconocido no emite nada y se cuenta aparte.
 ##
@@ -37,6 +39,11 @@ const KO_FLASHES: int = 2
 const TRAIL_COUNT: int = 2
 const TRAIL_ALPHA: float = 0.5
 const BLINK_POINTS: int = 6
+const SPLAT_COUNT: int = 7
+## Lo que viven las manchas (s): entre una y otra.
+const SPLAT_MIN_LIFE: float = 1.0
+const SPLAT_MAX_LIFE: float = 1.4
+const SPLAT_GRAVITY: float = 900.0
 const BLINK_FLASHES: int = 1
 const DUST_ALPHA: float = 0.3
 const SMOKE_ALPHA: float = 0.5
@@ -53,6 +60,7 @@ const KIND_HIT_HEAVY: StringName = &"hit_heavy"
 const KIND_KO: StringName = &"ko"
 const KIND_TRAIL: StringName = &"trail"
 const KIND_BLINK: StringName = &"blink"
+const KIND_SPLAT: StringName = &"splat"
 const KINDS: Array[StringName] = [
 	KIND_DUST,
 	KIND_SMOKE,
@@ -62,6 +70,7 @@ const KINDS: Array[StringName] = [
 	KIND_KO,
 	KIND_TRAIL,
 	KIND_BLINK,
+	KIND_SPLAT,
 ]
 const TEXTURE_SIZE: int = 32
 const COLOR_DUST: Color = Color(0.78, 0.78, 0.84)
@@ -162,6 +171,8 @@ func burst(kind: StringName, at: Vector2, color: Color, direction: Vector2 = Vec
 			_emit_trail(at, color, aim)
 		KIND_BLINK:
 			_emit_blink(at, color)
+		KIND_SPLAT:
+			_emit_splat(at, color, aim)
 	_peak_live = maxi(_peak_live, _live)
 	if _live > before:
 		var center: Vector2 = Vector2.ZERO
@@ -422,6 +433,34 @@ func _emit_ko(at: Vector2, color: Color, aim: Vector2) -> void:
 			0.014,
 		)
 	_emit_flash(at, KO_FLASHES, 26.0)
+
+
+## Manchas: ovaladas (estiradas a lo largo de su velocidad), del color del golpeado y sin brillo de
+## mas, en abanico hacia donde va el golpe y algo hacia arriba; caen con gravedad.
+func _emit_splat(at: Vector2, color: Color, aim: Vector2) -> void:
+	var base: Vector2 = aim if aim != Vector2.ZERO else Vector2.UP
+	var tint: Color = Color(color, 1.0)
+	for index: int in SPLAT_COUNT:
+		var angle: float = base.angle() + _rng.randf_range(-0.9, 0.9)
+		var velocity: Vector2 = Vector2.from_angle(angle) * _rng.randf_range(150.0, 420.0)
+		velocity.y -= _rng.randf_range(60.0, 160.0)
+		var size: float = _rng.randf_range(5.0, 8.0)
+		_add(
+			at,
+			velocity,
+			tint,
+			_rng.randf_range(SPLAT_MIN_LIFE, SPLAT_MAX_LIFE),
+			size,
+			size * 0.5,
+			SPLAT_GRAVITY,
+			0.6,
+			0.03,
+		)
+
+
+## Color de una particula viva (pruebas).
+func get_particle_color(index: int) -> Color:
+	return _colors[index] if index >= 0 and index < _live else Color(0.0, 0.0, 0.0, 0.0)
 
 
 ## Estela: un par de rayas finas del color del jugador, a lo largo de `aim` (hacia atras de quien

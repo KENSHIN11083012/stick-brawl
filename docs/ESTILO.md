@@ -32,7 +32,7 @@ El nombre del juego sigue sin poder contener "Stick Fight" ni "Smash".
 | Tipografía | Condensada y muy gruesa. Sin descargas: `SystemFont` con Impact (viene con Windows) y respaldo Arial Black. Si Erick aprueba descargar una libre (p. ej. Anton, OFL), se cambia |
 | Botones de menú | Rectángulos blancos con brillo suave y texto oscuro; el enfocado se distingue claramente (tamaño o color) |
 | Stickman | Fino, color plano, brillo suave. **Cuerpos "de gelatina"**: los actuales son demasiado rígidos (ver abajo) |
-| Partículas | Pocas. **Humo blanco pequeño al atacar** (como el original). Polvo mínimo al aterrizar. Nada continuo |
+| Partículas | Pocas. **Humo blanco pequeño al atacar** (como el original). Polvo mínimo al aterrizar y, corriendo, una bocanada pequeña cada paso (P6d, como el original). Nada continuo |
 | Sonido | Discreto en lo que se repite (salto, aterrizaje) |
 | HUD | Abajo, como en Smash: por jugador su color, su **nombre**, sus **vidas** y su **porcentaje** |
 | Atacar | Hacia donde apunta el **ratón** (teclado 1) o el stick derecho (mando). Clic izquierdo = atacar |

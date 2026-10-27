@@ -24,9 +24,12 @@ const MAX_ATTACK_MUSCLE_SPEED: float = 4.0
 const MAX_SOFT_STRENGTH: float = 4.0
 ## Lo mas que PoseMotion puede bajar la cadera (px): por debajo, la deteccion de suelo y los umbrales
 ## de "de pie" (cadera a 5 px de su altura en reposo) dejan de tener sentido.
-const MAX_HIP_DROP: float = 12.0
-## Tope de las inclinaciones del torso al correr y al frenar (grados; el escenario `run` admite 34).
-const MAX_LEAN_DEG: float = 30.0
+const MAX_HIP_DROP: float = 20.0
+## Tope de las inclinaciones del torso al correr y al frenar (grados; el escenario `motion` admite 57).
+## Era 30. Desde P6d se corre inclinado como el original (OK de Erick, 2026-10-25).
+const MAX_LEAN_DEG: float = 50.0
+## Lo mas que baja la cadera agachado (px, sub-fase P9): con mas, las piernas no llegan al suelo.
+const MAX_CROUCH_DROP: float = 40.0
 ## Tope de la blandura de base: es "pequena"; la entera (1) es la de un golpe.
 const MAX_BASE_SOFTNESS: float = 0.6
 const JOINT_NAMES: Array[StringName] = [
@@ -229,6 +232,15 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 ## ...y una vez solida solo se suelta si el cuerpo queda mas de esto por debajo de su parte superior.
 @export var oneway_release_depth: float = 24.0
 
+@export_group("Agacharse")
+## Con el mando hacia abajo pasado este valor (0..1), de pie y sin moverse, se agacha (sub-fase P9)...
+@export var crouch_threshold: float = 0.5
+## ...y la cadera se sostiene esto (px) mas abajo de `stand_height`.
+@export var crouch_drop: float = 32.0
+## Ticks seguidos con el mando hacia abajo antes de agacharse: abajo + salto (bajar de una plataforma) no
+## llega a agachar.
+@export var crouch_delay_ticks: int = 15
+
 @export_group("Carrera")
 ## Velocidad de carrera (px/s) con el mando a fondo.
 @export var run_speed: float = 420.0
@@ -312,6 +324,21 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 @export var run_softness: float = 0.3
 @export var air_softness: float = 0.4
 
+@export_group("Cuerpo como el original (P6a)")
+## En el aire (sin atacar, cargar ni bloquear) lo que mantiene derecho al stickman (los musculos de
+## espacio mundo: cadera, pecho y muslos) queda en esta fraccion: el cuerpo gira con la inercia y con
+## los golpes, como en Stick Fight. Al tocar suelo, o al atacar en el aire, vuelve a la fuerza entera
+## en `air_upright_return_ticks`.
+@export var air_upright_strength: float = 0.1
+@export var air_upright_return_ticks: int = 18
+## De pie y quieto, la cabeza y los brazos van con al menos este amortiguamiento (zeta): quietos como
+## una estaca. Un golpe o un aterrizaje lo quitan en proporcion a la blandura.
+@export var idle_calm_zeta: float = 1.0
+## Pero no al pararse: los brazos aun se bambolean (cuerpos de gelatina). Pasados
+## `idle_calm_delay_ticks` quieto, la firmeza llega en `idle_calm_ramp_ticks`.
+@export var idle_calm_delay_ticks: int = 60
+@export var idle_calm_ramp_ticks: int = 60
+
 @export_group("Cuerpo")
 ## Cuanto baja el hombro respecto al extremo superior del pecho (px).
 @export var shoulder_drop: float = 2.0
@@ -323,8 +350,34 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 @export var max_launch_speed: float = 2600.0
 ## Parte de la velocidad que llevaba el stickman que se conserva al ser lanzado.
 @export var knockback_carry: float = 0.2
-## Giro (rad/s) que se da al torso al ser lanzado.
+## Giro (rad/s) que se da a todo el cuerpo al ser lanzado (gira como una pieza), el de un lanzamiento
+## a `knockback_spin_full_speed` px/s o mas; uno mas lento gira en proporcion, con un minimo de
+## `knockback_spin_min_ratio` (ver Stickman.compute_spin).
 @export var knockback_spin: float = 6.0
+@export var knockback_spin_full_speed: float = 1000.0
+@export var knockback_spin_min_ratio: float = 0.4
+## Giro extra (rad/s) del pecho y la cadera sobre el del cuerpo entero: lo que lo dobla en el vuelo.
+@export var knockback_torso_spin: float = 6.0
+## Parte de ese giro extra que brazos y piernas llevan al reves (se quedan atras).
+@export var knockback_leg_lag: float = 0.5
+## Giro (rad/s) con el que el brazo y el muslo de un lado se abren hacia un lado y los del otro al
+## reves al salir lanzado.
+@export var knockback_limb_splay: float = 8.0
+## Lo que queda de ese retraso y esa apertura en un lanzamiento a `max_launch_speed` (ver
+## Stickman.get_splay_ratio).
+@export var knockback_splay_min_ratio: float = 0.25
+## Un lanzamiento que deja al stickman flojo del todo (`limp_full_speed` o mas) suelta todos los musculos
+## (fuerza 0, peso muerto) durante estos ticks antes de la fuerza minima del aturdimiento.
+@export var hitstun_dead_ticks: int = 60
+## Pero siempre quedan estos ticks de aturdimiento normal antes de levantarse: si el peso muerto
+## llegaba hasta el final, el cuerpo se levantaba de un tiron desde el suelo (medido en `jelly`).
+@export var hitstun_dead_margin_ticks: int = 30
+## Fuerza de los musculos (no los de mantenerse derecho, que van a 0) durante el peso muerto.
+@export var hitstun_dead_strength: float = 0.0
+## Mientras se levanta de un lanzamiento, cabeza y brazos van con al menos este amortiguamiento
+## (zeta): tras el giro y el peso muerto quedan lejos de su pose y, al volver la fuerza, los
+## antebrazos daban un latigazo (medido en `jelly`). 0 = sin esto.
+@export var recover_hold_zeta: float = 1.0
 ## Extra de velocidad (fraccion del lanzamiento) para el cuerpo mas cercano al punto de impacto.
 @export var knockback_hit_bonus: float = 0.15
 ## Un lanzamiento hacia abajo a un stickman que esta en el suelo sale hacia arriba con esta fraccion.
@@ -380,6 +433,10 @@ const JOINT_USES_SHOULDER_DROP: Array[float] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.
 ## Ticks, despues de acabar un ataque, en los que los dos brazos siguen con esos musculos (sin
 ## multiplicar): vuelven a su sitio sin oscilar antes de volver a ser blandos.
 @export var attack_firm_ticks: int = 40
+## Durante la pose de golpe, pecho y cadera van con los musculos del golpe multiplicados por esto: el
+## cuerpo entero se tumba hacia el golpe en unos 0.1 s, como en el original (P6c). Con 1, a su
+## velocidad de golpe sin multiplicar.
+@export var attack_lean_speed: float = 2.5
 
 @export_group("Dibujo")
 ## Solo afecta a como se ve (StickmanView/LimbPath): ni cuerpos, ni colisiones, ni articulaciones.
@@ -578,12 +635,30 @@ func validate() -> PackedStringArray:
 	for value: float in PackedFloat32Array([idle_softness, run_softness, air_softness]):
 		if value < 0.0 or value > MAX_BASE_SOFTNESS:
 			problems.append("blandura de base %s fuera de [0, %s]" % [value, MAX_BASE_SOFTNESS])
+	if air_upright_strength < 0.0 or air_upright_strength > 1.0 or air_upright_return_ticks < 0:
+		problems.append("air_upright_strength fuera de [0, 1] o air_upright_return_ticks negativo")
+	if (
+		idle_calm_zeta < 0.0 or hitstun_dead_ticks < 0
+		or idle_calm_delay_ticks < 0 or hitstun_dead_margin_ticks < 0
+	):
+		problems.append("idle_calm_zeta y hitstun_dead_ticks no pueden ser negativos")
 	if attack_muscle_freq_hz <= 0.0 or attack_muscle_zeta <= 0.0:
 		problems.append("attack_muscle_freq_hz y attack_muscle_zeta deben ser positivos")
 	if not (attack_muscle_speed >= 1.0 and attack_muscle_speed <= MAX_ATTACK_MUSCLE_SPEED):
 		problems.append(
 			"attack_muscle_speed %s fuera de [1, %s]"
 			% [attack_muscle_speed, MAX_ATTACK_MUSCLE_SPEED]
+		)
+	if crouch_delay_ticks < 0 or crouch_delay_ticks > 60:
+		problems.append("crouch_delay_ticks %d fuera de 0-60" % crouch_delay_ticks)
+	if (
+		crouch_threshold <= 0.0 or crouch_threshold >= 1.0
+		or crouch_drop < 0.0 or crouch_drop > MAX_CROUCH_DROP
+	):
+		problems.append("crouch_threshold en (0, 1) y crouch_drop en [0, %s]" % MAX_CROUCH_DROP)
+	if not (attack_lean_speed >= 1.0 and attack_lean_speed <= MAX_ATTACK_MUSCLE_SPEED):
+		problems.append(
+			"attack_lean_speed %s fuera de [1, %s]" % [attack_lean_speed, MAX_ATTACK_MUSCLE_SPEED]
 		)
 	# Por encima de ~10:1 las articulaciones de Godot Physics se vuelven inestables; se disena para 5:1.
 	if heaviest / lightest > 5.0 + 0.001:

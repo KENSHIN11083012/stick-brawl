@@ -112,6 +112,7 @@ if (-not $NoZip) {
     }
     $extras = @(
         @{ Path = (Join-Path $project 'CREDITS.md'); Name = 'CREDITS.md' },
+        @{ Path = (Join-Path $project 'licenses\godot-LICENSE.txt'); Name = 'licenses/godot-LICENSE.txt' },
         @{ Path = (Join-Path $project 'addons\godot-rapier2d\LICENSE'); Name = 'licenses/godot-rapier2d-LICENSE.txt' },
         @{ Path = (Join-Path $project 'addons\godot-rapier2d\THIRDPARTY.txt'); Name = 'licenses/godot-rapier2d-THIRDPARTY.txt' },
         @{ Path = (Join-Path $project 'addons\epic-online-services-godot\LICENSE.md'); Name = 'licenses/eosg-LICENSE.txt' }

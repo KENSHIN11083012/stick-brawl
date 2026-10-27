@@ -92,7 +92,7 @@ const TEXT_MOUSE_AIM: String = "Raton"
 const TEXT_MOVE_AIM: String = "Ultima direccion"
 ## Separador entre dos teclas que hacen lo mismo.
 const TEXT_OR: String = " / "
-const NOTE: String = "Bajar de una plataforma: abajo + saltar     Golpe fuerte: mantener atacar y soltar"
+const NOTE: String = "Agacharse: abajo     Bajar de una plataforma: abajo + saltar     Golpe fuerte: mantener atacar y soltar"
 const HINT: String = "Enter, Esc, A o B: volver"
 const TEXT_BACK: String = "Volver"
 ## Ancho de la columna de acciones y de cada columna de teclas, y alto de una fila.
@@ -231,13 +231,20 @@ static func build_rows() -> Array[PackedStringArray]:
 	return rows
 
 
-## Lo que hace un teclado para una accion (ACTIONS).
+## Lo que hace un teclado para una accion (ACTIONS). Las teclas salen del Input Map, las mismas que
+## lee KeyboardInputProvider.
 static func get_keyboard_text(action: StringName, layout: KeyboardInputProvider.Layout) -> String:
-	var first: bool = layout == KeyboardInputProvider.Layout.KB1
 	if action == ACTION_MOVE:
-		return _describe_move_keys(
-			KeyboardInputProvider.KB1_MOVE_KEYS if first else KeyboardInputProvider.KB2_MOVE_KEYS
-		)
+		var move_keys: Array[Key] = []
+		for direction: StringName in KeyboardInputProvider.MOVE_ACTIONS:
+			var direction_keys: Array[Key] = KeyboardInputProvider.get_action_keys(
+				layout,
+				direction,
+			)
+			if direction_keys.is_empty():
+				return ""
+			move_keys.append(direction_keys[0])
+		return _describe_move_keys(move_keys)
 	if action == ACTION_AIM:
 		# Con raton se apunta con el; sin el, hacia donde se movio por ultima vez.
 		var uses_mouse: bool = KeyboardInputProvider.new(layout).uses_mouse()
@@ -245,14 +252,12 @@ static func get_keyboard_text(action: StringName, layout: KeyboardInputProvider.
 	if action == ACTION_MENU:
 		return get_key_name(MatchMenu.OPEN_KEY)
 	var names: PackedStringArray = PackedStringArray()
-	var keys: Dictionary[StringName, Array] = (
-		KeyboardInputProvider.KB1_BUTTON_KEYS if first else KeyboardInputProvider.KB2_BUTTON_KEYS
-	)
-	var listed: Array = keys.get(action, [])
-	for key: Key in listed:
+	if not PlayerInput.BUTTONS.has(action):
+		return ""
+	for key: Key in KeyboardInputProvider.get_action_keys(layout, action):
 		names.append(get_key_name(key))
-	if first and KeyboardInputProvider.KB1_BUTTON_MOUSE.has(action):
-		names.append(get_mouse_name(KeyboardInputProvider.KB1_BUTTON_MOUSE[action]))
+	for mouse: MouseButton in KeyboardInputProvider.get_action_mouse_buttons(layout, action):
+		names.append(get_mouse_name(mouse))
 	return TEXT_OR.join(names)
 
 

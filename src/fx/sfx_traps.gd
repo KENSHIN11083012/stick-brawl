@@ -15,6 +15,8 @@ extends RefCounted
 ##   pendulo              un silbido bajo al pasar cerca, y un golpe seco al dar
 ##   plataforma fantasma  un aviso suave, dos notas que bajan, antes de desaparecer
 ##   guardianes (Jefes)   un golpe de piedra grave con cascajo, al dar su ataque
+##   guardian (cambio     un rugido grave que tiembla y sube, al pasar a la fase 2 y a la 3 (P8a)
+##   de fase)
 ##
 ## Misma regla que los de las armas: pico por debajo del de su categoria, fundido al principio y al
 ## final, nada de mas de 600 ms.
@@ -31,6 +33,7 @@ const PENDULUM_WHOOSH: StringName = &"trap_pendulum_whoosh"
 const PENDULUM_HIT: StringName = &"trap_pendulum_hit"
 const GHOST_WARN: StringName = &"trap_ghost_warn"
 const BOSS_HIT: StringName = &"trap_boss_hit"
+const BOSS_ROAR: StringName = &"trap_boss_roar"
 
 ## Todos, en orden fijo (el indice entra en la semilla de cada uno).
 const NAMES: Array[StringName] = [
@@ -46,6 +49,7 @@ const NAMES: Array[StringName] = [
 	PENDULUM_HIT,
 	GHOST_WARN,
 	BOSS_HIT,
+	BOSS_ROAR,
 ]
 const SEED_BASE: int = 7201
 const PEAK_HIT: float = 0.5
@@ -56,6 +60,7 @@ const LASER_ON_VOLUME_DB: float = -4.0
 const CRUSH_VOLUME_DB: float = 0.0
 const GHOST_VOLUME_DB: float = -3.0
 const WHOOSH_VOLUME_DB: float = -6.0
+const ROAR_VOLUME_DB: float = 0.0
 
 
 ## Sonido del golpe de una trampa (el `attack_id` del golpe, TrapAuthority.ATTACK_*). Vacio si ese
@@ -106,6 +111,8 @@ static func get_recipe(sound: StringName) -> SfxSynth.Recipe:
 			return _ghost_warn()
 		BOSS_HIT:
 			return _boss_hit()
+		BOSS_ROAR:
+			return _boss_roar()
 	return null
 
 
@@ -286,6 +293,22 @@ static func _boss_hit() -> SfxSynth.Recipe:
 	_tone(recipe, SfxSynth.Wave.SINE, 0.0, 220.0, 110.0, 45.0, 0.9, 2.0)
 	_tone(recipe, SfxSynth.Wave.TRIANGLE, 0.0, 140.0, 240.0, 150.0, 0.4, 2.5)
 	_noise(recipe, 10.0, 260.0, 0.7, 2.0, 1800.0, 600.0, 0.0, 0.0, 1.0, 9000.0)
+	return recipe
+
+
+## Guardian que cambia de fase: un rugido grave (sierra filtrada que tiembla y sube un poco), un cuerpo de
+## seno por debajo y aire ronco. Por debajo de 600 ms, como todos.
+static func _boss_roar() -> SfxSynth.Recipe:
+	var recipe: SfxSynth.Recipe = _recipe(PEAK_CRUSH)
+	var growl: SfxSynth.Layer = _tone(recipe, SfxSynth.Wave.SAW, 0.0, 520.0, 70.0, 95.0, 0.8, 1.2)
+	growl.attack_ms = 40.0
+	growl.cutoff_from = 500.0
+	growl.cutoff_to = 900.0
+	growl.vibrato_hz = 22.0
+	growl.vibrato_depth = 0.08
+	var body: SfxSynth.Layer = _tone(recipe, SfxSynth.Wave.SINE, 0.0, 480.0, 55.0, 65.0, 0.7, 1.0)
+	body.attack_ms = 30.0
+	_noise(recipe, 20.0, 450.0, 0.4, 1.2, 1200.0, 700.0, 0.0, 0.0, 30.0, 6000.0)
 	return recipe
 
 

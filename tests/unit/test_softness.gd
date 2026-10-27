@@ -100,13 +100,19 @@ func test_a_flinch_stuns_and_softens_but_does_not_go_limp() -> void:
 	assert_eq(_stickman.get_recover_max_error(), INF, "sin tope de error: no se esta levantando")
 
 
+## Desde P6a un lanzamiento fuerte deja primero peso muerto (`hitstun_dead_ticks`, todo a 0) y luego la
+## fuerza minima del aturdimiento.
 func test_a_strong_launch_goes_limp() -> void:
-	_stickman.apply_knockback(Vector2(600.0, -300.0), 0.5)
-	assert_eq(_stickman.get_effective_strength(), CONFIG.hitstun_strength)
-	assert_eq(_stickman.get_upright_strength(), CONFIG.hitstun_upright_strength)
+	_stickman.apply_knockback(Vector2(600.0, -300.0), 1.0)
+	assert_eq(_stickman.get_effective_strength(), 0.0, "peso muerto")
+	assert_eq(_stickman.get_upright_strength(), 0.0, "peso muerto")
 	assert_eq(_stickman.get_brake_strength(), CONFIG.hitstun_upright_strength, "sin freno")
 	assert_eq(_stickman.get_softness(), 1.0)
 	assert_eq(_stickman.get_recover_max_error(), CONFIG.recover_max_error)
+	await wait_physics_frames(CONFIG.hitstun_dead_ticks + 2)
+	assert_true(_stickman.is_stunned(), "sigue aturdido")
+	assert_eq(_stickman.get_effective_strength(), CONFIG.hitstun_strength, "luego, la minima")
+	assert_eq(_stickman.get_upright_strength(), CONFIG.hitstun_upright_strength)
 
 
 func test_a_weak_launch_keeps_part_of_the_upright_strength() -> void:

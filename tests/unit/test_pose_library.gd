@@ -88,10 +88,15 @@ func test_punch_follows_the_plan_table() -> void:
 	assert_eq(strike[Segment.Id.FOREARM_NEAR], 5.0)
 	for pose: PackedFloat32Array in [prep, strike]:
 		assert_eq(pose[Segment.Id.UPPER_ARM_FAR], 20.0)
-		assert_eq(pose[Segment.Id.THIGH_NEAR], 10.0)
-		assert_eq(pose[Segment.Id.THIGH_FAR], -15.0)
-		assert_eq(pose[Segment.Id.SHIN_NEAR], -15.0)
-		assert_eq(pose[Segment.Id.SHIN_FAR], -15.0)
+	assert_eq(prep[Segment.Id.THIGH_NEAR], 10.0)
+	assert_eq(prep[Segment.Id.THIGH_FAR], -15.0)
+	assert_eq(prep[Segment.Id.SHIN_NEAR], -15.0)
+	assert_eq(prep[Segment.Id.SHIN_FAR], -15.0)
+	# Golpe (P6c): zancada, la pierna de delante adelantada y doblada, la de atras estirada atras.
+	assert_eq(strike[Segment.Id.THIGH_NEAR], 35.0)
+	assert_eq(strike[Segment.Id.SHIN_NEAR], -30.0)
+	assert_eq(strike[Segment.Id.THIGH_FAR], -35.0)
+	assert_eq(strike[Segment.Id.SHIN_FAR], -5.0)
 
 
 func test_attack_pose_ids_are_known() -> void:

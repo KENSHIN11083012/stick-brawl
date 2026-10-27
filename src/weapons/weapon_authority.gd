@@ -290,6 +290,8 @@ var _shot_hits: Dictionary[int, ShotInfo] = { }
 var _reflections: Array[ShotInfo] = []
 var _shot_fx: ShotFx = null
 var _ammo_hud: AmmoHud = null
+## Aviso de "sin balas" sobre la cabeza de los jugadores de este PC (P5).
+var _empty_marker: EmptyGunMarker = null
 ## Los proyectiles de los lanzadores y sus explosiones (6d).
 var _projectiles: ProjectileAuthority = null
 ## Armas de fuego de la segunda tanda (ver GunHost): lo que sabe el host de las rafagas y, en cada
@@ -951,12 +953,20 @@ func get_ammo_hud() -> AmmoHud:
 	return _ammo_hud
 
 
+## Aviso de "sin balas" sobre la cabeza de los jugadores de este PC, o null si aun no existe.
+func get_empty_marker() -> EmptyGunMarker:
+	return _empty_marker
+
+
 ## Crea el numero de municion del HUD en cuanto existe el HUD de Main: como hermano suyo y justo
 ## encima, para que quede por debajo de los menus igual que el.
 func _ensure_ammo_hud() -> void:
 	if is_instance_valid(_ammo_hud):
 		return
 	var main: Main = get_parent() as Main
+	if main != null and not is_instance_valid(_empty_marker):
+		_empty_marker = EmptyGunMarker.create(self, _players, main.get_router())
+		add_child(_empty_marker)
 	var hud: Hud = main.get_hud() if main != null else null
 	if hud == null or hud.get_parent() == null:
 		return

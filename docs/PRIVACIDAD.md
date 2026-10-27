@@ -1,7 +1,8 @@
 # Política de privacidad de Super Stick Brawl (BORRADOR)
 
-> **Borrador para que Erick lo revise antes de publicarlo** (sub-fase 11d). No es asesoría legal. Describe lo que hace
-> el juego a fecha de 2026-10-19 (versión 0.1.0); si el juego cambia, hay que revisarla. Falta rellenar el contacto.
+> **Publicada el 2026-10-21** (espanol e ingles) en https://gist.github.com/KENSHIN11083012/cdc91ffcd9fd1fcb0b1a2c85f0d234a0 con autor "kenshin1108"
+> y contacto por la pagina de itch.io. Este archivo es la fuente: si el juego cambia lo que hace con los datos, se
+> actualiza aqui y en el gist. No es asesoria legal. Describe la version 0.2.0.
 
 **Última actualización:** [fecha de publicación]
 
@@ -11,8 +12,9 @@ Esta política explica qué datos usa el juego y para qué.
 ## Qué datos usa el juego
 
 **Jugar en el mismo PC o en la red local.** El juego no envía ningún dato a nosotros ni a terceros. En la red
-local, el juego anuncia la partida a los demás PCs de esa red (nombre del PC, número de jugadores y versión del
-juego) para que puedan encontrarla.
+local, quien crea una partida la anuncia a los demás PCs de esa red, y al pulsar "Buscar" el juego pregunta
+directamente a cada dirección de tu red local si hay una partida; el PC que la tiene contesta con el nombre del
+PC, el número de jugadores y la versión del juego, para que puedas encontrarla. Nada de esto sale de tu red local.
 
 **Jugar por internet.** Para crear o unirse a una partida por internet, el juego usa **Epic Online Services (EOS)**,
 de Epic Games, Inc.:

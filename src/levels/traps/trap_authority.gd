@@ -64,6 +64,8 @@ enum Discard {
 	DISTANCE,
 }
 
+## (Host) Una trampa mortal (Trap.is_lethal) mato a un jugador: el host decidio su KO.
+signal trap_ko(trap_id: int, player_id: int)
 ## El host acepto un golpe de trampa. En todos los procesos.
 signal trap_hit(trap_id: int, hit: Protocol.HitEvent)
 ## Salio de este proceso un aviso de trampa. `touch.time_ms` es su hora de red: la misma con la que
@@ -139,6 +141,8 @@ var touches_sent: int = 0
 ## (Host) Avisos aceptados, y cuantos de ellos no abrieron golpe (CombatAuthority no lo quiso).
 var touches_accepted: int = 0
 var hits_refused: int = 0
+## (Host) KO decididos por trampas mortales: "trampa>jugador:vida".
+var ko_log: PackedStringArray = PackedStringArray()
 ## Golpes de trampa aceptados por el host que han llegado a este proceso, en orden:
 ## "trampa>jugador:vida:decimas de dano".
 var hit_log: PackedStringArray = PackedStringArray()
@@ -146,6 +150,7 @@ var hit_log: PackedStringArray = PackedStringArray()
 var _spawner: SpawnManager = null
 var _loader: LevelLoader = null
 var _combat: CombatAuthority = null
+var _referee: MatchReferee = null
 var _traps: Array[Trap] = []
 var _discards: PackedInt32Array = PackedInt32Array()
 var _crates: CrateAuthority = null
@@ -256,6 +261,7 @@ func _ready() -> void:
 	for problem: String in validate_attacks():
 		push_error("TrapAuthority: %s" % problem)
 	_combat = get_node_or_null("../CombatAuthority") as CombatAuthority
+	_referee = get_node_or_null("../MatchReferee") as MatchReferee
 	if _combat != null:
 		_combat.hit_confirmed.connect(_on_hit_confirmed)
 	if _loader != null:
@@ -453,7 +459,8 @@ func _watch_own_players(now_ms: int) -> void:
 			touch.source = source
 			# El lanzamiento no espera al host: se aplica ya y el golpe del host solo lo confirma
 			# (CombatAuthority.predict_trap_hit). Antes de enviar: en el host el golpe llega dentro.
-			if _combat != null:
+			# Una trampa mortal no lanza: el host decide el KO y el jugador desaparece.
+			if _combat != null and not trap.is_lethal_at(elapsed_ms):
 				_combat.predict_trap_hit(
 					player_id,
 					touch.life_id,
@@ -488,11 +495,13 @@ func _on_request(sender: int, kind: int, data: PackedByteArray) -> void:
 		touch_discarded.emit(reason as Discard)
 		return
 	var trap: Trap = get_trap(touch.trap_id)
-	_accepted_at[make_key(touch.player_id, touch.life_id, touch.trap_id)] = clamp_time(
-		touch.time_ms,
-		now_ms,
-	)
+	var touch_ms: int = clamp_time(touch.time_ms, now_ms)
+	_accepted_at[make_key(touch.player_id, touch.life_id, touch.trap_id)] = touch_ms
 	touches_accepted += 1
+	# Mortal o no, a la hora del toque (un guardian solo mata con su ataque nuevo en la fase 3).
+	if trap.is_lethal_at(touch_ms - MatchState.start_time_ms):
+		_host_lethal(trap, touch)
+		return
 	var hit_id: int = _combat.host_open_trap_hit(
 		touch.player_id,
 		touch.life_id,
@@ -504,6 +513,16 @@ func _on_request(sender: int, kind: int, data: PackedByteArray) -> void:
 	)
 	if hit_id == 0:
 		hits_refused += 1
+
+
+## (Host) Una trampa mortal: el jugador pierde la vida ahi mismo (MatchReferee decide el KO; se
+## acredita a quien le pego hace poco, como cualquier KO). El escudo no salva.
+func _host_lethal(trap: Trap, touch: Touch) -> void:
+	if _referee == null or not _referee.host_trap_ko(touch.player_id, touch.life_id, touch.source):
+		hits_refused += 1
+		return
+	ko_log.append("%d>%d:%d" % [trap.trap_id, touch.player_id, touch.life_id])
+	trap_ko.emit(trap.trap_id, touch.player_id)
 
 
 ## Por que no vale este aviso (Discard), o NO_DISCARD si vale. No cambia nada.

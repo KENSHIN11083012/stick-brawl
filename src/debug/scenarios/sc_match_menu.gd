@@ -11,8 +11,9 @@ extends Scenario
 ##     la salida y la cancelan. Mientras esta abierto, siempre hay una entrada (y solo una) con el foco;
 ##   - las teclas de prueba no hacen nada con el menu abierto y si con el cerrado;
 ##   - "Salir al lobby" confirmado: en el lobby en menos de 2 s, con el registro igual y el mundo vacio;
-##   - se abre durante la cuenta atras (y la ronda empieza con el abierto) y en el fin de ronda, y
-##     se cierra solo cuando la partida termina.
+##   - se abre durante la cuenta atras y en el fin de ronda; en este PC la partida queda en pausa
+##     (la cuenta atras y el fin de ronda no avanzan) hasta cerrarlo, y entonces sigue;
+##   - con la partida terminada ya no esta disponible.
 ## En red, con la hora de red como guion (la misma en los dos procesos):
 ##   - primero el cliente y luego el anfitrion abren su menu: el que lo abre no mueve a su stickman
 ##     aunque mantenga "correr" (ni al cerrarlo, hasta soltar y volver a pulsar), y el otro proceso
@@ -39,6 +40,8 @@ const RUN_TICKS: int = 120
 const LEAK_TICKS: int = 60
 const BUTTON_TICKS: int = 20
 const HOLD_TICKS: int = 120
+## Ticks que se mira que la partida no avanza con el menu abierto (en este PC queda en pausa).
+const PAUSED_TICKS: int = 240
 ## Lo que puede moverse la cadera de un stickman sin entrada (asentarse de pie).
 const MAX_BLOCKED_MOVE: float = 15.0
 const MIN_OWN_MOVE: float = 150.0
@@ -70,7 +73,7 @@ const PAD0: String = "PAD0"
 const PAD_DEVICE: int = 0
 const SHOT_OPEN_TICKS: int = 60
 const SHOT_END_TICKS: int = 110
-const ENTRIES_HOST: String = "Seguir | Opciones | Salir al lobby"
+const ENTRIES_HOST: String = "Seguir | Reiniciar ronda | Opciones | Salir al lobby"
 const ENTRIES_CLIENT: String = "Seguir | Opciones | Salir de la partida"
 const ENTRIES_CONFIRM: String = "No, seguir jugando | Si, salir"
 const LOG_UNTIL_LOBBY: String = "LOADING/r1/l0 > COUNTDOWN/r1/l0 > PLAYING/r1/l0 > MATCH_END/r1/l0 > LOBBY/r0/l-1"
@@ -191,21 +194,39 @@ func _run_local() -> void:
 		_router.frozen and _router.suspended,
 		"en la cuenta atras con el menu abierto la entrada no esta bloqueada",
 	)
+	await _check_paused(MatchState.Phase.COUNTDOWN, "la cuenta atras")
+	await _tap_key(KEY_ESCAPE)
 	await _wait_until(_is_phase.bind(MatchState.Phase.PLAYING), WAIT_TICKS, "que empiece la ronda")
-	_expect(_menu.is_open(), "al empezar la ronda se cerro el menu")
 	await _wait(SETTLE_TICKS)
-	await _check_run_is_blocked("", "start")
+	await _check_run_is_blocked("start", "start")
 	await _tap_key(KEY_F6)
 	await _wait_until(_is_phase.bind(MatchState.Phase.ROUND_END), WAIT_TICKS, "el fin de ronda")
 	await _open("start")
+	await _check_paused(MatchState.Phase.ROUND_END, "el fin de ronda")
+	await _tap_pad(JOY_BUTTON_START)
 	await _wait_until(_is_phase.bind(MatchState.Phase.MATCH_END), WAIT_TICKS, "el fin de partida")
-	_expect(not _menu.is_open(), "al terminar la partida el menu sigue abierto")
 	_expect(not _menu.available, "al terminar la partida el menu sigue disponible")
 	await _tap_key(KEY_ESCAPE)
 	_expect(not _menu.is_open(), "el menu se abre con la partida terminada")
 	await _wait_until(_lobby_returns_are.bind(2), WAIT_TICKS, "volver al lobby")
 	_record_final()
 	_close()
+
+
+## Con el menu abierto en una partida en este PC, la partida esta en pausa: la fase `phase` y la hora
+## de la partida no cambian en PAUSED_TICKS ticks. El menu sigue abierto.
+func _check_paused(phase: MatchState.Phase, what: String) -> void:
+	var clock_ms: int = NetManager.now_ms()
+	await _wait(PAUSED_TICKS)
+	_expect(_menu.is_open(), "el menu se cerro solo en %s" % what)
+	_expect(get_tree().paused, "con el menu abierto en %s la partida no esta en pausa" % what)
+	_expect(MatchState.phase == phase, "con la partida en pausa paso %s" % what)
+	var advanced_ms: int = NetManager.now_ms() - clock_ms
+	metrics["paused_clock_ms"] = advanced_ms
+	_expect(
+		advanced_ms == 0,
+		"con la partida en pausa la hora avanzo %d ms en %s" % [advanced_ms, what],
+	)
 
 
 ## Con el menu abierto, "correr" mantenido en los dos dispositivos no mueve a nadie; al cerrarlo
@@ -307,7 +328,9 @@ func _check_buttons_are_blocked() -> void:
 func _walk_with_pad() -> void:
 	await _open("start")
 	await _tap_pad(JOY_BUTTON_DPAD_DOWN)
-	_expect_focus("Opciones", "cruceta abajo")
+	_expect_focus("Reiniciar ronda", "cruceta abajo")
+	await _tap_pad(JOY_BUTTON_DPAD_DOWN)
+	_expect_focus("Opciones", "cruceta abajo otra vez")
 	await _tap_pad(JOY_BUTTON_A)
 	var options: Options = _menu.get_options()
 	_expect(
@@ -328,7 +351,7 @@ func _walk_with_pad() -> void:
 	_expect(_menu.is_open() and _menu.get_view_name() == "LIST", "B en las opciones cerro el menu")
 	_expect_focus("Opciones", "al volver de las opciones")
 	await _tap_pad(JOY_BUTTON_DPAD_DOWN)
-	_expect_focus("Salir al lobby", "cruceta abajo otra vez")
+	_expect_focus("Salir al lobby", "cruceta abajo desde las opciones")
 	await _tap_pad(JOY_BUTTON_DPAD_DOWN)
 	_expect_focus("Seguir", "abajo desde la ultima")
 	await _tap_pad(JOY_BUTTON_DPAD_UP)
@@ -386,7 +409,7 @@ func _check_debug_keys() -> void:
 	await _wait(SETTLE_TICKS * 2)
 
 
-## "Salir al lobby" con el teclado: Esc, abajo dos veces, Enter, abajo y Enter.
+## "Salir al lobby" con el teclado: Esc, abajo tres veces, Enter, abajo y Enter.
 func _leave_to_lobby_with_keys() -> void:
 	await _open("esc")
 	_expect(
@@ -395,7 +418,8 @@ func _leave_to_lobby_with_keys() -> void:
 	)
 	await _tap_key(KEY_DOWN)
 	await _tap_key(KEY_DOWN)
-	_expect_focus("Salir al lobby", "abajo dos veces")
+	await _tap_key(KEY_DOWN)
+	_expect_focus("Salir al lobby", "abajo tres veces")
 	await _tap_key(KEY_ENTER)
 	_expect(_menu.get_view_name() == "CONFIRM", "Enter en la salida no pidio confirmar")
 	_expect(MatchState.phase == MatchState.Phase.PLAYING, "la partida termino sin confirmar")
@@ -438,6 +462,7 @@ func _run_host() -> void:
 		" | ".join(_menu.get_entry_texts()) == ENTRIES_HOST,
 		"entradas: %s" % " | ".join(_menu.get_entry_texts()),
 	)
+	await _tap_key(KEY_DOWN)
 	await _tap_key(KEY_DOWN)
 	await _tap_key(KEY_DOWN)
 	await _tap_key(KEY_ENTER)
@@ -550,6 +575,15 @@ func _menu_window(opener: String, from_ms: int) -> void:
 	await _wait_until_time(from_ms)
 	if mine:
 		await _open("esc" if _role == "client" else "start")
+		# En red no hay pausa: ni el arbol ni la hora de la partida se paran en quien lo abre.
+		_expect(
+			not get_tree().paused and not NetManager.is_clock_frozen(),
+			"en red el menu de la partida pauso la partida (%s)" % _role,
+		)
+		_expect(
+			_menu.get_note_text() == MatchMenu.NOTE_ONLINE,
+			"en red el menu no avisa de que no hay pausa",
+		)
 	await _wait_until_time(from_ms + W_SAMPLE_MS)
 	if _spawner.get_player_node(own_id) == null or _spawner.get_player_node(other_id) == null:
 		await _abort("falta un jugador en la ventana de '%s'" % opener)
@@ -880,7 +914,7 @@ func _step_shot() -> void:
 	if elapsed == SHOT_OPEN_TICKS:
 		DebugInput.simulate_key_tap(KEY_ESCAPE)
 	elif elapsed == SHOT_OPEN_TICKS + 10:
-		# Semilla 2: la lista, con el foco en "Opciones". Semilla 3: la confirmacion de la salida.
+		# Semilla 2: la lista, con el foco en "Reiniciar ronda". Semilla 3: la confirmacion de la salida.
 		DebugInput.simulate_key_tap(KEY_DOWN if seed_value == 2 else KEY_UP)
 	elif elapsed == SHOT_OPEN_TICKS + 20 and seed_value == 3:
 		DebugInput.simulate_key_tap(KEY_ENTER)
@@ -893,7 +927,7 @@ func _finish_shot() -> void:
 		finish(false, "el menu no esta abierto")
 		return
 	var wanted_view: String = "LIST" if seed_value == 2 else "CONFIRM"
-	var wanted_focus: String = "Opciones" if seed_value == 2 else "No, seguir jugando"
+	var wanted_focus: String = "Reiniciar ronda" if seed_value == 2 else "No, seguir jugando"
 	metrics["view"] = _menu.get_view_name()
 	metrics["focused"] = _menu.get_focused_text()
 	metrics["entries"] = " | ".join(_menu.get_entry_texts())

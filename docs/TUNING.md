@@ -2095,3 +2095,277 @@ dura 400 ms o mas, el doble que la pequena, y es mas grave.
 - Que varios sonidos fuertes a la vez no saturen el bus Master: el mezclador del motor suma las voces sin limitar. Con
   12 voces y picos de hasta 0.85 podria pasar de 1.0 si suenan varios fuertes a la vez (explosion + golpe + disparo); es
   igual que antes de esta tanda (el golpe fuerte ya iba a 0.88) y no se ha tocado el bus.
+
+## Cuerpo como el original (sub-fase P6a, 2026-10-24)
+
+> Pedido de Erick: las animaciones se veian "planas" frente a *Stick Fight*. Se grabo el original (50 s, 1080p, solo
+> para medir, fuera del repo) y se comparo fotograma a fotograma; Gemini vio los dos videos. Lo que si se ve en el
+> original: de pie va recto e inmovil; en el aire el cuerpo gira libre; el punetazo lanza todo el cuerpo casi en
+> horizontal; al aterrizar cede hondo; un golpe fuerte lo deja como un muneco de trapo que da vueltas. Se mide con el
+> escenario `body_feel` (M1, semillas 1 y 2). `motion` invierte sus tres umbrales de reposo (OK de Erick).
+
+### Que cambia
+
+- **Reposo**: `pose_idle` recta (rodillas a 0, piernas casi juntas; los brazos, como antes, algo adelantados:
+  colgando rectos, en una rafaga de jabs el brazo tardaba mas en llegar y el titere en red lo mostraba desviado), sin agacharse (`idle_crouch` 0),
+  respiracion de 0.4 px y sin balanceo. De pie y recto el cuerpo se agarra mas al suelo: un propulsor solo arrastraba
+  73 px a una victima quieta (`thruster`, min 100). Abrir las piernas o doblar las rodillas lo arreglaba pero rompia
+  `oneway_stack` y `jelly`; se subio el empuje del propulsor de 800 a 950 px/s^2 (sigue por debajo de la gravedad, 980:
+  uno solo por debajo no levanta a nadie). Cabeza y brazos van firmes (`idle_calm_zeta` 1.0), pero solo tras 60 ticks quieto y en rampa
+  de 60: al frenar los brazos aun se bambolean (cuerpos de gelatina, `jelly`).
+- **Aire**: sin atacar, cargar ni bloquear, la fuerza de mantenerse derecho (cadera, pecho y muslos) queda al 10 %
+  (`air_upright_strength`). Al tocar suelo o atacar vuelve en rampa de 18 ticks. Blandura de base en el aire 0.55.
+- **Aterrizaje**: la cadera se sostiene hasta 14 px mas abajo (antes 5) y se deshace en 50 ticks (antes 28); el pecho
+  se inclina 24 grados. Con 38 ticks la cadera rebotaba 5.5 px despues de recuperarse (max 5 en `motion`); con 50, 3.2.
+- **Punetazo**: `strike_chest_degrees` 50 en el golpe fuerte (antes 20): es el que lanza todo el cuerpo. El jab sigue
+  en 0: con 25 o 12 grados, en una rafaga de jabs rapidos el cuerpo aun volvia del anterior y el titere en red mostraba
+  el brazo hasta 43 grados desviado (`attack_smoke/basic`, max 30; antes de P6a ya iba a 18-27, y asi sigue). La
+  cadera sigue el 60 % (`STYLE_HIP_FOLLOW`, antes 40 %) y el brazo apuntado descuenta esa inclinacion de la cadera
+  (`PoseLibrary.punch_aimed`): sin eso el golpe fuerte apuntado se desviaba hasta 30 grados.
+- **Lanzamiento**: todo el cuerpo gira como una pieza alrededor del centro de masas (el centro sale igual) con
+  `knockback_spin` 10 rad/s desde 1000 px/s y en proporcion por debajo (minimo 40 %); el torso gira 6 rad/s mas, brazos
+  y piernas otros 6 al reves y el brazo y el muslo de un lado se abren 14 rad/s hacia un lado y los del otro al reves
+  (salen despatarrados). Un lanzamiento que deja flojo del todo da 60 ticks de peso muerto (todos los musculos a 0),
+  dejando siempre 30 ticks de aturdimiento normal antes de levantarse; mientras se levanta, cabeza y brazos van con zeta
+  1.0 (`recover_hold_zeta`).
+- **Cambios de pose** en 4 ticks (antes 8).
+
+### Medido (`body_feel`, las dos semillas igual)
+
+| Medida | Antes | Ahora | Umbral |
+|---|---|---|---|
+| Reposo: lo que sube y baja la cadera | 2.15 px | 0.0 px | <= 1 |
+| Salto corriendo: inclinacion maxima del pecho | 24.5 grados | 32 grados | >= 30 |
+| Aterrizaje: lo que baja la cadera | 17.1 px | 25.6 px | 22-32 |
+| Aterrizaje: ticks hasta volver a su altura | 31 | 32 | <= 120 |
+| Golpe fuerte en lo alto del salto: giro hasta tocar suelo | 20 grados (golpe flojo) | 419 grados | >= 180 |
+| Golpe fuerte en horizontal: inclinacion del pecho | 47 grados | 77 grados | >= 65 |
+| Jab: inclinacion del pecho (dato) | 16 grados | 29 grados | - |
+| Golpe fuerte recibido: ticks de peso muerto | 0 | 60 | >= 60 |
+
+El plan decia aterrizaje 12-18 px y punetazo >= 35 grados, pero ya se cumplian antes del cambio (las piernas tambien
+ceden al caer): se endurecieron para que midan algo. El giro tras el golpe en el aire se mide con un golpe fuerte
+(950 px/s): con el giro proporcional a la fuerza, uno flojo gira poco, como en el original.
+
+### Lo que costo y como quedo
+
+- `jelly` pedia que al levantarse ningun cuerpo acelerase mas de 150 px/s en 30 ticks. Con el giro entero y el peso
+  muerto el cuerpo caia de cualquier manera y el antebrazo daba un latigazo (158-244 px/s). Se arreglo sin tocar el
+  umbral: giro proporcional al golpe, 30 ticks de aturdimiento normal tras el peso muerto y cabeza y brazos
+  amortiguados al levantarse. Ahora 0-68 px/s.
+- `jelly` pide tambien que en el vuelo las articulaciones cambien 0.25 rad de media: un muneco sin musculos que gira
+  entero no se deforma. Por eso el torso gira mas que el resto y los miembros se abren (0.27-0.62 rad).
+- Las trampas (golpes sin atacante) no hacen girar el cuerpo entero: con el giro, la victima de los pinchos volvia a caer
+  sobre ellos y se llevaba golpes de mas, y la sierra pasaba a otra hora (`trap_spikes`, `trap_saw`). Siguen como antes
+  de P6a (solo gira el torso); los golpes de jugadores y armas si giran el cuerpo entero.
+- El retroceso de las armas usa el mismo lanzamiento sin aturdimiento: con el giro entero, el que disparaba la escopeta
+  daba vueltas y se caia del nivel (`guns`). Un empujon que no aturde sale recto, solo con el giro del torso, como antes.
+- Contra el suelo a 2600 px/s (`knockback`, `air_slam_2600`) las articulaciones se separaban 6.64 px (max 6; antes de
+  P6a ya iba a 5.8). El retraso y la apertura de los miembros bajan en linea desde 1000 px/s hasta el 25 % a 2600.
+- `punch` recolocaba al rival 8 ticks antes de cada golpe; el atacante sigue volviendo de la inclinacion del golpe
+  anterior y su centro se movia ~2 px en ese tiempo (tolerancia 1.5). Se recoloca 3 ticks antes (`ALIGN_LEAD`).
+
+## Efectos de golpe como el original (sub-fase P6b, 2026-10-24)
+
+> En el video del original cada golpe deja un arco blanco curvo y los golpeados sueltan manchas de su color. Solo
+> dibujo: nada viaja por la red ni toca la fisica. Se mide con `strike_fx` (M1).
+
+- **Media luna del golpe** (`StrikeTrail`, bajo World/Fx): mientras el hitbox esta encendido se dibuja un arco blanco
+  alrededor del hombro que acaba en el puno, de 80 grados por detras de el, 12 px de grueso en el centro y fino en las
+  puntas; se apaga en 12 ticks (0.1 s) al acabar el golpe. En un titere sale en la ventana de golpe deducida de su
+  marca ATTACKING (ticks 8 a 15). Blanco con algo de HDR (1.15) para que el glow lo recoja sin emborronar. La primera
+  version seguia el recorrido del puno, que en un punetazo es corto y recto: quedaba una rayita pegada al brazo.
+- **Manchas** (`FxParticles.KIND_SPLAT`): 7 ovalos del color de la victima por rafaga, en abanico hacia donde va el
+  golpe y algo hacia arriba, con gravedad (900 px/s^2), de 5-8 px a la mitad, estirados a lo largo de su velocidad;
+  viven 1-1.4 s. Una rafaga por golpe flojo, dos por golpe fuerte (HitFeel) y una en cada KO (FxRig). Sin rebote en el
+  suelo (haria falta mirar la fisica). Cuatro KO con sus manchas a la vez caben en el tope de 160.
+- El humo blanco del ataque se queda (decision de Erick en `docs/ESTILO.md`).
+
+## Trampas que castigan (sub-fase P7, 2026-10-24)
+
+> Pedido de Erick: las trampas castigaban muy poco frente al original. Decisión en `docs/DECISIONS.md` (ADR-010b).
+
+| Trampa | Antes | Ahora |
+|---|---|---|
+| Lava | 12 %, rebote recto hacia arriba | mata |
+| Láser y láser de barrido | 10 % por toque | matan |
+| Paredes que aplastan | 30 % y hacia arriba | matan (con aviso: dientes rojos que tiemblan y hueco en rojo) |
+| Pinchos | 15 %, bkb 60, kbg 60 | 35 %, bkb 60, kbg 60 |
+| Sierra | 14 %, bkb 70, kbg 80 | 30 %, bkb 70, kbg 60 |
+| Bola de pinchos | 20 %, bkb 110, kbg 100 | 40 %, bkb 60, kbg 50 |
+
+- **Cuánto lanzan las que no matan** (`test_trap_lethal`): se comparan con el golpe fuerte al 120 %, que ya saca del
+  nivel a un rival en el centro (4e). Pinchos, sierra y bola, con la víctima al 80 %, lanzan al menos eso; al 30 %,
+  menos. Con los números de antes la sierra y la bola mataban ya al 30 %, por eso bajan su crecimiento.
+- El propio daño ya sube el lanzamiento (entra en la fórmula), así que los pinchos no necesitan más.
+- Los escenarios de lava, láser, láser de barrido y paredes se reescribieron: ahora comprueban un KO por trampa
+  (`TrapScenario.lethal_touch`, `trap_kos`), sin golpes ni %, y lo mismo en el host y el cliente.
+
+## Guardianes con fases y más castigo (sub-fase P8a, 2026-10-25)
+
+> Pedido de Erick: jefes con más ataques con aviso, más vistosos, más castigo y fases según el tiempo. Decisión en
+> `docs/DECISIONS.md` (ADR-010c). Los ataques nuevos van en P8b.
+
+| Guardian | Antes | Ahora (daño, bkb, kbg, ángulo) |
+|---|---|---|
+| Portero (onda) | 16 %, 100, 90, 70° | 30 %, 10, 125, 70° (140 desde P8b) |
+| Armadura (espada) | 14 %, 90, 85, 35° | 26 %, 10, 120, 35° |
+| Bufón (bomba) | 12 %, 110, 80, 80° | 25 %, 10, 185, 80° |
+| Trono (aplastar) | 15 %, 120, 80, 55° | 28 %, 10, 110, 55° |
+
+- **Por qué no vale la referencia de P7** (golpe fuerte al 120 %): saca de la plataforma de 1200 px de `level_test`
+  porque la víctima resbala por el borde. Los mapas de Jefes tienen 2080 px de suelo firme (de -1040 a 1040) y la
+  zona de muerte a ±1640 y 1170 px por encima. Medido con los números de la primera tabla de esta sub-fase (bkb
+  90-105, kbg 45-55): al 90 % el Portero solo subía a 923 px y no salía. Ahora se mide en tiro parabólico (de pie en el
+  centro): sale si sube más de 1114 px o cae más allá del borde del suelo. Al 90 % se pasa un 28-34 %; al 30 % se
+  queda en el 37-39 % de lo que hace falta (`test_boss_stages`). Base casi nula y mucho crecimiento: al 0 % lanzan
+  como antes (KB 94-131).
+- **Aturdimiento:** `MechBoss.get_max_hitstun_ticks` = 0 (la fórmula, hasta 1,2 s). Con el tope de las trampas
+  (36 ticks) la víctima de la Armadura (35°) recuperaba el control a los 0,3 s, frenaba en el aire y se quedaba en
+  954 px. Con la fórmula sale por el borde.
+- **Medido en `boss_stages`** (golpe de verdad en la fase 3, un guardian por semilla): al 0 % deja 25-30 %; al 30 %
+  aterriza a 555-701 px del centro; al 90 % sale del nivel (más allá de 1040 px o por arriba) en menos de 240 ticks, y
+  el árbitro cuenta el KO 241-421 ticks después del golpe (lo que tarda en caer a la zona de muerte).
+- **Espada de la Armadura:** vuela a 90 px del suelo (antes 130). A 130 pasaba por encima de la cabeza de un
+  stickman de pie (la cabeza llega a ~118 px) y no daba a nadie; el escenario nuevo lo destapó. Se esquiva saltando
+  o tumbado.
+- **Fases:** `STAGE_PACE` 1 / 0,85 / 0,7. Con `period_ms` 4000, en la fase 3 (2800 ms) todo cabe: la espada vuelve a
+  la mano a los 2780 ms y la última bomba del Bufón acaba justo a los 2800. Avisos: Portero 800 ms, Armadura 700,
+  Trono 900 y Bufón 900 (el vuelo de la bomba), en todas las fases.
+
+## El golpe con todo el cuerpo (sub-fase P6c, 2026-10-25)
+
+> Pedido de Erick tras comparar en video su juego con *Stick Fight*: el puñetazo no arrastraba el cuerpo.
+> En el original (15 fps) cada golpe, también el flojo, tumba el cuerpo ~70° en 2 fotogramas (0.133 s =
+> 16 ticks), abre las piernas (~la mitad de la altura) y vuelve derecho en ~0.3 s. Se mide con
+> `punch_body` (M1, semillas 1 y 2).
+
+| Medida (`punch_body`) | Antes | Ahora | Umbral |
+|---|---|---|---|
+| Jab: inclinación máxima del pecho | 16-17.5° | ~73° | >= 55° |
+| Jab: tick en que pasa de 55° | nunca | 14-15 | <= 16 (el plan decía 12, mal redondeado; OK de Erick) |
+| Jab: inclinación 36 ticks después de acabar | 0.3-0.9° | ~3° | <= 15° |
+| Pies separados al golpear (parte de la altura, 110 px) | 0.05-0.06 | 0.45-0.56 | >= 0.35 |
+| Golpe fuerte: inclinación máxima | 77.6° | ~85° | >= 75° |
+| 10 jabs seguidos: ticks sin suelo / de pie 60 ticks después | 0 / sí | 0 / sí | 0 / sí |
+
+Qué cambia y por qué:
+
+- **Jab** (`data/attacks/jab.tres`): `strike_chest_degrees` 0 → 48 y `windup_chest_degrees` -16 → -4 (sin
+  echarse atrás antes de tumbarse). P6a lo había dejado en 0 porque el brazo, que iba respecto al pecho, se
+  torcía; ahora el brazo lo lleva Stickman (abajo).
+- **La inclinación llega antes** (`AttackController.get_lean_blend`, `LEAN_RAMP_RATIO` 0.5): entera a mitad
+  del arranque, mientras el brazo aún sale. Apuntando, en el arranque el pecho ya no se queda en la pose de
+  cargar (-5°): sin eso el jab apuntado iba 20° por detrás.
+- **Pecho y cadera más rápidos al golpear** (`attack_lean_speed` 2.0, `PoseLibrary.LEAN_SEGMENTS`). Con 3-4
+  pasaba de 55° en 11-12 ticks, pero la cadera subía 6 px y el atacante dejaba el suelo en `punch` (near,
+  semilla 2: 19 ticks). Con 2.0 no sube: de ahí los 16 ticks. Un empujón mayor al empezar
+  (`LUNGE_LEAN_RATIO` 1.2-2.0) movía la cadera hacia atrás y el puño no llegaba: se quedó en 0.35.
+- **Zancada** (`PUNCH_STRIKE`, solo de pie y quieto): muslo de delante +35° con la rodilla a -30°, el de atrás
+  -35° con -5°. Bajar la cadera con las piernas abiertas (`height_offset`) la hacía rebotar más: descartado.
+- **El brazo que golpea lo lleva Stickman también sin apuntar** (`get_arm_bend_degrees` da `STRIKE_BEND` en
+  la pose de golpe). En "adelante", el brazo y el pecho giran al revés: con el pecho tumbado L grados, un brazo
+  que va respecto al pecho queda L grados más abajo. Compensarlo en la pose no bastaba: el brazo que había
+  hecho de contrapeso tenía que dar media vuelta y los músculos no llegaban (en `punch`, puños de -20 a 27 px).
+  Llevado por Stickman, todos los jabs llegan a ~40 px del hombro.
+- **El brazo apunta a un punto de la línea de apuntado** (`STRIKE_TARGET_DISTANCE` 70 px desde el origen),
+  no en paralelo: al tumbarse el hombro baja y el puño salía 25-26° hacia abajo (`aim_punch`, máximo 25).
+- **El brazo de contrapeso suma la inclinación de más del pecho** (`apply_pose`): va respecto al pecho, y con
+  el pecho tumbado 70° acababa apuntando atrás y arriba. En la ráfaga de red (`attack_smoke/basic`, jabs cada
+  40 ticks) ese brazo daba el golpe siguiente y tenía que dar casi una vuelta: la bocanada del títere salía a
+  76° (máximo 30). Ahora, como mucho 18°.
+- **Cargando, el contrapeso va con los músculos del golpe** (`get_muscle_scales`, solo en la pose de carga): el
+  brazo que acababa de golpear seguía balanceándose delante y el títere no sabía cuál iba a golpear
+  (`test_a_pose_tells_which_arm_strikes`: margen 0.6 px de 8). Ahora 25, 16 y 14 px (antes de P6c, 22, 12 y
+  17). También al golpear lo dejaba muy atrás para el golpe siguiente: por eso solo al cargar.
+- **`punch` (4c) mide de otra forma, con los mismos números** (OK de Erick): el puño se mide desde el hombro
+  (lo que se estira el brazo; desde la cadera, que se mueve con la inclinación, ya no medía el brazo) y el
+  rival se recoloca 1 tick antes de cada pulsación (eran 3; el atacante aún se movía 1.5-1.9 px al volver de
+  la inclinación).
+
+## Correr como el original (sub-fase P6d, 2026-10-25)
+
+> Erick, al probar P6c: "solamente el hecho de correr es totalmente diferente al original". En su video
+> (`.out\agent\comparacion.mkv`, 10 fps) el muñeco del original corre muy inclinado (30-45°, picos de
+> 45-60), con zancadas largas (los pies a más de la mitad de su altura), los brazos abiertos y un rastro de
+> polvo detrás. La velocidad se parece (~3 alturas/s frente a 3,8): no se toca. Se mide con `run_body`
+> (M1, semillas 1 y 2) y `test_run_body.gd`.
+
+| Medida (`run_body`, corriendo a fondo) | Antes | Ahora | Umbral |
+|---|---|---|---|
+| Inclinación media del pecho | 23,7° | 40,8° | >= 30° |
+| Inclinación máxima del pecho | 24,7° | 43,1° | (motion: <= 57°) |
+| Pies separados (parte de la altura, 110 px) | 0,33 | 0,66 | >= 0,5 |
+| Ticks pisando el suelo | 100 % | 100 % | >= 95 % |
+| Al soltar: ticks hasta quedarse parado y derecho | 19 | 22 | <= 90 |
+| Polvo corriendo a fondo (`test_run_body`) | 0 | ~4/s | >= 3/s; quieto y en el aire, 0 |
+
+- **Pose** (`PoseLibrary.run` y `data/stickman_config.tres`): `run_lean_max` 24 → 42; cadera 6 → 18° (con
+  los muslos a ±50 y la cadera a 12 el muslo de delante pasaba del límite de la articulación, 35°);
+  muslos ±38 → ±50; brazos ±30 → ±55.
+- **Topes que subieron** (OK de Erick, "lo que logre que se vea más parecido al original"): `motion`
+  y `run` admitían 34° de inclinación máxima corriendo (ahora 57°; en `run`, que cuenta también el
+  arranque, llega a 48°) y `StickmanConfig.MAX_LEAN_DEG` era 30 (ahora 50).
+- **Polvo al correr** (`FxRig`, `AUTO_RUN`): una bocanada pequeña (la del aterrizaje) hacia atrás cada
+  100 px recorridos por el suelo a 250 px/s o más. A pasos, no un chorro. También en los títeres (su marca
+  GROUNDED y lo que se mueven): no viaja nada por la red. `docs/ESTILO.md` decía "nada continuo": sigue sin
+  haber emisión continua, pero correr ya levanta polvo (cambia esa regla). `fx_showcase` cuenta este polvo
+  aparte; con todo, como mucho 41 partículas vivas a la vez.
+- Probado y descartado: la cabeza más derecha (`run_head_level` 0,6): casi no se nota.
+
+## Ataque nuevo de los guardianes (sub-fase P8b, 2026-10-25)
+
+> Decisión en `docs/DECISIONS.md` (ADR-010d). Se mide con `test_boss_attacks.gd` y `boss_attacks` (M1 con los
+> cuatro guardianes y el caso de red `boss_attacks/lethal_client`).
+
+| Guardián | Ataque nuevo | Tiempos (fracción de la vuelta / ms) | Medidas |
+|---|---|---|---|
+| Portero | lluvia de rocas | caen al 0,55; aviso 900; caída visible 450; pegan 220 | 3 rocas de 70 px, a -0,78 / -0,40 / +0,58 de media zona (al revés cada dos vueltas) |
+| Armadura | tajo bajo | el mismo vuelo de la espada (sale al 0,35, 1800) | a 22 px del suelo (la de siempre, a 90) |
+| Bufón | bomba gigante | sale al 0,3; vuela 900; explota 260 | radio 190 (el doble), a 0,45 de media zona, a un lado y al otro cada dos vueltas |
+| Trono | rayo de los ojos | sale al 0,5; aviso 900; dura 300 | a 80 px del suelo, 34 de grueso, del borde del trono al de la zona |
+
+- En la fase 3 (vuelta de 2800 ms) todo cabe: las rocas acaban a los 1760, el rayo a los 1700, la bomba gigante
+  a los 2000 y la espada a los 2780. Ningún ataque se corta al cambiar de fase.
+- **Medido en `boss_attacks`:** el ataque nuevo en la fase 2 deja 30 / 26 / 25 / 28 % (los mismos números que el de
+  siempre); en la fase 3 mata con el escudo levantado (en red, el KO llega 19-25 ms después de que pega); el de
+  siempre en la fase 3 sigue dejando 25-30 % sin matar.
+- **Portero, `knockback_growth` 125 → 140:** `boss_stages` (P8a) mide ahora solo el ataque de siempre y le tocó
+  recibir la onda pegado al gigante (x = -100): al 90 % se quedaba a 20 px del borde del suelo. Con 140 sale; con
+  160 lanzaba tan lejos al 0 % que `boss` (L7) no llegaba a su paso siguiente. Al 30 % sigue sin sacar del nivel.
+- `boss_stages` busca solo el ataque de siempre (el nuevo lo mide `boss_attacks`) y `test_boss_stages` mide el
+  ritmo de cada ataque cada dos vueltas desde la fase 2.
+
+## Agacharse con abajo (sub-fase P9, 2026-10-25)
+
+> Pedido de Erick (lista de P6a): "agacharse o tumbarse con abajo". Se mide con `crouch_body` (M1, semillas 1 y
+> 2) y `test_crouch.gd`.
+
+- **Cuándo:** en el suelo, sin moverse (sin mando a los lados) y con el mando hacia abajo pasado
+  `crouch_threshold` (0,5) durante `crouch_delay_ticks` (15, 0,125 s). Corriendo, en el aire o aturdido, no.
+  Abajo + salto sigue siendo bajar de una plataforma atravesable: el retardo es para que ese gesto no agache
+  (sin él, `oneway_stack` tardaba 117 ticks en quedar de pie abajo, máximo 115).
+- **Cómo:** `PoseLibrary.CROUCH` (rodillas muy dobladas, torso a 60° y guardia) y la cadera `crouch_drop` (32 px)
+  por debajo de su altura de pie (`Balance.height_offset`). `StickmanConfig` lo valida (como mucho 40 px). Un
+  ataque de pie sigue poniendo sus piernas (se levanta para pegar).
+- **Medido:** desde que empieza a agacharse, la cadera baja 18 px en 25 ticks; lo más alto del cuerpo, a 64,3 px del suelo (el tajo alto de la
+  Armadura va de 77 a 103: le pasa por encima); se mueve 2,45 px agachado; vuelve a su altura en 27 ticks; abajo +
+  salto atraviesa la plataforma (en 54-65 ticks; se pide solo que la atraviese, en 120 como mucho).
+- **Umbral corregido antes del primer gate:** el plan pedía bajar 18 px en 20 ticks, pero cayendo libre ya cuesta 23
+  (½·g·t²); queda en 30 ticks (0,25 s).
+- La pantalla de controles (`controls_screen`) dice ya "Agacharse: abajo". En la línea de ayuda de prueba de arriba
+  no cabe (`ui_style`: se salía 7 px de la pantalla).
+
+## Partidas encadenadas (sub-fase P10, 2026-10-26)
+
+> Decisión en `docs/DECISIONS.md` (ADR-011). Se mide con `chained_matches` (M1, semillas 1 y 2) y
+> `test_chained_matches.gd`.
+
+- **Medido:** al cerrar la partida (con `match_end_ms` a 1 s) la siguiente empieza en otro nivel (0 → 1) sin pasar por
+  la sala; el jugador que quedó en el punto más a la izquierda aparece en el de más a la izquierda del nivel nuevo y el
+  de la derecha en el de más a la derecha (a 1,5 px de su punto); "Salir al lobby" vuelve a la sala y allí se queda
+  (360 ticks sin encadenar).
+- **Sitio llevado:** la x de cada jugador como parte (0..1) de `Level.get_bounds()` del nivel anterior; en el nuevo, el
+  punto de aparición libre más cerca de esa parte. Quien estaba fuera (eliminado) aparece como siempre.
+- Un archivo `test_match_chain.gd` ya existía (la cadena de Markov de la teoría de decisiones): las pruebas de P10 van
+  en `test_chained_matches.gd` y el escenario es `chained_matches`.

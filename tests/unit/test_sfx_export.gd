@@ -48,6 +48,7 @@ const INFO: Dictionary[StringName, String] = {
 	SfxTraps.PENDULUM_HIT: "Golpe seco con clonc metalico | la bola del pendulo da a un jugador",
 	SfxTraps.GHOST_WARN: "Dos notas suaves que bajan | la plataforma fantasma empieza a avisar de que se va",
 	SfxTraps.BOSS_HIT: "Golpe de piedra grave con cascajo | el ataque de un guardian del trono (Jefes) da a un jugador",
+	SfxTraps.BOSS_ROAR: "Rugido grave que tiembla y sube | un guardian del trono pasa a la fase 2 o a la 3",
 }
 ## Rachas de ejemplo: archivo, sonido, intervalo (ms) y disparos.
 const BURSTS: Array = [
@@ -178,6 +179,26 @@ func test_wavs_readme_and_table_are_written() -> void:
 		)
 	assert_true(_write_text(dir.path_join("tabla.txt"), "\n".join(table) + "\n"))
 	gut.p("WAV, LEEME.txt y tabla.txt en %s" % dir)
+
+
+## Las dos pistas de musica (un bucle entero cada una, empezando en el primer pulso) en
+## `.out\sfx\music_<pista>.wav`, para oirlas y para el video del parcial.
+func test_music_tracks_are_written() -> void:
+	var dir: String = _get_dir()
+	assert_eq(DirAccess.make_dir_recursive_absolute(dir), OK)
+	for track: StringName in MusicSynth.NAMES:
+		var stream: AudioStreamWAV = MusicSynth.render(track)
+		assert_not_null(stream, "se genera %s" % track)
+		if stream == null:
+			continue
+		var path: String = dir.path_join("music_%s.wav" % String(track).to_lower())
+		assert_eq(stream.save_to_wav(path), OK, "se escribe %s" % path)
+		var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
+		assert_eq(bytes.slice(0, 4).get_string_from_ascii(), "RIFF", "%s: cabecera RIFF" % path)
+		assert_eq(bytes.decode_u32(24), MusicSynth.SAMPLE_RATE, "%s: frecuencia" % path)
+		@warning_ignore("integer_division")
+		var samples: int = (bytes.size() - HEADER_BYTES) / 2
+		assert_eq(samples, MusicSynth.get_loop_samples(track), "%s: un bucle entero" % path)
 
 
 func _describe(sound: StringName) -> String:

@@ -304,3 +304,67 @@ privacidad (`docs/PRIVACIDAD.md`) están en el repo.
 
 **Versión.** La primera build publicada es la **0.1.0** (`config/version`); `Protocol.VERSION` (20) es aparte y solo
 cambia con la red.
+
+## ADR-010b: las trampas pueden matar (2026-10-24, sub-fase P7)
+
+**Decisión de Erick (2026-10-24):** caer en una trampa castigaba muy poco (10-15 %). En el original casi todas matan.
+Eligió un término medio ("mixto"): **la lava, los dos láseres y las paredes que aplastan matan al tocarlos**; los
+pinchos, la sierra y la bola de pinchos hacen mucho más daño (35, 30 y 40 %) y lanzan más, de modo que sacan del nivel
+a partir del ~80 % y no con menos del 30 %. Los jefes del lore no cambian aquí (van en P8).
+
+**Sustituye** a lo que decía el plan (5.6/5.7 y `trap.gd`): "una trampa nunca mata por sí sola".
+
+**Cómo.** El PC de la víctima detecta el toque como siempre, pero no lo predice; el host lo valida y decide el KO
+(`MatchReferee.host_trap_ko`, causa `KoCause.TRAP`, `Protocol.VERSION` 24). El KO se acredita a quien golpeó a la
+víctima hace poco, como cualquier KO. El escudo no salva de una trampa mortal. Las paredes avisan antes de cerrarse:
+los dientes parpadean en rojo y tiemblan, y el hueco se marca en rojo.
+
+## ADR-010c: los guardianes cambian de fase con el tiempo y castigan más (2026-10-25, sub-fase P8a)
+
+**Decisión de Erick (2026-10-24):** los jefes del lore (tema Jefes, 160-163) tienen **tres fases según la hora de la
+ronda: 0-40 s, 40-80 s y de 80 s en adelante**. Cada fase va más rápida (la vuelta del patrón dura 1, 0,85 y 0,7
+veces `period_ms`), lleva los ojos y un aura del color de la fase (naranja, rojo) y el cambio se anuncia con un
+destello y un rugido. Sus golpes castigan mucho más (25-30 %) pero **no matan al tocarlos**: sacan del nivel desde
+~75 % y nunca con menos del 30 %. Lo mortal llega en P8b, con un ataque nuevo por guardian que mata en la fase 3.
+P8 se partió en dos (P8a fases y castigo, P8b ataques nuevos), también por decisión de Erick.
+
+**Cómo.** Todo sigue siendo función pura de la hora de la ronda (`MechBoss.get_stage_at`, `get_turn_at`): el host y
+los clientes calculan lo mismo sin enviar nada; `Protocol.VERSION` 25 porque una build vieja calcularía otro patrón.
+Una fase nueva empieza con la primera vuelta que arranca a partir de los 40 s (o los 80 s): ninguna vuelta se corta
+a medias, así que la fase 3 puede llegar hasta una vuelta más tarde (con 4000 ms, a los 80,8 s). Los avisos duran
+lo mismo en todas las fases (solo se acorta la espera entre ataques) y, mientras avisa, cada guardian marca en rojo
+dónde va a pegar. El golpe de un guardian aturde como el de un jugador (la fórmula, hasta 1,2 s), no con el tope
+de 0,3 s de las trampas fijas: con ese tope nadie lanzado de lado salía del nivel.
+
+## ADR-010d: un ataque nuevo por guardián, mortal en la fase 3 (2026-10-25, sub-fase P8b)
+
+**Decisión de Erick (2026-10-24/25):** cada guardián del trono tiene un ataque nuevo con aviso. Desde la fase 2
+(ADR-010c) las vueltas del patrón alternan el ataque de siempre y el nuevo; en la fase 2 el nuevo castiga como el
+de siempre (25-30 %) y en la **fase 3 mata al tocarlo**, como la lava (P7). El de siempre nunca mata.
+
+| Guardián | Ataque nuevo | Aviso | Cómo se esquiva |
+|---|---|---|---|
+| Portero | lluvia de rocas: tres rocas caen del techo en sitios fijos | cuadros rojos en el suelo 900 ms antes | apartarse |
+| Armadura | tajo bajo: la espada vuela a ras de suelo | franja roja baja 700 ms antes | saltando |
+| Bufón | bomba gigante: una sola, con el doble de radio | círculo rojo grande mientras vuela (900 ms) | alejarse |
+| Trono | rayo de los ojos a la altura del pecho, a los dos lados | línea roja 900 ms antes | saltando o en una plataforma |
+
+**Cómo.** Sigue siendo función pura de la hora de la ronda: las vueltas impares desde la fase 2 son del ataque
+nuevo (`MechBoss.is_new_attack_at`) y matar depende de la hora del toque (`Trap.is_lethal_at`): el PC de la víctima
+no predice el lanzamiento de un toque mortal y el host decide el KO con la hora del aviso (`MatchReferee.host_trap_ko`,
+`KoCause.TRAP`). El escudo no salva. `Protocol.VERSION` 26.
+
+## ADR-011: las partidas se encadenan sin volver a la sala (2026-10-26, sub-fase P10)
+
+**Pedido de Erick (lista de P6a):** "partidas que se encadenan al siguiente nivel sin volver al menú, con cada
+jugador apareciendo cerca de donde quedó".
+
+**Cómo.** Al acabar una partida (MATCH_END, con los resultados y la ceremonia de siempre) el host no vuelve a la sala:
+empieza la siguiente partida en el nivel siguiente (el de la regla del lobby; sin ella, el siguiente de la lista) con
+los mismos jugadores. Cada uno aparece en el punto de aparición libre más cerca de su sitio a lo ancho del nivel
+anterior (`RoundFlow.get_carried_spawn`). Se vuelve a la sala si quedan menos jugadores de los necesarios o si alguien lo
+pide con "Salir al lobby" (`host_end_match` con `to_lobby`). Lo decide el host: los clientes siguen lo que anuncia.
+
+**Alcance.** `RoundFlow.chain_matches` lo enciende Main al jugar; con `--scenario` queda apagado salvo que el escenario
+lo encienda (24 escenarios esperan volver a la sala). Consecuencia: el final oculto, que sale "al volver al lobby",
+sale cuando se sale a la sala.
