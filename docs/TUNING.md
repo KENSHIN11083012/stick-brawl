@@ -2369,3 +2369,19 @@ Qué cambia y por qué:
   punto de aparición libre más cerca de esa parte. Quien estaba fuera (eliminado) aparece como siempre.
 - Un archivo `test_match_chain.gd` ya existía (la cadena de Markov de la teoría de decisiones): las pruebas de P10 van
   en `test_chained_matches.gd` y el escenario es `chained_matches`.
+
+## Arte del Bosque (sub-fase 10a, 2026-10-27)
+
+> Se mide con `woods_art` (M1, semilla 1), `test_woods_art.gd` y, con ventana, `fx_showcase` (semillas 20 y 30 con
+> `--level=N`).
+
+- **Madera (`WoodSkin`):** tablones de 34 px de alto y 120-240 px de largo; vetas de 30-100 px con huecos de
+  18-58 px; musgo de 6 px con gotas de 6-16 x 3-9 px cada 40-110 px; tablas de las atravesables de 70-140 px con dos
+  clavos de 3 px junto a cada junta. Relleno `#664a33` (luminancia ~0,08, la del gris de antes).
+- **Bosque (`WoodsBackdrop`, lienzo de 1920 x 1080):** 34 / 20 / 10 árboles por capa, de 230-380 / 360-540 /
+  560-720 px de alto (la capa media, al 70 % en el centro); ninguno sube de y = 340; la capa cercana, a más de 620 px
+  del centro. Color: el matiz del Bosque llevado hacia el borde de la viñeta 30 / 55 / 80 % y oscurecido 5 / 20 / 45 %.
+- **Paralaje:** 5 / 10 / 18 % del desplazamiento de la cámara en pantalla, con tope de 160 px; se lee
+  `Camera2D.global_position` (la sacudida va en `offset` y no mueve el bosque).
+- **Medido:** luminancia 0,0188 / 0,0088 / 0,0032 (tope 0,048); contraste en imagen 4,08-13,40 (mínimo 3); p95
+  2,28-2,41 ms con 4 jugadores (umbral 8,3 ms).

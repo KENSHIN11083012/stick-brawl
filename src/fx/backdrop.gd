@@ -5,12 +5,14 @@ extends CanvasLayer
 ## a la camara (es un fondo plano); solo se recoloca si cambia el tamano de la pantalla.
 ##
 ## Solo se ve con un nivel cargado por LevelLoader (FxRig llama a show_design); sin nivel, nada.
-## Encima de la vineta va el momento del viaje de la corona del tema del nivel (ThemeStory, docs/LORE.md).
+## Encima de la vineta van el paisaje del tema, si lo tiene (hoy solo el Bosque: WoodsBackdrop), y el momento
+## del viaje de la corona del tema del nivel (ThemeStory, docs/LORE.md).
 
 const LAYER_INDEX: int = -10
 
 var _design: BackdropDesign = null
 var _vignette: Mesh2D = null
+var _woods: WoodsBackdrop = null
 var _story: ThemeStory = null
 var _screen: Vector2 = Vector2.ZERO
 
@@ -41,6 +43,9 @@ func _init() -> void:
 	_vignette = Mesh2D.new()
 	_vignette.name = "Vignette"
 	add_child(_vignette)
+	_woods = WoodsBackdrop.new()
+	_woods.name = "Woods"
+	add_child(_woods)
 	_story = ThemeStory.new()
 	_story.name = "ThemeStory"
 	add_child(_story)
@@ -56,7 +61,9 @@ func show_design(design: BackdropDesign) -> void:
 	_design = design
 	_vignette.data = design.vignette
 	_vignette.queue_redraw()
-	_story.set_theme(LevelTheme.get_of_level(design.level_id))
+	var theme: int = LevelTheme.get_of_level(design.level_id)
+	_woods.set_theme(theme)
+	_story.set_theme(theme)
 	visible = true
 	_screen = Vector2.ZERO
 	if is_inside_tree():
@@ -67,12 +74,18 @@ func show_design(design: BackdropDesign) -> void:
 func clear() -> void:
 	_design = null
 	_vignette.data = null
+	_woods.set_theme(LevelTheme.Id.CLASSIC)
 	_story.set_theme(LevelTheme.Id.CLASSIC)
 	visible = false
 
 
 func get_design() -> BackdropDesign:
 	return _design
+
+
+## El bosque de los mapas del Bosque (pruebas).
+func get_woods() -> WoodsBackdrop:
+	return _woods
 
 
 ## El dibujo del viaje de la corona (pruebas).

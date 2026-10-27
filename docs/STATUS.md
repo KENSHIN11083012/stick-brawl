@@ -8,6 +8,11 @@
 > **2026-10-26: versión 1.0.0 publicada.** Commit `87a14fb` (gate `gut 2042/2042 | M1 290/290 | M2 177/177`), tag
 > `v1.0.0`, release en GitHub con el zip (la v0.2.0 se borró) y build `1.0.0+87a14fb` en itch.io. Documento final del
 > parcial: `docs/Parcial_SuperStickBrawl.pdf`. Solo queda la rama `main`. El repositorio sigue privado.
+> **2026-10-27: sub-fase 10a hecha** (primer paso del arte definitivo): madera y bosque de fondo en los 4 mapas del
+> Bosque, ver la última sección. Erick aprobó el aspecto y toda la serie 10b–10h (un tema por sub-fase).
+> Gate verde al cuarto intento (`M2 177/177`, intermitente `guns2/lag_late` 5/5). Los tres primeros fallaron solo en
+> M2 por carga del PC: un gate de diagnóstico sobre `main` sin la 10a también falló en red (`guns2/lag_late` 3 de 5).
+> Con el PC libre (sin Wallpaper Engine, Epic, CurseForge ni Steam) pasó. Para gates: cerrar esos programas antes.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -4406,8 +4411,7 @@ inicio anónimo no es el de Device ID, se para y se le cuenta.
 
 **Cierre de la 11b (2026-10-18).** Con las credenciales de Erick (producto "Super Stick Brawl", cliente
 "Super Stick Brawl - jugadores" con política Peer2Peer; sandbox y deployment **Live**: en el portal solo salía ese),
-`tools
-un_scene.ps1 -Scenario eos_login -Seconds 600` da `EOS OK <id>` en 1233-1272 ms: entrada anónima con el Device
+`tools\run_scene.ps1 -Scenario eos_login -Seconds 600` da `EOS OK <id>` en 1233-1272 ms: entrada anónima con el Device
 ID, sin cuenta de Epic. (Con `-Seconds 40` el juego se cerraba antes de que EOS contestara: con `--fixed-fps` los ticks
 van más deprisa que el reloj.) Cerrar con el login a medias daba líneas ERROR; arreglado en el commit
 `fix(net): do not release the EOS platform with a login in flight`
@@ -4850,8 +4854,7 @@ sus `[PENDIENTE]`.
   armas en plena pelea. v4: las habilidades en su instante exacto (registro de las pruebas), de cerca y a cámara
   lenta, y hielo, cadenas y barriles rompiéndose en plano (`--frame`). El teletransporte es el que menos se lee (es
   instantáneo).
-- **Cómo se graba:** `tools
-un_scene.ps1 -Movie <ruta.avi>` graba un escenario con imagen y sonido (Movie Maker de
+- **Cómo se graba:** `tools\run_scene.ps1 -Movie <ruta.avi>` graba un escenario con imagen y sonido (Movie Maker de
   Godot, 60 fps, hora por ticks). Con un `override.cfg` temporal en la raíz (ignorado por git) que pone
   `window/size/window_*_override` a 2560x1440, la toma sale a esa resolución; se borra al acabar. Los ajustes de la
   toma van en un archivo propio (`-Extra settings-file=...`): **los interruptores van como `true/false`**
@@ -4872,3 +4875,32 @@ un_scene.ps1 -Movie <ruta.avi>` graba un escenario con imagen y sonido (Movie Ma
   enlace está en la portada del documento y en la release v1.0.0. No se sube a GitHub.
 - **Pendiente de Erick:** comprobar en el juego que la música suena al entrar: grabando con Movie Maker, el fundido de
   entrada tardaba ~2 minutos en vez de 1,5 s (puede ser solo del modo de grabación; no se investigó).
+
+### 10a: tema de prueba Bosque (2026-10-27, en `main`)
+
+Primera sub-fase de la Fase 10 (arte definitivo, todo por código y sin IA). Solo cambia el aspecto de los 4 mapas del
+Bosque (ids 10-13); los demás temas siguen igual.
+
+- **Plataformas de madera** (`src/levels/skins/wood_skin.gd`, `WoodSkin`, devuelta por `LevelTheme.make_skin` para el
+  Bosque): los sólidos son filas de tablones a tresbolillo con vetas y una franja de musgo arriba con gotas que
+  cuelgan; las atravesables, una tabla clavada (juntas y clavos). Juntas y vetas salen de la posición de cada pieza
+  (sin azar): el mismo mapa se ve siempre igual. La colisión no cambia.
+- **Bosque de fondo** (`src/fx/woods_backdrop.gd`, `WoodsBackdrop`, dentro de `Backdrop` entre la viñeta y el viaje
+  de la corona): tres capas de siluetas planas (pinos y árboles de copa redonda; delante solo pinos y solo a los lados)
+  sobre una loma por capa, de semilla fija. Paralaje: al moverse la cámara, las capas se desplazan al lado contrario,
+  la cercana más (5 %, 10 % y 18 % del desplazamiento en pantalla, tope 160 px). La franja de arriba queda libre para
+  el hoyo de la corona.
+- **Medido:** luminancia de las capas 0,0188 / 0,0088 / 0,0032 (tope 0,048), contraste mínimo 4,29 con un color de
+  jugador (calculado) y 4,08-13,40 medido en la imagen con los 4 jugadores en cada mapa (`fx_showcase --seed=20
+  --level=N`, mínimo 3). Rendimiento con 4 jugadores y ráfagas (`fx_showcase --seed=30 --level=N`, RTX 5070 Ti):
+  p95 2,41 ms en el 11 y 2,28 ms en el 13, frente a 2,28 ms en el nivel 4 de siempre (umbral 8,3 ms); ningún frame
+  de más de 33 ms.
+- **Pruebas:** `test_woods_art.gd` (9 tests) y el escenario `woods_art` (M1, semilla 1; con `-Visual` deja capturas en
+  `.out/shots/woods/`). `test_fx_backdrop.gd` cuenta ahora tres hijos en el fondo (la viñeta, el bosque y el viaje
+  de la corona). `fx_showcase` acepta `--level=N` en las semillas 20 y 30.
+- **Ojo al medir el rendimiento:** la semilla 30 quita la sincronía vertical y el juego pasa de 700 frames por
+  segundo; el tope de seguridad de `run_scene.ps1` cuenta frames, así que hay que darle `-Seconds 600` o se corta sin
+  resultado.
+- Gate: `import OK | lint OK | fmt OK | gut 2051/2051 | M1 291/291 | M2 177/177 (intermitentes: guns2/lag_late 5/5)`.
+- **Pendiente de Erick:** comparar las capturas con las del original y decir si sigue (los otros 10 temas) o qué
+  cambia. Siguen sin decidir la fuente (Impact o Anton + Barlow) y los iconos de mando (Kenney o código).

@@ -11,10 +11,11 @@ extends RefCounted
 ##   - cuantos mapas se quieren hacer de ese tema (`TARGET_MAPS`, solo informativo);
 ##   - el matiz del fondo (centro y borde de la vineta de BackdropDesign) y, derivados de el, los
 ##     colores de las plataformas;
-##   - como se pinta la geometria (`make_skin`): hoy, el LevelSkin plano para todos.
+##   - como se pinta la geometria (`make_skin`): WoodSkin en el Bosque (sub-fase 10a); el LevelSkin
+##     plano en el resto.
 ##
-## El dia que haya arte definitivo: una clase que herede de LevelSkin por tema (texturas, bordes,
-## adornos) devuelta desde make_skin, y otros colores (o un fondo propio) aqui. Ningun mapa cambia.
+## Arte definitivo de otro tema: una clase que herede de LevelSkin (texturas, bordes, adornos)
+## devuelta desde make_skin, y su paisaje en Backdrop (como WoodsBackdrop). Ningun mapa cambia.
 ##
 ## Rangos de ids (0-254; 255 es "ninguno" en los mensajes):
 ##   0-9 clasico (los niveles hechos a mano: 0 el de prueba, 1-5 los de juego; 6-9 sin usar)
@@ -138,7 +139,9 @@ static func get_edge_color(theme: int) -> Color:
 	return EDGE[theme] if is_valid(theme) else EDGE[Id.CLASSIC]
 
 
-## Como se pinta la geometria de los mapas de ese tema. Hoy todos usan el dibujo plano; el arte
-## definitivo entra aqui (una clase que herede de LevelSkin por tema).
-static func make_skin(_theme: int) -> LevelSkin:
+## Como se pinta la geometria de los mapas de ese tema: el Bosque, con madera (WoodSkin); los demas,
+## con el dibujo plano de LevelSkin. El arte definitivo de cada tema entra aqui.
+static func make_skin(theme: int) -> LevelSkin:
+	if theme == Id.WOODS:
+		return WoodSkin.new()
 	return LevelSkin.new()

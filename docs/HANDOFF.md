@@ -19,6 +19,9 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
 - **Pendiente de Erick:** probar en el juego los jefes (mapas 160-163, más de 80 s), el agachado y las partidas
   encadenadas. La comparación del reposo y el salto con el original (lo último de la lista de P6a) **la descartó
   Erick el 2026-10-26**: no se hace ni se le vuelve a pedir el video.
+- **Fase 10, sub-fase 10a hecha el 2026-10-27** (Erick dio el OK al plan): madera y bosque de fondo en los mapas del
+  Bosque (`WoodSkin`, `WoodsBackdrop`), ver la última sección de `docs/STATUS.md`. Antes de seguir con otros temas,
+  Erick tiene que compararlo con el original. Fase 11: falta que Erick pruebe la build de itch.io en otro PC.
 - **De otra sesión, no tocar aquí:** el arte definitivo (`docs/research/investigacion_arte_2026-10.md`, sección
   "Arte definitivo" de `docs/ESTILO.md`) y la intro al estilo Alan Becker. Sus archivos sin commitear (`AGENTS.md`,
   cambios de `docs/ESTILO.md`, la investigación) no van en los commits de las sub-fases.
@@ -26,7 +29,7 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
 - **Versión 1.0.0 publicada el 2026-10-26:** commit `87a14fb`, tag `v1.0.0` y release en GitHub con el zip
   (SHA-256 `2d8fba6c…7c66`). La release v0.2.0 se borró; su tag sigue. itch.io sirve la build `1.0.0+87a14fb`
   (canal `windows`). El documento final del parcial es `docs/Parcial_SuperStickBrawl.pdf` (324 páginas; se rehace con
-  `toolsuild_docs.ps1`). **El repositorio sigue privado**: hacerlo público lo decide Erick.
+  `tools\build_docs.ps1`). **El repositorio sigue privado**: hacerlo público lo decide Erick.
 - **Video demo del parcial** hecho y aprobado por Erick (tráiler v4 de 3:19, ver la última sección de `docs/STATUS.md`).
   Erick lo subió a Drive (https://drive.google.com/drive/folders/1CuGu0njepjeZ6Ck2Ate70r9dbvsa9eUs); no va en GitHub. Etiquetas `fase-5` a `fase-9` puestas el 2026-10-26; la 10 (arte, otra sesión)
   y la 11 (falta probar la build de itch.io en otro PC, `docs/ITCH.md`) siguen abiertas.

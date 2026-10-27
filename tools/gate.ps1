@@ -357,6 +357,9 @@ $scenarios = @(
     @{ Name = 'trailer_ending'; Seconds = 25; Seeds = @(1) },
     # Video del parcial: pelea de cuatro con pilotos en la fabrica y la lava (tiene que haber golpes).
     @{ Name = 'trailer_brawl'; Seconds = 60; Seeds = @(43, 130) },
+    # Sub-fase 10a: arte del Bosque (madera en los mapas 10-13, bosque de fondo en capas con paralaje, oscuro
+    # para que se vea a los cuatro jugadores; los demas temas sin cambios).
+    @{ Name = 'woods_art'; Seconds = 30; Seeds = @(1) },
     # Sub-fase L7: los guardianes del trono en "La puerta del castillo" (160): la onda del Portero da una vez,
     # cinco golpes fuertes entre ondas lo marean, mareado no da y al pasar la hora vuelve entero. Semilla 2:
     # espejado.

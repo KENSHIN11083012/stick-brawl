@@ -25,6 +25,8 @@ extends Scenario
 ##   --seed=20+N    el nivel N con los 4 jugadores de pie, para la captura. Con -Visual mide en la
 ##                  imagen el contraste entre el pecho de cada jugador y el fondo que tiene a los
 ##                  lados (luminancia, como WCAG): minimo BackdropDesign.MIN_CONTRAST.
+##   --level=N      con --seed=20 (captura) o --seed=30 (rendimiento), el nivel N en lugar del de la
+##                  semilla: sirve para los mapas de datos (ids 10+), como los del Bosque (sub-fase 10a).
 ##   --seed=30      rendimiento, solo con -Visual: el nivel mas grande, 4 jugadores moviendose y,
 ##                  como prueba de carga (con su cartel), rafagas pedidas cada pocos ticks durante
 ##                  PERF_TICKS; tiempo entre frames (sin vsync, que si no manda la pantalla) con
@@ -185,7 +187,7 @@ func setup() -> void:
 	metrics["glow_enabled"] = _rig.is_glow_enabled()
 	metrics["particle_cap"] = FxParticles.MAX_PARTICLES
 	if _is_still_seed():
-		_run_still(seed_value - SEED_STILL_BASE)
+		_run_still(CmdArgs.get_int("level", seed_value - SEED_STILL_BASE))
 	elif seed_value == SEED_PERF:
 		_run_perf()
 	elif seed_value == SEED_TOUR:
@@ -283,7 +285,9 @@ func _run_still(level_id: int) -> void:
 func _run_perf() -> void:
 	if _is_headless():
 		await _abort("el rendimiento solo se mide con -Visual (sin pantalla no se dibuja nada)")
-	await _start_match(PERF_LEVEL)
+	var level_id: int = CmdArgs.get_int("level", PERF_LEVEL)
+	metrics["level_id"] = level_id
+	await _start_match(level_id)
 	await _wait_until(_is_phase.bind(MatchState.Phase.PLAYING), "que empiece la ronda")
 	# Con vsync cada frame dura lo que diga la pantalla: se quita para medir lo que cuesta.
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
