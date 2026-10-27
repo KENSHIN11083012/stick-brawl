@@ -3,8 +3,11 @@
 > (#9-#14, sobre la cadena #1-#8 del parcial), **ya integradas en `main`**; resumen en `docs/HANDOFF.md`, sección 0;
 > detalle al final de este archivo. Último gate: `gut 2041/2041 | M1 287/287 | M2 177/177`, `Protocol.VERSION` 26.
 > Pendiente de Erick: probarlas en el juego. La comparación del reposo y el salto con el original quedó descartada
-> (Erick, 2026-10-26). Video demo del parcial hecho y aprobado (tráiler v4, ver la última sección); falta subirlo a
-> YouTube y enlazarlo en el documento y en la release. Etiquetas `fase-5` a `fase-9` puestas.
+> (Erick, 2026-10-26). Video demo del parcial hecho y aprobado (tráiler v4, ver la última sección); Erick lo subió a
+> Drive y está enlazado en el documento y en la release. Etiquetas `fase-5` a `fase-9` puestas.
+> **2026-10-26: versión 1.0.0 publicada.** Commit `87a14fb` (gate `gut 2042/2042 | M1 290/290 | M2 177/177`), tag
+> `v1.0.0`, release en GitHub con el zip (la v0.2.0 se borró) y build `1.0.0+87a14fb` en itch.io. Documento final del
+> parcial: `docs/Parcial_SuperStickBrawl.pdf`. Solo queda la rama `main`. El repositorio sigue privado.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -4865,6 +4868,7 @@ un_scene.ps1 -Movie <ruta.avi>` graba un escenario con imagen y sonido (Movie Ma
   - `test_sfx_export.gd` deja también los bucles de música en `.out\sfx\music_lobby.wav` y `music_play.wav`.
   - El montaje (guion por planos, zoom a la acción, rótulos, mezcla) son scripts de Python con ffmpeg en
     `.out\video\trailer\` (`edl4.py`, `build4.py`, `music4.py`, `final4.py`); no se versionan.
-- **Pendiente de Erick:** subir el video a YouTube (público o no listado) y poner el enlace en la portada del documento
-  y en la release. Comprobar en el juego que la música suena al entrar: grabando con Movie Maker, el fundido de
+- Erick subió el video a Drive (https://drive.google.com/drive/folders/1CuGu0njepjeZ6Ck2Ate70r9dbvsa9eUs); el
+  enlace está en la portada del documento y en la release v1.0.0. No se sube a GitHub.
+- **Pendiente de Erick:** comprobar en el juego que la música suena al entrar: grabando con Movie Maker, el fundido de
   entrada tardaba ~2 minutos en vez de 1,5 s (puede ser solo del modo de grabación; no se investigó).

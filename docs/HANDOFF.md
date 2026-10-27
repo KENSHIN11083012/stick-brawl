@@ -11,7 +11,8 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
   luna → #8 P7 trampas mortales → #9 P8a fases de los jefes → #10 P6c golpe con todo el cuerpo → #11 P6d correr →
   #12 P8b ataque nuevo de los jefes → #13 P9 agacharse → #14 P10 partidas encadenadas. Todas con gate completo en
   verde (el último en `docs/STATUS.md`, sección "P10"). **Integradas en `main` el 2026-10-26**, en orden y con
-  merge commit (Erick pidió integrarlas sin esperar la revisión de Daniel y Andrés). Las ramas siguen en GitHub.
+  merge commit (Erick pidió integrarlas sin esperar la revisión de Daniel y Andrés). Después se borraron todas las
+  ramas: solo queda `main`, en local y en GitHub.
   Las sub-fases P no son fases del plan (`docs/PLAN.md` sección 6): no cierran ninguna y no llevan tag `fase-N`.
 - `Protocol.VERSION` 26 (P8b). Lo hecho en cada sub-fase, en las últimas secciones de `docs/STATUS.md`; los números
   en `docs/TUNING.md`; las decisiones nuevas, ADR-010 (trampas y jefes) y ADR-011 (partidas encadenadas).
@@ -22,8 +23,12 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
   "Arte definitivo" de `docs/ESTILO.md`) y la intro al estilo Alan Becker. Sus archivos sin commitear (`AGENTS.md`,
   cambios de `docs/ESTILO.md`, la investigación) no van en los commits de las sub-fases.
 - La narrativa (`docs/LORE.md`) se queda como está.
-- **Video demo del parcial** hecho y aprobado por Erick (tráiler v4 de 3:19, ver la última sección de `docs/STATUS.md`):
-  falta subirlo a YouTube y enlazarlo. Etiquetas `fase-5` a `fase-9` puestas el 2026-10-26; la 10 (arte, otra sesión)
+- **Versión 1.0.0 publicada el 2026-10-26:** commit `87a14fb`, tag `v1.0.0` y release en GitHub con el zip
+  (SHA-256 `2d8fba6c…7c66`). La release v0.2.0 se borró; su tag sigue. itch.io sirve la build `1.0.0+87a14fb`
+  (canal `windows`). El documento final del parcial es `docs/Parcial_SuperStickBrawl.pdf` (324 páginas; se rehace con
+  `toolsuild_docs.ps1`). **El repositorio sigue privado**: hacerlo público lo decide Erick.
+- **Video demo del parcial** hecho y aprobado por Erick (tráiler v4 de 3:19, ver la última sección de `docs/STATUS.md`).
+  Erick lo subió a Drive (https://drive.google.com/drive/folders/1CuGu0njepjeZ6Ck2Ate70r9dbvsa9eUs); no va en GitHub. Etiquetas `fase-5` a `fase-9` puestas el 2026-10-26; la 10 (arte, otra sesión)
   y la 11 (falta probar la build de itch.io en otro PC, `docs/ITCH.md`) siguen abiertas.
 
 ## 1. Qué es y cómo trabaja Erick
