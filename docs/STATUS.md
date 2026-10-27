@@ -1,9 +1,10 @@
 > **2026-10-26: sub-fases P6c, P6d, P8a, P8b, P9 y P10 hechas** (golpe y carrera como el original, jefes con fases
 > y un ataque nuevo mortal en la fase 3, agacharse, partidas encadenadas). Cada una en su rama con PR encadenado
-> (#9-#14, sobre la cadena #1-#8 del parcial); resumen y orden de integración en `docs/HANDOFF.md`, sección 0;
+> (#9-#14, sobre la cadena #1-#8 del parcial), **ya integradas en `main`**; resumen en `docs/HANDOFF.md`, sección 0;
 > detalle al final de este archivo. Último gate: `gut 2041/2041 | M1 287/287 | M2 177/177`, `Protocol.VERSION` 26.
 > Pendiente de Erick: probarlas en el juego. La comparación del reposo y el salto con el original quedó descartada
-> (Erick, 2026-10-26). Video demo del parcial hecho (tráiler v2, ver la última sección); falta subirlo y enlazarlo.
+> (Erick, 2026-10-26). Video demo del parcial hecho y aprobado (tráiler v4, ver la última sección); falta subirlo a
+> YouTube y enlazarlo en el documento y en la release. Etiquetas `fase-5` a `fase-9` puestas.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -4833,22 +4834,37 @@ sus `[PENDIENTE]`.
 
 ### Video demo del parcial (2026-10-26, en `main`)
 
-- Tráiler de 3:04 a 1080p/60 fps hecho con tomas del propio juego: `.out\video\trailer\Super_Stick_Brawl_trailer_v2.mp4`
-  (no se versiona: 286 MB). Es la **versión 2**: la primera (3:14, casi todo en el nivel de pruebas) a Erick le pareció
-  aburrida y fea. Ahora el eje es una pelea de cuatro con pilotos (`sc_trailer_brawl.gd`, semilla = id del mapa) en
-  8 mapas de temas distintos, con zoom al grupo, cortes al pulso, cámara lenta en los KO (el escenario apunta sus
-  ticks: segundo del video = tick / 120), tarjetas cortas en Bahnschrift y grano en vez de resplandor. Cubre los cinco elementos de la tabla 3 de la guía, cada uno con su rótulo: historia
-  (intro y final), movimientos especiales (las 4 habilidades y el golpe cargado), física (ragdoll, cajas, barriles,
-  cadenas, hielo), dinámica (HUD, KO, pausa y reinicio, victoria, partidas encadenadas, menú, controles, créditos) y
-  música y sonido (los bucles del juego de fondo y los efectos de cada toma).
-- Cómo se hizo: `tools\run_scene.ps1 -Movie <ruta.avi>` graba un escenario con imagen y sonido (Movie Maker de Godot,
-  60 fps, hora por ticks). Con un `override.cfg` temporal en la raíz (ignorado por git) que pone
-  `window/size/window_*_override` a 2560x1440, la toma sale a esa resolución; se borró al acabar. Los ajustes de la
+- **Tráiler final (versión 4):** 3:19 a 1080p/60 fps, `.out\video\trailer\Super_Stick_Brawl_trailer_v4.mp4` (no se
+  versiona: 309 MB; copia ligera de 24 MB en `..._v4_720p.mp4`). Cubre los cinco elementos de la tabla 3 de la guía,
+  cada uno con su etiqueta arriba a la izquierda: historia (intro y final oculto), movimientos especiales (las cuatro
+  habilidades y el golpe cargado), física (ragdoll, cajas, hielo, cadenas, barriles), dinámica de juego (HUD, KO,
+  pausa y reinicio, victoria, partidas encadenadas, menú, controles, sala jugable, créditos) y música y sonido (los
+  bucles del juego de fondo y los efectos de cada toma). Erick lo dio por bueno el 2026-10-26.
+- **Cómo llegó ahí (lo que pidió Erick en cada vuelta):** v1 (3:14) casi todo en el nivel de pruebas: "aburrido" y
+  "feo". v2: el eje pasa a ser una pelea de cuatro con pilotos en 8 mapas con tema, cortes al pulso (90 bpm), zoom al
+  grupo, cámara lenta en los KO, tarjetas en Bahnschrift y grano en vez de resplandor; se quitó un cuarto de segundo de
+  la sala que asomaba al empezar la intro. v3: fuera los planos "muertos" (muñecos colocados y quietos): física y
+  armas en plena pelea. v4: las habilidades en su instante exacto (registro de las pruebas), de cerca y a cámara
+  lenta, y hielo, cadenas y barriles rompiéndose en plano (`--frame`). El teletransporte es el que menos se lee (es
+  instantáneo).
+- **Cómo se graba:** `tools
+un_scene.ps1 -Movie <ruta.avi>` graba un escenario con imagen y sonido (Movie Maker de
+  Godot, 60 fps, hora por ticks). Con un `override.cfg` temporal en la raíz (ignorado por git) que pone
+  `window/size/window_*_override` a 2560x1440, la toma sale a esa resolución; se borra al acabar. Los ajustes de la
   toma van en un archivo propio (`-Extra settings-file=...`): **los interruptores van como `true/false`**
-  (`show_help=false` quita la ayuda; con `0` se queda el valor por defecto). El montaje (cortes al ritmo de 90 bpm,
-  zoom sobre la acción, rótulos, mezcla) lo hacen unos scripts de Python con ffmpeg en `.out\video\trailer\`.
-- Nuevo: `sc_trailer_ending.gd` (el final oculto entero, se cierra solo) y `sc_trailer_brawl.gd` (en el gate los dos); `test_sfx_export.gd` deja también
-  los bucles de música en `.out\sfx\music_lobby.wav` y `music_play.wav`.
-- Pendiente de Erick: verlo y decir qué cambiar; subirlo (público o no listado) y poner el enlace en el documento y en
-  la release. **Comprobar en el juego que la música suena al entrar:** grabando con Movie Maker, el fundido de entrada
-  tardaba ~2 minutos en vez de 1,5 s (puede ser solo del modo de grabación; no se investigó más).
+  (`show_help=false` quita la ayuda; con `0` se queda el valor por defecto). Movie Maker escribe el .avi sin índice si
+  la corrida se corta por tiempo: `ffmpeg -i x.avi -c copy y.avi` lo recupera.
+- **Herramientas nuevas para el video:**
+  - `sc_trailer_ending.gd`: el final oculto entero (se cierra solo).
+  - `sc_trailer_brawl.gd`: partida local de cuatro pilotos en el mapa `--seed`. Opciones: `--armed` (les caen armas;
+    disparan, sin balas la tiran, con espada o lanza pelean de cerca), `--sweep` (la pelea recorre el nivel: con el 201
+    pasa por cajas, barriles, hielo y cadenas) y `--rng=N` (otra pelea en el mismo mapa). Apunta los ticks de cada KO,
+    golpe fuerte y uso de habilidad (segundo del video = tick / 120).
+  - `--frame=x,y,ancho,alto` en cualquier escenario de `AbilityScenario`: la cámara se queda en ese rectángulo del
+    mundo (para grabar de cerca, por ejemplo, `mech_ice`, `mech_chains` y `mech_barrels`).
+  - `test_sfx_export.gd` deja también los bucles de música en `.out\sfx\music_lobby.wav` y `music_play.wav`.
+  - El montaje (guion por planos, zoom a la acción, rótulos, mezcla) son scripts de Python con ffmpeg en
+    `.out\video\trailer\` (`edl4.py`, `build4.py`, `music4.py`, `final4.py`); no se versionan.
+- **Pendiente de Erick:** subir el video a YouTube (público o no listado) y poner el enlace en la portada del documento
+  y en la release. Comprobar en el juego que la música suena al entrar: grabando con Movie Maker, el fundido de
+  entrada tardaba ~2 minutos en vez de 1,5 s (puede ser solo del modo de grabación; no se investigó).

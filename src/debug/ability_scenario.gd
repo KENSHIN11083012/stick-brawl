@@ -239,6 +239,10 @@ func _run() -> void:
 		frame_camera(SHOT_FRAME)
 		await run_shot()
 	else:
+		# Con --frame=x,y,ancho,alto la camara se queda en ese rectangulo del mundo (grabar el guion de cerca).
+		var framing: Rect2 = get_frame_arg()
+		if framing.has_area():
+			frame_camera(framing)
 		await run_plan()
 		_record_common()
 		record()
@@ -257,6 +261,17 @@ func owns(player_id: int) -> bool:
 
 func is_shot_plan() -> bool:
 	return CmdArgs.get_string("plan") == PLAN_SHOT
+
+
+## Rectangulo del mundo de --frame=x,y,ancho,alto (Rect2() si no se pide o no vale).
+func get_frame_arg() -> Rect2:
+	var parts: PackedStringArray = CmdArgs.get_string("frame").split(",")
+	if parts.size() != 4:
+		return Rect2()
+	for part: String in parts:
+		if not part.is_valid_float():
+			return Rect2()
+	return Rect2(parts[0].to_float(), parts[1].to_float(), parts[2].to_float(), parts[3].to_float())
 
 
 ## (Corrutina) Espera a que el escenario llegue a ese tick (contado desde que arranco).

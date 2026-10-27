@@ -3,7 +3,12 @@ extends Scenario
 ## (Main, RoundFlow, armas que caen, habilidades) en el mapa `--seed` (su id del catalogo), con cuatro pilotos
 ## que van a por el rival mas cercano: se acercan, saltan si esta arriba, dan jabs y golpes cargados, usan su
 ## habilidad a media distancia, disparan si llevan arma y vuelven al centro si se acercan al borde. Vidas sin
-## limite y sin reloj, para que la pelea no se corte. Comprueba que la partida llega a jugarse PLAY_TICKS
+## limite y sin reloj, para que la pelea no se corte.
+##   --armed   cada ARM_TICKS le cae un arma (al azar de ARMS) a quien no lleve. Con arma de fuego dispara de
+##             lejos (pulsaciones cortas y seguidas); sin balas la tira; con espada o lanza pelea de cerca.
+##   --rng=N   otra semilla para los pilotos (otra pelea en el mismo mapa).
+##   --sweep   la pelea recorre el nivel: un punto de reunion va de un borde al otro en PLAY_TICKS y quien
+##             se aleja mas de SWEEP_RANGE de el vuelve hacia el (para pasar por todas las piezas del nivel). Comprueba que la partida llega a jugarse PLAY_TICKS
 ## ticks con los cuatro y que hay golpes (si no, no sirve para el video): MIN_HITS subidas de %.
 
 const PLAYERS: int = 4
@@ -29,6 +34,25 @@ const ABILITY_REST_MAX: int = 330
 const RETARGET_TICKS: int = 90
 const MIN_HITS: int = 5
 const BIG_HIT: float = 9.0
+const ARM_TICKS: int = 300
+const ARM_DROP_Y: float = 60.0
+const ARMED_KEEP: float = 260.0
+const SHOOT_HOLD: int = 5
+const SWEEP_RANGE: float = 380.0
+const ARMS: Array[int] = [
+	ContentDB.WEAPON_PISTOL,
+	ContentDB.WEAPON_UZI,
+	ContentDB.WEAPON_SHOTGUN,
+	ContentDB.WEAPON_SNIPER,
+	ContentDB.WEAPON_MINIGUN,
+	ContentDB.WEAPON_LASER,
+	ContentDB.WEAPON_ROCKET_LAUNCHER,
+	ContentDB.WEAPON_GRENADE_LAUNCHER,
+	ContentDB.WEAPON_SWORD,
+	ContentDB.WEAPON_SPEAR,
+	ContentDB.WEAPON_DESERT_EAGLE,
+	ContentDB.WEAPON_BOUNCER,
+]
 
 var _main: Main = null
 var _pilots: Array[Pilot] = []
@@ -40,10 +64,15 @@ var _hits: int = 0
 var _kos: int = 0
 var _last_percent: Dictionary[int, float] = { }
 var _tick: int = 0
+var _armed: bool = false
+var _sweep: bool = false
+var _weapons: WeaponAuthority = null
 ## Ticks (desde que arranca el escenario) de cada KO y de cada golpe fuerte (BIG_HIT % o mas): sirven para
 ## buscar en el video los mejores momentos (con Movie Maker, segundo del video = tick / 120).
 var _ko_ticks: Array[int] = []
 var _big_ticks: Array[int] = []
+## Tick y jugador de cada uso de habilidad: [tick, jugador, tick, jugador...].
+var _ability_log: Array[int] = []
 
 
 class Pilot:
@@ -76,7 +105,10 @@ func max_ticks() -> int:
 
 func setup() -> void:
 	_main = get_tree().current_scene as Main
-	_rng.seed = seed_value
+	_rng.seed = CmdArgs.get_int("rng", seed_value)
+	_armed = CmdArgs.has_flag("armed")
+	_sweep = CmdArgs.has_flag("sweep")
+	_weapons = _main.get_node("WeaponAuthority") as WeaponAuthority
 	(_main.get_node("CameraRig") as CameraRig).auto_group = true
 	GameFeel.slowmo_enabled = true
 	if not LevelLoader.has_level(seed_value):
@@ -132,6 +164,7 @@ func step(tick: int) -> void:
 				metrics["kos"] = _kos
 				metrics["ko_ticks"] = _ko_ticks
 				metrics["big_hit_ticks"] = _big_ticks
+				metrics["ability_log"] = _ability_log
 				metrics["map"] = seed_value
 				finish(_hits >= MIN_HITS, "" if _hits >= MIN_HITS else "solo %d golpes" % _hits)
 
@@ -176,8 +209,26 @@ func _drive() -> void:
 		var other: Vector2 = spawner.get_player_center(pilot.target)
 		var gap: Vector2 = other - me
 		pilot.aim = gap.normalized() if gap.length() > 1.0 else Vector2.RIGHT
-		_steer(pilot, me, gap, bounds)
-		_fight(pilot, gap)
+		var weapon_id: int = _weapons.get_held_weapon_id(player_id)
+		var data: WeaponData = _weapons.get_weapon_data(weapon_id) if weapon_id >= 0 else null
+		var gun: bool = data != null and data.kind != WeaponData.Kind.MELEE
+		var empty: bool = (
+			gun and not data.infinite_ammo and _weapons.get_predicted_ammo(weapon_id) <= 0
+		)
+		var armed: bool = weapon_id >= 0
+		# Sin balas: la tira (hacia el rival) y vuelve a los punos hasta que le cae otra.
+		pilot.held[&"throw"] = empty and _played % 20 < 3
+		_steer(pilot, me, gap, bounds, gun and not empty)
+		if gun and not empty:
+			_shoot(pilot, gap)
+		else:
+			_fight(pilot, gap)
+		_use_ability(pilot, gap, player_id)
+		if _armed and not armed and _played % ARM_TICKS == player_id * 37:
+			_weapons.host_spawn_weapon(
+				ARMS[_rng.randi() % ARMS.size()],
+				me + Vector2(0.0, -ARM_DROP_Y),
+			)
 
 
 func _nearest(player_id: int, me: Vector2, alive: PackedInt32Array, spawner: SpawnManager) -> int:
@@ -195,8 +246,19 @@ func _nearest(player_id: int, me: Vector2, alive: PackedInt32Array, spawner: Spa
 
 ## Andar hacia el rival (sin acercarse del todo), saltar si esta arriba o si se ha quedado atascado, y
 ## volver hacia el centro si esta cerca del borde del nivel.
-func _steer(pilot: Pilot, me: Vector2, gap: Vector2, bounds: Rect2) -> void:
+func _steer(pilot: Pilot, me: Vector2, gap: Vector2, bounds: Rect2, armed: bool) -> void:
 	var wanted: float = signf(gap.x) if absf(gap.x) > MELEE_X * 0.6 else 0.0
+	if armed:
+		# Con arma, a distancia de tiro: se aleja si lo tiene encima y se acerca si esta lejos.
+		wanted = -signf(gap.x) if absf(gap.x) < ARMED_KEEP else signf(gap.x) * 0.6
+	if _sweep:
+		var meeting: float = lerpf(
+			bounds.position.x + bounds.size.x * 0.12,
+			bounds.end.x - bounds.size.x * 0.12,
+			clampf(float(_played) / float(PLAY_TICKS), 0.0, 1.0),
+		)
+		if absf(me.x - meeting) > SWEEP_RANGE:
+			wanted = signf(meeting - me.x)
 	if me.x < bounds.position.x + EDGE_MARGIN:
 		wanted = 1.0
 	elif me.x > bounds.end.x - EDGE_MARGIN:
@@ -212,7 +274,7 @@ func _steer(pilot: Pilot, me: Vector2, gap: Vector2, bounds: Rect2) -> void:
 	pilot.held[&"jump"] = pilot.jump_left > JUMP_RELEASE
 
 
-## Golpes (jab o cargado) de cerca, disparo o golpe de lejos, y la habilidad a media distancia.
+## Golpes (jab o cargado) de cerca y, de vez en cuando, uno de lejos.
 func _fight(pilot: Pilot, gap: Vector2) -> void:
 	var near: bool = absf(gap.x) < MELEE_X and absf(gap.y) < MELEE_Y
 	if pilot.attack_left > 0:
@@ -226,12 +288,32 @@ func _fight(pilot: Pilot, gap: Vector2) -> void:
 	elif near or (gap.length() < SHOOT_MAX and _rng.randi() % 50 == 0):
 		pilot.attack_left = CHARGE_HOLD if _rng.randi() % 3 == 0 else JAB_HOLD
 		pilot.held[&"attack"] = true
+
+
+## La habilidad a media distancia, de vez en cuando (con o sin arma).
+func _use_ability(pilot: Pilot, gap: Vector2, player_id: int) -> void:
 	if pilot.ability_rest > 0:
 		pilot.ability_rest -= 1
 		pilot.held[&"ability"] = false
 	elif gap.length() > ABILITY_MIN and gap.length() < ABILITY_MAX:
 		pilot.held[&"ability"] = true
 		pilot.ability_rest = _rng.randi_range(ABILITY_REST_MIN, ABILITY_REST_MAX)
+		_ability_log.append_array([_tick, player_id])
+
+
+## Con arma: rafagas hacia el rival si esta a tiro.
+func _shoot(pilot: Pilot, gap: Vector2) -> void:
+	if pilot.attack_left > 0:
+		pilot.attack_left -= 1
+		pilot.held[&"attack"] = pilot.attack_left > 0
+		if pilot.attack_left == 0:
+			pilot.attack_rest = _rng.randi_range(4, 12)
+	elif pilot.attack_rest > 0:
+		pilot.attack_rest -= 1
+		pilot.held[&"attack"] = false
+	elif gap.length() < SHOOT_MAX:
+		pilot.attack_left = SHOOT_HOLD
+		pilot.held[&"attack"] = true
 
 
 func _release(pilot: Pilot) -> void:

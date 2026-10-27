@@ -22,7 +22,9 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
   "Arte definitivo" de `docs/ESTILO.md`) y la intro al estilo Alan Becker. Sus archivos sin commitear (`AGENTS.md`,
   cambios de `docs/ESTILO.md`, la investigación) no van en los commits de las sub-fases.
 - La narrativa (`docs/LORE.md`) se queda como está.
-- **Video demo del parcial** hecho (tráiler de 3:14, ver la última sección de `docs/STATUS.md`): falta subirlo y enlazarlo.
+- **Video demo del parcial** hecho y aprobado por Erick (tráiler v4 de 3:19, ver la última sección de `docs/STATUS.md`):
+  falta subirlo a YouTube y enlazarlo. Etiquetas `fase-5` a `fase-9` puestas el 2026-10-26; la 10 (arte, otra sesión)
+  y la 11 (falta probar la build de itch.io en otro PC, `docs/ITCH.md`) siguen abiertas.
 
 ## 1. Qué es y cómo trabaja Erick
 
