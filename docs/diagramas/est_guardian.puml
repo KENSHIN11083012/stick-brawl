@@ -2,10 +2,14 @@
 ' DIAG-12. Maquina de estados (UML 2.5.1) de un enemigo: el guardian BossDoorkeeper ("el Portero", mapa 160
 ' La puerta del castillo), con las reglas comunes de MechBoss (capitulo 4.3, fig:estados-jefe).
 ' No hay enum: el estado sale de funciones puras de t = ms de red desde el inicio de la ronda
-' (get_phase_at(t) = posmod(t, spec.period_ms)) y del aguante replicado (evento PROP_STATE).
-' Fuentes: src/levels/mechanics/mech_boss.gd:3-14, :39-52, :61-64, :101-102, :128-137;
-' src/levels/mechanics/boss_doorkeeper.gd:3-43, :100-106; src/levels/mechanics/mech_guardian.gd:13-17;
-' src/levels/mechanics/prop_authority.gd:119-128, :256-306; src/levels/traps/trap_authority.gd:426-467.
+' (get_stage_at, get_phase_at, get_turn_at, is_new_attack_at, is_lethal_at) y del aguante replicado (PROP_STATE).
+' Fuentes: src/levels/mechanics/mech_boss.gd (STAGES, STAGE_PACE, get_stage_start, get_stage_at,
+' is_new_attack_at, is_lethal_at, is_stunned_at); src/levels/mechanics/boss_doorkeeper.gd (SLAM_AT, WINDUP_MS,
+' WAVE_SPEED, ROCKS, ROCK_IMPACT_AT, ROCK_WINDUP_MS, ROCK_HIT_MS); src/levels/mechanics/mech_guardian.gd
+' (toughness 60, stun_ms 3000, min_strike_damage 8, period_ms 4000, stage_ms 40000);
+' src/levels/mechanics/prop_authority.gd (host_damage, host_wake_bosses);
+' src/levels/traps/trap_authority.gd (_on_request, _host_lethal); data/traps/boss_doorkeeper.tres (damage 30).
+' Decisiones: ADR-015 (fases por tiempo) y ADR-016 (ataque nuevo, mortal en la fase 3).
 skinparam defaultFontName Arial
 skinparam defaultFontSize 12
 skinparam shadowing false
@@ -16,19 +20,28 @@ hide empty description
 
 [*] --> ACTIVO : TrapAuthority.load_traps(level)\nal cargar el mapa 160 (aguante 60)
 
-state "Activo (patrón de period_ms = 4000 ms)" as ACTIVO {
+state "Activo" as ACTIVO {
+  state "FASE 1\nvuelta de 4000 ms" as F1
+  state "FASE 2\nvuelta de 3400 ms (x 0,85),\nojos naranjas y aura" as F2
+  state "FASE 3\nvuelta de 2800 ms (x 0,7),\nojos rojos y aura mayor" as F3
+  [*] --> F1
+  F1 --> F2 : [get_stage_at(t) == 1: primera vuelta\nque empieza desde stage_ms (40 s)]\n/ destello y rugido
+  F2 --> F3 : [get_stage_at(t) == 2: primera vuelta\nque empieza desde 2 x stage_ms (80 s)]\n/ destello y rugido
+  --
   state "REPOSO\nrespira" as REPOSO
-  state "AVISO\nlevanta los brazos" as AVISO
-  state "ATAQUE\ndos ondas a 700 px/s\n(is_attacking_at(t))" as ATAQUE
-  state fase <<choice>>
-  [*] --> fase
-  fase --> REPOSO : [fase < 1600 ms\no ondas fuera]
-  fase --> AVISO : [1600 <= fase < 2400 ms]
-  fase --> ATAQUE : [ondas dentro]
-  REPOSO --> AVISO : [get_phase_at(t) >=\nget_slam_phase() - WINDUP_MS\n(2400 - 800 = 1600 ms)]
-  AVISO --> ATAQUE : [get_phase_at(t) >=\nget_slam_phase() (2400 ms)]
-  ATAQUE --> REPOSO : [get_wave_reach_at(t) == -1:\nlas ondas pasaron el borde]
-  ATAQUE --> ATAQUE : la onda toca a un jugador [PLAYING]\n/ Touch al anfitrión (TrapAuthority),\ngolpe de 16 %
+  state "AVISO DE ONDAS\nlevanta los brazos;\nel suelo de las ondas en rojo" as AVISO_ONDAS
+  state "ONDAS\ndos ondas a ras de suelo\na 700 px/s" as ONDAS
+  state "AVISO DE ROCAS\nbrazos al cielo; donde\ncaerán las 3 rocas, en rojo" as AVISO_ROCAS
+  state "ROCAS\nlas 3 rocas tocan el suelo" as ROCAS
+  [*] --> REPOSO
+  REPOSO --> AVISO_ONDAS : [no is_new_attack_at(t) y\nget_phase_at(t) >= get_slam_phase(t) - WINDUP_MS\n(golpe al 0,6 de la vuelta; aviso de 800 ms)]
+  AVISO_ONDAS --> ONDAS : [get_phase_at(t) >= get_slam_phase(t)]
+  ONDAS --> REPOSO : [get_wave_reach_at(t) == -1:\nlas ondas pasaron el borde]
+  REPOSO --> AVISO_ROCAS : [is_new_attack_at(t): fase 2 o 3 y vuelta impar;\nget_phase_at(t) >= get_rock_impact_phase(t) - ROCK_WINDUP_MS\n(impacto al 0,55 de la vuelta; aviso de 900 ms)]
+  AVISO_ROCAS --> ROCAS : [get_phase_at(t) >= get_rock_impact_phase(t)]
+  ROCAS --> REPOSO : [pasaron ROCK_HIT_MS = 220 ms]
+  ONDAS --> ONDAS : la onda toca a un jugador [PLAYING]\n/ Touch al anfitrión (TrapAuthority):\ngolpe de 30 % (data/traps/boss_doorkeeper.tres)
+  ROCAS --> ROCAS : una roca toca a un jugador [PLAYING]\n/ [fase 2] golpe de 30 %;\n[fase 3: is_lethal_at(t)] KO (_host_lethal)
 }
 
 state "MAREADO\nestrellas, no ataca" as MAREADO
@@ -42,8 +55,8 @@ MAREADO --> [*] : fin de la ronda
 note right of MAREADO
   is_stunned_at(t): get_toughness(0) <= 0 y
   t + MatchState.start_time_ms < last_change_ms.
-  El reloj del patrón sigue corriendo: al despertar
-  entra en el estado que marque get_phase_at(t).
+  El reloj del patrón y el de las fases siguen corriendo:
+  al despertar entra en la fase y el estado que marque t.
   El jab (5) no quita aguante: min_strike_damage = 8.
 end note
 @enduml

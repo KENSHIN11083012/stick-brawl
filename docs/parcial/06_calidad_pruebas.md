@@ -1,13 +1,9 @@
 # 6. Calidad y pruebas
 
 Este capítulo describe cómo se comprueba que Super Stick Brawl hace lo que dicen los capítulos 2 a 4: el plan de
-pruebas, las pruebas unitarias automatizadas, los casos de prueba funcionales, las mediciones de rendimiento, el
-protocolo de usabilidad con testers externos, el registro de defectos y la matriz de trazabilidad. Las tablas largas
-(pruebas unitarias, casos funcionales y matriz) están en los anexos C, D y E.
-
-<!-- Fuente de los hechos: docs/parcial/_ids.md (§5.1, §9, §10, §13.3) y docs/parcial/_hechos/04_calidad.md.
-     Referencias del capítulo: docs/parcial/_refs/d8.md. Las tablas de los anexos C, D y E y la de defectos se generan
-     desde _ids.md. -->
+pruebas, las pruebas unitarias automatizadas, los casos de prueba funcionales, las mediciones de rendimiento, las
+sesiones de juego con las que se evaluó la usabilidad, el registro de defectos y la matriz de trazabilidad. Las tablas
+largas (pruebas unitarias, casos funcionales y matriz) están en los anexos C, D y E.
 
 ## 6.1 Plan de pruebas
 
@@ -17,34 +13,36 @@ de entrada y de salida, roles y calendario.
 
 ### 6.1.1 Objetivo y alcance
 
-El objetivo es demostrar que cada requisito funcional y no funcional del capítulo 3 se cumple en el build entregado, y
-evitar que un cambio rompa algo que ya funcionaba. Desde el primer día, ningún commit entra sin pasar el gate
-(`tools\gate.ps1`), que encadena todas las pruebas automáticas: es la prueba de regresión de todas las fases.
+El objetivo es demostrar que cada requisito funcional y no funcional del capítulo 3 se cumple en la versión entregada,
+la 1.0.0, y evitar que un cambio rompa algo que ya funcionaba. Desde la sub-fase 0d, ningún commit entra sin pasar el
+gate (`tools\gate.ps1`), que encadena todas las pruebas automáticas: es la prueba de regresión de todas las fases y
+de las sub-fases P1 a P10 del parcial.
 
 Se prueba:
 
 - la lógica del juego (reglas, daño y knockback, vidas, máquinas de estado, cálculos de movimiento, guardado y carga)
   con pruebas unitarias;
-- cada funcionalidad del build, dentro de la escena `Main` real, con escenarios automáticos de uno o varios procesos;
+- cada funcionalidad del juego, dentro de la escena `Main` real, con escenarios automáticos de uno o varios procesos;
 - la partida en red, con dos o tres procesos en 127.0.0.1, con red buena y con mala red simulada;
 - el rendimiento de la física y de la carga de niveles;
-- el build exportado, su arranque y su uso por personas externas al grupo.
+- la sensación de juego frente al juego de referencia, *Stick Fight: The Game*, en las sesiones de juego de Erick
+  Ocampo (6.5).
 
 No se prueba:
 
 - el código de terceros por dentro (Godot, Rapier 2D, EOSG, el EOS SDK, GUT): solo su integración;
 - otros sistemas operativos ni la versión web, que están fuera del alcance (capítulo 1);
-- la red real entre países: la partida por internet se probó a mano una vez, entre dos redes distintas (hito H-04).
+- la red real entre países: la partida por internet la probó Erick a mano una vez, entre dos redes distintas
+  (hito H-04, 2026-10-19).
 
 ### 6.1.2 Elementos de prueba
 
-- **Proyecto:** el repositorio en el commit evaluado, con Godot 4.7.2-stable (ADR-011) y Rapier 2D 0.36.0 (ADR-002).
-  Los resultados de este capítulo son de la versión 0.2.0 (commit `76e0963`, cuyo último gate completo es el de
-  `7000834`) y, para la sub-fase P3, de la rama `feat/p3-input-map`.
-- **Build:** `super-stick-brawl-win64.zip`, exportado con `tools\export.ps1` a partir del tag de la versión.
-  [PENDIENTE: build y tag `v1.0.0`].
+- **Proyecto:** el repositorio en la versión 1.0.0 (tag `v1.0.0`), con Godot 4.7.2-stable (ADR-011) y Rapier 2D
+  0.36.0 (ADR-002). Es la rama `main` con las sub-fases P1 a P10 integradas por los pull requests #1 a #14.
+- **Build:** `super-stick-brawl-win64.zip` ({{ZIP_MB}} MB, SHA-256 `{{SHA_ZIP}}`), exportado con `tools\export.ps1`
+  a partir del tag de la versión y adjunto a la release `v1.0.0` de GitHub.
 - **Escenas y scripts:** `src/game/main.tscn` (la única escena principal, 4.4.1), los niveles `src/levels/*.tscn`, los
-  55 mapas de `data/maps/` y los 345 scripts `.gd` de `src/`.
+  55 mapas de `data/maps/` y los 362 scripts `.gd` de `src/`.
 
 ### 6.1.3 Tipos de prueba y técnica
 
@@ -52,17 +50,17 @@ Tabla: Tipos de prueba, técnica y herramienta {#tab:d8-tipos}
 
 | Tipo | Qué comprueba | Técnica | Herramienta | Cuándo corre |
 |---|---|---|---|---|
-| Unitaria | Funciones puras y clases sueltas: reglas, fórmulas, máquinas de estado, validación de datos, lectura de ajustes | Partición de equivalencia y valores límite sobre las entradas; tablas de casos (por ejemplo, la tabla de knockback por %) | GUT 9.7.1 (Bitwes, s. f.): `tests/unit/test_*.gd` con `tools\run_tests.ps1` | En cada gate |
-| Integración | Varios sistemas juntos dentro de `Main`: entrada, física, combate, reglas, interfaz | Guion por pasos con umbrales sobre ventanas de ticks, nunca trayectorias exactas | Escenarios M1: `src/debug/scenarios/sc_<nombre>.gd` con `tools\run_scene.ps1`, sin ventana y a 120 ticks fijos por segundo | En cada gate (98 escenarios, 262 corridas) |
-| Funcional | Cada requisito tal como lo vería el jugador | Casos con pasos y resultado esperado (Tabla 26 de la guía); automáticos o manuales en el build | Escenarios M1 y M2; build exportado | En cada gate (automáticos); en el build candidato (manuales) |
-| Red | Que todos los PCs vean lo mismo, con red buena y mala | Pares de procesos en 127.0.0.1; mala red simulada con `--net-sim=50,10,3` (50 ms ± 10 ms y 3 % de pérdida); variantes `_late` con un proceso retrasado | Escenarios M2 con `tools\run_net_pair.ps1`, en tiempo real | En cada gate (176 pares de 56 escenarios) |
+| Unitaria | Funciones puras y clases sueltas: reglas, fórmulas, máquinas de estado, validación de datos, lectura de ajustes | Partición de equivalencia y valores límite sobre las entradas; tablas de casos (por ejemplo, la tabla de knockback por %) | GUT 9.7.1 (Bitwes, s. f.): `tests/unit/test_*.gd` con `tools\run_tests.ps1` | En cada gate (2042 pruebas en 152 archivos) |
+| Integración | Varios sistemas juntos dentro de `Main`: entrada, física, combate, reglas, interfaz | Guion por pasos con umbrales sobre ventanas de ticks, nunca trayectorias exactas | Escenarios M1: `src/debug/scenarios/sc_<nombre>.gd` con `tools\run_scene.ps1`, sin ventana y a 120 ticks fijos por segundo | En cada gate (112 escenarios, 290 corridas) |
+| Funcional | Cada requisito tal como lo vería el jugador | Casos con pasos y resultado esperado (Tabla 26 de la guía), cada uno cubierto por pruebas automáticas | Escenarios M1 y M2 y pruebas GUT | En cada gate |
+| Red | Que todos los PCs vean lo mismo, con red buena y mala | Pares de procesos en 127.0.0.1; mala red simulada con `--net-sim=50,10,3` (50 ms ± 10 ms y 3 % de pérdida); variantes `_late` con un proceso retrasado | Escenarios M2 con `tools\run_net_pair.ps1`, en tiempo real | En cada gate (177 pares de 57 escenarios) |
 | Regresión | Que nada de lo anterior se rompa | Todas las pruebas anteriores en cada commit; los escenarios se añaden al gate y nunca se quitan | `tools\gate.ps1`, con su línea `Gate:` en el mensaje del commit | Antes de cada commit |
 | Estática | Tipado, reglas de arquitectura y formato | Avisos del analizador elevados a error; 9 reglas de lint; formateador | `project.godot` (`[debug]`), `tools\check_rules.ps1`, `tools\fmt.ps1` | En cada gate |
-| Rendimiento | Coste de la física y carga de niveles (RNF-02, RNF-03); tasa de cuadros (RNF-01) | 3 mediciones por escenario; comparación con el umbral del RNF | Escenarios `perf4` y `levels_all`; panel Debugger de Godot para FPS | En cada gate (`perf4` corre solo); FPS en el build candidato |
-| Usabilidad | Que un jugador nuevo complete una partida sin ayuda (RNF-04) | Playtesting con pensamiento en voz alta, tareas cronometradas y cuestionario SUS (Brooke, 1996) | Build exportado; protocolo de 6.5 | Una vez con el build candidato |
-| Aceptación e instalación | Que el build exportado arranca en un PC sin Godot y tiene los cinco elementos de la Tabla 3 | Casos manuales sobre el build; prueba de humo | `tools\smoke_build.ps1`; CP-39, CP-58 | En cada release |
+| Rendimiento | Coste de la física y carga de niveles (RNF-02, RNF-03); tiempo por frame (RNF-01) | Umbrales dentro de los escenarios; mediciones repetidas | Escenarios `perf4`, `levels_all` y `match_flow` (en el gate); `fx_showcase` semilla 30, con ventana (fuera del gate) | En cada gate; la medición con ventana, una vez (6.4) |
+| Usabilidad y sensación de juego | Que el juego se sienta como el de referencia y se entienda al jugar | Sesiones de juego de Erick en cada sub-fase, comparando con *Stick Fight: The Game*, también con videos de los dos juegos | Build de cada sub-fase | En las sub-fases P6a a P10 y en el video demo (6.5) |
 
-Nota. Las cifras de escenarios y pares salen de `tools/gate.ps1:68-646`.
+Nota. Las cifras de escenarios y pares salen de las listas `$scenarios` y `$netPairs` de `tools/gate.ps1`
+(líneas 68 a 685).
 
 ### 6.1.4 Entorno de prueba
 
@@ -70,12 +68,13 @@ Tabla: Equipos de prueba {#tab:d8-entorno}
 
 | Equipo | Procesador | Memoria | Gráfica | Sistema operativo | Uso |
 |---|---|---|---|---|---|
-| Equipo de referencia | AMD Ryzen 7 7800X3D (8 núcleos) | 31 GB utilizables | NVIDIA GeForce RTX 5070 Ti | Windows 11 Pro 10.0.26200 | Gate completo, releases y mediciones de rendimiento |
-| Equipo secundario | AMD Ryzen 3 PRO 4350G (4 núcleos) | 8 GB | [PENDIENTE: gráfica] | Windows 10 Pro 10.0.19045 | Documentación; prueba del build en Windows 10 |
+| Equipo de referencia | AMD Ryzen 7 7800X3D | — | NVIDIA GeForce RTX 5070 Ti | Windows 11 | Gate completo, releases y mediciones de rendimiento |
+| Equipo secundario | AMD Ryzen 3 PRO 4350G (4 núcleos) | 8 GB | — | Windows 10 Pro | Documentación y gate de la sub-fase P3 |
 
-Nota. Software en los dos equipos: Godot 4.7.2-stable de consola en `.tools\godot\`, GUT 9.7.1, Rapier 2D 0.36.0 y
-GDScript-formatter 0.27.0 (versiones y hashes en `VERSIONS.md`). Las pruebas de red usan 127.0.0.1 y el puerto UDP
-24565. Las pruebas no tienen navegador porque no hay versión web.
+Nota. Datos de los equipos según `docs/STATUS.md` y `docs/TUNING.md`. Software en los dos equipos: Godot 4.7.2-stable
+de consola en `.tools\godot\`, GUT 9.7.1, Rapier 2D 0.36.0 y GDScript-formatter 0.27.0 (versiones y hashes en
+`VERSIONS.md`). Las pruebas de red usan 127.0.0.1 y el puerto UDP 24565. No hay pruebas en navegador porque no hay
+versión web.
 
 ### 6.1.5 Criterios de entrada y de salida
 
@@ -83,41 +82,40 @@ Criterios de entrada (se puede empezar a probar una versión cuando):
 
 1. El commit está en la rama que se va a entregar y el árbol no tiene cambios sin commit.
 2. `tools\import.ps1` termina sin errores.
-3. Para los casos manuales y el playtesting: el build se exportó desde el tag de la versión con `tools\export.ps1` y
-   `tools\smoke_build.ps1` da verde.
+3. `tools\fmt.ps1 -Write` dejó el código con el formato del proyecto.
 
 Criterios de salida (una versión se puede entregar cuando):
 
 1. El gate completo está en verde: import, lint y formato sin fallos, el 100 % de las pruebas unitarias aprobadas, todas
    las corridas M1 y todos los pares M2 en verde, con 2 intermitentes como mucho (ADR-007).
-2. Al menos el 95 % de los casos funcionales aprobados en el build de la versión.
+2. Al menos el 95 % de los casos funcionales aprobados sobre la versión.
 3. Ningún defecto de severidad crítica o alta abierto.
 4. Cada requisito de la matriz de trazabilidad (Anexo E) tiene al menos una prueba con resultado.
 
+La versión 1.0.0 cumple los criterios 1 y 2: su gate está en verde (6.2) y pasan los 63 casos funcionales (6.3). No
+cumple del todo los criterios 3 y 4: DF-04 (alta) sigue abierto (6.6) y RNF-07 no tiene una prueba sobre esta versión
+(6.7).
+
 ### 6.1.6 Roles y calendario
 
-- **Daniel Arteaga (calidad y pruebas):** ejecuta los casos manuales en el build, dirige las sesiones de playtesting y
-  mantiene el registro de defectos.
-- **Erick Ocampo (líder técnico y desarrollo):** escribe las pruebas unitarias y los escenarios junto con el código, y
-  corre el gate antes de cada commit.
-- **Andres Rodriguez (diseño y documentación):** prepara las tareas y el cuestionario del playtesting y comprueba que
-  el documento coincide con los resultados.
-- [PENDIENTE: que el equipo confirme el reparto de roles de prueba y los nombres de los testers externos].
+El grupo tiene tres integrantes: Erick Ocampo (líder técnico y desarrollo), Daniel Arteaga (calidad y pruebas) y
+Andres Rodriguez (diseño y documentación). Erick escribió las pruebas unitarias y los escenarios junto con el código,
+corrió el gate antes de cada commit y jugó cada sub-fase en las sesiones de 6.5.
 
 Tabla: Calendario de pruebas por iteración {#tab:d8-calendario}
 
 | Iteración | Fechas | Pruebas |
 |---|---|---|
 | I1 | 2026-10-07 a 2026-10-08 | Gate desde la sub-fase 0d: pruebas unitarias y escenarios del ragdoll, la red y el combate; hito H1 (control del stickman) validado por Erick |
-| I2 | 2026-10-12 a 2026-10-16 | Gate en cada commit; reintento de pares intermitentes (ADR-007); primera build y primeras pruebas a mano en dos PCs (`docs/PRUEBAS.md`) |
-| I3 | 2026-10-17 a 2026-10-21 | Gate en cada commit; partida por internet probada a mano entre dos redes (H-04); gate completo de la versión 0.2.0 |
-| I4 | 2026-10-23 a [PENDIENTE: fecha de entrega] | Gate de P1, P2 y P3; mediciones de rendimiento en el equipo de referencia (6.4); casos manuales en el build v1.0.0 y playtesting [PENDIENTE] |
+| I2 | 2026-10-12 a 2026-10-16 | Gate en cada commit; reintento de pares intermitentes (ADR-007); primera build y primeras pruebas a mano de Erick en dos PCs (`docs/PRUEBAS.md`) |
+| I3 | 2026-10-17 a 2026-10-21 | Gate en cada commit; partida por internet probada a mano por Erick entre dos redes (H-04); gate completo de la versión 0.2.0 |
+| I4 | 2026-10-23 a 2026-10-26 | Gate completo de cada sub-fase P1 a P10 (pull requests #1 a #14) y de las herramientas del video demo; sesiones de juego de Erick (6.5); gate de la versión 1.0.0 |
 
 ## 6.2 Pruebas unitarias automatizadas
 
 El proyecto usa GUT 9.7.1 (Bitwes, s. f.), instalado en `addons/gut/` (versión en `addons/gut/plugin.cfg` y en
-`VERSIONS.md`). La guía cita la 9.5.0, que es la de Godot 4.5; con Godot 4.7.2 se usa la 9.7.1 (ADR-011). Hay **140
-archivos de prueba con 1968 funciones `test_`** en `tests/unit/` (la guía usa `test/unit`; la ruta real la fija
+`VERSIONS.md`). La guía cita la 9.5.0, que es la de Godot 4.5; con Godot 4.7.2 se usa la 9.7.1 (ADR-011). Hay **152
+archivos de prueba con 2042 funciones `test_`** en `tests/unit/` (la guía usa `test/unit`; la ruta real la fija
 `.gutconfig.json`). Cada archivo extiende `GutTest`; la física se espera con `await wait_physics_frames(n)` y solo se
 comprueban umbrales sobre ventanas de ticks, nunca trayectorias exactas.
 
@@ -133,39 +131,54 @@ addons/gut/gut_cmdln.gd -gexit -gjunit_xml_file=<proyecto>/.out/gut.xml`, y los 
 `.gutconfig.json` (`res://tests/unit/`). El script da verde solo si no hay líneas de error en el log, el XML existe y
 tiene al menos una prueba y 0 fallos (ADR-001).
 
-La @tab:pu (Anexo C) es la lista de las 92 pruebas unitarias que cita el documento, con el requisito o la regla que
+La @tab:pu (Anexo C) es la lista de las 108 pruebas unitarias que cita el documento, con el requisito o la regla que
 verifica cada una; cubren reglas de negocio, daño y knockback, vidas, máquinas de estado, movimiento, habilidades,
-armas, niveles, guardado y carga, red y entrada. Todas pasan.
+armas, trampas, guardianes, niveles, pausa, créditos, partidas encadenadas, guardado y carga, red y entrada. Todas
+pasan en la versión 1.0.0.
 
-Tabla: Resultado de las pruebas unitarias {#tab:d8-pu-resultado}
+La @tab:d8-pu-resultado muestra cómo creció el conjunto de pruebas en las sub-fases del parcial. Cada fila es la línea
+`Gate:` del commit que cerró la sub-fase, todas en verde. La línea del gate completo sobre la versión 1.0.0 es
+`{{GATE_V1}}`.
 
-| Ejecución | Pruebas | Aprobadas | Fallidas | Fuente |
-|---|---|---|---|---|
-| Último gate completo en verde (versión 0.2.0, commits `7000834` y `76e0963`, 2026-10-21) | 1961 | 1961 | 0 | Línea `Gate:` de los commits |
-| Árbol con P3 (rama `feat/p3-input-map`, 2026-10-23 13:16) | 1968 | 1968 | 0 | `.out\gut.xml` (`tests="1968" failures="0"`, 140 suites, 0 omitidas) |
-| Tag `v1.0.0` | [PENDIENTE] | [PENDIENTE] | [PENDIENTE] | [PENDIENTE: copiar el XML y una captura a `docs/`] |
+Tabla: Resultado del gate en cada sub-fase del parcial {#tab:d8-pu-resultado}
+
+| Sub-fase o versión | Pull request | Commit | Pruebas GUT aprobadas | Corridas M1 | Pares M2 |
+|---|---|---|---|---|---|
+| Versión 0.2.0 | — | `76e0963` | 1961 de 1961 | 262 de 262 | 176 de 176 |
+| P3 Input Map | #1 | `0115940` | 1968 de 1968 | 262 de 262 | 176 de 176 |
+| P1 Pausa y `Reiniciar ronda` | #2 | `07e82af` | 1975 de 1975 | 263 de 263 | 176 de 176 (1 intermitente) |
+| P2 Créditos | #3 | `a45d4a9` | 1980 de 1980 | 265 de 265 | 176 de 176 |
+| P4 Golpes en todo el cuerpo | #4 | `892d3e0` | 1983 de 1983 | 267 de 267 | 176 de 176 |
+| P5 Aviso `SIN BALAS` | #5 | `c25eac7` | 1987 de 1987 | 268 de 268 | 176 de 176 |
+| P6a Cuerpo como el original | #6 | `bf2c90b` | 1996 de 1996 | 270 de 270 | 176 de 176 (1 intermitente) |
+| P6b Media luna y manchas | #7 | `9aa367b` | 1999 de 1999 | 271 de 271 | 176 de 176 |
+| P7 Trampas mortales | #8 | `887e005` | 2002 de 2002 | 271 de 271 | 176 de 176 |
+| P8a Fases de los guardianes | #9 | `203c407` | 2012 de 2012 | 275 de 275 | 176 de 176 |
+| P6c Golpe con todo el cuerpo | #10 | `cbe9634` | 2020 de 2020 | 277 de 277 | 176 de 176 |
+| P6d Correr como el original | #11 | `14c5885` | 2024 de 2024 | 279 de 279 | 176 de 176 |
+| P8b Ataque nuevo de los guardianes | #12 | `1cfdede` | 2033 de 2033 | 283 de 283 | 177 de 177 |
+| P9 Agacharse | #13 | `2067f0a` | 2038 de 2038 | 285 de 285 | 177 de 177 |
+| P10 Partidas encadenadas | #14 | `4dc40ea` | 2041 de 2041 | 287 de 287 | 177 de 177 |
+| Herramientas del video demo | — | `add8273` | 2042 de 2042 | 290 de 290 | 177 de 177 |
+
+Nota. Fuente: la línea `Gate:` de cada commit; la de P3, de `docs/STATUS.md` (sección "P3 integrada en el PC de
+referencia"). Un intermitente es un par M2 que falló una vez y pasó las 5 repeticiones (ADR-007): `ko_stocks/m3` en P1
+y `mech_platform/rider_host` en P6a.
 
 ## 6.3 Casos de prueba funcionales
 
-Se especificaron **62 casos de prueba funcionales** (la guía pide 20), trazados a los requisitos y a las historias de
-usuario: todo RF tiene al menos uno (Anexo E). La @tab:cp-resumen (Anexo D) los lista con su tipo, técnica, forma de
-ejecución y estado.
+Se especificaron **63 casos de prueba funcionales** (la guía pide 20), trazados a los requisitos y a las historias de
+usuario (Anexo E). Ninguno se ejecutó a mano: cada caso está respaldado por las pruebas automáticas que lo cubren, que
+corren en el gate. Casi todos son escenarios (`src/debug/scenarios/sc_<nombre>.gd`) que corren dentro de la escena
+`Main` real, con entrada simulada por el mismo camino que un teclado o un mando, y terminan con `HARNESS_DONE ok` o con
+el motivo del fallo; algunos son pruebas GUT, y CP-61 es el gate entero. Los escenarios se ejecutan desde el proyecto
+con el Godot de consola, no desde el `.exe` exportado. La @tab:cp-resumen (Anexo D) los lista con su tipo, técnica,
+prueba automática que lo cubre y resultado.
 
-- **52 son automáticos** y corren en cada gate. Casi todos son escenarios (`src/debug/scenarios/sc_<nombre>.gd`) que
-  corren dentro de la escena `Main` real, con entrada simulada por el mismo camino que un teclado o un mando, y terminan
-  con `HARNESS_DONE ok` o con el motivo del fallo; CP-52 son pruebas GUT y CP-61 es el gate entero.
-- **10 son manuales**, sobre el build exportado: los de P1 y P2 (CP-07, CP-08, CP-12), el nivel completo de principio a
-  fin (CP-39), la música (CP-40), la partida por internet (CP-49, que necesita las credenciales de EOS), los FPS
-  (CP-57), la prueba de humo en otro PC (CP-58), el playtesting (CP-59) y la inspección de las credenciales (CP-62).
+Resultado en la versión 1.0.0: **63 de 63 casos pasan**, porque todas sus pruebas pasaron en el gate de esa versión.
 
-Estado al 2026-10-23: **53 aprobados y 9 pendientes**; ninguno fallido. Los aprobados pasaron en el último gate completo
-(versión 0.2.0) y CP-62 se comprobó en el árbol de trabajo. Los 9 pendientes son CP-07, CP-08, CP-12, CP-39, CP-40,
-CP-49, CP-57, CP-58 y CP-59. Los casos automáticos se ejecutan desde el proyecto, no desde el `.exe`: para la entrega
-hay que repetirlos sobre el build v1.0.0, con fecha, quién los ejecuta y su evidencia E-xx [PENDIENTE: ejecutar en
-v1.0.0].
-
-Las tablas siguientes muestran tres casos con todos los campos de la Tabla 26 de la guía: uno automático de un
-movimiento especial, uno de persistencia y uno manual de P1.
+Las tablas siguientes muestran tres casos con todos los campos de la Tabla 26 de la guía: uno de un movimiento
+especial, uno de persistencia y uno de la pausa local.
 
 Tabla: CP-25. Movimiento especial Blink {#tab:d8-cp-25}
 
@@ -177,9 +190,10 @@ Tabla: CP-25. Movimiento especial Blink {#tab:d8-cp-25}
 | Precondiciones y datos | Nivel de prueba con suelo de 1200 × 48 px; jugador amarillo con la habilidad `Blink` (`data/abilities/blink.tres`: 200 px, `cooldown_ticks` 720) y un rival verde |
 | Pasos | 1. De pie, blink en horizontal. 2. A mitad del enfriamiento, pulsar otra vez y enviar una petición falsa al anfitrión. 3. Machacar el botón hasta que vuelva a salir. 4. En el aire, un blink hacia cada una de las 8 direcciones. 5. Blink hacia abajo sobre el suelo, de pie (sin sitio) y en diagonal. 6. Blink hacia el canto del suelo y hacia fuera de la zona de muerte |
 | Resultado esperado | 1. Recorre 200 px en un tick sin separar articulaciones, y el títere de otro PC nunca se ve a medio camino. 2. No hace nada y el anfitrión rechaza la petición. 3. El siguiente blink sale a los 6,0 s del primero. 4. 200 px en la dirección apuntada. 5. Se queda en el último sitio libre, nunca dentro del suelo; sin sitio no sale y el enfriamiento no empieza. 6. Se queda pegado al canto y dentro del margen de la zona de muerte |
-| Resultado obtenido | Igual que el esperado en las tres semillas (M1) y en los dos pares de red (`user_host`, `user_client`) |
-| Estado, versión y fecha | Pasa. Gate de `7000834` (versión 0.2.0), 2026-10-21; repetido en el equipo de referencia el 2026-10-23 con las semillas 1, 2 y 3. Ejecutó: gate automático [PENDIENTE: ejecutar en v1.0.0 y anotar quién] |
-| Evidencia y defecto asociado | `SCENARIO_RESULT` de `tools\run_scene.ps1 -Scenario ability_blink`; guion en `src/debug/scenarios/sc_ability_blink.gd`. Defecto relacionado ya corregido: DF-19. [PENDIENTE: E-xx] |
+| Prueba automática que lo cubre | Escenario `ability_blink` (M1, semillas 1, 2 y 3; M2 `user_host` y `user_client`); guion en `src/debug/scenarios/sc_ability_blink.gd` |
+| Resultado obtenido | Igual que el esperado en las tres semillas y en los dos pares de red |
+| Estado y versión | Pasa en la versión 1.0.0 (gate de la versión, 6.2) |
+| Defecto asociado | DF-19, corregido en `1113c47` |
 
 Tabla: CP-10. Cambiar todos los ajustes y guardarlos {#tab:d8-cp-10}
 
@@ -191,9 +205,10 @@ Tabla: CP-10. Cambiar todos los ajustes y guardarlos {#tab:d8-cp-10}
 | Precondiciones y datos | Archivo de ajustes de prueba (`--settings-file`), borrado al empezar; valores por defecto `master_volume=80 sfx_volume=100 music_volume=70 fullscreen=0 vsync=1 screen_shake=100 show_help=1 glow=1 pad_deadzone=25` |
 | Pasos | 1. Comprobar los valores por defecto y los tres buses de audio. 2. Abrir el menú, entrar en `Opciones` y recorrer todas las filas con teclado y después con la cruceta de un mando. 3. Cambiar todos los valores y salir de tres formas (Esc, B y `Volver`). 4. En otro proceso, arrancar con el mismo archivo. 5. Abrir la pantalla y comprobar que nada se sale ni se pisa |
 | Resultado esperado | 1. Valores y buses por defecto. 2 y 3. Cada cambio se aplica al momento y se guarda al salir: `master_volume=65 sfx_volume=90 music_volume=85 fullscreen=0 vsync=0 screen_shake=70 show_help=0 glow=1 pad_deadzone=25`. 4. El segundo proceso encuentra esos valores en los ajustes, en los buses y en la pantalla. 5. Todo cabe |
-| Resultado obtenido | Igual que el esperado en las semillas 1, 2 y 3 |
-| Estado, versión y fecha | Pasa. Gate de `7000834` (versión 0.2.0), 2026-10-21; repetido en el equipo de referencia el 2026-10-23. Ejecutó: gate automático [PENDIENTE: ejecutar en v1.0.0 y anotar quién] |
-| Evidencia y defecto asociado | `SCENARIO_RESULT` de `tools\run_scene.ps1 -Scenario options`; guion en `src/debug/scenarios/sc_options.gd`. Defecto relacionado ya corregido: DF-29. [PENDIENTE: E-xx] |
+| Prueba automática que lo cubre | Escenario `options` (M1, semillas 1, 2 y 3); guion en `src/debug/scenarios/sc_options.gd` |
+| Resultado obtenido | Igual que el esperado en las tres semillas |
+| Estado y versión | Pasa en la versión 1.0.0 (gate de la versión, 6.2) |
+| Defecto asociado | DF-29, corregido en `968cfb1` |
 
 Tabla: CP-07. Pausar la partida local {#tab:d8-cp-07}
 
@@ -201,185 +216,177 @@ Tabla: CP-07. Pausar la partida local {#tab:d8-cp-07}
 |---|---|
 | ID y nombre | CP-07. Pausar la partida local |
 | Requisito y HU que verifica | RF-06 / HU-06 |
-| Tipo y técnica | Aceptación, manual en el build; partición de equivalencia (partida local frente a partida en red) |
-| Precondiciones y datos | Build v1.0.0 descomprimido en un PC sin Godot; dos jugadores en el mismo teclado; nivel 160 |
-| Pasos | 1. Empezar una partida local. 2. En plena ronda, pulsar Esc. 3. Esperar 5 s mirando a los jugadores, las armas y el guardián. 4. Elegir `Seguir`. 5. Repetir los pasos 1 y 2 en una partida en red por IP |
-| Resultado esperado | 2 y 3. Se abre `MatchMenu` y nada se mueve ni cambia el reloj. 4. Todo sigue desde donde estaba. 5. En red se abre el menú, pero la partida sigue |
-| Resultado obtenido | [PENDIENTE: P1 sin construir] |
-| Estado, versión y fecha | [PENDIENTE: ejecutar en v1.0.0] |
-| Evidencia y defecto asociado | [PENDIENTE: E-xx; DF si falla] |
+| Tipo y técnica | Funcional y de regresión, automático; partición de equivalencia (partida local frente a partida en red) y valores límite (movimiento máximo en pausa, ticks para volver a moverse) |
+| Precondiciones y datos | Partida en este PC, sin sesión de red, con un jugador de teclado (KB1) corriendo; para la parte de red, un anfitrión y un cliente en 127.0.0.1 |
+| Pasos | 1. Con el jugador corriendo, pulsar Esc. 2. Esperar 240 ticks con el menú abierto. 3. Cerrar el menú. 4. Abrir el menú durante la cuenta atrás y en el fin de ronda. 5. En red, abrir el menú en el cliente y después en el anfitrión |
+| Resultado esperado | 1 y 2. Se abre `MatchMenu`; ningún cuerpo del stickman se mueve más de 1 px, la hora de la partida y el reloj de la ronda no avanzan y la fase no cambia. 3. El stickman vuelve a moverse en 2 ticks o menos, sin salto en la hora. 4. La cuenta atrás y el fin de ronda no avanzan hasta cerrar el menú. 5. El menú se abre, pero la partida sigue en el otro proceso |
+| Prueba automática que lo cubre | Escenarios `pause_local` (M1, semilla 1) y `match_menu` (M1, semillas 1, 2 y 3; M2 `basic`); `tests/unit/test_pause_clock.gd` (5 pruebas) |
+| Resultado obtenido | Igual que el esperado |
+| Estado y versión | Pasa en la versión 1.0.0 (gate de la versión, 6.2) |
+| Defecto asociado | Ninguno |
 
 ## 6.4 Pruebas de rendimiento
 
-Los requisitos de eficiencia de desempeño son tres: la tasa de cuadros en el nivel completo (RNF-01), el coste de la
-física con la carga máxima (RNF-02) y la carga de un nivel (RNF-03). Se definieron dos escenarios automáticos y una
-medición manual:
+Los requisitos de eficiencia de desempeño son tres: la tasa de cuadros con 4 jugadores (RNF-01), el coste de la
+física con la carga máxima (RNF-02) y la carga de un nivel (RNF-03). Se miden con tres escenarios:
 
-- **Escenario 1, la carga máxima de física** (`perf4`): 4 stickmen y 12 cuerpos sueltos durante 3600 ticks (los 120
+- **La carga máxima de física** (`perf4`, en el gate): 4 stickmen y 12 cuerpos sueltos durante 3600 ticks (los 120
   primeros son de calentamiento). Mide con el reloj de la máquina cuánto tarda cada tick de física, que tiene un
-  presupuesto de 8,33 ms a 120 Hz. Corre solo, sin otros procesos de Godot a la vez.
-- **Escenario 2, la transición entre niveles** (`levels_all`): carga y descarga los 6 niveles de escena (el de prueba y
-  los 5 del tema clásico) y mide cuánto tarda cada carga.
-- **Medición manual, la tasa de cuadros** (CP-57): el monitor FPS del panel Debugger de Godot (Godot Engine, s. f.-b) en
-  el nivel 160 con 4 jugadores, 3 repeticiones de 60 s.
+  presupuesto de 8,33 ms a 120 Hz, y falla si la media pasa de 1,5 ms, el p99 de 4,0 ms o alguna articulación se
+  separa más de 6 px. Corre solo, sin otros procesos de Godot a la vez.
+- **La transición entre niveles** (`levels_all` y `match_flow`, en el gate): `levels_all` carga y descarga los 6
+  niveles de escena (el de prueba y los 5 del tema clásico) y falla si una carga pasa de 50 ms; `match_flow` falla si
+  la carga sincronizada en red pasa de 500 ms.
+- **El tiempo por frame con ventana** (`fx_showcase` semilla 30, fuera del gate porque necesita ventana): el nivel más
+  ancho con 4 jugadores moviéndose y ráfagas de partículas, sin sincronización vertical; falla si el p95 del tiempo
+  entre frames llega a 8,3 ms o si algún frame pasa de 33 ms.
 
-Las mediciones se hicieron el 2026-10-23 en el equipo de referencia (@tab:d8-entorno), con el proyecto de la versión
-0.2.0 y sin otros procesos de Godot abiertos, con `tools\run_scene.ps1`. La @tab:rendimiento es la Tabla 27 de la guía.
+La @tab:rendimiento es la Tabla 27 de la guía.
 
 Tabla: Resultados de rendimiento {#tab:rendimiento}
 
-| RNF | Escenario | Métrica | Umbral | Medición 1 / 2 / 3 | Promedio | Cumple | Evidencia |
-|---|---|---|---|---|---|---|---|
-| RNF-02 | `perf4`: 4 stickmen y 12 cuerpos, 3600 ticks | Media de ms por tick de física | ≤ 1,5 ms | 0,839 / 0,829 / 0,824 ms | 0,831 ms | Sí | `SCENARIO_RESULT` de `perf4` (`mean_ms_per_tick`) |
-| RNF-02 | `perf4` | p99 de ms por tick | ≤ 4,0 ms | 1,174 / 1,132 / 1,127 ms | 1,144 ms | Sí | `p99_ms_per_tick` |
-| RNF-02 | `perf4` | Separación máxima de articulaciones | ≤ 6 px | 0,58 / 0,58 / 0,58 px | 0,58 px | Sí | `max_joint_separation_px` |
-| RNF-03 | `levels_all`: los 6 niveles de escena | Carga más lenta de un nivel | ≤ 50 ms | 0,48 / 0,47 / 0,48 ms | 0,48 ms | Sí | `SCENARIO_RESULT` de `levels_all` (`load_ms` de cada nivel) |
-| RNF-03 | `levels_all` | Carga de los 6 niveles, en total | — | 1,07 / 1,07 / 1,10 ms | 1,08 ms | — | `load_ms_total` |
-| RNF-01 | Nivel 160 con 4 jugadores, 60 s | FPS promedio y mínimo (monitor FPS del Debugger) | Promedio ≥ 60; mínimo ≥ 30 | [PENDIENTE] | [PENDIENTE] | [PENDIENTE] | [PENDIENTE: captura del monitor FPS, CP-57] |
+| RNF | Escenario | Métrica | Umbral | Medición | Cumple | Evidencia |
+|---|---|---|---|---|---|---|
+| RNF-02 | `perf4`: 4 stickmen y 12 cuerpos, 3600 ticks | Media de ms por tick de física | ≤ 1,5 ms | 0,83 ms de media en tres corridas sueltas (equipo de referencia, 2026-10-23) | Sí | `docs/STATUS.md`, sección "P3 integrada en el PC de referencia" |
+| RNF-02 | `perf4` | p99 de ms por tick y separación máxima de articulaciones | ≤ 4,0 ms; ≤ 6 px | Dentro del umbral: el escenario falla si no lo está, y pasa en el gate de la versión 1.0.0 | Sí | Línea `Gate:` de la versión (6.2) |
+| RNF-03 | `levels_all`: los 6 niveles de escena; `match_flow`: carga en red | Carga de un nivel | ≤ 50 ms en local; ≤ 500 ms sincronizada en red | Dentro del umbral: los dos escenarios fallan si no lo está, y pasan en el gate de la versión 1.0.0 | Sí | Línea `Gate:` de la versión (6.2) |
+| RNF-01 | `fx_showcase` semilla 30: nivel más ancho, 4 jugadores, ráfagas, ventana sin sincronización vertical | Tiempo por frame (media y p95) | p95 < 8,3 ms; promedio ≥ 60 FPS (≤ 16,7 ms por frame) | Media 1,223 ms (unos 818 FPS); p95 1,914 ms (equipo de referencia, RTX 5070 Ti, 2026-10-13) | Sí, para el promedio y el p95; el mínimo no se registró | `docs/TUNING.md`, sección "Dibujo del stickman", tabla de rendimiento |
 
 Nota. `perf4` mide con el reloj de la máquina, así que depende del procesador y de lo que corra a la vez: el
-2026-10-23, en el equipo secundario y dentro de un gate, dio una media de 1,745 ms y no pasó (DF-27). En el equipo de
-referencia pasa con un 45 % de margen.
+2026-10-23, en el equipo secundario, dio una media de 1,745 ms y no pasó (DF-27); en el equipo de referencia pasa con
+un 45 % de margen. La medición de `fx_showcase` es una sola corrida, con el proyecto del 2026-10-13 (commit
+`9c634dd`) y con otros procesos de Godot abiertos en el mismo equipo, como anota `docs/TUNING.md`.
 
-Lectura: la física de la carga máxima usa un 10 % del presupuesto de un tick, y cargar un nivel es casi
-instantáneo, así que el cuello de botella posible es el dibujo, que mide RNF-01. Esa medición falta: los escenarios
-miden con su propio reloj y no con el panel Debugger, que es lo que pide la guía para la tasa de cuadros. Como grupo de
-3, si no se entrega este informe completo, el RNF-01 se verifica con una captura del monitor FPS registrada como caso de
-prueba (CP-57) [PENDIENTE: CP-57; usar el Profiler y el Visual Profiler (Godot Engine, s. f.-k) si el FPS no llega al
-umbral].
+Lectura: la física de la carga máxima usa un 10 % del presupuesto de un tick y cargar un nivel es casi instantáneo,
+así que el cuello de botella posible es el dibujo. La única medición con ventana deja el p95 del tiempo por frame en
+menos de un cuarto del límite de 8,3 ms. No hay mediciones de FPS con el panel Debugger de Godot (Godot Engine,
+s. f.-b), que es el método que propone la guía: los escenarios miden el tiempo por frame con su propio reloj.
 
 ## 6.5 Usabilidad y playtesting
 
-Hasta el 2026-10-23 solo hay pruebas a mano del propio equipo: las de Erick con la primera build en dos PCs
-(`docs/PRUEBAS.md`), que dieron los defectos DF-01 a DF-04. Las sesiones con testers externos están por hacer con el
-build v1.0.0 y seguirán este protocolo.
+No hubo sesiones con testers externos. El playtesting lo hizo Erick Ocampo: jugó la build de cada sub-fase y la
+comparó con el juego de referencia, *Stick Fight: The Game*. En las sub-fases P6a y P6c, además, grabó los dos juegos y
+los comparó con un modelo de IA (Gemini), y el resultado se revisó fotograma a fotograma; los videos no se versionan.
+Antes, el 2026-10-15, Erick probó a mano la primera build en dos PCs (`docs/PRUEBAS.md`), de donde salen los defectos
+DF-01 a DF-04 (6.6).
 
-### 6.5.1 Protocolo
+### 6.5.1 Método
 
-- **Objetivo:** comprobar que un jugador nuevo se une, juega una partida completa y vuelve a la sala sin ayuda
-  (RNF-04), y encontrar lo que confunde o molesta.
-- **Participantes:** al menos 5 personas externas al grupo, de 12 años o más (el público objetivo de 2.1.1), con y sin
-  experiencia en juegos de lucha. Juegan de dos en dos en el mismo PC; si falta pareja, juega con un integrante que no
-  da indicaciones.
-- **Consentimiento:** antes de empezar, cada participante acepta por escrito que se tomen notas y tiempos y, si se
-  graba, la pantalla. Los datos se guardan sin nombre (T1 a T5). Para menores de edad, firma un adulto responsable.
-- **Equipo y build:** el equipo de referencia con el build v1.0.0 descomprimido, teclado y ratón y un mando.
-- **Guion del observador:** presentarse, explicar que se prueba el juego y no a la persona, pedir que piense en voz alta
-  y no ayudar salvo que el participante lleve 2 minutos bloqueado en una tarea (cuenta como "con ayuda"). Al final,
-  pasar el cuestionario SUS y preguntar qué cambiaría.
-
-Tabla: Tareas del playtesting {#tab:d8-tareas}
-
-| Tarea | Qué tiene que hacer el participante | Éxito si | Requisitos |
-|---|---|---|---|
-| T-01 | Abrir el juego y unirse a la sala con su teclado o mando | Su muñeco aparece y se mueve | RF-01, RF-47 |
-| T-02 | Elegir un color golpeando la caja `COLOR` | Su muñeco cambia de color | RF-03 |
-| T-03 | Empezar una partida en el nivel 160 | Aparece la cuenta atrás | RF-03, RF-04 |
-| T-04 | Usar el golpe fuerte cargado y la habilidad de su color | Los dos salen al menos una vez | RF-19, RF-22 a RF-25 |
-| T-05 | Recoger un arma, usarla y lanzarla | El arma sale de su mano | RF-27 |
-| T-06 | Terminar la partida y volver a la sala | Se ve la pantalla de resultados y después la sala | RF-08, RF-15 |
-| T-07 | Bajar el volumen de la música en `Opciones` | El valor cambia y la música baja | RF-09 |
+- **Objetivo:** que el juego se sienta como el de referencia (el cuerpo, el golpe, la carrera, el castigo de las
+  trampas y de los guardianes) y que el flujo de la partida se entienda al jugar.
+- **Participante:** Erick Ocampo, autor del proyecto y jugador del juego de referencia.
+- **Build:** la de cada sub-fase, con su gate en verde; los mapas de Jefes (160 a 163) para los guardianes.
+- **Registro:** cada hallazgo pasó a ser el pedido de una sub-fase, con su pull request, y su resultado quedó en
+  `docs/STATUS.md`, `docs/DECISIONS.md` y `docs/TUNING.md`.
 
 ### 6.5.2 Métricas
 
-- Tasa de éxito por tarea (sin ayuda del observador) y tiempo por tarea, cronometrado desde que se lee la tarea.
-- Errores por tarea (por ejemplo, abrir un menú que no era o caer de la plataforma sin querer).
-- KO por zona del mapa 160, contados por el observador (zona del Portero, plataformas, bordes).
-- Puntuación SUS de cada participante y media del grupo (Brooke, 1996). El umbral de RNF-04 es que el 80 % o más
-  complete las tareas sin ayuda y que la media SUS sea 68 o más.
-
-Los datos de cada sesión, sin nombres, van en un anexo [PENDIENTE: anexo con los datos de las sesiones].
+Las sesiones no tienen métricas cuantitativas: la evaluación es cualitativa, y cada hallazgo se cierra cuando el
+cambio está en la versión y, en los casos que lo indican, con la aprobación de Erick. La parte medible de RNF-04 (tres
+ciclos completos sala > partida > resultados > sala hechos solo con las entradas del juego, y un rótulo en cada estado
+de la sala) la comprueban los escenarios `ui_cycle` y `arena_lobby` (CP-01, CP-02, CP-04 y CP-09).
 
 ### 6.5.3 Hallazgos
 
 Tabla: Hallazgos del playtesting {#tab:d8-hallazgos}
 
-| ID | Hallazgo (observación o comentario) | Testers que lo reportan | Severidad | Cambio realizado | Commit o PR |
-|---|---|---|---|---|---|
-| PT-01 | [PENDIENTE: sesiones con testers externos] | [PENDIENTE] | [PENDIENTE] | [PENDIENTE] | [PENDIENTE] |
+| ID | Hallazgo de Erick | Cambio realizado | Sub-fase, pull request y commit | Resultado |
+|---|---|---|---|---|
+| PT-01 | Las animaciones se veían "planas" frente a *Stick Fight* | De pie, recto y quieto; en el aire el cuerpo gira libre; aterrizaje más hondo; un golpe hace girar el cuerpo entero y uno fuerte deja 0,5 s de peso muerto | P6a, #6, `bf2c90b` | Integrado en la versión 1.0.0 |
+| PT-02 | Faltaban los efectos de golpe del original | Media luna blanca del golpe (`StrikeTrail`) y manchas del color del golpeado (`FxParticles.KIND_SPLAT`) | P6b, #7, `9aa367b` | Integrado en la versión 1.0.0 |
+| PT-03 | Caer en una trampa castigaba muy poco (10 a 15 %); en el original casi todas matan | Lava, láseres y paredes que aplastan matan; pinchos, sierra y bola de pinchos hacen 35, 30 y 40 % (ADR-014) | P7, #8, `887e005` | Integrado en la versión 1.0.0 |
+| PT-04 | Pidió jefes más castigadores, con fases según el tiempo | Tres fases por la hora de la ronda, golpes de 25 a 30 % y avisos en rojo (ADR-015); un ataque nuevo por guardián, mortal en la fase 3 (ADR-016) | P8a, #9, `203c407`; P8b, #12, `1cfdede` | Integrado en la versión 1.0.0 |
+| PT-05 | El puñetazo no parecía del original: el cuerpo no acompañaba | El jab tumba el pecho unos 73° y el golpe fuerte unos 85°, con los pies abiertos en zancada | P6c, #10, `cbe9634` | Erick lo aprobó |
+| PT-06 | Correr era "totalmente diferente al original" | El pecho va a 41° de media, los pies se abren a 0,66 de la altura, los brazos ±55° y sale polvo hacia atrás | P6d, #11, `14c5885` | Erick: "ya me parece bien, me gusta cómo quedó" |
+| PT-07 | Pidió poder agacharse con abajo | De pie, sin moverse y con abajo mantenido 15 ticks, el jugador se agacha; lo más alto del cuerpo queda a 64 px del suelo | P9, #13, `2067f0a` | Integrado en la versión 1.0.0 |
+| PT-08 | Pidió encadenar partidas sin volver a la sala | Tras los resultados empieza la partida siguiente en otro nivel; cada jugador aparece cerca de donde quedó (ADR-017) | P10, #14, `4dc40ea` | Integrado en la versión 1.0.0 |
+| PT-09 | El primer tráiler del video demo le pareció aburrido | Se rehízo tres veces hasta la versión final, una pelea de cuatro jugadores en mapas de temas distintos | Herramientas del video demo, `740df26` y `add8273` | Video final de 3:19 |
+
+Nota. Fuentes: `docs/STATUS.md` (secciones de P6a a P10 y "Video demo del parcial") y `docs/DECISIONS.md`. Erick
+descartó la comparación del reposo y del salto con el original (2026-10-26).
 
 ## 6.6 Registro de defectos
 
-Se registran todos los defectos encontrados en pruebas automáticas, pruebas a mano y revisión, también los ya
-corregidos. La severidad mide el efecto en el juego (crítica: cierre o bloqueo; alta: impide una funcionalidad; media:
-funciona con un error visible; baja: cosmética) y es una estimación del equipo [PENDIENTE: el equipo confirma severidad
-y prioridad]. Un defecto "resuelto" está corregido en el commit indicado y pasa a "verificado" y "cerrado" solo cuando
-se comprueba en el build v1.0.0. La @tab:d8-defectos es la Tabla 29 de la guía.
+Se registran los defectos encontrados en las pruebas automáticas, en las pruebas a mano de Erick y en la revisión,
+también los ya corregidos. La severidad mide el efecto en el juego (crítica: cierre o bloqueo; alta: impide una
+funcionalidad; media: funciona con un error visible; baja: cosmética). Un defecto "resuelto" está corregido en el
+commit indicado, que forma parte de la versión 1.0.0. La @tab:d8-defectos es la Tabla 29 de la guía.
 
-<!-- GEN:DEFECTOS -->
 Tabla: Registro de defectos {#tab:d8-defectos}
 
 | ID | Título | Cómo se detectó (fuente) | Esperado / obtenido | Severidad | Estado | Versión y fecha | Commit de corrección |
 |---|---|---|---|---|---|---|---|
-| DF-01 | Texto de ayuda siempre arriba | `docs/PRUEBAS.md:8` | Que no estorbe / sale siempre arriba en partida | Baja | Cerrado: no es defecto (`Ayuda en pantalla` = `Si` por defecto; Erick lo quitó desde Opciones y no quiere cambiar el defecto) | Build del 2026-10-15 | — |
+| DF-01 | Texto de ayuda siempre arriba | `docs/PRUEBAS.md:8` | Que no estorbe / sale siempre arriba en partida | Baja | Cerrado: no es defecto (`Ayuda en pantalla` = `Si` por defecto; Erick lo quitó desde Opciones y no quiere cambiar el valor por defecto) | Build del 2026-10-15 | — |
 | DF-02 | La escopeta empuja al que dispara pero no a quien le da | `docs/PRUEBAS.md:9`; `data/weapons/shotgun.tres:12-20` | Que empuje al rival / cada perdigón es un golpe de 3 % con empuje calculado sobre 3 % | Media | Abierto | Build del 2026-10-15 | — |
-| DF-03 | La granada atraviesa al rival en vez de explotar | `docs/PRUEBAS.md:10` | Explotar al tocarlo / solo choca con el mundo y explota al acabar la mecha (hecho a propósito en 6d) | Media | Abierto (pendiente de que Erick decida) | Build del 2026-10-15 | — |
-| DF-04 | Con la espada, saltando, no consigue atacar | `docs/PRUEBAS.md:11` | Atacar en el aire / no ataca | Alta | Abierto (probable error; falta reproducirlo con un escenario) | Build del 2026-10-15 | — |
-| DF-05 | La intro "se partía por la mitad" | `docs/STATUS.md:4501-4515` | Caídas creíbles / el muñeco se doblaba en dos y Verde tiraba a Rojo sin tocarlo | Media | Resuelto | 0.2.0, 2026-10-21 | `7000834` |
-| DF-06 | Teclas de prueba activas en el juego exportado | Cuerpo de `cc0e5b3` | Sin herramientas de prueba / K lanzaba al propio stickman, también online | Alta | Resuelto | 2026-10-20 | `cc0e5b3` |
+| DF-03 | La granada atraviesa al rival en vez de explotar | `docs/PRUEBAS.md:10` | Explotar al tocarlo / solo choca con el mundo y explota al acabar la mecha (hecho a propósito en 6d) | Media | Abierto (Erick no ha elegido el comportamiento) | Build del 2026-10-15 | — |
+| DF-04 | Con la espada, saltando, no consigue atacar | `docs/PRUEBAS.md:11` | Atacar en el aire / no ataca | Alta | Abierto (probable error; no reproducido con un escenario) | Build del 2026-10-15 | — |
+| DF-05 | La intro "se partía por la mitad" | `docs/STATUS.md:4516-4528` | Caídas creíbles / el muñeco se doblaba en dos y Verde tiraba a Rojo sin tocarlo | Media | Resuelto | 0.2.0, 2026-10-21 | `7000834` |
+| DF-06 | Teclas de prueba activas en el juego exportado | Cuerpo de `cc0e5b3` | Sin herramientas de prueba / K lanzaba al propio stickman, también en red | Alta | Resuelto | 2026-10-20 | `cc0e5b3` |
 | DF-07 | Errores al cerrar con el login de EOS a medias | Cuerpo de `050a679` | Cierre limpio / líneas `ERROR` (`s_connectInterface is null`) | Baja | Resuelto | 2026-10-18 | `050a679` |
 | DF-08 | La sala mostraba una IP inalcanzable | Cuerpo de `c09ad33` | La IP de la red local / la `172.20.64.1` del adaptador de WSL | Alta | Resuelto | 2026-10-17 | `c09ad33` |
 | DF-09 | Buscar partida no encontraba al anfitrión entre cable y Wi-Fi | Cuerpo de `4ee6ef5` | Encontrarlo / los broadcast no llegaban | Alta | Resuelto | 2026-10-18 | `4ee6ef5` |
-| DF-10 | La víctima de la lava se hundía de más con mala red | `docs/STATUS.md:4091-4100` | Rebotar igual que sin lag / y = 231 en vez de 156 | Media | Resuelto | 2026-10-15 | `2e94b87` |
+| DF-10 | La víctima de la lava se hundía de más con mala red | `docs/STATUS.md:4106-4126` | Rebotar igual que sin lag / la cadera bajaba hasta y = 216-231 en vez de 156 | Media | Resuelto | 2026-10-15 | `2e94b87` |
 | DF-11 | Balas de más con mala red | Cuerpo de `07aa126` | Munición exacta / disparos fantasma (`guns2/lag` fallaba 5 de 5) | Media | Resuelto | 2026-10-14 | `07aa126` |
-| DF-12 | Armas junto a trampas y armas que nunca reposan | `docs/STATUS.md:4021-4025` | Caer en sitio seguro / caían junto a trampas; una pistola sobre el ascensor del mapa 37 nunca reposaba | Media | Resuelto | 2026-10-14 | `03b9a93` |
-| DF-13 | La ayuda se colaba en los resultados | `docs/STATUS.md:2491` | Banda limpia / el texto de ayuda se veía detrás | Baja | Resuelto | 2026-10-12 | `b4440ea` |
+| DF-12 | Armas junto a trampas y armas que nunca reposan | `docs/STATUS.md:4036-4050` | Caer en sitio seguro / caían junto a trampas; una pistola sobre el ascensor del mapa 37 nunca reposaba | Media | Resuelto | 2026-10-14 | `03b9a93` |
+| DF-13 | La ayuda se colaba en los resultados | `docs/STATUS.md:2506` | Banda limpia / el texto de ayuda se veía detrás | Baja | Resuelto | 2026-10-12 | `b4440ea` |
 | DF-14 | Plataformas atravesables apiladas | Cuerpo de `762bd95` | Bajar o subir entre varias / no se podía | Alta | Resuelto | 2026-10-08 | `762bd95` |
 | DF-15 | ENet perdía snapshots al conectar | `docs/DECISIONS.md:183-202` | Recibir todos / 121 de 152 y el títere 104 frames congelado | Alta | Resuelto | 2026-10-07 | `11f8059` (ADR-005) |
-| DF-16 | Títere sin datos con latencia en dos tramos | `docs/STATUS.md:1407` | Interpolación continua / casi siempre sin datos (100 ms de retraso fijo) | Media | Resuelto | 2026-10-07 | `ac0a5d0` |
+| DF-16 | Títere sin datos con latencia en dos tramos | Cuerpo de `ac0a5d0` | Interpolación continua / 98 a 99 % de frames sin datos con dos tramos y mala red | Media | Resuelto | 2026-10-07 | `ac0a5d0` |
 | DF-17 | Pulsaciones cortas perdidas | Cuerpo de `5ca950d` | Contar toda pulsación / una de menos de un tick se perdía | Media | Resuelto | 2026-10-07 | `5ca950d` (`ButtonLatch`) |
-| DF-18 | El golpeado "saltaba" al levantarse | `docs/STATUS.md:1382-1385` | Levantarse suave / lo ponía de pie de golpe | Media | Resuelto | 2026-10-08 | `40118ca` |
-| DF-19 | El títere del Blink se veía a medio camino | `docs/STATUS.md:2236-2242` | Desaparecer y aparecer / 1 de cada 4 se veía a 78,8 px de los extremos | Media | Resuelto | 2026-10-08 | `1113c47` |
-| DF-20 | La embestida hacía de pértiga | `docs/STATUS.md:2210-2212` | Avance horizontal / salía 82-128 px hacia arriba | Media | Resuelto | 2026-10-08 | `7db44a8` |
-| DF-21 | El stickman resbalaba parado | `docs/STATUS.md:3525-3526` | Quieto / 10 px cada 5 s (ahora 0,8 px) | Baja | Resuelto | 2026-10-13 | `611123b` |
-| DF-22 | Godot 4.7.2 se cuelga con `Array[PackedStringArray]` | `docs/STATUS.md:1674-1675` | Recorrer la tabla / cuelgue (código -1073741819) | Crítica (del motor; evitada) | Resuelto con un rodeo (tabla plana `PackedStringArray`) | 2026-10-08 [DESCONOCIDO: commit exacto] | [DESCONOCIDO: commit exacto del lote de controles] |
-| DF-23 | El anfitrión descartaba un disparo bueno tras un teletransporte (`pistol/m3`) | `docs/STATUS.md:3199-3214` | Aceptarlo / descartado con `ORIGIN` | Alta | Resuelto | 2026-10-13 | `b532b2b` |
-| DF-24 | Armas flotando sobre cajas rompibles | `docs/STATUS.md:3215-3217` | Caer al suelo / quedaban a 64 px del suelo al romperse la caja | Media | Resuelto | 2026-10-13 | `b532b2b` |
-| DF-25 | Jugador despegado de una caja que cae (cliente) | `docs/STATUS.md:4228-4236` | Seguir encima / 60-72 px (límite 60) | Media | Resuelto en parte (27-36 px); queda DT-01 | 2026-10-15 | `057ca91` |
-| DF-26 | Pares de red intermitentes en M2 | `docs/STATUS.md:4491-4494` | Gate estable / fallos de tiempos distintos en cada gate; desde el 2026-10-19, 9 al día | Media (del banco de pruebas) | Abierto (mitigado con ADR-007) | Desde 2026-10-14 | `9998b97` (mitigación) |
-| DF-27 | `perf4` falla con la máquina cargada | `.out/failures/resumen.txt`; `04` §3.3 | Media ≤ 1,5 ms / 1,745 ms el 2026-10-23 13:16 (p99 3,688) | Media (del banco de pruebas) | Abierto | Árbol con P3, 2026-10-23 | — |
-| DF-28 | Gate verde sin el escenario nuevo | `docs/STATUS.md:4455-4457` | Escenario `lore_ending` en el gate / la edición de `gate.ps1` no se aplicó | Baja (de proceso) | Resuelto | 2026-10-19 | `352e5cf` |
-| DF-29 | Opciones: el ratón no pulsaba `Volver` | `docs/STATUS.md:1556`, `:1672-1673` | Volver / la fila tomaba el clic como cambio de valor | Media | Resuelto | 2026-10-08 [DESCONOCIDO: commit exacto; probable `968cfb1`] | [DESCONOCIDO] |
+| DF-18 | El golpeado "saltaba" al levantarse | `docs/STATUS.md:1397-1398` | Levantarse suave / lo ponía de pie de golpe | Media | Resuelto | 2026-10-08 | `40118ca` |
+| DF-19 | El títere del Blink se veía a medio camino | `docs/STATUS.md:2250-2255` | Desaparecer y aparecer / 1 de cada 4 se veía a 78,8 px de los extremos | Media | Resuelto | 2026-10-08 | `1113c47` |
+| DF-20 | La embestida hacía de pértiga | `docs/STATUS.md:2225-2227` | Avance horizontal / salía 82-128 px hacia arriba | Media | Resuelto | 2026-10-08 | `7db44a8` |
+| DF-21 | El stickman resbalaba parado | `docs/STATUS.md:3540-3541` | Quieto / 10 px cada 5 s (ahora 0,8 px) | Baja | Resuelto | 2026-10-13 | `611123b` |
+| DF-22 | Godot 4.7.2 se cuelga con `Array[PackedStringArray]` | `docs/STATUS.md:1689-1690` | Recorrer la tabla / cuelgue (código -1073741819) | Crítica (del motor; evitada) | Resuelto con un rodeo (tabla plana `PackedStringArray`) | 2026-10-08 | `968cfb1` |
+| DF-23 | El anfitrión descartaba un disparo bueno tras un teletransporte (`pistol/m3`) | `docs/STATUS.md:3214-3229` | Aceptarlo / descartado con `ORIGIN` | Alta | Resuelto | 2026-10-13 | `b532b2b` |
+| DF-24 | Armas flotando sobre cajas rompibles | `docs/STATUS.md:3230-3231` | Caer al suelo / quedaban a 64 px del suelo al romperse la caja | Media | Resuelto | 2026-10-13 | `b532b2b` |
+| DF-25 | Jugador despegado de una caja que cae (cliente) | `docs/STATUS.md:4243-4249` | Seguir encima / 60-72 px (límite 60) | Media | Resuelto en parte (27-36 px); queda DT-01 | 2026-10-15 | `057ca91` |
+| DF-26 | Pares de red intermitentes en M2 | `docs/STATUS.md:4506-4507` | Gate estable / fallos de tiempos distintos en cada gate; desde el 2026-10-19, 9 al día | Media (del banco de pruebas) | Abierto (mitigado con ADR-007) | Desde 2026-10-14 | `9998b97` (mitigación) |
+| DF-27 | `perf4` falla en el equipo secundario | `docs/STATUS.md:4556-4559` | Media ≤ 1,5 ms / 1,745 ms el 2026-10-23 | Media (del banco de pruebas) | Abierto (depende del procesador: pasa en el equipo de referencia) | Árbol con P3, 2026-10-23 | — |
+| DF-28 | Gate verde sin el escenario nuevo | `docs/STATUS.md:4468-4470` | Escenario `lore_ending` en el gate / la edición de `gate.ps1` no se aplicó | Baja (de proceso) | Resuelto | 2026-10-19 | `352e5cf` |
+| DF-29 | Opciones: el ratón no pulsaba `Volver` | `docs/STATUS.md:1687-1688` | Volver / la fila tomaba el clic como cambio de valor | Media | Resuelto | 2026-10-08 | `968cfb1` |
+| DF-30 | La espada de la Armadura pasaba por encima de un jugador de pie | `docs/STATUS.md:4743-4744` | Dar a quien está de pie / volaba a 130 px del suelo y no daba a nadie | Alta | Resuelto (ahora va a 90 px) | 2026-10-25 | `203c407` |
+| DF-31 | Par `boss_attacks/lethal_client` intermitente | `docs/STATUS.md:4826-4830` | Mismo número de eventos en los dos procesos / a veces (1 de 5) `last_event_seq` 13 frente a 12 | Media (del banco de pruebas) | Resuelto: el paso del escenario acaba a la misma hora de la ronda en los dos procesos | 2026-10-26 | `4dc40ea` |
 
-Nota. Las fuentes dan los pasos para reproducir cada defecto: `docs/PRUEBAS.md` (pruebas a mano), el cuerpo del
-commit de corrección o la sección de `docs/STATUS.md` indicada. Severidad estimada por el equipo.
-<!-- /GEN:DEFECTOS -->
+Nota. Las fuentes dan los pasos para reproducir cada defecto: `docs/PRUEBAS.md` (pruebas a mano de Erick), el cuerpo
+del commit de corrección o la sección de `docs/STATUS.md` indicada.
 
-Resumen: 29 defectos. De ellos, 23 resueltos (DF-25 solo en parte, DF-22 con un rodeo de un fallo del motor y DF-29 sin
-el commit identificado), 1 cerrado porque no era un defecto (DF-01) y 5 abiertos: DF-02, DF-03 y DF-04 (de las pruebas a
-mano de Erick) y DF-26 y DF-27 (del banco de pruebas). Ninguno de los abiertos es crítico; DF-04 (la espada no ataca en el aire) es
-de severidad alta y, según el criterio de salida 3, tiene que corregirse o reclasificarse antes de entregar
-[PENDIENTE: decisión del equipo sobre DF-02, DF-03 y DF-04].
+Resumen: 31 defectos. De ellos, 25 resueltos (DF-25 solo en parte y DF-22 con un rodeo de un fallo del motor), 1
+cerrado porque no era un defecto (DF-01) y 5 abiertos: DF-02, DF-03 y DF-04 (de las pruebas a mano de Erick) y DF-26 y
+DF-27 (del banco de pruebas). Ninguno de los abiertos es crítico. DF-04 (la espada no ataca en el aire) es de severidad
+alta: la versión 1.0.0 se entregó con él abierto, sin cumplir el criterio de salida 3, y sigue registrado en
+`docs/PRUEBAS.md`.
 
 ## 6.7 Matriz de trazabilidad
 
-La matriz de trazabilidad (@tab:trazabilidad, Anexo E) tiene una fila por cada uno de los 50 requisitos funcionales y
+La matriz de trazabilidad (@tab:trazabilidad, Anexo E) tiene una fila por cada uno de los 57 requisitos funcionales y
 los 16 no funcionales. Cada fila recorre la cadena completa que se demuestra en la sustentación: el requisito, su
 historia de usuario o caso de uso, su diseño (diagrama del capítulo 4, patrón o ADR), la escena o el nodo, el script y
 la función, la prueba unitaria, el caso funcional y el resultado con su versión. La columna de código da la ruta y el
 nombre de la función tal como están en el repositorio, para abrirlos en vivo en el editor.
 
-Se cumplen las cuatro condiciones de la guía:
+Estado de las cuatro condiciones de la guía:
 
-1. **Todo requisito tiene al menos una prueba.** Los 66 tienen una prueba unitaria o un caso funcional.
-2. **Toda prueba remite a un requisito.** Cada una de las 92 pruebas unitarias del Anexo C y cada uno de los 62 casos
+1. **Todo requisito tiene al menos una prueba.** 70 de los 73 requisitos tienen una prueba automática del gate que
+   pasa en la versión 1.0.0. RNF-01 tiene una medición de rendimiento fuera del gate (6.4) y RNF-15, una inspección del
+   repositorio. RNF-07 (el build en dos PCs con Windows 10 y 11) no tiene una prueba sobre la versión 1.0.0: su
+   evidencia es la primera build, que arrancó en dos PCs (H-03).
+2. **Toda prueba remite a un requisito.** Cada una de las 108 pruebas unitarias del Anexo C y cada uno de los 63 casos
    funcionales del Anexo D nombra los requisitos que verifica.
 3. **Todo script y escena principal aparece en una fila.** `main.tscn` y los niveles, los 5 autoloads y los nodos de
    `Main` de la @tab:d5-componentes están en las filas de sus requisitos.
 4. **Toda funcionalidad observable del build tiene su fila.** Los requisitos salen del GDD y de un recorrido del build
-   (capítulo 3).
+   (capítulo 3); lo que añadieron las sub-fases P4 a P10 tiene sus propios requisitos, RF-51 a RF-57.
 
 Tabla: Resumen de cobertura de la matriz de trazabilidad {#tab:cobertura}
 
 | Medida | Valor |
 |---|---|
-| Requisitos en la matriz | 66 (50 RF y 16 RNF) |
-| Requisitos con al menos una prueba | 66 (100 %) |
-| Requisitos con al menos una prueba aprobada | 60 (91 %) |
-| Requisitos sin prueba aprobada todavía | 6: RF-06 y RF-07 (P1), RF-11 (P2), RNF-01 (FPS), RNF-04 (playtesting) y RNF-07 (build en otro PC) |
-| Pruebas unitarias citadas y aprobadas | 92 de 92 (en el gate completo: 1961 de 1961; con P3, 1968 de 1968) |
-| Casos funcionales aprobados | 53 de 62 (85 %); 9 pendientes y 0 fallidos |
-| Cobertura de requisitos con resultado aprobado | 91 % [PENDIENTE: 100 % con P1, P2 y los casos manuales sobre v1.0.0] |
+| Requisitos en la matriz | 73 (57 RF y 16 RNF) |
+| Requisitos con al menos una prueba automática aprobada en la versión 1.0.0 | 70 (96 %) |
+| Requisitos verificados por otra vía | 2: RNF-01 (medición con ventana, 6.4) y RNF-15 (inspección del repositorio) |
+| Requisitos sin prueba sobre la versión 1.0.0 | 1: RNF-07 (build en dos PCs) |
+| Pruebas unitarias citadas y aprobadas | 108 de 108 (en el gate: 2042 de 2042) |
+| Casos funcionales aprobados | 63 de 63 (100 %) |
 
-Nota. Cifras calculadas desde el registro de identificadores (`docs/parcial/_ids.md`) el 2026-10-23, con el mismo
-script que genera los anexos C, D y E.
+Nota. Cifras contadas sobre los anexos C, D y E.

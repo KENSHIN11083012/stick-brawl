@@ -1,7 +1,6 @@
 @startgantt
 ' DIAG-22. Cronograma real por iteracion (fechas de autor de git, dias calendario) e hitos con fecha real.
 ' Fuente: docs/parcial/_ids.md secciones 1 y 2; docs/parcial/_hechos/05_proceso.md secciones 2 y 3.
-' H-06, H-07, H-08 y el fin de I4 no tienen fecha todavia: no se dibujan.
 <style>
 ganttDiagram {
   task {
@@ -59,9 +58,16 @@ Project starts 2026-10-07
 [H-04 Juego por internet entre dos redes] happens 2026-10-19
 [H-05 Versión 0.2.0] happens 2026-10-21
 
--- I4: parcial (en curso, fin pendiente) --
-[I4 (desde 2026-10-23)] as [I4] starts 2026-10-23 and ends 2026-10-23
-[I4] is colored in #7F7F7F
-[P3 Input Map (sin commit)] starts 2026-10-23 and ends 2026-10-23
-[Documento del parcial] starts 2026-10-23 and ends 2026-10-23
+-- I4: parcial --
+[I4 (4 días)] as [I4] starts 2026-10-23 and ends 2026-10-26
+[I4] is colored in #1F4E79
+[P3 Input Map] starts 2026-10-23 and ends 2026-10-23
+[P1 pausa y P2 créditos] starts 2026-10-24 and ends 2026-10-24
+[P4 a P7: golpes, SIN BALAS, cuerpo, trampas] starts 2026-10-24 and ends 2026-10-24
+[P8a, P6c, P6d y P8b: guardianes, golpe y carrera] starts 2026-10-25 and ends 2026-10-25
+[P9 agacharse y P10 partidas encadenadas] starts 2026-10-26 and ends 2026-10-26
+[Integración, video demo y versión 1.0.0] starts 2026-10-26 and ends 2026-10-26
+[Documento del parcial] starts 2026-10-23 and ends 2026-10-26
+[H-06 P1, P2 y P3 terminadas] happens 2026-10-24
+[H-07 Versión 1.0.0] happens 2026-10-26
 @endgantt

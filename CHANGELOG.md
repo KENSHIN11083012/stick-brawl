@@ -4,19 +4,32 @@ Todos los cambios importantes de Super Stick Brawl. El formato sigue [Mantenga u
 y las versiones siguen el [versionado semántico](https://semver.org/lang/es/). La versión del juego está en
 `config/version` de `project.godot`; `Protocol.VERSION` (red) es aparte y solo cambia cuando cambian los mensajes.
 
-## [Sin publicar] - 1.0.0
+## [1.0.0] - 2026-10-26
 
 ### Añadido
 
 - Las 18 acciones de los dos teclados en el Input Map (`kb1_*` y `kb2_*`), leídas por tecla física (sub-fase P3,
   ADR-012).
-- [PENDIENTE] Pausa en partida local y opción `Reiniciar ronda` en el menú de la partida (sub-fase P1, ADR-013).
-- [PENDIENTE] Botón `Creditos` y pantalla de créditos con los recursos de terceros y sus licencias (sub-fase P2).
+- Pausa en partida local y opción `Reiniciar ronda` en el menú de la partida (sub-fase P1, ADR-013).
+- Botón `Creditos` y pantalla de créditos con los recursos de terceros y sus licencias; licencia de Godot en el zip
+  (sub-fase P2).
+- Golpes en todo el cuerpo (un `Hurtbox` por segmento) y a un rival tumbado (sub-fase P4).
+- Aviso `SIN BALAS` sobre el jugador al disparar sin munición (sub-fase P5).
+- Media luna del golpe y manchas de color al impactar (sub-fase P6b).
+- Trampas mortales y trampas que castigan (sub-fase P7, ADR-014).
+- Fases por tiempo de los guardianes del trono (40 s y 80 s), con avisos en rojo (sub-fase P8a, ADR-015).
+- Un ataque nuevo por guardián desde la fase 2, mortal en la fase 3 (sub-fase P8b, ADR-016).
+- Agacharse manteniendo abajo (sub-fase P9).
+- Partidas encadenadas: al acabar una partida empieza la siguiente en otro nivel, sin volver a la sala, y cada
+  jugador aparece cerca de donde quedó (sub-fase P10, ADR-017).
 - Documentación del parcial (`docs/parcial/`), diagramas (`docs/diagramas/`) y registros de decisiones (`docs/adr/`).
 
 ### Cambiado
 
 - La pantalla `CONTROLES` muestra las teclas que dice el Input Map.
+- El cuerpo se mueve como el del juego de referencia: postura, golpe con todo el cuerpo y carrera inclinada con
+  zancadas y polvo (sub-fases P6a, P6c y P6d).
+- `Protocol.VERSION` 26: las builds 0.2.0 no se conectan con la 1.0.0.
 
 ## [0.2.0] - 2026-10-21
 

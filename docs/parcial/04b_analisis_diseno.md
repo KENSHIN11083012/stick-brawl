@@ -17,8 +17,8 @@ Tabla: Escenas del proyecto {#tab:d6-escenas}
 | `src/levels/level_mech.tscn` | `Level` | `LevelLoader.TEST_LEVELS` (nivel 200, solo pruebas) |
 | `src/levels/level_mech2.tscn` | `Level` | `LevelLoader.TEST_LEVELS` (nivel 201, solo pruebas) |
 
-Nota. Ninguna escena tiene conexiones de señales hechas en el editor: las 46 conexiones del juego se hacen por código
-(4.4.3). Fuente: `src/levels/level_loader.gd:27-49`.
+Nota. Ninguna escena tiene conexiones de señales hechas en el editor: todas las conexiones del juego se hacen por
+código (4.4.3). Fuente: `src/levels/level_loader.gd:27-49`.
 
 Los 55 mapas de datos (`LevelDef` en `data/maps/`) no son escenas: `LevelBuilder.build(def)` construye un nodo `Level`
 con el mismo contrato que las escenas clásicas: sólidos en la capa `world_solid`, plataformas atravesables en
@@ -45,7 +45,9 @@ va el primero a propósito, para leer la entrada antes que los stickmen (`src/in
 Nota. Elaboración propia. Fuente: `docs/diagramas/arbol_main.puml` (DIAG-19).
 
 La @fig:d6-arbol-stickman es el árbol de un jugador, que no tiene escena: lo arma `Stickman.create` con 11 `Segment`
-(`RigidBody2D`), 10 `PinJoint2D`, la vista `View`, un `Hitbox`, tres `Hurtbox` (cabeza, pecho y cadera) y el
+(`RigidBody2D`), 10 `PinJoint2D`, la vista `View`, un `Hitbox` con dos cápsulas (`Shape`, a la altura del pecho, y
+`LowShape`, a la altura de los tobillos, que solo se enciende con un golpe casi horizontal para alcanzar a un rival
+tumbado), once `Hurtbox` (uno por segmento, colgado de su cuerpo: cabeza, pecho, cadera, brazos y piernas) y el
 `ShieldView`. Su nombre es `P<player_id>_L<life_id>` y cuelga de `Main/World/Players`. El jugador de otro PC es un
 `StickmanPuppet` sin cuerpos físicos, movido por los snapshots de la red. En el proyecto no hay ningún
 `CharacterBody2D` (ADR-010).
@@ -60,33 +62,35 @@ Como todo vive en una sola escena, los cambios de pantalla y de nivel son cambio
 `Main`, siempre a raíz de una fase de `MatchState` (@fig:estados-juego):
 
 - **Arranque.** Se abre la sala `ArenaLobby` (`Main/World/LevelSlot/Arena`) con su menú `LobbyMenu`; la primera vez,
-  antes, la introducción `IntroOverlay`. `MainMenu` solo aparece con `play.cmd --classic-menu`
-  (`src/game/main.gd:47-52`, `:70-72`).
+  antes, la introducción `IntroOverlay`. Desde `LobbyMenu` se abren `Opciones` (y de ahí `Controles`) y `Creditos`
+  (`CreditsScreen`). `MainMenu` solo aparece con `play.cmd --classic-menu` (`src/game/main.gd:49-52`, `:72-74`).
 - **Partida.** `LOADING` carga el nivel; en `COUNTDOWN`, `PLAYING` y `ROUND_END` se ve el `Hud` y se puede abrir
-  `MatchMenu`; en `MATCH_END`, `ResultsOverlay`; de vuelta en `LOBBY` se descarga el nivel y se vuelve a la sala.
+  `MatchMenu`, que en partida local pone la partida en pausa; en `MATCH_END`, `ResultsOverlay`. Después, la partida
+  siguiente vuelve a `LOADING` con otro nivel (partidas encadenadas) o, en `LOBBY`, se descarga el nivel y se vuelve
+  a la sala.
 - **Final oculto.** `LoreProgress` emite `ending_due` en la décima victoria de un jugador de este PC y `ArenaLobby`
-  muestra `EndingOverlay` (`src/lobby/lore_progress.gd:11-13`).
+  muestra `EndingOverlay` al volver a la sala (`src/lobby/lore_progress.gd:11-13`).
 
 ### 4.4.3 Mapa de señales
 
 Las señales aplican el patrón observador (Nystrom, 2014; Godot Engine, s. f.-l): quien emite no conoce a quien
-escucha. La @tab:d6-senales recoge las 46 conexiones del juego, todas hechas por código con `connect` (ninguna en el
-editor). Solo las llamadas al SDK de EOS usan el flag `CONNECT_ONE_SHOT` (`src/net/transports/eos_room.gd:204`,
+escucha. Todas las conexiones del juego se hacen por código con `connect` (ninguna en el editor). La @tab:d6-senales
+recoge las principales, agrupadas por emisor y señal. Solo las llamadas al SDK de EOS usan el flag `CONNECT_ONE_SHOT` (`src/net/transports/eos_room.gd:204`,
 `:240`; `src/net/transports/eos_service.gd:236`); el resto se conecta sin flags, y algunas con `.bind(...)`.
 
 Tabla: Mapa de señales {#tab:d6-senales}
 
 | # | Emisor | Señal | Parámetros | Receptor | Método | Conexión |
 |---|---|---|---|---|---|---|
-| 1 | `NetManager` | `request_received` | `sender: int, kind: int, data: PackedByteArray` | `PlayerRegistry`, `RoundFlow`, `SpawnManager`, `CombatAuthority`, `MatchReferee`, `AbilityAuthority` | `_on_request` | Código: `player_registry.gd:40`, `round_flow.gd:76`, `spawn_manager.gd:35`, `combat_authority.gd:204`, `match_referee.gd:136`, `ability_authority.gd:119` |
+| 1 | `NetManager` | `request_received` | `sender: int, kind: int, data: PackedByteArray` | `PlayerRegistry`, `RoundFlow`, `SpawnManager`, `CombatAuthority`, `MatchReferee`, `AbilityAuthority` | `_on_request` | Código: `player_registry.gd:40`, `round_flow.gd:92`, `spawn_manager.gd:35`, `combat_authority.gd:204`, `match_referee.gd:136`, `ability_authority.gd:119` |
 | 2 | `NetManager` | `event_received` | `seq: int, kind: int, data: PackedByteArray` | `MatchState`, `PlayerRegistry`, `SpawnManager`, `CombatAuthority`, `AbilityAuthority` | `_on_event` | Código: `match_state.gd:118`, `player_registry.gd:41`, `spawn_manager.gd:36`, `combat_authority.gd:205`, `ability_authority.gd:120` |
-| 3 | `NetManager` | `session_started` | `mode: Mode` | `MatchState`, `Main`, `RoundFlow` | `_on_session_started` | Código: `match_state.gd:120`, `main.gd:154`, `round_flow.gd:77` |
-| 4 | `NetManager` | `session_ended` | `reason: StringName` | `MatchState`, `PlayerRegistry`, `SpawnManager`, `Main`, `DeviceJoin` | `_on_session_ended` | Código: `match_state.gd:121`, `player_registry.gd:44`, `spawn_manager.gd:38`, `main.gd:155`, `device_join.gd:156` |
+| 3 | `NetManager` | `session_started` | `mode: Mode` | `MatchState`, `Main`, `RoundFlow` | `_on_session_started` | Código: `match_state.gd:120`, `main.gd:163`, `round_flow.gd:93` |
+| 4 | `NetManager` | `session_ended` | `reason: StringName` | `MatchState`, `PlayerRegistry`, `SpawnManager`, `Main`, `DeviceJoin` | `_on_session_ended` | Código: `match_state.gd:121`, `player_registry.gd:44`, `spawn_manager.gd:38`, `main.gd:164`, `device_join.gd:156` |
 | 5 | `NetManager` | `peer_joined` | `peer_id: int` | `MatchState`, `PlayerRegistry`, `SpawnManager` | `_on_peer_joined` | Código: `match_state.gd:119`, `player_registry.gd:42`, `spawn_manager.gd:37` |
 | 6 | `NetManager` | `peer_left` | `peer_id: int` | `PlayerRegistry` | `host_remove_peer` | Código: `player_registry.gd:43` |
-| 7 | `NetManager` | `state_received` | `sender: int, data: PackedByteArray` | `RagdollRelay`, `WeaponAuthority` | `receive`, `_on_state` | Código: `ragdoll_relay.gd:48`, `weapon_authority.gd:327` |
-| 8 | `multiplayer` (`SceneMultiplayer`) | `peer_connected`, `peer_disconnected`, `connected_to_server`, `connection_failed`, `server_disconnected` | `peer_id: int` o ninguno | `NetManager` | `_on_peer_connected`, `_on_peer_disconnected`, `_on_connected_to_server`, `_on_connection_failed`, `_on_server_disconnected` | Código: `net_manager.gd:119-123` |
-| 9 | `MatchState` | `phase_changed` | `phase: Phase, previous: Phase` | `Main`, `LevelLoader`, `RoundFlow`, `SpawnManager`, `CombatAuthority`, `MatchReferee`, `GameFeel`, `Hud`, `MusicPlayer`, `SfxPlayer`, `CountdownOverlay`, `CameraRig` | `_on_phase_changed` | Código: `main.gd:148`, `level_loader.gd:71`, `round_flow.gd:78`, `spawn_manager.gd:40`, `combat_authority.gd:208`, `match_referee.gd:139`, `game_feel.gd:65`, `hud.gd:207`, `music_player.gd:91`, `sfx_player.gd:142`, `countdown_overlay.gd:51`, `camera_rig.gd:64` |
+| 7 | `NetManager` | `state_received` | `sender: int, data: PackedByteArray` | `RagdollRelay`, `WeaponAuthority` | `receive`, `_on_state` | Código: `ragdoll_relay.gd:48`, `weapon_authority.gd:329` |
+| 8 | `multiplayer` (`SceneMultiplayer`) | `peer_connected`, `peer_disconnected`, `connected_to_server`, `connection_failed`, `server_disconnected` | `peer_id: int` o ninguno | `NetManager` | `_on_peer_connected`, `_on_peer_disconnected`, `_on_connected_to_server`, `_on_connection_failed`, `_on_server_disconnected` | Código: `net_manager.gd:124-128` |
+| 9 | `MatchState` | `phase_changed` | `phase: Phase, previous: Phase` | `Main`, `LevelLoader`, `RoundFlow`, `SpawnManager`, `CombatAuthority`, `MatchReferee`, `GameFeel`, `Hud`, `MusicPlayer`, `SfxPlayer`, `CountdownOverlay`, `CameraRig` | `_on_phase_changed` | Código: `main.gd:157`, `level_loader.gd:71`, `round_flow.gd:94`, `spawn_manager.gd:40`, `combat_authority.gd:208`, `match_referee.gd:139`, `game_feel.gd:65`, `hud.gd:207`, `music_player.gd:91`, `sfx_player.gd:142`, `countdown_overlay.gd:51`, `camera_rig.gd:64` |
 | 10 | `MatchState` | `phase_changed`, `winner_changed` | `phase, previous`; `winner_id: int` | `ResultsOverlay` | `_on_changed` | Código: `results_overlay.gd:100-101` |
 | 11 | `MatchState` | `percent_changed` | `player_id: int, percent: float` | `Hud` | `_on_percent_changed` | Código: `hud.gd:210` |
 | 12 | `MatchState` | `stocks_changed` | `player_id: int, stocks: int` | `Hud` | `_on_stocks_changed` | Código: `hud.gd:209` |
@@ -94,41 +98,45 @@ Tabla: Mapa de señales {#tab:d6-senales}
 | 14 | `MatchState` | `player_ko` | `ko: Protocol.KoEvent` | `GameFeel`, `MatchReferee`, `DecisionTracker` | `_on_player_ko` | Código: `game_feel.gd:64`, `match_referee.gd:140`, `decision_tracker.gd:93` |
 | 15 | `MatchState` | `crown_changed` | `player_id: int` | `MatchReferee` | `_on_crown_changed` | Código: `match_referee.gd:141` |
 | 16 | `PlayerRegistry` | `changed` | — | `InputRouter`, `DeviceJoin`, `Hud`, `ResultsOverlay`, `DecisionTracker`, `ArenaLobby` | `_sync_player_ids`, `_on_registry_changed`, `rebuild`, `refresh`, `_remember_names`, `_on_registry_changed` | Código: `input_router.gd:76`, `device_join.gd:154`, `hud.gd:211`, `results_overlay.gd:102`, `decision_tracker.gd:94`, `arena_lobby.gd:351` |
-| 17 | `PlayerRegistry` | `player_added` | `player_id: int` | `Main`, `SfxPlayer` | `_on_player_added` | Código: `main.gd:147`, `sfx_player.gd:143` |
+| 17 | `PlayerRegistry` | `player_added` | `player_id: int` | `Main`, `SfxPlayer` | `_on_player_added` | Código: `main.gd:156`, `sfx_player.gd:143` |
 | 18 | `PlayerRegistry` | `player_removed` | `player_id: int` | `SpawnManager`, `MatchReferee`, `SfxPlayer` | `_on_player_removed` | Código: `spawn_manager.gd:39`, `match_referee.gd:142`, `sfx_player.gd:144` |
 | 19 | `PlayerRegistry` | `request_denied` | `request_kind: int` | `DeviceJoin` | `_on_request_denied` | Código: `device_join.gd:155` |
-| 20 | `SpawnManager` | `player_spawned` | `player_id: int, node: Node2D` | `Main`, `CombatAuthority`, `MatchReferee`, `AbilityAuthority`, `RagdollRelay`, `FxRig`, `SfxPlayer`, `HitFeel`, `WeaponAuthority`, `ArenaLobby` | `_on_player_spawned` | Código: `main.gd:144`, `combat_authority.gd:203`, `match_referee.gd:143`, `ability_authority.gd:125`, `ragdoll_relay.gd:49`, `fx_rig.gd:194`, `sfx_player.gd:140`, `hit_feel.gd:132`, `weapon_authority.gd:323`, `arena_lobby.gd:356` |
-| 21 | `SpawnManager` | `player_despawned` | `player_id: int` | `SfxPlayer` (suena `SfxLibrary.KO`), `MatchReferee`, `RagdollRelay`, `AbilityAuthority`, `FxRig`, `HitFeel`, `WeaponAuthority` | `_on_player_despawned` | Código: `sfx_player.gd:141`, `match_referee.gd:144`, `ragdoll_relay.gd:50`, `ability_authority.gd:126`, `fx_rig.gd:195`, `hit_feel.gd:133`, `weapon_authority.gd:324` |
-| 22 | `SpawnManager` | `respawn_requested` | `player_id: int` | `RoundFlow` | `_on_respawn_requested` | Código: `round_flow.gd:79` |
+| 20 | `SpawnManager` | `player_spawned` | `player_id: int, node: Node2D` | `Main`, `CombatAuthority`, `MatchReferee`, `AbilityAuthority`, `RagdollRelay`, `FxRig`, `SfxPlayer`, `HitFeel`, `WeaponAuthority`, `ArenaLobby` | `_on_player_spawned` | Código: `main.gd:153`, `combat_authority.gd:203`, `match_referee.gd:143`, `ability_authority.gd:125`, `ragdoll_relay.gd:49`, `fx_rig.gd:226`, `sfx_player.gd:140`, `hit_feel.gd:136`, `weapon_authority.gd:325`, `arena_lobby.gd:356` |
+| 21 | `SpawnManager` | `player_despawned` | `player_id: int` | `SfxPlayer` (suena `SfxLibrary.KO`), `MatchReferee`, `RagdollRelay`, `AbilityAuthority`, `FxRig`, `HitFeel`, `WeaponAuthority` | `_on_player_despawned` | Código: `sfx_player.gd:141`, `match_referee.gd:144`, `ragdoll_relay.gd:50`, `ability_authority.gd:126`, `fx_rig.gd:227`, `hit_feel.gd:137`, `weapon_authority.gd:326` |
+| 22 | `SpawnManager` | `respawn_requested` | `player_id: int` | `RoundFlow` | `_on_respawn_requested` | Código: `round_flow.gd:95` |
 | 23 | `RoundFlow` | `round_starting` | `round_number: int` | `MatchReferee` | `_on_round_starting` | Código: `match_referee.gd:146` |
-| 24 | `RoundFlow` | `start_refused` | `reason: StringName` | `Main` | `_on_start_refused` | Código: `main.gd:146` |
-| 25 | `LevelLoader` | `level_loaded` | `level_id: int` | `Main`, `FxRig`, `TrapAuthority` | `_on_level_loaded` | Código: `main.gd:145`, `fx_rig.gd:197`, `trap_authority.gd:262` |
-| 26 | `LevelLoader` | `level_unloaded` | — | `FxRig`, `TrapAuthority` | `_on_level_unloaded` | Código: `fx_rig.gd:198`, `trap_authority.gd:263` |
-| 27 | `Hitbox` (`Area2D`) | `area_entered` (de Godot) | `area: Area2D` | El propio `Hitbox` | `_on_area_entered` | Código: `hitbox.gd:55` |
-| 28 | `Hitbox` | `victim_hit` | `hurtbox: Hurtbox` | `Stickman` (dueño) | `_on_victim_hit` | Código: `stickman.gd:886` |
+| 24 | `RoundFlow` | `start_refused` | `reason: StringName` | `Main` | `_on_start_refused` | Código: `main.gd:155` |
+| 25 | `LevelLoader` | `level_loaded` | `level_id: int` | `Main`, `FxRig`, `TrapAuthority` | `_on_level_loaded` | Código: `main.gd:154`, `fx_rig.gd:229`, `trap_authority.gd:268` |
+| 26 | `LevelLoader` | `level_unloaded` | — | `FxRig`, `TrapAuthority` | `_on_level_unloaded` | Código: `fx_rig.gd:230`, `trap_authority.gd:269` |
+| 27 | `Hitbox` (`Area2D`) | `area_entered` (de Godot) | `area: Area2D` | El propio `Hitbox` | `_on_area_entered` | Código: `hitbox.gd:75` |
+| 28 | `Hitbox` | `victim_hit` | `hurtbox: Hurtbox` | `Stickman` (dueño) | `_on_victim_hit` | Código: `stickman.gd:979` |
 | 29 | `Stickman` | `hit_proposed` | `proposal: HitProposal` | `CombatAuthority` | `_on_hit_proposed` | Código, al aparecer el stickman: `combat_authority.gd:436` |
-| 30 | `Stickman` | `jumped` | `air: bool` | `SfxPlayer`, `FxRig` | `_on_jumped` | Código con `.bind(...)`: `sfx_player.gd:482`, `fx_rig.gd:486` |
-| 31 | `Stickman` | `knocked_back` | `launch: Vector2` | `SfxPlayer`, `FxRig` | `_on_knocked_back` | Código con `.bind(...)`: `sfx_player.gd:483`, `fx_rig.gd:487` |
-| 32 | `CombatAuthority` | `hit_proposed` | `proposal: HitProposal` | `HitFeel` | `_on_hit_proposed` | Código: `hit_feel.gd:135` |
-| 33 | `CombatAuthority` | `hit_confirmed` | `hit: Protocol.HitEvent` | `HitFeel`, `DecisionTracker`, `TrapAuthority` | `_on_hit_confirmed`, `on_hit`, `_on_hit_confirmed` | Código: `hit_feel.gd:136`, `decision_tracker.gd:97`, `trap_authority.gd:260` |
+| 30 | `Stickman` | `jumped` | `air: bool` | `SfxPlayer`, `FxRig` | `_on_jumped` | Código con `.bind(...)`: `sfx_player.gd:482`, `fx_rig.gd:585` |
+| 31 | `Stickman` | `knocked_back` | `launch: Vector2` | `SfxPlayer`, `FxRig` | `_on_knocked_back` | Código con `.bind(...)`: `sfx_player.gd:483`, `fx_rig.gd:586` |
+| 32 | `CombatAuthority` | `hit_proposed` | `proposal: HitProposal` | `HitFeel` | `_on_hit_proposed` | Código: `hit_feel.gd:139` |
+| 33 | `CombatAuthority` | `hit_confirmed` | `hit: Protocol.HitEvent` | `HitFeel`, `DecisionTracker`, `TrapAuthority` | `_on_hit_confirmed`, `on_hit`, `_on_hit_confirmed` | Código: `hit_feel.gd:140`, `decision_tracker.gd:97`, `trap_authority.gd:266` |
 | 34 | `CombatAuthority` | `hit_committed` | `commit: Protocol.HitCommit` | `MatchReferee`, `DecisionTracker` | `_on_hit_committed`, `on_commit` | Código: `match_referee.gd:148`, `decision_tracker.gd:98` |
-| 35 | `CombatAuthority` | `host_hit_closed` | `hit: Protocol.HitEvent, result: int` | `WeaponAuthority` | `_on_host_hit_closed` | Código: `weapon_authority.gd:321` |
+| 35 | `CombatAuthority` | `host_hit_closed` | `hit: Protocol.HitEvent, result: int` | `WeaponAuthority` | `_on_host_hit_closed` | Código: `weapon_authority.gd:323` |
 | 36 | `AbilityController` | `used` | `use: AbilityMessage` | `AbilityAuthority` | `_on_controller_used` | Código: `ability_authority.gd:462` |
 | 37 | `AbilityAuthority` | `ability_predicted`, `ability_used` | `use: AbilityMessage` | `AbilityFx` | `_on_predicted`, `_on_used` | Código: `ability_fx.gd:132-133` |
-| 38 | `DeviceJoin` | `start_pressed`, `join_refused`, `back_pressed`, `level_step_pressed`, `abilities_toggle_pressed` | `kind, device_id` o `direction: int` | `Main` | `_on_start_pressed`, `_on_join_refused`, `_on_back_pressed`, `_on_level_step`, `_on_abilities_toggle` | Código: `main.gd:149-153` |
-| 39 | `MatchMenu` | `opened`, `closed`, `leave_confirmed` | — | `Main` | `_on_match_menu_toggled`, `_on_match_menu_leave` | Código: `main.gd:473-475` |
-| 40 | `MainMenu` | `play_local_pressed`, `host_pressed`, `join_pressed`, `quit_pressed` | `port: int`; `address: String, port: int` | `Main` | `start_local_game`, `_on_menu_host`, `_on_menu_join`, `_on_menu_quit` | Código: `main.gd:476-479` |
-| 41 | `Options` | `closed` | — | `MatchMenu` (y `MainMenu`, `LobbyMenu`, `SfxPlayer`) | `_on_options_closed` | Código: `match_menu.gd:127`, `sfx_player.gd:569` |
+| 38 | `DeviceJoin` | `start_pressed`, `join_refused`, `back_pressed`, `level_step_pressed`, `abilities_toggle_pressed` | `kind, device_id` o `direction: int` | `Main` | `_on_start_pressed`, `_on_join_refused`, `_on_back_pressed`, `_on_level_step`, `_on_abilities_toggle` | Código: `main.gd:158-162` |
+| 39 | `MatchMenu` | `opened`, `closed`, `leave_confirmed`, `restart_confirmed` | — | `Main` | `_on_match_menu_toggled`, `_on_match_menu_leave`, `_on_match_menu_restart` | Código: `main.gd:489-492` |
+| 40 | `MainMenu` | `play_local_pressed`, `host_pressed`, `join_pressed`, `quit_pressed` | `port: int`; `address: String, port: int` | `Main` | `start_local_game`, `_on_menu_host`, `_on_menu_join`, `_on_menu_quit` | Código: `main.gd:493-496` |
+| 41 | `Options` | `closed` | — | `MatchMenu` (y `MainMenu`, `LobbyMenu`, `SfxPlayer`) | `_on_options_closed` | Código: `match_menu.gd:153`, `sfx_player.gd:569` |
 | 42 | `Options` | `value_changed` | `key: StringName` | `SfxPlayer` | `_on_option_changed` | Código: `sfx_player.gd:568` |
-| 43 | `Settings.events` (`Settings.Events`) | `changed` | `key: StringName` | `Main`, `FxRig`, `Options` | `_on_setting_changed`, `_on_settings_changed` | Código: `main.gd:140`, `fx_rig.gd:199`, `options.gd:140` |
+| 43 | `Settings.events` (`Settings.Events`) | `changed` | `key: StringName` | `Main`, `FxRig`, `Options` | `_on_setting_changed`, `_on_settings_changed` | Código: `main.gd:149`, `fx_rig.gd:231`, `options.gd:140` |
 | 44 | `LoreProgress` | `ending_due` | — | `ArenaLobby` | `show_ending` | Código: `arena_lobby.gd:330` |
 | 45 | `EosRoom` | `room_ready`, `owner_found`, `failed` | `code: String`; `owner_id: String`; `reason: String` | `ArenaLobby` | `_on_eos_room_ready`, `_on_eos_owner_found`, `_on_eos_failed` | Código: `arena_lobby.gd:302-304` |
 | 46 | `Input` (de Godot) | `joy_connection_changed` | `device: int, connected: bool` | `InputRouter`, `DeviceJoin` | `_on_joy_connection_changed` | Código: `input_router.gd:79`, `device_join.gd:158` |
+| 47 | `SceneTree` (de Godot) | `physics_frame` | — | `Main` | `_poll_view_keys` (F2 y F3, también con la partida en pausa) | Código: `main.gd:165` |
+| 48 | `WeaponAuthority` | `dry_fired` | `player_id: int` | `EmptyGunMarker` | `_on_dry_fired` | Código: `empty_gun_marker.gd:56` |
+| 49 | `LobbyMenu` (botón `Creditos`) y `CreditsScreen` | `pressed`; `closed` | — | `LobbyMenu` | `_on_credits`, `_on_credits_closed` | Código: `lobby_menu.gd:134`, `:153` |
 
 Nota. Las rutas son relativas a `src/`. El sonido por `knocked_back` está apagado mientras `HitFeel` hace sonar los
-golpes (`src/fx/hit_feel.gd:128-130`). Las señales `Stickman.dropped`, `flinched`, `shield_raised`, `shield_dropped` y
+golpes (`src/fx/hit_feel.gd:132-134`). Las señales `Stickman.dropped`, `flinched`, `shield_raised`, `shield_dropped` y
 `hit_parried` no las conecta el juego: las usan las pruebas (`tests/unit/test_shield.gd`, `test_hitstun.gd`,
-`test_combat_authority.gd`).
+`test_combat_authority.gd`). Tampoco conecta el juego `TrapAuthority.trap_ko`, que se emite cuando una trampa mortal
+cuesta una vida (`src/levels/traps/trap_authority.gd:525`).
 
 ### 4.4.4 Input Map
 
@@ -146,13 +154,13 @@ Tabla: Input Map y botones del mando {#tab:input-map}
 
 | Acción | Teclado y ratón | Mando | Efecto en el juego | Requisito |
 |---|---|---|---|---|
-| `kb1_move_left`, `kb1_move_right`, `kb1_move_up`, `kb1_move_down` | A, D, W, S | Stick izquierdo o cruceta | Mover al jugador del teclado 1; abajo y saltar sobre una plataforma atravesable la deja atrás | RF-17, RF-47 |
+| `kb1_move_left`, `kb1_move_right`, `kb1_move_up`, `kb1_move_down` | A, D, W, S | Stick izquierdo o cruceta | Mover al jugador del teclado 1; abajo y saltar sobre una plataforma atravesable la deja atrás; abajo mantenido 15 ticks, de pie y sin moverse, agacha | RF-17, RF-47 |
 | `kb1_jump` | W o Espacio | A (`JOY_BUTTON_A`) | Saltar desde el suelo y, en el aire, doble salto | RF-17, RF-18, RF-47 |
 | `kb1_attack` | Clic izquierdo (`button_index` 1) | X (`JOY_BUTTON_X`) | Atacar: toque = jab; mantener 0,30 s o más y soltar = golpe fuerte; con arma, usa el arma | RF-19, RF-28, RF-29, RF-47 |
 | `kb1_block` | Clic derecho (`button_index` 2) | B (`JOY_BUTTON_B`) | Escudo hacia donde se apunta | RF-20, RF-47 |
 | `kb1_ability` | Q | Y (`JOY_BUTTON_Y`) | Habilidad del color (Embestida, Blink, Pisoton u Onda de choque) | RF-22, RF-23, RF-24, RF-25, RF-47 |
 | `kb1_throw` | F | RB (`JOY_BUTTON_RIGHT_SHOULDER`) | Lanzar el arma que se lleva | RF-27, RF-47 |
-| `kb2_move_left`, `kb2_move_right`, `kb2_move_up`, `kb2_move_down` | Flechas izquierda, derecha, arriba y abajo | — | Mover al jugador del teclado 2 | RF-17, RF-47 |
+| `kb2_move_left`, `kb2_move_right`, `kb2_move_up`, `kb2_move_down` | Flechas izquierda, derecha, arriba y abajo | — | Mover al jugador del teclado 2 (también bajar de una plataforma y agacharse) | RF-17, RF-47 |
 | `kb2_jump` | Flecha arriba o Ctrl | — | Saltar y doble salto (teclado 2) | RF-17, RF-18, RF-47 |
 | `kb2_attack` | C | — | Atacar (teclado 2) | RF-19, RF-47 |
 | `kb2_block` | V | — | Escudo (teclado 2) | RF-20, RF-47 |
@@ -174,7 +182,7 @@ Tabla: Teclas y botones fijos en el código {#tab:d6-teclas-fijas}
 
 | Uso | Teclado | Mando | Dónde vale | Fuente |
 |---|---|---|---|---|
-| Abrir y cerrar el menú de la partida | Esc (`MatchMenu.OPEN_KEY`) | Start (`OPEN_PAD_BUTTON`) | `COUNTDOWN`, `PLAYING`, `ROUND_END` | `src/ui/match_menu.gd:33-34` |
+| Abrir y cerrar el menú de la partida (en partida local, además, pausa) | Esc (`MatchMenu.OPEN_KEY`) | Start (`OPEN_PAD_BUTTON`) | `COUNTDOWN`, `PLAYING`, `ROUND_END` | `src/ui/match_menu.gd:43-44` |
 | Menú de la sala (`LobbyMenu`) | Esc | Start de un mando que ya maneja a un jugador | Sala de entrada | `src/lobby/lobby_menu.gd:4-5` |
 | Unirse en la sala | Cualquier tecla de juego de su disposición (el teclado 1 también con clic) | A, Start, cruceta o stick izquierdo | Sala de entrada | `src/input/device_join.gd:34-41` |
 | Salir de la sala | Mantener 0,7 s Tab (teclado 1) o Retroceso (teclado 2) | Mantener Back | Sala de entrada | `src/input/device_join.gd:42` |
@@ -200,22 +208,22 @@ Tabla: Capas y máscaras de colisión {#tab:capas}
 | 3 a 6 | `body_p1`, `body_p2`, `body_p3`, `body_p4` | Los 11 `Segment` del jugador 0 a 3 (`Layers.body(player_id)`) | Nadie: la máscara de los cuerpos es solo `WORLD` | Cuerpos del ragdoll; sin choque entre jugadores ni con uno mismo |
 | 7 | `weapon_loose` | Cuerpo de `LooseWeapon` | Rayo de `GunHost` que busca el arma que se recoge | Armas sueltas |
 | 8 | `projectile` | Ninguno (reservada) | — | Los proyectiles se simulan con rayos (`ProjectilePath`) |
-| 9 | `hitbox` | `Hitbox` del stickman (detecta solo en la fase `ACTIVE` del ataque) y el de las habilidades (`AbilityHitbox`) | — (el hitbox es quien detecta) | Zona con la que golpea un ataque |
-| 10 | `hurtbox` | Tres `Hurtbox` por jugador (cabeza, pecho y cadera), en `Stickman` y en `StickmanPuppet`; máscara 0 | `Hitbox` (máscara `HURTBOX`), `ThrownSensor` de `LooseWeapon`, rayos de disparo y de proyectil | Zonas que reciben golpes |
+| 9 | `hitbox` | `Hitbox` del stickman, con sus cápsulas `Shape` y `LowShape` (detecta solo en la fase `ACTIVE` del ataque), y el de las habilidades (`AbilityHitbox`) | — (el hitbox es quien detecta) | Zona con la que golpea un ataque |
+| 10 | `hurtbox` | Once `Hurtbox` por jugador (uno por segmento: cabeza, pecho, cadera, brazos y piernas), en `Stickman` y en `StickmanPuppet`; máscara 0 | `Hitbox` (máscara `HURTBOX`), `ThrownSensor` de `LooseWeapon`, rayos de disparo y de proyectil | Zonas que reciben golpes |
 | 11 | `pickup` | `PickupArea` del arma (máscara 0) | `PickupSensor` del jugador (máscara `PICKUP`) | Recoger armas |
 | 12 | `hazard` | Ninguno (reservada) | — | Las trampas detectan por geometría (`Trap`, `TrapAuthority`), no por capas |
 
 Nota. Las capas 8 y 12 tienen nombre pero ningún nodo las usa (deuda técnica DT-10, capítulo 5.5). `BoxAuthority` crea sus cajas
 directamente en el `PhysicsServer2D` con capa 1 y máscara 0 o 1 (`src/levels/mechanics/box_authority.gd:487-498`).
-Fuentes: `src/levels/level_01.tscn:18-45`; `src/stickman/stickman_builder.gd:25-27`; `src/combat/hitbox.gd:44-45`;
-`src/combat/hurtbox.gd:37-40`; `src/weapons/loose_weapon.gd:81-82`, `:109-110`; `src/weapons/pickup_area.gd:21-37`.
+Fuentes: `src/levels/level_01.tscn:18-45`; `src/stickman/stickman_builder.gd:25-27`; `src/combat/hitbox.gd:58-59`;
+`src/combat/hurtbox.gd:50-51`; `src/weapons/loose_weapon.gd:81-82`, `:109-110`; `src/weapons/pickup_area.gd:21-37`.
 
 ## 4.5 Modelo de datos y persistencia
 
 ### 4.5.1 Recursos personalizados
 
 Los números del juego están en recursos de datos: clases que extienden `Resource` y se guardan como `.tres` en
-`data/` (@tab:d6-recursos). Al arrancar, `ContentDB.report_problems()` (`src/game/main.gd:143`) y
+`data/` (@tab:d6-recursos). Al arrancar, `ContentDB.report_problems()` (`src/game/main.gd:152`) y
 `AbilityDB.report_problems()` (`src/abilities/ability_authority.gd:118`) llaman al `validate()` de cada recurso y
 avisan de los valores fuera de rango.
 
@@ -227,10 +235,10 @@ Tabla: Recursos personalizados del juego {#tab:d6-recursos}
 | `ShieldData` | `src/combat/shield_data.gd` | `data/shield.tres` | `raise_ticks` = 2, `max_hold_ticks` = 120, `cooldown_ticks` = 120, `cover_degrees` = 100.0 | `ContentDB.get_shield()` |
 | `WeaponData` | `src/weapons/weapon_data.gd` | 19 en `data/weapons/` | `id`, `kind`, `ammo`, `damage`, empuje, `fire_cooldown_ticks`, `projectile`, `melee_attack_id` | `ContentDB` |
 | `Ability` y sus subclases | `src/abilities/ability.gd` y `ability_*.gd` | `data/abilities/`: `dash.tres` (Embestida, rojo), `blink.tres` (Blink, amarillo), `stomp.tres` (Pisoton, verde), `shockwave.tres` (Onda de choque, azul) | `id`, `display_name`, `color_id`, `cooldown_ticks`, `attack`, `hit_window_ticks` y los propios de cada habilidad | `AbilityDB` |
-| `StickmanConfig` | `src/stickman/stickman_config.gd` | `data/stickman_config.tres` | Masas, largos y radios de los 11 huesos, músculos, `air_jumps` = 1, `coyote_ticks` = 12, `jump_buffer_ticks` = 18, `max_launch_speed` = 2600.0 | `SpawnManager.CONFIG` |
+| `StickmanConfig` | `src/stickman/stickman_config.gd` | `data/stickman_config.tres` | Masas, largos y radios de los 11 huesos, músculos, `air_jumps` = 1, `coyote_ticks` = 12, `jump_buffer_ticks` = 18, `max_launch_speed` = 2600.0, `crouch_drop` = 32.0, `crouch_delay_ticks` = 15 | `SpawnManager.CONFIG` |
 | `SlowMotionData` | `src/fx/slow_motion_data.gd` | `data/slow_motion.tres` | `min_scale` = 0.3, `ramp_in_seconds`, `hold_seconds`, `ramp_out_seconds` | `GameFeel` |
 | `LevelDef` | `src/levels/level_def.gd` | 55 en `data/maps/` (por tema: `boss` 4, `castle` 12, `factory` 12, `halloween` 7, `laser` 8, `lava` 8, `woods` 4) | `id`, `theme`, `display_name`, `solids`, `platforms`, `spawns`, `blast_rect`, `pieces`, `weapons` | `LevelCatalog` |
-| `MechGuardian` y otros parámetros de piezas (`MechBelt`, `MechBlink`, `MechCrush`, `MechFrost`, `MechKeg`, `MechLink`, `MechPath`, `MechSink`, `MechStack`, `MechSweep`, `MechSwing`) | `src/levels/mechanics/` | Dentro de las piezas de cada `LevelDef` | `MechGuardian`: `toughness` = 60, `stun_ms` = 3000, `min_strike_damage` = 8.0, `period_ms` = 4000 | `HazardAnchor.params` |
+| `MechGuardian` y otros parámetros de piezas (`MechBelt`, `MechBlink`, `MechCrush`, `MechFrost`, `MechKeg`, `MechLink`, `MechPath`, `MechSink`, `MechStack`, `MechSweep`, `MechSwing`) | `src/levels/mechanics/` | Dentro de las piezas de cada `LevelDef` | `MechGuardian`: `toughness` = 60, `stun_ms` = 3000, `min_strike_damage` = 8.0, `period_ms` = 4000, `stage_ms` = 40000 | `HazardAnchor.params` |
 
 ### 4.5.2 Constantes de configuración
 
@@ -240,11 +248,12 @@ Tabla: Constantes de configuración principales {#tab:d6-constantes}
 
 | Constante | Valor | Script |
 |---|---|---|
-| `Protocol.VERSION` | 23 | `src/net/protocol.gd:10` |
+| `Protocol.VERSION` | 26 | `src/net/protocol.gd:10` |
 | `Protocol.DEFAULT_PORT` | 24565 | `src/net/protocol.gd:11` |
 | `MatchRules.DEFAULT_STOCKS` y `DEFAULT_TIME_LIMIT_S` | 3 vidas y 300 s | `src/core/match_rules.gd:14-15` |
 | `MatchRules.RESPAWN_DELAY_MS`, `INVINCIBLE_MS` y `END_PAUSE_MS` | 1500, 2000 y 700 ms | `src/core/match_rules.gd:17-26` |
-| `RoundFlow.COUNTDOWN_MS` y `LOAD_TIMEOUT_MS` | 3000 y 10000 ms | `src/game/round_flow.gd:38-39` |
+| `RoundFlow.COUNTDOWN_MS` y `LOAD_TIMEOUT_MS` | 3000 y 10000 ms | `src/game/round_flow.gd:45-46` |
+| `Main.LEAVE_MATCH_END_MS` | 1000 ms (`MATCH_END` tras `Salir al lobby`) | `src/game/main.gd:66` |
 | `NetManager.CONNECT_TIMEOUT_MS` | 8000 ms | `src/autoload/net_manager.gd:62` |
 | `SilenceWatch.WARN_MS` y `TIMEOUT_MS` | 2000 y 4000 ms | `src/net/silence_watch.gd:17-20` |
 | `CombatAuthority.RESULT_TIMEOUT_MS` y `REACH_MARGIN` | 400 ms y 250.0 px | `src/combat/combat_authority.gd:115-121` |
@@ -252,6 +261,7 @@ Tabla: Constantes de configuración principales {#tab:d6-constantes}
 | `ArenaLobby.ELIMINATION_PERCENT` | 50.0 % | `src/lobby/arena_lobby.gd:96` |
 | `WeaponAuthority.MAX_LOOSE` | 3 armas sueltas | `src/weapons/weapon_authority.gd:140` |
 | `LoreProgress.WINS_FOR_ENDING` | 10 victorias | `src/lobby/lore_progress.gd:13` |
+| `MechBoss.STAGES` y `STAGE_PACE` | 3 fases; vuelta de 1, 0,85 y 0,7 veces `period_ms` | `src/levels/mechanics/mech_boss.gd:31-32` |
 | `Settings.VERSION` | 1 | `src/core/settings.gd:32` |
 
 ### 4.5.3 Persistencia
@@ -259,8 +269,7 @@ Tabla: Constantes de configuración principales {#tab:d6-constantes}
 El juego no guarda partidas: guarda la configuración y el progreso del lore en un solo archivo, `user://settings.cfg`,
 con el formato `ConfigFile` de Godot (Godot Engine, s. f.-g). Como `project.godot` fija
 `config/use_custom_user_dir=true` y `config/custom_user_dir_name="stick-brawl"`, `user://` es una carpeta propia del
-juego dentro de la carpeta de datos del usuario (Godot Engine, s. f.-n) [PENDIENTE: comprobar la ruta exacta en un PC
-con el build exportado]. La clase `Settings` (`src/core/settings.gd`) es la única que lee y escribe ese archivo; no es
+juego dentro de la carpeta de datos del usuario (Godot Engine, s. f.-n). La clase `Settings` (`src/core/settings.gd`) es la única que lee y escribe ese archivo; no es
 un autoload sino una clase con estado estático. La @tab:persistencia es el esquema del archivo.
 
 Tabla: Esquema de user://settings.cfg {#tab:persistencia}
@@ -304,9 +313,10 @@ Nota. Fuente: `src/core/settings.gd:32-123` (claves, rangos y valores por defect
 Las decisiones de arquitectura se registraron mientras se construía el juego, en `docs/DECISIONS.md`. Para el parcial
 se pasan al formato de Nygard (2011): título, estado, contexto, decisión, consecuencias y alternativas descartadas
 (Tabla 23 de la guía). Los ADR-001 a ADR-009 se escribieron durante un desarrollo dirigido con agentes de IA
-(Anthropic, s. f.) y los aprobó Erick Ocampo; los ADR-010 a ADR-013 recogen las decisiones del equipo del 2026-10-23
-para el parcial. Cada ADR está también como archivo Markdown en `docs/adr/`, con su índice en `docs/adr/README.md`.
-La @tab:adr es el índice.
+(Anthropic, s. f.) y los aprobó Erick Ocampo; los ADR-010 a ADR-013 recogen las decisiones del equipo para el parcial
+y los ADR-014 a ADR-017, las decisiones de Erick en las sub-fases P7, P8a, P8b y P10 (en `docs/DECISIONS.md` con los
+nombres ADR-010b, ADR-010c, ADR-010d y ADR-011). Del ADR-010 al ADR-017 tienen su archivo Markdown en `docs/adr/`,
+con su índice en `docs/adr/README.md`. La @tab:adr es el índice.
 
 Tabla: Índice de los registros de decisiones de arquitectura {#tab:adr}
 
@@ -321,13 +331,18 @@ Tabla: Índice de los registros de decisiones de arquitectura {#tab:adr}
 | ADR-007 | Reintento de pares de red intermitentes en el gate | 2026-10-14 | Aceptada | `docs/adr/ADR-007-reintento-pares-red.md` |
 | ADR-008 | Epic Online Services con la parte nativa de EOSG | 2026-10-18 | Aceptada | `docs/adr/ADR-008-eos-eosg.md` |
 | ADR-009 | Publicar en itch.io con butler | 2026-10-19 | Aceptada | `docs/adr/ADR-009-itch-butler.md` |
-| ADR-010 | Ragdoll activo con `RigidBody2D` y articulaciones en lugar de `CharacterBody2D` | 2026-10-23 (origen 2026-10-07) | Aceptada [PENDIENTE: fecha de aprobación del docente] | `docs/adr/ADR-010-ragdoll-sin-characterbody2d.md` |
-| ADR-011 | Godot 4.7.2 en lugar de 4.5 | 2026-10-23 (origen 2026-10-07) | Aceptada [PENDIENTE: fecha de aprobación del docente] | `docs/adr/ADR-011-godot-4-7-2.md` |
-| ADR-012 | Teclado leído del Input Map por tecla física | 2026-10-23 | Aceptada [PENDIENTE: commit de P3] | `docs/adr/ADR-012-input-map-tecla-fisica.md` |
-| ADR-013 | Pausa solo en partida local con el árbol en pausa | [PENDIENTE: al construir P1] | Propuesta | `docs/adr/ADR-013-pausa-local.md` |
+| ADR-010 | Ragdoll activo con `RigidBody2D` y articulaciones en lugar de `CharacterBody2D` | 2026-10-23 (origen 2026-10-07) | Aceptada | `docs/adr/ADR-010-ragdoll-sin-characterbody2d.md` |
+| ADR-011 | Godot 4.7.2 en lugar de 4.5 | 2026-10-23 (origen 2026-10-07) | Aceptada | `docs/adr/ADR-011-godot-4-7-2.md` |
+| ADR-012 | Teclado leído del Input Map por tecla física | 2026-10-23 | Aceptada | `docs/adr/ADR-012-input-map-tecla-fisica.md` |
+| ADR-013 | Pausa solo en partida local con el árbol en pausa | 2026-10-23/24 | Aceptada | `docs/adr/ADR-013-pausa-local.md` |
+| ADR-014 | Las trampas pueden matar | 2026-10-24 | Aceptada | `docs/adr/ADR-014-trampas-mortales.md` |
+| ADR-015 | Los guardianes cambian de fase con el tiempo y castigan más | 2026-10-25 | Aceptada | `docs/adr/ADR-015-fases-guardianes.md` |
+| ADR-016 | Un ataque nuevo por guardián, mortal en la fase 3 | 2026-10-25 | Aceptada | `docs/adr/ADR-016-ataque-nuevo-guardianes.md` |
+| ADR-017 | Las partidas se encadenan sin volver a la sala | 2026-10-26 | Aceptada | `docs/adr/ADR-017-partidas-encadenadas.md` |
 
-Nota. Ningún ADR está reemplazado. Los nueve primeros no tenían campo "Estado" en `docs/DECISIONS.md`: se registran
-como aceptados porque siguen vigentes en el código.
+Nota. Ningún ADR está reemplazado. ADR-014 reemplaza una regla del plan, no un ADR: "una trampa nunca mata por sí
+sola". Los nueve primeros no tenían campo "Estado" en `docs/DECISIONS.md`: se registran como aceptados porque siguen
+vigentes en el código.
 
 Tabla: ADR-001. Cómo se detectan los errores de Godot por línea de comandos {#tab:d6-adr-001}
 
@@ -433,10 +448,10 @@ Tabla: ADR-010. Ragdoll activo con RigidBody2D y articulaciones en lugar de Char
 | Campo | Contenido |
 |---|---|
 | ID, título y fecha | ADR-010. Ragdoll activo con `RigidBody2D` y articulaciones en lugar de `CharacterBody2D`. Origen 2026-10-07 (decisión C1 y ADR-003 y ADR-004); ratificada por el equipo el 2026-10-23 |
-| Estado | Aceptada [PENDIENTE: fecha de aprobación del docente] |
+| Estado | Aceptada |
 | Contexto | La Tabla 3 de la guía pide, para el elemento Física, cuerpos `CharacterBody2D` con `move_and_slide()` y además cuerpos rígidos, áreas o articulaciones. La seña del juego es el ragdoll blando: los luchadores tropiezan, salen volando y caen como muñecos |
 | Decisión | Cada jugador son 11 `Segment` (`extends RigidBody2D`, `src/stickman/segment.gd:2`) unidos por 10 `PinJoint2D`, movidos por músculos (ADR-004) sobre Rapier 2D (ADR-002). No se añade ningún `CharacterBody2D`. El elemento Física se cumple con cuerpos rígidos con los que se interactúa, áreas (`Hitbox`, `Hurtbox`, `PickupArea`) y articulaciones, y con las capas documentadas en 4.4.5 |
-| Consecuencias | El movimiento sale de fuerzas y no de `move_and_slide()`, lo que da el estilo del juego pero exige afinar músculos y equilibrio (`docs/TUNING.md`). Riesgo R-02: el docente puede dar el elemento Física por incompleto; se mitiga con este ADR y su aprobación escrita |
+| Consecuencias | El movimiento sale de fuerzas y no de `move_and_slide()`, lo que da el estilo del juego pero exige afinar músculos y equilibrio (`docs/TUNING.md`). Riesgo R-02: el elemento Física puede darse por incompleto; se mitiga con este ADR, que documenta con qué nodos se cumple |
 | Alternativas descartadas | Un `CharacterBody2D` que mueve al jugador con un ragdoll solo visual (pierde la física de los golpes y los lanzamientos); un `CharacterBody2D` añadido solo para cumplir la guía, sin uso real (la guía no cuenta lo que no tiene efecto en el juego) |
 
 Tabla: ADR-011. Godot 4.7.2 en lugar de 4.5 {#tab:d6-adr-011}
@@ -444,10 +459,10 @@ Tabla: ADR-011. Godot 4.7.2 en lugar de 4.5 {#tab:d6-adr-011}
 | Campo | Contenido |
 |---|---|
 | ID, título y fecha | ADR-011. Godot 4.7.2 en lugar de 4.5. Origen 2026-10-07 (commit `2097a68`, "initialize godot 4.7.2 project"); ratificada por el equipo el 2026-10-23 |
-| Estado | Aceptada [PENDIENTE: fecha de aprobación del docente] |
+| Estado | Aceptada |
 | Contexto | La guía pide Godot 4.5 o una versión 4.5.x. El proyecto empezó con Godot 4.7.2 y depende de Rapier 2D 0.36.0 (appsinacup, s. f.), cuyo `godot-rapier2d.gdextension` declara `compatibility_minimum = 4.7` |
 | Decisión | Mantener Godot 4.7.2-stable (`4.7.2.stable.official.ed1daf0bf`), con plantillas de exportación de la misma versión (`VERSIONS.md`; `config/features` con "4.7" en `project.godot`) |
-| Consecuencias | El proyecto no abre en Godot 4.5: Rapier no carga y el juego usaría el motor de física de Godot sin avisar (por eso `engine_probe` es el primer escenario del gate). Riesgo R-01: la guía dice que un proyecto que no abre en 4.5 no se califica; se mitiga con este ADR y la aprobación escrita del docente antes de la entrega |
+| Consecuencias | El proyecto no abre en Godot 4.5: Rapier no carga y el juego usaría el motor de física de Godot sin avisar (por eso `engine_probe` es el primer escenario del gate). Riesgo R-01: la guía dice que un proyecto que no abre en 4.5 no se califica; se mitiga con este ADR, que explica por qué el proyecto necesita Godot 4.7 |
 | Alternativas descartadas | Bajar a Godot 4.5 (obliga a cambiar de motor de física, contra ADR-002, y a repetir todas las mediciones); una versión antigua de Rapier compatible con 4.5 (no probada y con los fallos que ADR-002 midió) |
 
 Tabla: ADR-012. Teclado leído del Input Map por tecla física {#tab:d6-adr-012}
@@ -455,7 +470,7 @@ Tabla: ADR-012. Teclado leído del Input Map por tecla física {#tab:d6-adr-012}
 | Campo | Contenido |
 |---|---|
 | ID, título y fecha | ADR-012. Teclado leído del Input Map por tecla física. 2026-10-23 (sub-fase P3) |
-| Estado | Aceptada [PENDIENTE: commit de P3 en `main`] |
+| Estado | Aceptada. Entró en `main` con el pull request #1 (sub-fase P3) |
 | Contexto | La guía pide que cada movimiento tenga su acción en el Input Map. Hasta la versión 0.2.0 las teclas eran constantes de `KeyboardInputProvider`. Dos jugadores comparten el teclado y en Godot 4.7 todo el teclado es un solo dispositivo, así que `Input.is_action_pressed` no distingue a quién pertenece la pulsación |
 | Decisión | Declarar 18 acciones `kb1_*` y `kb2_*` en el Input Map, con las mismas teclas de antes guardadas como `physical_keycode`. `KeyboardInputProvider` lee las teclas de cada acción con `InputMap.action_get_events` y mira cada una con `Input.is_physical_key_pressed`. El mando sigue con las constantes de `GamepadInputProvider` |
 | Consecuencias | Las teclas se ven y se cambian en el editor y no dependen de la distribución del teclado. `ControlsScreen` muestra lo que dice el Input Map. `test_input_map_actions.gd` comprueba que las acciones existen y coinciden con las constantes. Sigue sin haber remapeo dentro del juego (Won't) |
@@ -465,9 +480,53 @@ Tabla: ADR-013. Pausa solo en partida local con el árbol en pausa {#tab:d6-adr-
 
 | Campo | Contenido |
 |---|---|
-| ID, título y fecha | ADR-013. Pausa solo en partida local con el árbol en pausa. [PENDIENTE: fecha al construir P1] |
-| Estado | Propuesta |
-| Contexto | La guía pide pausa y reinicio en el nivel completo. Hoy no hay pausa: `MatchMenu` dice "La partida sigue: aqui no hay pausa". El plan prohibía `paused` durante la partida (`docs/PLAN.md:251-252`) y la decisión D11 dice "Pausa: solo offline; en online no hay pausa" (`docs/DECISIONS.md:30`) |
-| Decisión | (Propuesta) En partida local, Esc o Start abren `MatchMenu` y pausan el árbol con `get_tree().paused`; `MatchMenu`, la interfaz y `GameFeel` siguen con `PROCESS_MODE_ALWAYS`. Se añade `Reiniciar ronda` (partida local o anfitrión). En red no hay pausa |
-| Consecuencias | (Previstas) Contradice `docs/PLAN.md:251-252`, que habrá que anotar. Hay que comprobar que la física no avanza en pausa y que vuelve a moverse al reanudar |
-| Alternativas descartadas | Pausa también en red (va contra D11 y RN-17); detener solo la física con `Engine.time_scale` (la regla del proyecto lo reserva a `GameFeel`) |
+| ID, título y fecha | ADR-013. Pausa solo en partida local con el árbol en pausa. 2026-10-23/24 (sub-fase P1, commit `07e82af`, pull request #2) |
+| Estado | Aceptada |
+| Contexto | La guía pide pausa y reinicio en el nivel completo. Hasta la versión 0.2.0, `MatchMenu` decía "La partida sigue: aqui no hay pausa". El plan prohibía `paused` durante la partida (`docs/PLAN.md:251-252`) y la decisión D11 dice "Pausa: solo offline; en online no hay pausa" (`docs/DECISIONS.md:30`) |
+| Decisión | En una partida en este PC, sin sesión de red, Esc o Start abren `MatchMenu` y `Main._apply_pause` pone el árbol en pausa (`get_tree().paused`) y congela la hora de la partida (`NetManager.set_clock_frozen`), porque el reloj de la ronda, las reapariciones, los enfriamientos y las trampas se calculan con ella. El menú, los sonidos, la música, `NetManager`, `GameFeel` y `DebugHarness` siguen (`PROCESS_MODE_ALWAYS`). Se añade `Reiniciar ronda` (partida local o anfitrión), con confirmación: `RoundFlow.host_restart_round` vuelve a anunciar `LOADING` con la misma ronda y el mismo nivel, y todos empiezan con 0 % y las vidas completas. En red no hay pausa y el menú dice "En linea la partida no se pausa" |
+| Consecuencias | `docs/PLAN.md` anota el cambio junto a la regla que lo prohibía, que sigue valiendo para el *hit-stop* y para las partidas en red. F2 y F3 se leen con la señal `physics_frame` del árbol para que funcionen también en pausa. Lo comprueban `test_pause_clock.gd` (5 pruebas) y el escenario `pause_local`: con la pausa, ningún cuerpo se mueve más de 1 px en 240 ticks y la hora no avanza; al seguir, el jugador vuelve a moverse en 2 ticks o menos; `Reiniciar ronda` deja a todos con 0 % y las vidas completas |
+| Alternativas descartadas | Pausa también en red (va contra D11 y RN-17); detener solo la física con `Engine.time_scale` (la regla del proyecto lo reserva a `GameFeel`); pausar el árbol sin congelar la hora de la partida (al seguir saltarían el reloj de la ronda, las reapariciones, los enfriamientos y las trampas) |
+
+Tabla: ADR-014. Las trampas pueden matar {#tab:d6-adr-014}
+
+| Campo | Contenido |
+|---|---|
+| ID, título y fecha | ADR-014. Las trampas pueden matar. 2026-10-24 (sub-fase P7, pull request #8); en `docs/DECISIONS.md`, ADR-010b |
+| Estado | Aceptada |
+| Contexto | Caer en una trampa castigaba muy poco (10 a 15 %), y en el juego de referencia casi todas las trampas matan. El plan decía que "una trampa nunca mata por sí sola" |
+| Decisión | Decisión de Erick, un término medio ("mixto"): la lava, los dos láseres y las paredes que aplastan matan al tocarlos (`Trap.LETHAL_KINDS`); los pinchos, la sierra y la bola de pinchos hacen 35, 30 y 40 % y lanzan más, de modo que sacan del nivel a partir de un 80 % aproximado y nunca con menos del 30 %. El PC de la víctima detecta el toque pero no predice el lanzamiento; el anfitrión lo valida y decide el KO (`MatchReferee.host_trap_ko`, causa `KoCause.TRAP`) |
+| Consecuencias | `Protocol.VERSION` sube a 24. El KO se acredita a quien golpeó a la víctima hace poco, como cualquier KO. El escudo no salva de una trampa mortal. Las paredes avisan antes de cerrarse: los dientes parpadean en rojo y tiemblan, y el hueco se marca en rojo. Lo comprueban `test_trap_lethal.gd` y los escenarios de trampas del gate |
+| Alternativas descartadas | Mantener la regla del plan, en la que ninguna trampa mata; que todas maten, como en el juego de referencia |
+
+Tabla: ADR-015. Los guardianes cambian de fase con el tiempo y castigan más {#tab:d6-adr-015}
+
+| Campo | Contenido |
+|---|---|
+| ID, título y fecha | ADR-015. Los guardianes cambian de fase con el tiempo y castigan más. 2026-10-25 (sub-fase P8a, pull request #9); en `docs/DECISIONS.md`, ADR-010c |
+| Estado | Aceptada |
+| Contexto | Erick pidió jefes mejorados: más castigo y fases según el tiempo. El pedido se partió en dos sub-fases, también por decisión suya: P8a (fases, castigo y avisos) y P8b (ataque nuevo, ADR-016) |
+| Decisión | Los guardianes del tema Jefes (mapas 160 a 163) pasan por tres fases según la hora de la ronda: de 0 a 40 s, de 40 a 80 s y desde 80 s (`MechBoss.get_stage_at`, `MechGuardian.stage_ms` = 40000). Cada fase va más rápida (la vuelta dura 1, 0,85 y 0,7 veces `period_ms`), lleva los ojos y un aura del color de la fase y se anuncia con un destello y un rugido. Sus golpes castigan de 25 a 30 % y no matan al tocarlos: sacan del nivel desde un 75 % aproximado y nunca con menos del 30 %. Mientras avisa, cada guardián marca en rojo dónde va a pegar |
+| Consecuencias | Todo sigue siendo función pura de la hora de la ronda (`get_stage_at`, `get_turn_at`): el anfitrión y los clientes calculan lo mismo sin enviar nada. `Protocol.VERSION` sube a 25 porque una build anterior calcularía otro patrón. Una fase empieza con la primera vuelta que arranca a partir de su hora, así que la fase 3 puede llegar una vuelta más tarde (a los 80,8 s con 4000 ms). Los avisos duran lo mismo en todas las fases. El golpe de un guardián aturde como el de un jugador (hasta 1,2 s) |
+| Alternativas descartadas | Aturdir con el tope de 0,3 s de las trampas fijas: con ese tope nadie lanzado de lado salía del nivel |
+
+Tabla: ADR-016. Un ataque nuevo por guardián, mortal en la fase 3 {#tab:d6-adr-016}
+
+| Campo | Contenido |
+|---|---|
+| ID, título y fecha | ADR-016. Un ataque nuevo por guardián, mortal en la fase 3. 2026-10-25 (sub-fase P8b, pull request #12); en `docs/DECISIONS.md`, ADR-010d |
+| Estado | Aceptada |
+| Contexto | Segunda parte del pedido de jefes mejorados (ADR-015): cada guardián del trono necesitaba un ataque nuevo, con aviso, que pudiera costar la vida |
+| Decisión | Desde la fase 2, las vueltas impares del patrón son del ataque nuevo (`MechBoss.is_new_attack_at`): lluvia de rocas del Portero (cuadros rojos en el suelo 900 ms antes), tajo bajo de la Armadura (franja roja baja 700 ms antes; se esquiva saltando), bomba gigante del Bufon (doble de radio, círculo rojo mientras vuela) y rayo de los ojos del Trono a la altura del pecho (línea roja 900 ms antes). En la fase 2 castiga como el ataque de siempre; en la fase 3 mata al tocarlo (`MechBoss.is_lethal_at`, que redefine `Trap.is_lethal_at`). El ataque de siempre nunca mata |
+| Consecuencias | Matar depende de la hora del toque: el PC de la víctima no predice el lanzamiento de un toque mortal y el anfitrión decide el KO con la hora del aviso (`MatchReferee.host_trap_ko`, `KoCause.TRAP`). El escudo no salva. `Protocol.VERSION` sube a 26. Lo comprueban `test_boss_attacks.gd` (9 pruebas), el escenario `boss_attacks` y el par de red `boss_attacks/lethal_client` |
+| Alternativas descartadas | `docs/DECISIONS.md` no registra alternativas para esta decisión |
+
+Tabla: ADR-017. Las partidas se encadenan sin volver a la sala {#tab:d6-adr-017}
+
+| Campo | Contenido |
+|---|---|
+| ID, título y fecha | ADR-017. Las partidas se encadenan sin volver a la sala. 2026-10-26 (sub-fase P10, pull request #14); en `docs/DECISIONS.md`, ADR-011 |
+| Estado | Aceptada |
+| Contexto | Pedido de Erick: "partidas que se encadenan al siguiente nivel sin volver al menú, con cada jugador apareciendo cerca de donde quedó" |
+| Decisión | Al acabar una partida (`MATCH_END`, con los resultados y la ceremonia de siempre), el anfitrión no vuelve a la sala: empieza la partida siguiente en el nivel siguiente (el de la regla de la sala o, sin ella, el siguiente de la lista) con los mismos jugadores. Cada uno aparece en el punto de aparición libre más cerca de su sitio a lo ancho del nivel anterior (`RoundFlow.get_carried_spawn`). Se vuelve a la sala si quedan menos jugadores de los necesarios o si alguien lo pide con `Salir al lobby` (`host_end_match` con `to_lobby`) |
+| Consecuencias | Lo decide el anfitrión y los clientes siguen lo que anuncia, así que el protocolo no cambia. `RoundFlow.chain_matches` lo enciende `Main` al jugar; con `--scenario` queda apagado salvo que el escenario lo encienda, porque 24 escenarios esperan volver a la sala. El final oculto, que sale al volver a la sala, sale cuando se vuelve a ella. Lo comprueban `test_chained_matches.gd` (3 pruebas) y el escenario `chained_matches` |
+| Alternativas descartadas | `docs/DECISIONS.md` no registra alternativas para esta decisión |

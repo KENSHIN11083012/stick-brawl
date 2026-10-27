@@ -2,7 +2,7 @@
 
 ### 3.5.1 Formato, criterios y estimación
 
-El product backlog tiene 50 historias de usuario, de HU-01 a HU-50. Cada una nace de uno o más requisitos funcionales
+El product backlog tiene 60 historias de usuario, de HU-01 a HU-60. Cada una nace de uno o más requisitos funcionales
 de la @tab:rf y cada RF tiene al menos una historia. Las historias siguen el formato de Cohn (2004): «Como *rol*,
 quiero *acción*, para *beneficio*». Los roles son los de quien usa el juego: jugador, jugador nuevo, jugador local,
 jugador de un color, anfitrión, ganador, jugador en red, jugador veterano, mantenedor del juego, desarrollador,
@@ -15,12 +15,12 @@ Tabla: Criterios INVEST en el backlog {#tab:d4b-invest}
 
 | Criterio | Cómo lo cumple el backlog | Excepciones conocidas |
 |---|---|---|
-| Independiente | Cada historia se puede construir y probar sola: tiene su RF y su caso de prueba (CP) | HU-06 y HU-07 necesitan el menú de partida de HU-05; HU-21, HU-23 y HU-24 usan el golpe validado de HU-12 |
-| Negociable | La historia fija el objetivo, no la solución: el cómo está en el RF y en el código | HU-06 y HU-07 dejan abierto el comportamiento exacto de la pausa y del reinicio hasta construir P1 |
+| Independiente | Cada historia se puede construir y probar sola: tiene su RF y su caso de prueba (CP) | HU-06 y HU-07 necesitan el menú de partida de HU-05; HU-21, HU-23 y HU-24 usan el golpe validado de HU-12; HU-58 se apoya en las fases de HU-57 |
+| Negociable | La historia fija el objetivo, no la solución: el cómo está en el RF y en el código | — |
 | Valiosa | El beneficio («para ...») es visible para el jugador o para quien mantiene el juego | HU-34 y HU-50 dan valor al desarrollador y al probador, no al jugador |
-| Estimable | Todas tienen puntos en la escala de 1.5.1 | Las de I1 a I3 se estimaron después de construirlas (ver abajo) |
-| Pequeña | 46 historias valen 8 puntos o menos | HU-25, HU-35, HU-43 y HU-47 valen 13; cada una se podría partir (por ejemplo, HU-35 en un guardián por historia) |
-| Verificable | Cada historia tiene uno o dos escenarios con valores o textos que se ven en pantalla, y un CP | Los escenarios de HU-06, HU-07 y HU-11 llevan [PENDIENTE] hasta que P1 y P2 existan |
+| Estimable | Todas tienen puntos en la escala de 1.5.1 | Casi todas se estimaron después de construirlas (ver abajo) |
+| Pequeña | 56 historias valen 8 puntos o menos | HU-25, HU-35, HU-43 y HU-47 valen 13; cada una se podría partir (por ejemplo, HU-35 en un guardián por historia) |
+| Verificable | Cada historia tiene uno o dos escenarios con valores o textos que se ven en pantalla, y un CP | — |
 
 Los criterios de aceptación usan la estructura Dado / Cuando / Entonces, que es la forma en español de Given / When /
 Then de Gherkin (Cucumber, s. f.). Cada escenario sale del criterio de aceptación de su RF (@tab:rf) y nombra un valor
@@ -28,19 +28,19 @@ o un texto que se puede comprobar en el build: un %, un tiempo, un rótulo como 
 
 La estimación usa puntos de historia con la serie de Fibonacci 1, 2, 3, 5, 8 y 13 (Cohn, 2005), por complejidad
 relativa frente a las historias de referencia de 1.5.1. La estimación es **retrospectiva** y se declara así: el
-repositorio no tenía historias ni puntos, y las historias de I1 a I3 se escribieron después, a partir de los commits
-que terminaron cada funcionalidad. Los puntos son la estimación del equipo [PENDIENTE: confirmar en la sesión de
-planning poker de 1.5.1]. HU-06, HU-07 y HU-11 se estimaron antes de construirse.
+repositorio no tenía historias ni puntos, y las historias se escribieron después, a partir de los commits que
+terminaron cada funcionalidad. Los puntos son la estimación del equipo. HU-06, HU-07 y HU-11 se estimaron antes de
+construirse.
 
 Los demás campos se rellenan así:
 
 - Prioridad: la MoSCoW del RF principal de la historia.
-- Iteración: la del commit que terminó la funcionalidad (@tab:iteraciones). Las de I4 están comprometidas.
-- Estado: Terminada (cumple la definición de terminado de 1.3.4: gate en verde y línea `Gate:` en el commit),
-  Pendiente P1, Pendiente P2 o En curso.
-- Responsable: en I1 a I3, Erick Ocampo. Es el único autor en git y construyó el juego dirigiendo agentes de IA (Claude
-  Code; Anthropic, s. f.): hasta la versión 0.2.0 (`76e0963`), 146 commits llevan coautoría de Claude Opus 5.5 y 2 de
-  Claude Fable 5.1. En I4, según el rol de cada integrante (1.3.6).
+- Iteración: la del commit que terminó la funcionalidad (@tab:iteraciones).
+- Estado: Terminada (cumple la definición de terminado de 1.3.4: gate en verde y línea `Gate:` en el commit). Las 60
+  historias están terminadas en la versión 1.0.0.
+- Responsable: Erick Ocampo, único autor en git, que construyó el juego dirigiendo agentes de IA (Claude Code;
+  Anthropic, s. f.): hasta el commit `a383a78` (2026-10-26), 168 commits llevan coautoría de Claude Opus 5.5 y 2 de
+  Claude Fable 5.1.
 - Requisitos y pruebas: los RF de la historia y los RNF que comprueban las mismas pruebas; los CP de la @tab:cp-resumen
   y las PU de la @tab:pu.
 
@@ -53,19 +53,19 @@ Tabla: Historias y puntos por prioridad y por iteración {#tab:d4b-backlog-cifra
 
 | Agrupación | Valor | Historias | Puntos |
 |---|---|---|---|
-| Prioridad | Must | 28 | 153 |
-| Prioridad | Should | 18 | 105 |
-| Prioridad | Could | 4 | 12 |
+| Prioridad | Must | 29 | 158 |
+| Prioridad | Should | 26 | 149 |
+| Prioridad | Could | 5 | 15 |
 | Iteración | I1 (2026-10-07 a 2026-10-08) | 24 | 111 |
 | Iteración | I2 (2026-10-12 a 2026-10-16) | 14 | 92 |
 | Iteración | I3 (2026-10-17 a 2026-10-21) | 8 | 53 |
-| Iteración | I4 (desde 2026-10-23) | 4 comprometidas, 0 terminadas al 2026-10-23 | 14 |
-| Total | — | 50 | 270 |
+| Iteración | I4 (2026-10-23 a 2026-10-26) | 14 | 66 |
+| Total | — | 60 | 322 |
 
 Nota. Puntos: estimación retrospectiva del equipo. Las historias Won't no están en el backlog: son el «fuera de
 alcance» del acta (capítulo 1).
 
-La @tab:hu-resumen lista las 50 historias. Cada una está completa, con el formato de la Tabla 17 de la guía, en el
+La @tab:hu-resumen lista las 60 historias. Cada una está completa, con el formato de la Tabla 17 de la guía, en el
 Anexo A.
 
 Tabla: Product backlog: resumen de las historias de usuario {#tab:hu-resumen}
@@ -77,12 +77,12 @@ Tabla: Product backlog: resumen de las historias de usuario {#tab:hu-resumen}
 | HU-03 | Elegir color y nivel | Como anfitrión, quiero elegir color y nivel golpeando las cajas de la sala, para variar la partida. | 5 | Should | I2 | Terminada | RF-03 |
 | HU-04 | Empezar eliminando a un amigo | Como jugador, quiero empezar la partida eliminando a un amigo en la sala, para entrar en juego sin pantallas intermedias. | 5 | Must | I1 | Terminada | RF-04 |
 | HU-05 | Menú de la partida | Como jugador, quiero un menú dentro de la partida, para cambiar opciones o volver al lobby. | 3 | Must | I1 | Terminada | RF-05 |
-| HU-06 | Pausar la partida local | Como jugador local, quiero pausar la partida, para atender algo sin perder la ronda. | 5 | Must | I4 | Pendiente P1 | RF-06 |
-| HU-07 | Reiniciar la ronda | Como jugador local, quiero reiniciar la ronda desde el menú, para empezar de nuevo sin volver a la sala. | 3 | Must | I4 | Pendiente P1 | RF-07 |
+| HU-06 | Pausar la partida local | Como jugador local, quiero pausar la partida, para atender algo sin perder la ronda. | 5 | Must | I4 | Terminada | RF-06 |
+| HU-07 | Reiniciar la ronda | Como jugador local, quiero reiniciar la ronda desde el menú, para empezar de nuevo sin volver a la sala. | 3 | Must | I4 | Terminada | RF-07 |
 | HU-08 | Ver el resultado | Como jugador, quiero ver al ganador o el empate al final, para saber cómo acabó la partida. | 3 | Must | I1 | Terminada | RF-08, RF-15 |
 | HU-09 | Ajustar y guardar opciones | Como jugador, quiero ajustar volumen, pantalla y ayudas y que se guarden, para jugar a mi gusto cada vez. | 5 | Must | I1 | Terminada | RF-09, RF-43 |
 | HU-10 | Consultar los controles | Como jugador nuevo, quiero consultar los controles, para saber qué hace cada tecla. | 2 | Should | I1 | Terminada | RF-10 |
-| HU-11 | Ver los créditos | Como jugador, quiero ver los créditos con sus licencias, para saber de quién es lo que usa el juego. | 3 | Must | I4 | Pendiente P2 | RF-11 |
+| HU-11 | Ver los créditos | Como jugador, quiero ver los créditos con sus licencias, para saber de quién es lo que usa el juego. | 3 | Must | I4 | Terminada | RF-11 |
 | HU-12 | Porcentaje y knockback | Como jugador, quiero que mi % suba con cada golpe y que con más % salga más lejos, para que la partida tenga tensión. | 8 | Must | I1 | Terminada | RF-13 |
 | HU-13 | Vidas y reaparición | Como jugador, quiero tener 3 vidas y reaparecer protegido tras caer, para seguir jugando después de un KO. | 5 | Must | I1 | Terminada | RF-14 |
 | HU-14 | Ganar la ronda | Como jugador, quiero ganar al quedar el último en pie o por tiempo, para tener un objetivo claro. | 3 | Must | I1 | Terminada | RF-15 |
@@ -117,22 +117,32 @@ Tabla: Product backlog: resumen de las historias de usuario {#tab:hu-resumen}
 | HU-43 | Internet con código | Como jugador, quiero jugar por internet con un código de sala, para jugar con amigos fuera de mi red. | 13 | Should | I3 | Terminada | RF-45 |
 | HU-44 | Aviso al cortarse la red | Como jugador en red, quiero volver a mi sala con un aviso si se corta la partida, para saber qué pasó. | 3 | Should | I1 | Terminada | RF-46 |
 | HU-45 | Varios teclados y mandos | Como jugador, quiero jugar con dos teclados y mandos en el mismo PC, para jugar hasta cuatro en local. | 5 | Must | I1 | Terminada | RF-47 |
-| HU-46 | Teclas en el Input Map | Como mantenedor del juego, quiero que las teclas estén en el Input Map, para verlas y cambiarlas desde Project Settings. | 3 | Must | I4 | En curso (P3 sin integrar en `main`) | RF-47, RF-10 |
+| HU-46 | Teclas en el Input Map | Como mantenedor del juego, quiero que las teclas estén en el Input Map, para verlas y cambiarlas desde Project Settings. | 3 | Must | I4 | Terminada | RF-47, RF-10 |
 | HU-47 | Panel de análisis F2 | Como estudiante de Teoría de Decisiones, quiero ver en el panel F2 el análisis de la partida, para relacionar el juego con la teoría. | 13 | Should | I2 | Terminada | RF-48 |
 | HU-48 | Ayuda y datos de red | Como jugador, quiero ver la ayuda de controles y los datos de red en pantalla, para orientarme y entender la conexión. | 2 | Could | I3 | Terminada | RF-49 |
 | HU-49 | Cámara y respuesta a golpes | Como jugador, quiero que la cámara siga a todos y que los golpes se sientan, para entender la pelea. | 5 | Should | I2 | Terminada | RF-50 |
 | HU-50 | Arranque por argumentos | Como jugador o probador, quiero arrancar con argumentos (`--quick`, `--host`, `--join`, `--level`), para ir directo a una partida. | 2 | Could | I1 | Terminada | RF-12 |
+| HU-51 | Golpes en todo el cuerpo | Como jugador, quiero que mis golpes y balas den en brazos y piernas y alcancen a un rival tumbado, para que acertar dependa de dónde está el cuerpo. | 5 | Should | I4 | Terminada | RF-51 |
+| HU-52 | Aviso de arma sin balas | Como jugador, quiero ver cuándo mi arma se queda sin balas y qué tecla la lanza, para no seguir disparando en vacío. | 2 | Should | I4 | Terminada | RF-52 |
+| HU-53 | Golpe con todo el cuerpo | Como jugador, quiero que mi stickman se lance con todo el cuerpo en cada golpe y quede quieto de pie, para que se mueva como el juego de referencia. | 8 | Should | I4 | Terminada | RF-53 |
+| HU-54 | Correr como el original | Como jugador, quiero correr inclinado, con zancadas largas y levantando polvo, para que la carrera se parezca a la del juego de referencia. | 5 | Should | I4 | Terminada | RF-53 |
+| HU-55 | Media luna y manchas | Como jugador, quiero ver el recorrido de cada golpe y manchas del color del golpeado, para notar cada impacto. | 3 | Could | I4 | Terminada | RF-54 |
+| HU-56 | Trampas que castigan | Como jugador, quiero que la lava, los láseres y las paredes maten y que el resto castigue fuerte, para que las trampas den miedo de verdad. | 5 | Must | I4 | Terminada | RF-33, RF-34 |
+| HU-57 | Guardianes con fases | Como jugador, quiero que los guardianes se vuelvan más rápidos y peligrosos según avanza la ronda, para que la pelea apriete con el tiempo. | 8 | Should | I4 | Terminada | RF-55, RF-36 |
+| HU-58 | Ataque nuevo de los guardianes | Como jugador, quiero que cada guardián tenga un ataque nuevo avisado que mate en la última fase, para tener que leer sus avisos. | 8 | Should | I4 | Terminada | RF-55 |
+| HU-59 | Agacharse | Como jugador, quiero agacharme manteniendo abajo, para esquivar los ataques altos. | 3 | Should | I4 | Terminada | RF-56 |
+| HU-60 | Partidas encadenadas | Como jugador, quiero que al acabar una partida empiece la siguiente en otro nivel sin volver a la sala, para jugar varias seguidas. | 5 | Should | I4 | Terminada | RF-57 |
 
 Nota. Puntos: estimación retrospectiva del equipo (serie 1, 2, 3, 5, 8, 13). Iteración: la del commit que terminó la
-historia; el commit de cada una está en su tabla del Anexo A. Estado al 2026-10-23. HU-46 (P3) está hecha y pasó GUT
-1968/1968 el 2026-10-23, pero no está integrada en `main`: solo tiene un commit provisional (`wip`) en la rama
-`feat/p3-input-map` y le falta el gate completo en verde, que se pasará en el PC de referencia.
+historia; el commit de cada una está en su tabla del Anexo A. Estado en la versión 1.0.0. Las historias de I4 se
+construyeron como sub-fases (P1 a P10), cada una con su rama, su gate en verde y su pull request, integradas en `main`
+el 2026-10-26.
 
 ### 3.5.3 Tres historias completas de ejemplo
 
 Las tablas siguientes usan el formato de la Tabla 17 de la guía. La @tab:d4b-ejemplo-hu21 es un movimiento especial
 (la Embestida del jugador rojo), la @tab:d4b-ejemplo-hu42 es una historia de red y la @tab:d4b-ejemplo-hu06 es una
-historia pendiente de P1.
+historia de la iteración I4.
 
 Tabla: Historia de usuario HU-21, movimiento especial {#tab:d4b-ejemplo-hu21}
 
@@ -161,20 +171,19 @@ Tabla: Historia de usuario HU-42, red local e IP {#tab:d4b-ejemplo-hu42}
 
 Nota. El caso de uso que la desarrolla es CU-05 (@tab:d4b-cu-05).
 
-Tabla: Historia de usuario HU-06, pendiente de P1 {#tab:d4b-ejemplo-hu06}
+Tabla: Historia de usuario HU-06, pausa de la partida local {#tab:d4b-ejemplo-hu06}
 
 | Campo | Contenido |
 |---|---|
 | ID y título | HU-06. Pausar la partida local |
 | Historia | Como jugador local, quiero pausar la partida, para atender algo sin perder la ronda. |
-| Criterios de aceptación | Escenario 1: Dado una partida local (sin sesión de red) en `PLAYING`, cuando un jugador abre el menú de la partida con Esc o Start, entonces ningún cuerpo se mueve más de 1 px en 240 ticks y el reloj de la ronda no avanza; cuando elige `Seguir`, el movimiento vuelve en 2 ticks o menos desde el mismo estado. [PENDIENTE: P1, comportamiento exacto al construirla]<br>Escenario 2: Dado una partida en red, cuando un jugador abre el menú de la partida, entonces la partida no se detiene (RN-17) y el menú lo avisa. [PENDIENTE: P1, texto del aviso; el plan propone `En linea la partida no se pausa`] |
+| Criterios de aceptación | Escenario 1: Dado una partida local (sin sesión de red) en `PLAYING`, cuando un jugador abre el menú de la partida con Esc o Start, entonces el menú dice `Partida en pausa`, ningún cuerpo se mueve más de 1 px en 240 ticks y la hora de la partida no avanza; cuando elige `Seguir`, el stickman vuelve a moverse en 2 ticks desde el mismo estado.<br>Escenario 2: Dado una partida en red, cuando un jugador abre el menú de la partida, entonces la partida no se detiene (RN-17) y el menú dice `En linea la partida no se pausa`. |
 | Estimación y prioridad | Puntos: 5 (estimada antes de construirla)<br>Prioridad (MoSCoW): Must |
-| Iteración y estado | Iteración: I4 (comprometida)<br>Estado: Pendiente P1<br>Responsable: Erick Ocampo (construcción); Daniel Arteaga (CP-07 en el build) |
-| Requisitos y pruebas | RF/RNF: RF-06<br>Casos de prueba: CP-07 y CP-39 [PENDIENTE: ejecutar en v1.0.0]; pruebas unitarias [PENDIENTE: P1, DT-19] |
+| Iteración y estado | Iteración: I4 (sub-fase P1, commit `07e82af`, 2026-10-24; pull request #2)<br>Estado: Terminada<br>Responsable: Erick Ocampo |
+| Requisitos y pruebas | RF/RNF: RF-06<br>Casos de prueba: CP-07 (`sc_pause_local` y `sc_match_menu`); pruebas unitarias PU-93 y PU-94 |
 
-Nota. Hoy el menú de la partida dice "La partida sigue: aqui no hay pausa" (`src/ui/match_menu.gd:36`). Los umbrales
-del escenario 1 son los del gate propuesto en el plan de P1 (`docs/STATUS.md:4560-4570`) y del criterio de RF-06. La
-decisión de diseño de la pausa local es ADR-013, en estado Propuesta (@tab:adr). El caso de uso es CU-09
+Nota. El umbral de 1 px en 240 ticks y la vuelta en 2 ticks son los que comprueba el escenario `sc_pause_local`
+(`docs/STATUS.md`, sección P1). La decisión de diseño de la pausa local es ADR-013 (@tab:adr). El caso de uso es CU-09
 (@tab:d4b-cu-09).
 
 ## 3.6 Casos de uso
@@ -207,8 +216,7 @@ Los demás se relacionan con él así:
 ![Diagrama UML de casos de uso de Super Stick Brawl](../diagramas/casos_uso.png){#fig:casos-uso}
 
 Nota. Fuente: `docs/diagramas/casos_uso.puml` (DIAG-01). Las flechas «extend» van del caso que extiende al caso base y
-llevan el punto de extensión entre paréntesis; las «include» van del caso que incluye al incluido (OMG, 2017). En gris
-y con borde discontinuo, los casos pendientes de construir: CU-09 (P1) y CU-10 (P2).
+llevan el punto de extensión entre paréntesis; las «include» van del caso que incluye al incluido (OMG, 2017).
 
 ### 3.6.2 Lista de casos de uso
 
@@ -216,7 +224,7 @@ Tabla: Lista de casos de uso {#tab:cu-lista}
 
 | ID | Nombre | Actor principal | Actores secundarios | Relación UML | RF | RN | Estado | Especificación |
 |---|---|---|---|---|---|---|---|---|
-| CU-01 | Jugar una partida local completa (flujo de pantallas) | Jugador | Otros jugadores locales; Anfitrión; Sistema de archivos | Caso base; lo extienden CU-02, CU-03, CU-04, CU-07, CU-08, CU-09 y CU-10; lo incluyen CU-05 y CU-06 | RF-01, RF-04, RF-08, RF-13 a RF-16 | RN-01, RN-06, RN-07, RN-20 | Implementado | @tab:d4b-cu-01 |
+| CU-01 | Jugar una partida local completa (flujo de pantallas) | Jugador | Otros jugadores locales; Anfitrión; Sistema de archivos | Caso base; lo extienden CU-02, CU-03, CU-04, CU-07, CU-08, CU-09 y CU-10; lo incluyen CU-05 y CU-06 | RF-01, RF-04, RF-08, RF-13 a RF-16, RF-57 | RN-01, RN-06, RN-07, RN-20 | Implementado | @tab:d4b-cu-01 |
 | CU-02 | Ejecutar un movimiento especial: Embestida | Jugador (rojo) | Anfitrión | «extend» CU-01 (Pelea) | RF-22, RF-47 | RN-10, RN-11 | Implementado | @tab:d4b-cu-02 |
 | CU-03 | Cargar y soltar un golpe fuerte | Jugador | Jugador víctima; Anfitrión | «extend» CU-01 (Pelea) | RF-19, RF-13 | RN-02, RN-03 | Implementado | @tab:d4b-cu-03 (Anexo B) |
 | CU-04 | Cambiar y guardar una opción (persistencia) | Jugador | Sistema de archivos | «extend» CU-01 (Menú de la sala o de la partida) | RF-09, RF-43 | — | Implementado | @tab:d4b-cu-04 |
@@ -224,8 +232,8 @@ Tabla: Lista de casos de uso {#tab:cu-lista}
 | CU-06 | Jugar por internet con código de sala | Jugador | Epic Online Services; Jugador remoto | «include» CU-01 | RF-45 | RN-09 | Implementado | @tab:d4b-cu-06 (Anexo B) |
 | CU-07 | Recoger, usar y lanzar un arma | Jugador | Anfitrión (`WeaponDirectorNode`) | «extend» CU-01 (Pelea) | RF-27 a RF-31 | RN-12, RN-13 | Implementado | @tab:d4b-cu-07 (Anexo B) |
 | CU-08 | Enfrentar al guardián en el nivel 160 | Jugador | Anfitrión | «extend» CU-01 (Nivel 160) | RF-36, RF-32 | RN-15 | Implementado | @tab:d4b-cu-08 (Anexo B) |
-| CU-09 | Pausar y reiniciar la ronda (partida local) | Jugador | — | «extend» CU-01 (Menú de la partida) | RF-06, RF-07, RF-05 | RN-17 | Pendiente P1 | @tab:d4b-cu-09 |
-| CU-10 | Consultar los créditos | Jugador | — | «extend» CU-01 (Menú de la sala) | RF-11 | — | Pendiente P2 | @tab:d4b-cu-10 (Anexo B) |
+| CU-09 | Pausar y reiniciar la ronda (partida local) | Jugador | — | «extend» CU-01 (Menú de la partida) | RF-06, RF-07, RF-05 | RN-17 | Implementado | @tab:d4b-cu-09 |
+| CU-10 | Consultar los créditos | Jugador | — | «extend» CU-01 (Menú de la sala) | RF-11 | — | Implementado | @tab:d4b-cu-10 (Anexo B) |
 | CU-11 | Consultar el panel de análisis F2 | Jugador | — | Independiente | RF-48, RF-31 | RN-13 | Implementado | @tab:d4b-cu-11 (Anexo B) |
 
 Nota. RF y RN principales de cada caso; la especificación de cada uno añade los demás. El guardián de CU-08
@@ -234,7 +242,7 @@ Nota. RF y RN principales de cada caso; la especificación de cada uno añade lo
 ### 3.6.3 Especificación de los casos de uso
 
 Esta sección especifica con la Tabla 18 de la guía cinco casos: CU-01 (flujo entre pantallas), CU-02 (movimiento
-especial), CU-04 (persistencia), CU-05 (red) y CU-09 (pendiente de P1). Los otros seis están en el Anexo B. Los
+especial), CU-04 (persistencia), CU-05 (red) y CU-09 (pausa y reinicio). Los otros seis están en el Anexo B. Los
 nombres de escenas, nodos, scripts y funciones son los del repositorio, y los textos entre comillas invertidas son los
 que ve el jugador.
 
@@ -246,19 +254,18 @@ Tabla: Especificación del caso de uso CU-01 {#tab:d4b-cu-01}
 |---|---|
 | ID y nombre | CU-01. Jugar una partida local completa (flujo de pantallas) |
 | Actor principal y secundarios | Principal: Jugador.<br>Secundarios: otros jugadores locales (mismo PC, hasta 4 entre dos mitades de teclado y mandos); Anfitrión (en local, este mismo PC: `RoundFlow` y `MatchReferee` deciden la partida); Sistema de archivos (marca de la introducción en `user://settings.cfg`). |
-| Descripción | El jugador abre el juego, entra en la sala, empieza la partida eliminando a un amigo, pelea la ronda, ve el resultado y vuelve a la sala. Recorre el flujo completo de pantallas (@fig:flujo-pantallas) y las fases `LOBBY`, `LOADING`, `COUNTDOWN`, `PLAYING`, `ROUND_END` y `MATCH_END` de `MatchState.Phase` (@fig:estados-juego). |
+| Descripción | El jugador abre el juego, entra en la sala, empieza la partida eliminando a un amigo, pelea la ronda, ve el resultado, juega las partidas siguientes, que se encadenan solas en otros niveles, y vuelve a la sala. Recorre el flujo completo de pantallas (@fig:flujo-pantallas) y las fases `LOBBY`, `LOADING`, `COUNTDOWN`, `PLAYING`, `ROUND_END` y `MATCH_END` de `MatchState.Phase` (@fig:estados-juego). |
 | Precondiciones | 1. El juego arranca sin argumentos (sin `--classic-menu`).<br>2. Hay al menos dos dispositivos de entrada libres (KB1, KB2 o mandos).<br>3. `Settings.boot` ya leyó `user://settings.cfg` en `Main._ready`. |
 | Disparador | El jugador abre `super-stick-brawl.exe` (o `play.cmd` sin argumentos). |
-| Flujo básico | 1. El sistema arranca (`Main.start_from_args` → `open_menu` → `start_local_game`) y muestra la sala `LOCAL` de `ArenaLobby` con `MUEVETE PARA ENTRAR`.<br>2. El jugador pulsa una tecla de juego de su mitad del teclado (por ejemplo W en KB1). `DeviceJoin` (`_input_arena`, `join_device`) crea su stickman y la sala pide `FALTA UN AMIGO: QUE SE MUEVA O PULSE UN BOTON`.<br>3. Un segundo jugador se une igual con otro dispositivo. La sala muestra `ELIMINA A UN AMIGO PARA EMPEZAR` y `PEGALE HASTA EL 50 %`.<br>4. Los jugadores se golpean en la sala. Sobre la cabeza de cada uno se ve su % (`ArenaLobby._refresh_marks`).<br>5. El % de un jugador llega a 50. El sistema lo elimina (`ArenaLobby.host_eliminate`), muestra `ELIMINADO` y `EMPIEZA LA PARTIDA` y a los 500 ms empieza la partida (`_host_start_match` → `RoundFlow.host_start_match`).<br>6. El sistema carga el nivel en `World/LevelSlot` sin cambiar de escena (fase `LOADING`). Cuando el nivel está cargado pasa a `COUNTDOWN` (`RoundFlow._step_loading`, `_begin_countdown`): `CountdownOverlay` muestra `3`, `2`, `1` y `¡YA!` con la entrada bloqueada, y el `Hud` muestra un panel por jugador.<br>7. En `PLAYING` los jugadores pelean (punto de extensión Pelea: CU-02, CU-03, CU-07; punto de extensión Nivel 160: CU-08). Cada golpe suma % (RF-13) y suena la pista `play`.<br>8. La cadera de un jugador sale de la zona de muerte. Pierde una vida (`MatchReferee._report_own_kos` → `_host_ko`), suena `ko` y reaparece a los 1500 ms con 0 % y 2000 ms de invencibilidad (`_host_respawn_due`).<br>9. Queda un solo jugador con vidas. Tras 700 ms de cámara lenta, el sistema cierra la ronda (`MatchReferee.host_step` → `RoundFlow.host_end_round`) y muestra `FIN DE RONDA` (fase `ROUND_END`, 3 s).<br>10. El sistema pasa a `MATCH_END`. `ResultsOverlay` muestra `GANADOR`, el nombre del ganador y la ceremonia de la corona (`_start_ceremony`, 2,4 s).<br>11. A los 3000 ms todos vuelven a la sala (`RoundFlow._enter_lobby`) con 0 %, y el ganador lleva la corona (`MatchReferee.host_update_crown`). |
-| Flujos alternos | A1 (desde el paso 1): primer arranque en este PC (`progress/intro_seen = 0`). `ArenaLobby.should_show_intro` es verdadero y `show_intro` muestra `IntroOverlay` (16 s, mudo). Una tecla o un botón la salta; al cerrarse, `_on_intro_closed` guarda `intro_seen = 1`. Sigue en el paso 2.<br>A2 (desde el paso 4): un jugador del anfitrión golpea la caja `NIVEL` (golpe normal: opción siguiente; golpe fuerte: lista siguiente) o cualquiera golpea `COLOR` (siguiente color libre). Sigue en el paso 4.<br>A3 (desde el paso 3): un jugador mantiene 0,7 s Tab (KB1), Retroceso (KB2) o Back (mando) y sale de la sala. Sigue en el paso 3.<br>A4 (desde el paso 1, en la sala): Esc abre `LobbyMenu`. `Opciones` lleva a CU-04; `Salir del juego` y `Si, salir` cierran el juego (`ArenaLobby._on_quit`) y el caso termina.<br>A5 (desde el paso 7): un jugador abre `MatchMenu` con Esc o Start, elige `Salir al lobby` y `Si, salir` (`Main._on_match_menu_leave`). `ResultsOverlay` muestra `FIN DE LA PARTIDA` durante 1000 ms. Sigue en el paso 11.<br>A6 (desde el paso 9): se acaba el límite de 300 s (`MatchReferee._host_time_out`). Gana quien tenga más vidas y, a igualdad, menos % (`MatchRules.pick_time_winner`). Si empatan en las dos cosas, `ResultsOverlay` dice `EMPATE` y no hay ceremonia ni corona. Sigue en el paso 11.<br>A7 (desde el paso 11): el ganador es de este PC y es su 10.ª victoria (`LoreProgress.WINS_FOR_ENDING`). Al volver a la sala se muestra `EndingOverlay` (RF-42). |
+| Flujo básico | 1. El sistema arranca (`Main.start_from_args` → `open_menu` → `start_local_game`) y muestra la sala `LOCAL` de `ArenaLobby` con `MUEVETE PARA ENTRAR`.<br>2. El jugador pulsa una tecla de juego de su mitad del teclado (por ejemplo W en KB1). `DeviceJoin` (`_input_arena`, `join_device`) crea su stickman y la sala pide `FALTA UN AMIGO: QUE SE MUEVA O PULSE UN BOTON`.<br>3. Un segundo jugador se une igual con otro dispositivo. La sala muestra `ELIMINA A UN AMIGO PARA EMPEZAR` y `PEGALE HASTA EL 50 %`.<br>4. Los jugadores se golpean en la sala. Sobre la cabeza de cada uno se ve su % (`ArenaLobby._refresh_marks`).<br>5. El % de un jugador llega a 50. El sistema lo elimina (`ArenaLobby.host_eliminate`), muestra `ELIMINADO` y `EMPIEZA LA PARTIDA` y a los 500 ms empieza la partida (`_host_start_match` → `RoundFlow.host_start_match`).<br>6. El sistema carga el nivel en `World/LevelSlot` sin cambiar de escena (fase `LOADING`). Cuando el nivel está cargado pasa a `COUNTDOWN` (`RoundFlow._step_loading`, `_begin_countdown`): `CountdownOverlay` muestra `3`, `2`, `1` y `¡YA!` con la entrada bloqueada, y el `Hud` muestra un panel por jugador.<br>7. En `PLAYING` los jugadores pelean (punto de extensión Pelea: CU-02, CU-03, CU-07; punto de extensión Nivel 160: CU-08). Cada golpe suma % (RF-13) y suena la pista `play`.<br>8. La cadera de un jugador sale de la zona de muerte. Pierde una vida (`MatchReferee._report_own_kos` → `_host_ko`), suena `ko` y reaparece a los 1500 ms con 0 % y 2000 ms de invencibilidad (`_host_respawn_due`).<br>9. Queda un solo jugador con vidas. Tras 700 ms de cámara lenta, el sistema cierra la ronda (`MatchReferee.host_step` → `RoundFlow.host_end_round`) y muestra `FIN DE RONDA` (fase `ROUND_END`, 3 s).<br>10. El sistema pasa a `MATCH_END`. `ResultsOverlay` muestra `GANADOR`, el nombre del ganador y la ceremonia de la corona (`_start_ceremony`, 2,4 s).<br>11. A los 3000 ms, el anfitrión empieza la partida siguiente en el nivel siguiente con los mismos jugadores (`RoundFlow._chain_next_match`); cada uno aparece en el punto libre más cercano a donde quedó (`get_carried_spawn`) y el ganador lleva la corona (`MatchReferee.host_update_crown`). Sigue en el paso 6.<br>12. Cuando el grupo quiere parar, un jugador abre `MatchMenu` y elige `Salir al lobby` y `Si, salir` (`Main._on_match_menu_leave`). `ResultsOverlay` muestra `FIN DE LA PARTIDA` durante 1000 ms y todos vuelven a la sala (`RoundFlow._enter_lobby`) con 0 %. |
+| Flujos alternos | A1 (desde el paso 1): primer arranque en este PC (`progress/intro_seen = 0`). `ArenaLobby.should_show_intro` es verdadero y `show_intro` muestra `IntroOverlay` (16 s, mudo). Una tecla o un botón la salta; al cerrarse, `_on_intro_closed` guarda `intro_seen = 1`. Sigue en el paso 2.<br>A2 (desde el paso 4): un jugador del anfitrión golpea la caja `NIVEL` (golpe normal: opción siguiente; golpe fuerte: lista siguiente) o cualquiera golpea `COLOR` (siguiente color libre). Sigue en el paso 4.<br>A3 (desde el paso 3): un jugador mantiene 0,7 s Tab (KB1), Retroceso (KB2) o Back (mando) y sale de la sala. Sigue en el paso 3.<br>A4 (desde el paso 1, en la sala): Esc abre `LobbyMenu`. `Opciones` lleva a CU-04; `Salir del juego` y `Si, salir` cierran el juego (`ArenaLobby._on_quit`) y el caso termina.<br>A5 (desde el paso 7): un jugador abre `MatchMenu` con Esc o Start. La partida queda en pausa mientras el menú está abierto; `Seguir` la reanuda y `Reiniciar ronda` la vuelve a empezar (CU-09). Con `Salir al lobby` y `Si, salir` sigue en el paso 12.<br>A6 (desde el paso 9): se acaba el límite de 300 s (`MatchReferee._host_time_out`). Gana quien tenga más vidas y, a igualdad, menos % (`MatchRules.pick_time_winner`). Si empatan en las dos cosas, `ResultsOverlay` dice `EMPATE` y no hay ceremonia ni corona. Sigue en el paso 11.<br>A7 (desde el paso 12): un jugador de este PC ya sumó su 10.ª victoria (`LoreProgress.WINS_FOR_ENDING`). Al volver a la sala se muestra `EndingOverlay` (RF-42).<br>A8 (desde el paso 11): queda menos de 2 jugadores (por ejemplo, se desconectó un mando). En lugar de encadenar, todos vuelven a la sala (`RoundFlow._enter_lobby`). |
 | Flujos de excepción | E1 (desde el paso 2): un quinto dispositivo intenta unirse. El sistema no crea jugador (como mucho 4 por sesión, RN-09) y la sala sigue igual.<br>E2 (desde el paso 5): solo hay un jugador en la sala. Nadie puede ser eliminado y la partida no empieza; la sala sigue pidiendo `FALTA UN AMIGO: QUE SE MUEVA O PULSE UN BOTON`.<br>E3 (desde el paso 7): se desconecta el mando de un jugador. Su jugador se da de baja (`DeviceJoin._on_joy_connection_changed`). Si con eso queda un solo jugador con vidas, la ronda se decide como en el paso 9; si no queda ninguno, se vuelve a la sala.<br>E4 (desde el paso 1): `user://settings.cfg` falta, está vacío o está roto. `Settings.boot` sigue con los valores por defecto (RNF-16) y la introducción sale como en un primer arranque (A1). |
-| Poscondiciones | Éxito: todos están en la sala `LOCAL` en fase `LOBBY` con 0 %; el ganador lleva la corona (RN-19); si ganó un jugador de este PC, `progress/wins` sube en 1 y se guarda (`LoreProgress`).<br>Fallo: si el juego se cierra (A4) no queda ninguna partida a medias y los ajustes guardados no cambian. |
-| Reglas de negocio y requisitos | RN: RN-01, RN-04, RN-05, RN-06, RN-07, RN-09, RN-19, RN-20<br>RF/RNF: RF-01, RF-02, RF-04, RF-05, RF-08, RF-13 a RF-16, RF-37, RF-39, RF-40, RF-42; RNF-04, RNF-16 |
-| Escenas y scripts que lo implementan | `src/game/main.tscn` (nodo `Main`); `src/game/main.gd` (`start_from_args`, `open_menu`, `start_local_game`, `_on_match_menu_leave`); `src/input/device_join.gd` (`_input_arena`, `join_device`, `_on_joy_connection_changed`); `src/lobby/arena_lobby.gd` (`should_show_intro`, `show_intro`, `_on_intro_closed`, `host_eliminate`, `_host_start_match`, `_refresh_marks`, `_on_quit`); `src/game/round_flow.gd` (`host_start_match`, `_step_loading`, `_begin_countdown`, `host_end_round`, `_enter_lobby`); `src/game/match_referee.gd` (`_report_own_kos`, `_host_ko`, `_host_respawn_due`, `host_step`, `_host_time_out`, `host_update_crown`); `src/ui/countdown_overlay.gd`; `src/ui/hud.gd`; `src/ui/results_overlay.gd` (`_on_changed`, `_start_ceremony`); `src/ui/intro_overlay.gd`. |
+| Poscondiciones | Éxito: todos están en la sala `LOCAL` en fase `LOBBY` con 0 %; el ganador de la última partida lleva la corona (RN-19); cada victoria de un jugador de este PC sumó 1 a `progress/wins` y quedó guardada (`LoreProgress`).<br>Fallo: si el juego se cierra (A4) no queda ninguna partida a medias y los ajustes guardados no cambian. |
+| Reglas de negocio y requisitos | RN: RN-01, RN-04, RN-05, RN-06, RN-07, RN-09, RN-17, RN-19, RN-20, RN-22<br>RF/RNF: RF-01, RF-02, RF-04, RF-05, RF-06, RF-08, RF-13 a RF-16, RF-37, RF-39, RF-40, RF-42, RF-57; RNF-04, RNF-16 |
+| Escenas y scripts que lo implementan | `src/game/main.tscn` (nodo `Main`); `src/game/main.gd` (`start_from_args`, `open_menu`, `start_local_game`, `_on_match_menu_leave`); `src/input/device_join.gd` (`_input_arena`, `join_device`, `_on_joy_connection_changed`); `src/lobby/arena_lobby.gd` (`should_show_intro`, `show_intro`, `_on_intro_closed`, `host_eliminate`, `_host_start_match`, `_refresh_marks`, `_on_quit`); `src/game/round_flow.gd` (`host_start_match`, `_step_loading`, `_begin_countdown`, `host_end_round`, `_chain_next_match`, `get_carried_spawn`, `_enter_lobby`); `src/game/match_referee.gd` (`_report_own_kos`, `_host_ko`, `_host_respawn_due`, `host_step`, `_host_time_out`, `host_update_crown`); `src/ui/countdown_overlay.gd`; `src/ui/hud.gd`; `src/ui/results_overlay.gd` (`_on_changed`, `_start_ceremony`); `src/ui/intro_overlay.gd`. |
 
-Nota. Pruebas: CP-01, CP-04, CP-05, CP-09, CP-16, CP-17 y CP-42 (automáticas, en verde en el gate del commit
-`7000834`); CP-39 en el build de v1.0.0 [PENDIENTE: ejecutar]. El diagrama de actividades del core loop está en la
-@fig:actividad-core.
+Nota. Pruebas: CP-01, CP-04, CP-05, CP-09, CP-16, CP-17, CP-42 y CP-69, automáticas, en verde en el gate de la
+versión 1.0.0. El diagrama de actividades del core loop está en la @fig:actividad-core.
 
 #### CU-02 Ejecutar un movimiento especial: Embestida
 
@@ -278,7 +285,7 @@ Tabla: Especificación del caso de uso CU-02 {#tab:d4b-cu-02}
 | Reglas de negocio y requisitos | RN: RN-02, RN-03, RN-10, RN-11, RN-14<br>RF/RNF: RF-22, RF-16, RF-21, RF-47; RNF-14 |
 | Escenas y scripts que lo implementan | `Main/AbilityAuthority` (un `AbilityController` por jugador y `AbilityCooldownView`); `src/abilities/ability_controller.gd` (`physics_update`, `_try_use`, `_send`, `on_accepted`, `on_denied`); `src/abilities/ability_dash.gd` (`AbilityDash.prepare`, `start`, `tick`, `finish`); `src/abilities/ability_authority.gd` (`can_use_now`, `_on_request`, `_find_denial`, `_send_denial`, `host_allows_hit`); `src/combat/combat_authority.gd` (`_find_discard_reason`, `_decide`, `_host_commit`); `src/combat/knockback.gd` (`compute`); `src/abilities/ability_hud_view.gd`; `src/abilities/ability_cooldown_view.gd`; datos `data/abilities/dash.tres` y `data/abilities/dash_attack.tres`. |
 
-Nota. Pruebas: CP-24 (`sc_ability_dash`, M1 y M2, en verde en el gate del commit `7000834`), PU-37 y PU-38. El
+Nota. Pruebas: CP-24 (`sc_ability_dash`, M1 y M2, en verde en el gate de la versión 1.0.0), PU-37 y PU-38. El
 diagrama de secuencia del capítulo 4.3 muestra el mismo camino con el Blink, que comparte `AbilityController` y
 `AbilityAuthority`.
 
@@ -294,13 +301,13 @@ Tabla: Especificación del caso de uso CU-04 {#tab:d4b-cu-04}
 | Precondiciones | 1. El juego está en la sala o en una partida (`COUNTDOWN`, `PLAYING` o `ROUND_END`).<br>2. `Settings.boot` leyó el archivo al arrancar (`Main._ready`). |
 | Disparador | El jugador pulsa Esc (o Start en un mando que maneja a un jugador) en la sala y elige `Opciones` en `LobbyMenu`. |
 | Flujo básico | 1. El sistema abre `LobbyMenu` (`MENU`) con el foco en `Seguir` (`LobbyMenu.open`).<br>2. El jugador elige `Opciones`. El sistema muestra `OPCIONES` (`LobbyMenu._on_options` → `Options.open`).<br>3. El jugador baja a la fila `Volumen de musica` y pulsa flecha derecha (o derecha en la cruceta).<br>4. El sistema sube el valor 5 puntos (`Options._on_row_input` → `_step` → `Settings.set_value(&"music_volume", ...)`), lo recorta a 0-100 y lo aplica al bus `Music` en el acto (`Settings.apply_audio`). La fila muestra el valor nuevo entre `<` y `>`.<br>5. El jugador pulsa Esc o B, o elige `Volver`.<br>6. El sistema guarda y cierra (`Options._leave` → `dismiss` → `_save_if_dirty` → `Settings.save`). `Settings.save` escribe `[meta] version = 1` y las secciones de ajustes en `user://settings.cfg` con `ConfigFile.save` y vuelve a la lista de `LobbyMenu` (`_on_options_closed`).<br>7. En el siguiente arranque, `Settings.boot` → `reread` → `_read_file` lee el valor guardado y `apply_all` lo aplica. |
-| Flujos alternos | A1 (desde el paso 1): en partida, Esc o Start abren `MatchMenu` y `Opciones` llama a `MatchMenu._on_options`. Hoy la partida sigue corriendo debajo. Sigue en el paso 3.<br>A2 (desde el paso 3): la fila es un interruptor (`Pantalla completa`, `Sincronizacion vertical`, `Ayuda en pantalla`, `Brillo (glow)`). Enter, Espacio o A lo alternan entre `Si` y `No`; la pantalla y la sincronización se aplican con `Settings.apply_window`. Sigue en el paso 5.<br>A3 (desde el paso 3): con el ratón, clic izquierdo sube el valor y clic derecho lo baja. Sigue en el paso 5.<br>A4 (desde el paso 3): el jugador escribe en `Nombre` o cambia `Director de armas (anfitrion)` (solo con ratón). `Settings.set_player_name` o `Settings.set_weapon_director` marcan la pantalla como cambiada y se guarda en el paso 6.<br>A5 (desde el paso 3): el jugador elige `Calibrar mando`. `PadCalibration` toma el reposo de los sticks y lo guarda en la sección `pad_rest` en el acto.<br>A6 (desde el paso 5): el jugador cierra la ventana con `OPCIONES` abierta. `Options._notification` (`NOTIFICATION_WM_CLOSE_REQUEST`) guarda antes de salir. |
+| Flujos alternos | A1 (desde el paso 1): en partida, Esc o Start abren `MatchMenu` y `Opciones` llama a `MatchMenu._on_options`. En partida local la partida sigue en pausa mientras tanto; en red sigue corriendo debajo. Sigue en el paso 3.<br>A2 (desde el paso 3): la fila es un interruptor (`Pantalla completa`, `Sincronizacion vertical`, `Ayuda en pantalla`, `Brillo (glow)`). Enter, Espacio o A lo alternan entre `Si` y `No`; la pantalla y la sincronización se aplican con `Settings.apply_window`. Sigue en el paso 5.<br>A3 (desde el paso 3): con el ratón, clic izquierdo sube el valor y clic derecho lo baja. Sigue en el paso 5.<br>A4 (desde el paso 3): el jugador escribe en `Nombre` o cambia `Director de armas (anfitrion)` (solo con ratón). `Settings.set_player_name` o `Settings.set_weapon_director` marcan la pantalla como cambiada y se guarda en el paso 6.<br>A5 (desde el paso 3): el jugador elige `Calibrar mando`. `PadCalibration` toma el reposo de los sticks y lo guarda en la sección `pad_rest` en el acto.<br>A6 (desde el paso 5): el jugador cierra la ventana con `OPCIONES` abierta. `Options._notification` (`NOTIFICATION_WM_CLOSE_REQUEST`) guarda antes de salir. |
 | Flujos de excepción | E1 (desde el paso 4): el valor ya está en su tope (0 o 100). `Settings.set_value` lo recorta, `_step` ve que no cambió y no marca nada para guardar.<br>E2 (desde el paso 6): `ConfigFile.save` falla (por ejemplo, la carpeta no se puede escribir). `Settings.save` escribe el aviso `Settings: no se pudo guardar ...` y devuelve el error. El valor sigue aplicado en esta sesión pero no se conserva al reiniciar.<br>E3 (desde el paso 7): el archivo falta, está vacío, pasa de 65536 bytes o tiene basura. `_parse_file` lo ignora o `clean_text` descarta las líneas que no entiende; lo que no se pueda leer queda con su valor por defecto y el juego arranca igual (RNF-16).<br>E4 (desde el paso 7): un valor del archivo está fuera de rango o es de otro tipo. `Settings.sanitize` lo recorta o pone el de por defecto. |
 | Poscondiciones | Éxito: el ajuste tiene el valor nuevo en el juego y en `user://settings.cfg`, y lo conserva tras reiniciar.<br>Fallo: con E2 el valor solo dura hasta cerrar el juego; con E3 o E4 se usan los valores por defecto o recortados. |
 | Reglas de negocio y requisitos | RN: ninguna regla del juego; RN-13 si se cambia `Director de armas (anfitrion)`<br>RF/RNF: RF-09, RF-43, RF-10; RNF-06, RNF-16 |
 | Escenas y scripts que lo implementan | `Main/UI/LobbyMenu` y `Main/UI/MatchMenu`, cada uno con su `Options`; `src/lobby/lobby_menu.gd` (`open`, `_on_options`, `_on_options_closed`); `src/ui/match_menu.gd` (`_on_options`, `_on_options_closed`); `src/ui/options.gd` (`open`, `_on_row_input`, `_step`, `_leave`, `dismiss`, `_save_if_dirty`, `_notification`); `src/core/settings.gd` (`boot`, `reread`, `_read_file`, `_parse_file`, `clean_text`, `sanitize`, `set_value`, `apply_audio`, `apply_window`, `save`); `src/input/pad_calibration.gd`; archivo `user://settings.cfg` (`project.godot:17-18`). |
 
-Nota. Pruebas: CP-10, CP-46 y CP-02 (automáticas, en verde en el gate del commit `7000834`), PU-11, PU-71 y PU-72. El
+Nota. Pruebas: CP-10, CP-46 y CP-02 (automáticas, en verde en el gate de la versión 1.0.0), PU-11, PU-71 y PU-72. El
 diagrama de secuencia del guardado de una opción está en el capítulo 4.3.
 
 #### CU-05 Crear una partida en red local y unirse
@@ -312,7 +319,7 @@ Tabla: Especificación del caso de uso CU-05 {#tab:d4b-cu-05}
 | ID y nombre | CU-05. Crear una partida en red local y unirse |
 | Actor principal y secundarios | Principal: Jugador anfitrión (PC A).<br>Secundario: Jugador remoto (PC B, en la misma red local). |
 | Descripción | El jugador A convierte su sala en una partida de red local metiéndose en la caja `CREAR PARTIDA`. El jugador B, en otro PC, la encuentra con `BUSCAR PARTIDA` (o escribe la dirección en `UNIRSE POR IP`) y entra en la sala de A. Después juegan la partida de CU-01, con el PC A como anfitrión. |
-| Precondiciones | 1. Dos PCs con la misma versión del juego (`Protocol.VERSION = 23`) en la misma red local.<br>2. Ninguno de los dos tiene una sesión de red abierta (`NetManager.Mode.OFFLINE`).<br>3. Cada PC tiene al menos un jugador en su sala.<br>4. La red deja pasar UDP en el puerto de juego 24565 y en los de las balizas, 24566 y 24567 (`LanDiscovery`). |
+| Precondiciones | 1. Dos PCs con la misma versión del juego (`Protocol.VERSION = 26`) en la misma red local.<br>2. Ninguno de los dos tiene una sesión de red abierta (`NetManager.Mode.OFFLINE`).<br>3. Cada PC tiene al menos un jugador en su sala.<br>4. La red deja pasar UDP en el puerto de juego 24565 y en los de las balizas, 24566 y 24567 (`LanDiscovery`). |
 | Disparador | El jugador A cruza la puerta a la sala `ONLINE` y se queda quieto dentro de la caja `CREAR PARTIDA`. |
 | Flujo básico | 1. El jugador A cruza la puerta (`LobbyDoor`) a la sala `ONLINE`, que muestra `JUGAR ONLINE` y `METETE EN UNA CAJA`.<br>2. A se queda 0,4 s quieto en `CREAR PARTIDA` (`DWELL_TICKS = 48`) y la caja se cierra con él dentro.<br>3. A los 0,3 s (`HOST_DELAY_TICKS = 36`), el PC A pasa a hostear con los jugadores que ya tiene (`ArenaLobby._host_from_box` → `Main.start_host_game` → `NetManager.host`, modo `HOSTING`) y anuncia la partida en la red local con balizas (`LanDiscovery.set_announcement`). La caja dice `PARTIDA CREADA` y la sala muestra `TU IP:` y `PUERTO: 24565`.<br>4. En el PC B, el jugador B se mete en `BUSCAR PARTIDA`. El PC B escucha balizas hasta 4 s (`ArenaLobby._search_from_box`, `LanDiscovery.start_search`) y la caja dice `BUSCANDO...`.<br>5. Llega la baliza de A. La caja de B dice `PARTIDA ENCONTRADA` y B se une (`ArenaLobby.join` → `Main.start_join_game` → `NetManager.join`, modo `CONNECTING`).<br>6. B saluda (`HELLO`) y A responde (`WELCOME`) con su versión de protocolo. Si coincide, B pasa a `CLIENT` y sus jugadores entran en la sala de A, que B ve como `PARTIDA DE` seguido de la dirección y el puerto de A.<br>7. Los jugadores de los dos PCs juegan la partida (incluye CU-01). A decide fases, golpes y KO; cada PC ve a los jugadores del otro como títeres (`StickmanPuppet`) movidos por las poses que envía `RagdollRelay` 30 veces por segundo.<br>8. Al terminar la partida, todos vuelven a la sala de A. |
 | Flujos alternos | A1 (desde el paso 4): B golpea la caja `UNIRSE POR IP`. `JoinOverlay` (`UNIRSE POR IP`) pide `Direccion` y `Puerto` (por defecto 24565). Con `Unirse` o Enter, `ArenaLobby._on_join_confirmed` llama a `join(address, port)`. Sigue en el paso 6.<br>A2 (desde el paso 7 u 8): B elige `Salir de la partida` y `Si, salir` en `LobbyMenu` o `MatchMenu`. B vuelve a su sala local; en A sus jugadores desaparecen y la partida sigue.<br>A3 (desde el paso 8): A elige `Cerrar la partida` y `Si, salir` en `LobbyMenu`. La sesión se cierra para todos y cada uno vuelve a su sala.<br>A4 (desde el paso 6): un tercer PC se une de la misma forma, hasta 4 jugadores en total. |
@@ -321,29 +328,28 @@ Tabla: Especificación del caso de uso CU-05 {#tab:d4b-cu-05}
 | Reglas de negocio y requisitos | RN: RN-04, RN-09, RN-17<br>RF/RNF: RF-44, RF-46, RF-01; RNF-11, RNF-12, RNF-13, RNF-14 |
 | Escenas y scripts que lo implementan | `Main/ArenaLobby` (`ArenaRoom`, `LobbyBox`, `LobbyDoor`), `Main/ArenaLobby/LanDiscovery`, `Main/UI/JoinOverlay`, `Main/ConnectionMarks`; `src/lobby/arena_lobby.gd` (`_host_from_box`, `_search_from_box`, `_on_join_ip_crate`, `_on_join_confirmed`, `join`, `_on_session_ended`); `src/game/main.gd` (`start_host_game`, `start_join_game`); `src/autoload/net_manager.gd` (`host`, `join`, `leave`); `src/net/lan_discovery.gd` (`set_announcement`, `start_search`, `take_found`); `src/lobby/join_overlay.gd`; `src/net/silence_watch.gd`; `src/net/ragdoll_relay.gd`; `src/stickman/stickman_puppet.gd`. |
 
-Nota. Pruebas: CP-47, CP-48, CP-50 y CP-60 (pares M2 con procesos en 127.0.0.1, en verde en el gate del commit
-`7000834`), PU-73, PU-74, PU-77 y PU-79. Antecedente en dos PCs reales: las correcciones de red local de `c09ad33` y
+Nota. Pruebas: CP-47, CP-48, CP-50 y CP-60 (pares M2 con procesos en 127.0.0.1, en verde en el gate de la versión
+1.0.0), PU-73, PU-74, PU-77 y PU-79. Antecedente en dos PCs reales: las correcciones de red local de `c09ad33` y
 `4ee6ef5` (DF-08, DF-09). La sesión de red como máquina de estados (`NetManager.Mode`) está en el capítulo 4.3.
 
 #### CU-09 Pausar y reiniciar la ronda (partida local)
 
-Tabla: Especificación del caso de uso CU-09 (pendiente de P1) {#tab:d4b-cu-09}
+Tabla: Especificación del caso de uso CU-09 {#tab:d4b-cu-09}
 
 | Campo | Contenido |
 |---|---|
 | ID y nombre | CU-09. Pausar y reiniciar la ronda (partida local) |
 | Actor principal y secundarios | Principal: Jugador.<br>Secundarios: ninguno (los otros jugadores locales ven la pausa). |
-| Descripción | En una partida local, el jugador abre el menú de la partida y el juego se detiene mientras el menú está abierto. Puede seguir desde el mismo estado con `Seguir` o volver a empezar la ronda con `Reiniciar ronda`. En red el menú no detiene la partida. [PENDIENTE: P1, comportamiento exacto al construirla] |
-| Precondiciones | 1. P1 está construida [PENDIENTE: P1].<br>2. Partida local: sin sesión de red (`NetManager.Mode.OFFLINE`).<br>3. Fase `COUNTDOWN`, `PLAYING` o `ROUND_END` (las fases en que `MatchMenu` está disponible). |
+| Descripción | En una partida local, el jugador abre el menú de la partida y el juego se detiene mientras el menú está abierto. Puede seguir desde el mismo estado con `Seguir` o volver a empezar la ronda con `Reiniciar ronda`. En red el menú no detiene la partida. |
+| Precondiciones | 1. Partida local: sin sesión de red (`NetManager.Mode.OFFLINE`).<br>2. Fase `COUNTDOWN`, `PLAYING` o `ROUND_END` (las fases en que `MatchMenu` está disponible). |
 | Disparador | Un jugador pulsa Esc o Start durante la partida. |
-| Flujo básico | 1. El jugador pulsa Esc o Start en `PLAYING`.<br>2. El sistema abre `MatchMenu` y detiene la partida: ningún cuerpo se mueve más de 1 px en 240 ticks y el reloj de la ronda no avanza (RF-06). Según el plan de P1, el árbol se pone en pausa (`get_tree().paused`) y `MatchMenu`, la interfaz y `GameFeel` siguen funcionando con `PROCESS_MODE_ALWAYS`. El escenario `sc_pause` ya comprueba que la pausa del árbol no rompe el ragdoll (`src/debug/scenarios/sc_pause.gd:44`). La decisión es ADR-013, en estado Propuesta.<br>3. El jugador elige `Seguir`.<br>4. El sistema cierra el menú y el movimiento vuelve en 2 ticks o menos, desde el mismo estado. |
-| Flujos alternos | A1 (desde el paso 3): el jugador elige `Reiniciar ronda`. La ronda vuelve a empezar con todos los jugadores a 0 % y con las vidas completas (RF-07) [PENDIENTE: P1; nivel y reloj con que vuelve a empezar, y si pide confirmación].<br>A2 (desde el paso 3): el jugador elige `Opciones` (CU-04). La partida sigue detenida mientras tanto [PENDIENTE: P1, confirmar].<br>A3 (desde el paso 3): el jugador elige `Salir al lobby` y `Si, salir`. Termina como el flujo A5 de CU-01. |
-| Flujos de excepción | E1 (desde el paso 2): la partida es en red (anfitrión o cliente). El menú se abre, pero la partida no se detiene (RN-17) y el menú avisa de que en línea no hay pausa [PENDIENTE: P1; texto del aviso, y si el anfitrión tiene también `Reiniciar ronda`, como propone el plan de P1].<br>E2 (desde el paso 1): la fase es `LOBBY` o `MATCH_END`. El menú de la partida no está disponible (`MatchMenu.set_available`); en la sala, Esc abre `LobbyMenu`. |
-| Poscondiciones | Éxito: la partida continúa desde el instante en que se pausó (`Seguir`) o la ronda empieza de nuevo (`Reiniciar ronda`).<br>Fallo: en red no hay pausa y la partida sigue corriendo con el menú abierto. |
+| Flujo básico | 1. El jugador pulsa Esc o Start en `PLAYING`.<br>2. El sistema abre `MatchMenu` con la nota `Partida en pausa` y detiene la partida (`Main._apply_pause`): pone el árbol en pausa (`get_tree().paused`) y congela la hora de la partida (`NetManager.set_clock_frozen`), así que ningún cuerpo se mueve y el reloj de la ronda, las reapariciones, los enfriamientos y las trampas no avanzan. El menú, los sonidos, la música, `NetManager` y `GameFeel` siguen funcionando (`PROCESS_MODE_ALWAYS`).<br>3. El jugador elige `Seguir`.<br>4. El sistema cierra el menú, quita la pausa y la partida sigue desde el mismo estado: el stickman vuelve a moverse en 2 ticks. |
+| Flujos alternos | A1 (desde el paso 3): el jugador elige `Reiniciar ronda` y confirma con `Si, reiniciar` (el foco empieza en `No, seguir jugando`). El sistema cierra el menú, quita la pausa y vuelve a anunciar `LOADING` con la misma ronda y el mismo nivel (`Main._on_match_menu_restart` → `RoundFlow.host_restart_round`): el nivel se recarga, todos quedan a 0 % y con las vidas completas y empieza otra cuenta atrás (RF-07).<br>A2 (desde el paso 3): el jugador elige `Opciones` (CU-04). La partida sigue en pausa mientras tanto.<br>A3 (desde el paso 3): el jugador elige `Salir al lobby` y `Si, salir`. Termina como el paso 12 de CU-01.<br>A4 (desde el paso 2): con la partida en pausa, F2 y F3 siguen abriendo el panel de análisis y los datos de red (`DebugInput`). |
+| Flujos de excepción | E1 (desde el paso 2): la partida es en red (anfitrión o cliente). El menú se abre con la nota `En linea la partida no se pausa` y la partida no se detiene (RN-17). El anfitrión ve también `Reiniciar ronda`; un cliente no la ve.<br>E2 (desde el paso 1): la fase es `LOBBY` o `MATCH_END`. El menú de la partida no está disponible (`MatchMenu.set_available`); en la sala, Esc abre `LobbyMenu`. |
+| Poscondiciones | Éxito: la partida continúa desde el instante en que se pausó (`Seguir`) o la ronda empieza de nuevo en el mismo nivel (`Reiniciar ronda`).<br>Fallo: en red no hay pausa y la partida sigue corriendo con el menú abierto. |
 | Reglas de negocio y requisitos | RN: RN-17<br>RF/RNF: RF-05, RF-06, RF-07 |
-| Escenas y scripts que lo implementan | [PENDIENTE: P1]. Hoy: `Main/UI/MatchMenu` (`src/ui/match_menu.gd`, nota `La partida sigue: aqui no hay pausa`, funciones `open`, `close`, `set_available`) y `src/game/main.gd` (`_on_match_menu_leave`). |
+| Escenas y scripts que lo implementan | `Main/UI/MatchMenu` (`src/ui/match_menu.gd`: `open`, `close`, `set_available`, `_refresh_entries`, `_on_restart`, señales `restart_confirmed` y `leave_confirmed`); `src/game/main.gd` (`_on_match_menu_toggled`, `_apply_pause`, `_on_match_menu_restart`, `_on_match_menu_leave`); `src/autoload/net_manager.gd` (`set_clock_frozen`); `src/game/round_flow.gd` (`host_restart_round`). |
 
-Nota. El flujo sigue RF-06, RF-07 y el plan de P1 (`docs/STATUS.md:4560-4570`). Pruebas: CP-07, CP-08 y CP-39 en el
-build de v1.0.0 [PENDIENTE: ejecutar]. P1 todavía no tiene pruebas unitarias ni escenarios (DT-19); el plan pide un
-escenario nuevo con otro nombre, porque `sc_pause` es la sonda del motor. `docs/PLAN.md:251-252` prohíbe `paused`
-durante la partida; ADR-013 cambia esa regla solo para la partida local (DT-18).
+Nota. Pruebas: CP-07 y CP-08 (escenarios `sc_pause_local` y `sc_match_menu`, M1 y M2), PU-93, PU-94 y PU-95, en
+verde en el gate de la versión 1.0.0. La decisión de diseño es ADR-013: `docs/PLAN.md` prohibía `paused` durante la
+partida y la sub-fase P1 cambió esa regla solo para la partida local.

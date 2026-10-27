@@ -1,9 +1,9 @@
 # Arma el documento del parcial: diagramas PlantUML -> PNG, capitulos Markdown -> .docx, y Word
 # (instalado en este PC) actualiza la tabla de contenido y las listas de tablas y figuras y exporta el PDF.
 # No lanza Godot. Necesita Java y .tools\plantuml\plantuml-1.2025.4.jar (VERSIONS.md), Python 3 y Word.
-# Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_docs.ps1 [-Name Parcial_GrupoN_SuperStickBrawl] [-SkipDiagrams] [-SkipPdf]
+# Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_docs.ps1 [-Name Parcial_SuperStickBrawl] [-SkipDiagrams] [-SkipPdf]
 param(
-    [string]$Name = 'Parcial_GrupoN_SuperStickBrawl',
+    [string]$Name = 'Parcial_SuperStickBrawl',
     [switch]$SkipDiagrams,
     [switch]$SkipPdf
 )

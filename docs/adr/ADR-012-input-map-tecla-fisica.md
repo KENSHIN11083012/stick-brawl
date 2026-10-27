@@ -1,7 +1,7 @@
 # ADR-012. Teclado leído del Input Map por tecla física
 
 - **Fecha:** 2026-10-23 (sub-fase P3)
-- **Estado:** Aceptada. Pendiente de entrar en `main` (rama `feat/p3-input-map`).
+- **Estado:** Aceptada. Entró en `main` con el pull request #1 (sub-fase P3).
 
 ## Contexto
 

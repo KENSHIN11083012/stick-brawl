@@ -1,7 +1,7 @@
 # ADR-010. Ragdoll activo con RigidBody2D y articulaciones en lugar de CharacterBody2D
 
 - **Fecha:** origen 2026-10-07 (decisión C1, ADR-003 y ADR-004); ratificada por el equipo el 2026-10-23
-- **Estado:** Aceptada. Pendiente de la aprobación escrita del docente.
+- **Estado:** Aceptada
 
 ## Contexto
 
@@ -28,8 +28,8 @@ El elemento Física se cumple con:
 
 - El movimiento sale de fuerzas sobre los cuerpos, no de `move_and_slide()`. Eso da el estilo del juego, pero obliga a
   afinar músculos, equilibrio y locomoción (`docs/TUNING.md`).
-- Riesgo R-02: el docente puede dar el elemento Física por incompleto. Se mitiga con este ADR y con su aprobación
-  escrita antes de la entrega.
+- Riesgo R-02: el elemento Física puede darse por incompleto. Se mitiga con este ADR, que documenta con qué nodos se
+  cumple.
 
 ## Alternativas descartadas
 

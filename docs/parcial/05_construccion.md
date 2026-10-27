@@ -2,8 +2,8 @@
 
 Este capítulo describe cómo está escrito y organizado el código de Super Stick Brawl, cómo se controla su historia en
 git, qué versiones de cada herramienta hacen falta para reproducir el build y qué deuda técnica queda. Los datos salen
-del repositorio en el commit `76e0963` (2026-10-21, "chore(release): version 0.2.0", último de `main`) y de la rama
-`feat/p3-input-map` (2026-10-23), que trae la sub-fase P3.
+del repositorio en el commit `a383a78` (2026-10-26, "docs: drop the idle and jump comparison with the original"), el
+último de `main` con las sub-fases P1 a P10 integradas.
 
 ## 5.1 Estándar de codificación
 
@@ -18,17 +18,17 @@ Tabla: Reglas de la guía de estilo de GDScript y su aplicación {#tab:d7-estilo
 | Regla | Cómo se aplica en el repositorio | Ejemplo real | Qué lo comprueba |
 |---|---|---|---|
 | Archivos y carpetas en snake_case | Todos los archivos de `src/`, `tests/` y `data/` | `src/stickman/stickman_puppet.gd`, `data/maps/boss/la_puerta_del_castillo.tres` | Revisión. Recuento con `git ls-files`: 0 archivos fuera de la regla |
-| `class_name` y nodos en PascalCase | Cada script con estado propio declara su `class_name` (229 de los 234 scripts de `src/` fuera de `src/debug/`; los 5 autoloads no lo llevan) | `class_name StickmanPuppet`, nodos `InputRouter` y `World/LevelSlot` de `main.tscn` | Revisión |
+| `class_name` y nodos en PascalCase | Cada script con estado propio declara su `class_name` (232 de los 237 scripts de `src/` fuera de `src/debug/`; los 5 autoloads no lo llevan) | `class_name StickmanPuppet`, nodos `InputRouter` y `World/LevelSlot` de `main.tscn` | Revisión |
 | Funciones y variables en snake_case | Las privadas empiezan por `_` | `get_action_keys()`, `_move_keys`, `_is_down()` (`src/input/keyboard_input_provider.gd`) | Revisión; el formateador no renombra |
 | Constantes y valores de `enum` en CONSTANT_CASE | Constantes tipadas | `MOVE_ACTIONS`, `Layout.KB1` (`keyboard_input_provider.gd:16-23`); `Phase.MATCH_END` (`src/autoload/match_state.gd:30-42`) | Revisión |
-| Señales en tiempo pasado | 110 de los 116 nombres de señal de `src/` | `phase_changed`, `percent_changed`, `hit_committed`, `weapon_dropped` | Revisión (ver 5.1.4) |
+| Señales en tiempo pasado | 112 de los 118 nombres de señal de `src/` | `phase_changed`, `percent_changed`, `hit_committed`, `weapon_dropped` | Revisión (ver 5.1.4) |
 | Orden de declaraciones | `class_name`, `extends`, comentario `##`, señales, `enum`, constantes, variables, funciones | `keyboard_input_provider.gd:1-61` | Revisión; el formateador no reordena (ver 5.1.4) |
 | Sangría y largo de línea | Tabuladores; 100 caracteres como máximo | `.editorconfig:9-11` | `tools\fmt.ps1` (GDScript-formatter 0.27.0) |
 | Tipado estático | Variables, parámetros y retornos con tipo, también en los bucles (`for key: Key in keys`) | `static func get_action_keys(p_layout: Layout, name: StringName) -> Array[Key]` | El analizador de Godot: avisos elevados a error en `project.godot:29-34` |
 | Comentarios de documentación `##` | Encima de clases, constantes, señales, funciones y `@export` | `## Cambio el % de dano de un jugador (valor absoluto).` (`match_state.gd:50`) | Revisión |
 
 Nota. Los comentarios del código están en español y sin tildes. Los recuentos se hicieron con `grep` y `git ls-files`
-sobre el árbol de la rama `feat/p3-input-map` el 2026-10-23.
+sobre `main` en `a383a78` (2026-10-26).
 
 ### 5.1.2 Reglas propias del grupo
 
@@ -41,7 +41,7 @@ Las reglas del proyecto están en `CLAUDE.md`, sección "Reglas de código". Se 
 - Prohibido llamar a una variable `puppet`, `master`, `remote`, `remotesync` o `puppetsync`: el formateador las toma
   por palabras reservadas y falla.
 - No se escriben `uid=` ni `unique_id=` a mano en `.tscn` ni `.tres`, no se edita `.godot\` y no se dejan comentarios en
-  `project.godot`. Los `.uid` que crea el import se versionan (591 en el repositorio).
+  `project.godot`. Los `.uid` que crea el import se versionan (620 en el repositorio).
 - El tick de física es 120 Hz y no se cambia. El motor de físicas 2D es Rapier 2D 0.36.0 y no se actualiza (ADR-002).
 - Ningún ancestro de un stickman cambia `transform` ni `scale` después de `_ready`, nunca `scale` negativo en cuerpos
   físicos y la posición de un stickman se lee con `get_center()`.
@@ -52,9 +52,9 @@ Las reglas del proyecto están en `CLAUDE.md`, sección "Reglas de código". Se 
   comprueban umbrales sobre ventanas de ticks, nunca trayectorias exactas.
 - Scripts `.ps1` solo en ASCII y archivos `.cmd` con finales de línea CRLF.
 
-Nueve de esas reglas las comprueba `tools\check_rules.ps1` sobre los 345 `.gd` de `src/` (@tab:d7-lint). El script
+Nueve de esas reglas las comprueba `tools\check_rules.ps1` sobre los 362 `.gd` de `src/` (@tab:d7-lint). El script
 busca el patrón prohibido línea a línea, distingue mayúsculas, salta las líneas de comentario y acepta el patrón solo
-en las rutas permitidas. Sale con `lint: OK 345 archivos, 9 reglas` o con la lista de infracciones y código 1.
+en las rutas permitidas. Sale con `lint: OK 362 archivos, 9 reglas` o con la lista de infracciones y código 1.
 
 Tabla: Reglas de arquitectura que comprueba tools\check_rules.ps1 {#tab:d7-lint}
 
@@ -107,16 +107,17 @@ primeros:
 1. `tools\import.ps1`: importa el proyecto en modo headless y falla si Godot escaneó `.out`, `.tools` o `tools`.
 2. `tools\check_rules.ps1`: reglas R1 a R9 (@tab:d7-lint).
 3. `tools\fmt.ps1`: formato con `--check`.
-4. `tools\run_tests.ps1`: las 1968 pruebas GUT de `tests/unit/`. `tests/unit/test_scripts_compile.gd` carga todos los
+4. `tools\run_tests.ps1`: las 2042 pruebas GUT de `tests/unit/`. `tests/unit/test_scripts_compile.gd` carga todos los
    `.gd` de `src/`, porque el import no compila los scripts sin `class_name` (ADR-001). Con los avisos elevados a
    error, un script sin tipos hace fallar este paso.
-5. Escenarios M1 (98 escenarios, 262 corridas) y pares de red M2 (176 pares), descritos en el capítulo 6.
+5. Escenarios M1 (112 escenarios, 290 corridas) y pares de red M2 (177 pares), descritos en el capítulo 6.
 
 Un resultado es verde solo si no hubo timeout, el código de salida es 0, existe el log, no hay líneas
-`SCRIPT ERROR`, `SHADER ERROR` ni `ERROR:` y aparece el centinela esperado (ADR-001). Desde I4 se suma la revisión del
-pull request por otro integrante (5.3.2).
+`SCRIPT ERROR`, `SHADER ERROR` ni `ERROR:` y aparece el centinela esperado (ADR-001). En I4, además, cada pull request
+lleva en su descripción la línea `Gate:` de su rama (5.3.2).
 
-Las herramientas no comprueban todo. Estas desviaciones quedan en el código del 2026-10-23:
+Las herramientas no comprueban todo. Estas desviaciones se contaron en el código el 2026-10-23; la lista de señales se
+comprobó otra vez en `a383a78`:
 
 - Orden de declaraciones: en 10 scripts el `enum` va antes de las señales, al revés de lo que pide la guía (por
   ejemplo, `src/autoload/match_state.gd:30-45` y `src/autoload/net_manager.gd`). `fmt.ps1` no usa la opción
@@ -180,7 +181,7 @@ de Godot (Godot Engine, s. f.-f): cada carpeta de `src/` agrupa los scripts y la
 
 ```text
 stick-brawl/
-├── project.godot            configuración del proyecto (versión 0.2.0, Input Map, capas)
+├── project.godot            configuración del proyecto (versión, Input Map, capas)
 ├── export_presets.cfg       preset "Windows Desktop"
 ├── icon.png                 icono, dibujado por código (src/debug/icon_maker.gd)
 ├── default_bus_layout.tres  buses de audio
@@ -191,6 +192,7 @@ stick-brawl/
 │   ├── gut/                         GUT 9.7.1 (solo desarrollo)
 │   ├── godot-rapier2d/              Rapier 2D 0.36.0
 │   └── epic-online-services-godot/  EOSG 2.3.1 y EOS SDK 1.19.1.2
+├── licenses/                godot-LICENSE.txt (va en el zip, sub-fase P2)
 ├── data/                    recursos .tres
 │   ├── abilities/  attacks/  traps/  weapons/
 │   ├── eos/                 credentials.example.cfg (credentials.cfg no se versiona)
@@ -213,14 +215,15 @@ stick-brawl/
 │   ├── ui/                  HUD, menús, opciones, controles, pantallas de la historia
 │   └── weapons/             armas, armas sueltas y director de armas
 ├── tests/
-│   └── unit/                140 archivos test_*.gd (1968 pruebas)
+│   └── unit/                152 archivos test_*.gd (2042 pruebas)
 ├── tools/                   scripts .ps1 (gate, import, fmt, lint, pruebas, exportación, itch.io)
 │   └── docs/                conversor del documento (build_doc.py, burndown_chart.py, word_update.js)
 └── docs/                    planes y registros, research/, adr/, diagramas/, parcial/
 ```
 
 Nota. No se versionan `.godot/`, `.tools/` (motor y herramientas, que se reconstruyen con `VERSIONS.md`) ni `.out/`
-(logs, reportes y builds). `README.md` y `CHANGELOG.md` se crearon el 2026-10-23 y aún no tienen commit.
+(logs, reportes, builds y el video demo). `README.md` y `CHANGELOG.md` se añadieron el 2026-10-23 (`bb23937`), en la
+rama del documento.
 
 La @tab:d7-carpetas da el tamaño de cada carpeta de `src/`.
 
@@ -232,20 +235,20 @@ Tabla: Carpetas de src/ por funcionalidad {#tab:d7-carpetas}
 | `src/autoload/` | 5 | 0 | — |
 | `src/combat/` | 8 | 0 | — |
 | `src/core/` | 6 | 0 | — |
-| `src/debug/` | 111 | 0 | `scenarios/` |
+| `src/debug/` | 125 | 0 | `scenarios/` |
 | `src/decision/` | 16 | 0 | — |
-| `src/fx/` | 22 | 0 | — |
+| `src/fx/` | 23 | 0 | — |
 | `src/game/` | 10 | 1 (`main.tscn`) | — |
 | `src/input/` | 12 | 0 | — |
 | `src/levels/` | 52 | 8 | `mechanics/`, `traps/` |
 | `src/lobby/` | 10 | 0 | — |
 | `src/net/` | 14 | 0 | `transports/` |
 | `src/stickman/` | 18 | 0 | — |
-| `src/ui/` | 19 | 0 | — |
-| `src/weapons/` | 27 | 0 | — |
-| **Total** | **345** | **9** | |
+| `src/ui/` | 20 | 0 | — |
+| `src/weapons/` | 28 | 0 | — |
+| **Total** | **362** | **9** | |
 
-Nota. Recuento con `find src -name '*.gd'` y `find src -name '*.tscn'` en la rama `feat/p3-input-map`. Casi todos los
+Nota. Recuento con `git ls-files 'src/*.gd'` y `git ls-files 'src/*.tscn'` en `a383a78`. Casi todos los
 nodos se crean por código: solo hay 9 escenas, `main.tscn` y los 8 niveles hechos a mano (`level_test.tscn`,
 `level_01.tscn` a `level_05.tscn`, `level_mech.tscn` y `level_mech2.tscn`). En `data/` hay 99 recursos `.tres`, de
 ellos 55 mapas.
@@ -258,13 +261,13 @@ Tabla: Estructura mínima de la guía frente al repositorio {#tab:d7-estructura-
 |---|---|---|
 | `project.godot`, `export_presets.cfg` en la raíz | Igual | — |
 | `icon.svg` | `icon.png` (256 × 256) | El icono lo dibuja el juego por código (`src/debug/icon_maker.gd`, escenario `app_icon`) y se guarda como PNG; `project.godot` lo usa con `config/icon="res://icon.png"` |
-| `README.md`, `CHANGELOG.md` | Creados el 2026-10-23 [PENDIENTE: commit] | Faltaban (DT-20) |
+| `README.md`, `CHANGELOG.md` | Creados el 2026-10-23 (`bb23937`) | Faltaban hasta I4 (DT-20) |
 | `.gitignore`, `.gitattributes` | Igual (5.3.5) | — |
 | `addons/` con su versión | `addons/gut/` 9.7.1, `addons/godot-rapier2d/` 0.36.0, `addons/epic-online-services-godot/` 2.3.1 | Versiones en `VERSIONS.md` y en @tab:config |
 | `assets/` (audio, música, sprites, fuentes) | No existe | No hay recursos externos: el juego genera el arte, los 59 efectos de sonido y las 2 pistas de música por código (`src/fx/sfx_synth.gd`, `src/fx/music_synth.gd`, `src/stickman/stickman_view.gd`). Las fuentes son la de Godot (Open Sans) y las del sistema (`CREDITS.md`) |
 | `scenes/` y `scripts/` | `src/<funcionalidad>/` con `.gd` y `.tscn` juntos | La guía admite carpetas por funcionalidad (sección 12.2); así un cambio de una mecánica queda en una sola carpeta |
-| `test/` (pruebas y reportes) | `tests/unit/` (`.gutconfig.json`: `"dirs": ["res://tests/unit/"]`) | Nombre fijado desde la Fase 0 (`ac4393b`). El reporte JUnit se escribe en `.out\gut.xml`, que no se versiona [PENDIENTE: copiar a `docs/` el reporte GUT de v1.0.0] |
-| `docs/` (PDF, diagramas fuente, `adr/`, evidencias) | `docs/` con `diagramas/`, `parcial/`, `research/` y los registros del proyecto | [PENDIENTE: `docs/adr/` está vacía hasta copiar ADR-001 a ADR-013; PDF y evidencias de los CP] |
+| `test/` (pruebas y reportes) | `tests/unit/` (`.gutconfig.json`: `"dirs": ["res://tests/unit/"]`) | Nombre fijado desde la Fase 0 (`ac4393b`). El reporte JUnit se escribe en `.out\gut.xml`, que no se versiona; el resultado de cada corrida queda en la línea `Gate:` del commit |
+| `docs/` (PDF, diagramas fuente, `adr/`, evidencias) | `docs/` con `adr/` (ADR-001 a ADR-013), `diagramas/` (fuentes PlantUML), `parcial/` (este documento en Markdown), `research/` y los registros del proyecto | El PDF se genera con `tools\build_docs.ps1`. Las evidencias de las pruebas son los logs del gate y su línea `Gate:` |
 | — | `data/` | Recursos `.tres` del juego (ataques, armas, trampas, habilidades, mapas), separados del código porque el juego los carga como datos |
 | — | `tools/` | Scripts de PowerShell del gate, la exportación y la publicación; no van en el build (`exclude_filter`) |
 
@@ -296,114 +299,129 @@ El repositorio está en GitHub, en `https://github.com/KENSHIN11083012/stick-bra
 - 148 commits en `main`, del 2026-10-07 13:32 (`2097a68`, "chore: initialize godot 4.7.2 project") al 2026-10-21
   09:07 (`76e0963`). Un solo autor y committer: `KENSHIN11083012` (Erick Ocampo).
 - Una sola rama por política del proyecto: "Una sola rama (`main`). Nunca crear ramas" (`CLAUDE.md:17`). No hay
-  commits de merge ni pull requests.
+  commits de merge ni pull requests en ese tramo.
 - El código se escribió con agentes de IA de Claude Code (Anthropic, s. f.). Los 148 commits lo declaran con la línea
   `Co-Authored-By`: 146 con Claude Opus 5.5 y 2 con Claude Fable 5.1 (`deff375`, `1ae7521`). Erick fijaba el objetivo,
   aprobaba el plan, probaba a mano e integraba.
 - Los agentes trabajaban en copias aparte (`git worktree add --detach`, sin ramas) con commits `wip`. Su trabajo se
-  traía a `main` con `git cherry-pick -n`, se pasaba el gate completo y se hacía un commit nuevo. Por eso no hay
-  ningún commit `wip` en `main`; cuatro tags `wip-*` guardan trabajo aparcado (@tab:d7-tags).
+  traía a `main` con `git cherry-pick -n`, se pasaba el gate completo y se hacía un commit nuevo. Por eso en ese tramo
+  no hay ningún commit `wip` en `main`; cuatro tags `wip-*` guardan trabajo aparcado (@tab:d7-tags).
 - 121 de los 148 commits llevan la línea `Gate:`. No la llevan 26 commits `docs` que no tocan código ni el `build`
   `4ef070d`.
+
+Esa historia no cumplía dos puntos de la guía (sección 12.3): todo se integraba directamente en `main` y no había pull
+requests. Es el riesgo R-04; en I4 se pasó a ramas y pull requests (5.3.2).
+
+La @tab:d7-commits-tipo cuenta los commits de toda la historia de `main` hasta `a383a78`, sin los 14 commits de merge.
 
 Tabla: Commits de main por tipo de Conventional Commits {#tab:d7-commits-tipo}
 
 | Tipo | Commits | % | Ejemplo real |
 |---|---|---|---|
-| `feat` | 90 | 60,8 % | `9472dec` feat(combat): add smash knockback formula |
-| `docs` | 27 | 18,2 % | `176e878` docs: record the reworked intro |
-| `test` | 11 | 7,4 % | `cfc474b` test(net): add net pair runner and connection smoke test |
-| `fix` | 9 | 6,1 % | `c09ad33` fix(net): show the real network card address when hosting |
-| `chore` | 8 | 5,4 % | `76e0963` chore(release): version 0.2.0 |
-| `build` | 2 | 1,4 % | `4ef070d` build: export the first Windows build with the 4.7.2 templates |
-| `refactor` | 1 | 0,7 % | `c33e0ae` refactor(weapons): use one explosion for rockets, grenades, thrusters and the gold pistol |
-| **Total** | **148** | **100 %** | |
+| `feat` | 105 | 61,8 % | `9472dec` feat(combat): add smash knockback formula |
+| `docs` | 31 | 18,2 % | `176e878` docs: record the reworked intro |
+| `test` | 11 | 6,5 % | `cfc474b` test(net): add net pair runner and connection smoke test |
+| `fix` | 10 | 5,9 % | `c09ad33` fix(net): show the real network card address when hosting |
+| `chore` | 8 | 4,7 % | `76e0963` chore(release): version 0.2.0 |
+| `wip` | 2 | 1,2 % | `0115940` wip(input): read keyboard bindings from the Input Map (P3) |
+| `build` | 2 | 1,2 % | `4ef070d` build: export the first Windows build with the 4.7.2 templates |
+| `refactor` | 1 | 0,6 % | `c33e0ae` refactor(weapons): use one explosion for rockets, grenades, thrusters and the gold pistol |
+| **Total** | **170** | **100 %** | |
 
-Nota. Fuente: `git log main --format=%s`. Los 148 asuntos cumplen la expresión `^[a-z]+(\([a-z0-9_-]+\))?!?: .+`
-(100 %) y 116 llevan ámbito (78,4 %). Los ámbitos más usados son `net` (22), `levels` (16), `decision` (8),
-`weapons`, `stickman` y `combat` (7 cada uno).
+Nota. Fuente: `git log main --no-merges --format=%s`. Los 170 asuntos cumplen la expresión
+`^[a-z]+(\([a-z0-9_-]+\))?!?: .+` (100 %) y 136 llevan ámbito (80,0 %). Los ámbitos más usados son `net` (22),
+`levels` (16), `stickman` (11), `weapons`, `decision` y `combat` (8 cada uno). Los porcentajes están redondeados a
+una cifra decimal.
 
-Esta historia no cumple dos puntos de la guía (sección 12.3): todo se integró directamente en `main` y no hay pull
-requests revisados por otro integrante. Es el riesgo R-04, que ya se materializó; la estrategia de 5.3.2 lo corrige
-desde I4.
-
-### 5.3.2 Estrategia de ramas desde I4
+### 5.3.2 Ramas y pull requests en I4
 
 El 2026-10-23 Erick decidió usar ramas y pull requests desde ese día para cumplir la guía (`docs/STATUS.md`, sección
-"Parcial de Diseño Multimedia y Videojuegos", commit `621930a`). Las reglas son estas:
+"Parcial de Diseño Multimedia y Videojuegos", commit `621930a`). La forma real de trabajo fue esta:
 
-1. `main` es la rama estable: nadie hace commits directos en ella. Cada tag de versión sale de un commit de `main`
-   [PENDIENTE: activar la protección de `main` en GitHub, con revisión obligatoria antes de integrar].
-2. Cada cambio se hace en una rama corta con el prefijo de su tipo: `feat/`, `fix/`, `docs/`, `test/` o `chore/`, y un
-   nombre que diga qué trae (por ejemplo, `feat/p3-input-map`).
-3. Cada rama entra a `main` por un pull request (GitHub, s. f.-a). Lo revisa y aprueba un integrante distinto del autor:
-   Daniel Arteaga o Andres Rodriguez revisan los de Erick, y Erick revisa los de ellos. El pull request lleva la línea
-   `Gate:` del gate completo; si toca código, sin gate verde no se aprueba.
-4. Los commits `wip` de la rama se reescriben antes de integrar como `feat`, `fix`, `test` o `chore`, con su línea
-   `Gate:`.
-5. La guía pide al menos 8 pull requests revisados, repartidos entre los tres integrantes como autores y como revisores.
+1. Cada sub-fase del parcial va en su propia rama, con el prefijo `feat/` y un nombre que dice qué trae
+   (`feat/p1-pause`, `feat/p8b-boss-attacks`). Las ramas están encadenadas: cada una sale de la anterior y su pull
+   request (GitHub, s. f.-a) se abrió contra ella, para que cada sub-fase se revisara sin repetir lo de las anteriores.
+2. Cada pull request lleva una descripción con cuatro apartados: qué cambia, pruebas nuevas, la línea `Gate:` del gate
+   completo de su rama y el orden de integración.
+3. El 2026-10-26, entre las 06:46 y las 06:47, los 14 pull requests se integraron en `main` en orden, de #1 a #14, cada
+   uno con su commit de merge (`Merge pull request #N from KENSHIN11083012/<rama>`), que conserva los commits de la
+   rama. Erick pidió integrarlos sin esperar la revisión de Daniel Arteaga y Andres Rodriguez (`docs/HANDOFF.md`,
+   sección 0): en GitHub ninguno tiene revisión registrada.
+4. Los dos commits `wip` de la rama de P3 no se reescribieron, porque la rama ya estaba publicada y reescribirla exigía
+   un push forzado; entraron en `main` con el merge de #1.
+5. Después de integrarse, las ramas de las sub-fases se eliminan y queda solo `main`. El documento del parcial, los
+   ADR, `README.md` y `CHANGELOG.md` se escribieron en la rama `docs/parcial`.
 
-La primera rama es `feat/p3-input-map`, publicada en `origin` el 2026-10-23 con tres commits sobre `76e0963`:
-
-- `0115940` wip(input): read keyboard bindings from the Input Map (P3)
-- `4d4e89c` wip(docs): add the tools that build the course document
-- `621930a` docs(status): hand P3, P1 and P2 over to the reference PC
-
-En este PC el gate se paró en `perf4` (1,745 ms por tick frente al umbral de 1,5 ms; DF-27, DT-03), con
-`import OK | lint OK | fmt OK | gut 1968/1968` antes de ese paso. El gate completo se corre en el PC de referencia
-(Ryzen 7 7800X3D). Allí los dos `wip` pasan a `feat(input): read keyboard bindings from the Input Map` y
-`chore(docs): add the document build tools` y la rama entra a `main` por su pull request.
-
-La @tab:d7-pr es el plan de pull requests de I4. Las ramas que aún no existen son una propuesta del equipo.
+La @tab:d7-pr lista los pull requests de I4. Cada uno está en
+`https://github.com/KENSHIN11083012/stick-brawl/pull/<número>`.
 
 Tabla: Pull requests de I4 {#tab:d7-pr}
 
-| # | Rama | Contenido | Autor | Revisor | Enlace |
+| # | Rama | Contenido | Commit de la sub-fase | Gate de la rama | Merge en `main` |
 |---|---|---|---|---|---|
-| 1 | `feat/p3-input-map` | P3: teclado desde el Input Map y herramientas del documento | Erick Ocampo | Daniel Arteaga | [PENDIENTE: enlace] |
-| 2 | `feat/p1-pausa-local` (propuesta) | P1: pausa en partida local, `Reiniciar ronda`, ADR-013 | Erick Ocampo | Daniel Arteaga | [PENDIENTE: enlace] |
-| 3 | `feat/p2-creditos` (propuesta) | P2: botón `Creditos` en `LobbyMenu` y su pantalla; corrección de `CREDITS.md` | Erick Ocampo | Andres Rodriguez | [PENDIENTE: enlace] |
-| 4 | `docs/parcial` (propuesta) | Documento del parcial, diagramas, `README.md` y `CHANGELOG.md` | Andres Rodriguez | Erick Ocampo | [PENDIENTE: enlace] |
-| 5 | `docs/adr` (propuesta) | ADR-001 a ADR-013 en `docs/adr/` | Andres Rodriguez | Daniel Arteaga | [PENDIENTE: enlace] |
-| 6 | `test/evidencias-cp` (propuesta) | Reporte GUT de v1.0.0 y evidencias de los casos funcionales en `docs/` | Daniel Arteaga | Erick Ocampo | [PENDIENTE: enlace] |
-| 7 | `docs/playtesting` (propuesta) | Protocolo, resultados SUS y hallazgos de playtesting | Daniel Arteaga | Andres Rodriguez | [PENDIENTE: enlace] |
-| 8 | `chore/release-1.0.0` (propuesta) | `config/version` y `export_presets.cfg` a 1.0.0, notas de la versión en `CHANGELOG.md` | Andres Rodriguez | Erick Ocampo | [PENDIENTE: enlace] |
+| 1 | `feat/p3-input-map` | P3: teclas del teclado leídas del Input Map; pantalla de controles | `0115940`, `c3b181f` | gut 1968/1968 \| M1 262/262 \| M2 176/176 | `47f9422` |
+| 2 | `feat/p1-pause` | P1: pausa de la partida local y `Reiniciar ronda` | `07e82af` | gut 1975/1975 \| M1 263/263 \| M2 176/176 | `589cf25` |
+| 3 | `feat/p2-credits` | P2: pantalla de créditos y licencia de Godot en el zip | `a45d4a9` | gut 1980/1980 \| M1 265/265 \| M2 176/176 | `949de14` |
+| 4 | `feat/p4-hitbox` | P4: golpes en todo el cuerpo y a un rival tumbado | `892d3e0` | gut 1983/1983 \| M1 267/267 \| M2 176/176 | `4de77b0` |
+| 5 | `feat/p5-empty-gun` | P5: aviso `SIN BALAS` sobre el jugador | `c25eac7` | gut 1987/1987 \| M1 268/268 \| M2 176/176 | `1d888c9` |
+| 6 | `feat/p6a-body` | P6a: el cuerpo se mueve como el original | `bf2c90b` | gut 1996/1996 \| M1 270/270 \| M2 176/176 | `b88169e` |
+| 7 | `feat/p6b-strike-fx` | P6b: media luna del golpe y manchas de color | `9aa367b` | gut 1999/1999 \| M1 271/271 \| M2 176/176 | `f676b87` |
+| 8 | `feat/p7-deadly-traps` | P7: trampas mortales y trampas que castigan | `887e005` | gut 2002/2002 \| M1 271/271 \| M2 176/176 | `309a441` |
+| 9 | `feat/p8a-boss-stages` | P8a: fases por tiempo de los guardianes, más castigo y avisos en rojo | `203c407` | gut 2012/2012 \| M1 275/275 \| M2 176/176 | `92b700f` |
+| 10 | `feat/p6c-punch-body` | P6c: el golpe con todo el cuerpo | `cbe9634` | gut 2020/2020 \| M1 277/277 \| M2 176/176 | `19f69c8` |
+| 11 | `feat/p6d-run-body` | P6d: correr como el original | `14c5885` | gut 2024/2024 \| M1 279/279 \| M2 176/176 | `837ec51` |
+| 12 | `feat/p8b-boss-attacks` | P8b: un ataque nuevo por guardián, mortal en la fase 3 | `1cfdede` | gut 2033/2033 \| M1 283/283 \| M2 177/177 | `0fa8b24` |
+| 13 | `feat/p9-crouch` | P9: agacharse con abajo | `2067f0a` | gut 2038/2038 \| M1 285/285 \| M2 177/177 | `d15cc43` |
+| 14 | `feat/p10-match-chain` | P10: partidas encadenadas sin volver a la sala | `4dc40ea` | gut 2041/2041 \| M1 287/287 \| M2 177/177 | `95ce5d9` |
 
-Nota. Autores y revisores según los roles de @tab:raci. [PENDIENTE: enlaces a los pull requests y su fecha de
-aprobación; si se corrigen DF-02, DF-03 o DF-04, cada corrección va en su propia rama `fix/`.]
+Nota. Fuente: `git log --first-parent main`, el cuerpo de cada commit y `gh pr list --state all` (GitHub, s. f.-c). Todas
+las líneas de gate empiezan por `import OK | lint OK | fmt OK`. Autor de los 14 pull requests: `KENSHIN11083012`.
 
 ### 5.3.3 Convención de commits
 
 Los mensajes siguen Conventional Commits 1.0.0 (Conventional Commits, s. f.): `tipo(ámbito): descripción`. El
 ámbito es la carpeta o el tema (`net`, `levels`, `input`, `tools`…). La descripción va en inglés, en imperativo y en
 minúscula. El cuerpo explica qué cambia y por qué, y termina con la línea `Gate:` y la línea de coautoría del agente
-de IA. Ejemplo real (`76e0963`):
+de IA. Ejemplo real (`4dc40ea`, sub-fase P10):
 
 ```text
-chore(release): version 0.2.0
+feat(match): chain matches into the next level without the lobby
 
-The lore, the four throne guardians, the reworked intro and the test-key
-fix make this the second public build. Protocol.VERSION 23: builds of
-0.1.0 cannot join 0.2.0 sessions.
+When a match ends the host starts the next one on the next level with the
+same players; each spawns at the free spawn point closest to where they
+were. "Leave to lobby" still returns to the lobby (ADR-011, sub-phase P10).
 
-Gate: import OK | lint OK | fmt OK | gut 1961/1961 | M1 262/262 | M2 176/176
+Also end boss_attacks step C at a shared round time so the client no
+longer records between the respawn and invincibility events.
+
+Gate: import OK | lint OK | fmt OK | gut 2041/2041 | M1 287/287 | M2 177/177
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
 
+El "ADR-011" de ese mensaje es la numeración de `docs/DECISIONS.md`; en este documento esa decisión es ADR-017 (DT-18).
+
 Tipos que se usan: `feat` (función nueva del juego o de las herramientas), `fix` (corrección de un defecto), `test`
 (pruebas y escenarios), `docs` (solo documentación), `refactor` (cambio interno sin cambio de comportamiento),
-`build` (exportación) y `chore` (entorno, herramientas, versiones). `wip` solo existe en las ramas y en las copias de
-trabajo; no llega a `main`.
+`build` (exportación) y `chore` (entorno, herramientas, versiones). `wip` marca trabajo a medias en una copia o una
+rama; solo los dos de P3 llegaron a `main`. Los commits de merge de los pull requests llevan el asunto que pone GitHub
+y, en el cuerpo, el título del pull request.
 
 ### 5.3.4 Releases y tags
 
 Las versiones siguen el versionado semántico (Preston-Werner, s. f.). La versión del juego está en `project.godot`
-(`config/version`) y en `export_presets.cfg` (`application/file_version` y `application/product_version`). Ha
-cambiado dos veces: a 0.1.0 en `a2f084f` (2026-10-19, primera build para itch.io) y a 0.2.0 en `76e0963` (2026-10-21).
-La 0.1.0 no tiene tag. La 0.2.0 tiene el tag anotado `v0.2.0` (creado el 2026-10-23 sobre `76e0963`) y su release
-de GitHub, "Super Stick Brawl v0.2.0", con el build `super-stick-brawl-v0.2.0-win64.zip` (53 676 270 bytes) adjunto: es
-la release intermedia que pide la guía. La @tab:d7-tags lista los tags que existen.
+(`config/version`) y en `export_presets.cfg` (`application/file_version` y `application/product_version`). Tiene tres
+versiones publicadas:
+
+- 0.1.0 en `a2f084f` (2026-10-19), primera build para itch.io, sin tag.
+- 0.2.0 en `76e0963` (2026-10-21), con el tag anotado `v0.2.0` (creado el 2026-10-23) y su release de GitHub, "Super
+  Stick Brawl v0.2.0", con el build `super-stick-brawl-v0.2.0-win64.zip` (53 676 270 bytes) adjunto: es la release
+  intermedia que pide la guía.
+- 1.0.0, la versión entregada (2026-10-26), con el tag anotado `v1.0.0`, su release de GitHub con el zip de Windows
+  ({{ZIP_MB}} MB; SHA-256 `{{SHA_ZIP}}`) y la misma build en itch.io. Su gate: `{{GATE_V1}}`.
+
+`Protocol.VERSION` es aparte y solo sube cuando cambian los mensajes de red: 23 en la 0.2.0 y 26 en la 1.0.0 (24 en
+P7, 25 en P8a y 26 en P8b). Un build 0.2.0 no puede unirse a una partida 1.0.0. La @tab:d7-tags lista los tags.
 
 Tabla: Tags del repositorio {#tab:d7-tags}
 
@@ -414,19 +432,20 @@ Tabla: Tags del repositorio {#tab:d7-tags}
 | `fase-2` | Anotado | `89f4652` | 2026-10-07 | "Fase 2: ragdolls sincronizados en red (codigo). Pendiente de Erick: hito H2 y export de Windows." |
 | `fase-3` | Anotado | `a713496` | 2026-10-07 | "Fase 3: enrutado de entrada, pulsa para unirte, fases de partida y lobby" |
 | `fase-4` | Ligero | `2492a21` | 2026-10-08 | Fin de la Fase 4, combate (H-02) |
+| `fase-5` a `fase-9` | Anotados | `a383a78` | 2026-10-26 | "Fase N del plan cerrada (etiqueta puesta el 2026-10-26 sobre main; la fase se cerro antes, ver docs/STATUS.md)" |
 | `wip-abilities` | Ligero | `deff375` | 2026-10-08 | Habilidades antes de integrarlas (está en `main`) |
 | `wip-strike` | Ligero | `922086a` | 2026-10-08 | Trabajo aparcado, fuera de `main` (2 commits) |
 | `wip-weapons` | Ligero | `952dc0a` | 2026-10-08 | Trabajo aparcado, fuera de `main` (7 commits); integrado después con commits nuevos |
 | `wip-physics` | Ligero | `cbf3080` | 2026-10-14 | Trabajo aparcado, fuera de `main` (16 commits); integrado después con commits nuevos |
 | `v0.2.0` | Anotado | `76e0963` | 2026-10-23 | "Super Stick Brawl 0.2.0"; release de GitHub con el zip del build |
-| `v0.3.0` | Anotado | [PENDIENTE] | [PENDIENTE] | Release intermedia con P3 integrada (opcional: `v0.2.0` ya cumple como intermedia) |
-| `v1.0.0` | Anotado | [PENDIENTE] | [PENDIENTE] | Versión entregada (H-07) |
+| `v1.0.0` | Anotado | Commit de `main` de la entrega | 2026-10-26 | Versión entregada (H-07); release de GitHub con el zip del build |
 
-Nota. Fuente: `git tag -n9`, `git cat-file -t <tag>` y `gh release view v0.2.0`. Las fechas de los tags ligeros son las de su commit. No hay tags
-`fase-5` a `fase-11`: desde la Fase 5 el trabajo se hizo en paralelo y por lotes.
+Nota. Fuente: `git tag -n9`, `git cat-file -t <tag>` y `gh release view`. Las fechas de los tags ligeros son las de su
+commit. Desde la Fase 5 el trabajo se hizo en paralelo y por lotes, y los tags `fase-5` a `fase-9` se pusieron juntos
+al cerrar el parcial. La fase 10 del plan (arte definitivo) y la 11 (falta probar el build de itch.io en otro PC)
+siguen abiertas y no tienen tag. Las sub-fases P1 a P10 no son fases del plan y no llevan tag `fase-N`.
 
-Plan de releases (`docs/STATUS.md`, commit `621930a`): las dos versiones que pide la guía son v0.3.0, con P3 en `main`,
-y v1.0.0, con P1, P2 y la documentación. Las dos siguen los mismos pasos en el PC de referencia (GitHub, s. f.-b):
+Los pasos para publicar una versión, en el PC de referencia, son estos (GitHub, s. f.-b):
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\gate.ps1
@@ -438,8 +457,7 @@ gh release create v1.0.0 .out\build\super-stick-brawl-win64.zip --title "Super S
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish_itch.ps1 -Target kenshin1108/super-stick-brawl
 ```
 
-Las notas de cada release salen de su sección de `CHANGELOG.md` (capítulo 7). [PENDIENTE: tag `v0.3.0` y su release;
-tag `v1.0.0` y su release, con el commit evaluado.]
+Las notas de cada release salen de su sección de `CHANGELOG.md` (capítulo 7).
 
 ### 5.3.5 Archivos de Godot en git
 
@@ -507,9 +525,9 @@ Tabla: Elementos de configuración {#tab:config}
 | Plantillas de exportación | 4.7.2-stable | `%APPDATA%\Godot\export_templates\4.7.2.stable\`; tpz SHA-256 `F298490B…248011`, SHA-512 comprobado contra la release oficial (`VERSIONS.md:12`) | MIT. Misma versión que el editor; `tools\export.ps1` sale con 2 si faltan |
 | Renderizador | Forward Plus, driver `d3d12` en Windows | `project.godot:19` (`config/features`), `:163-165` (`rendering_device/driver.windows="d3d12"`, `viewport/hdr_2d=true`, `msaa_2d=2`) | El zip no lleva `D3D12Core.dll` (DT-06) |
 | Física | Rapier2D, 120 ticks por segundo | `project.godot:157-159` | El tick no se cambia (`CLAUDE.md`) |
-| Versión del juego | 0.2.0 | `project.godot:14`; `export_presets.cfg:35-36` (`0.2.0.0`) | Pasa a 1.0.0 en la entrega [PENDIENTE] |
-| Versión del protocolo de red | `Protocol.VERSION = 23` | `src/net/protocol.gd:10` | Las builds 0.1.0 (versión 20) no se unen a las 0.2.0 |
-| Presets de exportación | `[preset.0]` "Windows Desktop", x86_64, `export_path=".out/build/super-stick-brawl.exe"`, `embed_pck=false` | `export_presets.cfg` | `exclude_filter` deja fuera `tests/*`, `addons/gut/*`, `tools/*`, `docs/*` y `*.md`; `include_filter` mete las `.gdextension` y `data/eos/credentials.cfg` (DT-04, DT-05, DT-07) |
+| Versión del juego | 1.0.0 | `project.godot` (`config/version`); `export_presets.cfg` (`application/file_version` y `application/product_version`) | Tag `v1.0.0` |
+| Versión del protocolo de red | `Protocol.VERSION = 26` | `src/net/protocol.gd:10` | Las builds 0.2.0 (versión 23) no se unen a las 1.0.0 |
+| Presets de exportación | `[preset.0]` "Windows Desktop", x86_64, `export_path=".out/build/super-stick-brawl.exe"`, `embed_pck=false` | `export_presets.cfg` | `exclude_filter` deja fuera `tests/*`, `addons/gut/*`, `tools/*`, `docs/*` y `*.md`; `include_filter` mete las `.gdextension` y `data/eos/credentials.cfg` (DT-04, DT-05, DT-07). `tools\export.ps1` añade al zip `CREDITS.md` y las licencias de Godot, Rapier y EOSG en `licenses/` |
 | Complemento de pruebas | GUT 9.7.1 (tag `v9.7.1`) | `addons/gut/` (`plugin.cfg`: `version="9.7.1"`); zip SHA-256 `14969AA4…AA4086` (`VERSIONS.md:9`); configuración en `.gutconfig.json` | MIT (Bitwes, s. f.). Solo desarrollo, no va en el build. La guía cita 9.5.0, la serie de Godot 4.5 |
 | Motor de físicas 2D | Godot Rapier Physics 2D 0.36.0 | `addons/godot-rapier2d/`; zip SHA-256 `6C2C8EA8…CF542A` (`VERSIONS.md:11`) | MIT (appsinacup, s. f.); dentro de la DLL van rapier y salva, con Apache 2.0 (`THIRDPARTY.txt`). Va en el build (ADR-002) |
 | Juego por internet | EOSG 2.3.1 | `addons/epic-online-services-godot/`; zip SHA-256 `929D1FCB…30EE1` (`VERSIONS.md:13`) | MIT (Lourenco, s. f.). Va en el build (ADR-008) |
@@ -517,11 +535,11 @@ Tabla: Elementos de configuración {#tab:config}
 | Formateador | GDScript-formatter 0.27.0 | `.tools\gdscript-formatter\gdscript-formatter.exe`; SHA-256 del exe `5B579AD9…E23A73` (`VERSIONS.md:10`) | MIT (GDQuest, s. f.). Solo desarrollo |
 | Publicación en itch.io | butler 15.32.0 | `.tools\butler\` (`VERSIONS.md:14`) | MIT (itch.io, s. f.). No va en el build (ADR-009) |
 | Releases de GitHub | gh 2.102.0 | `.tools\gh\bin\gh.exe` (`VERSIONS.md:16`) | MIT (GitHub, s. f.-c). No va en el build |
-| Control de versiones | Git 2.56.0 | Instalado en el PC de la documentación | GPL 2.0. [PENDIENTE: versión en el PC de referencia] |
+| Control de versiones | Git 2.56.0 | Instalado en el PC de la documentación | GPL 2.0 |
 | Diagramas | PlantUML 1.2025.4 con Java 1.8.0_341 | `.tools\plantuml\plantuml-1.2025.4.jar` (`VERSIONS.md:15`) | GPL 3.0 (PlantUML, s. f.). Solo documentación; usa su motor de dibujo interno, sin Graphviz |
 | Conversor del documento | Python 3.14.4, solo biblioteca estándar | `tools/docs/build_doc.py`, `tools/docs/burndown_chart.py`; lo lanza `tools\build_docs.ps1` | PSF. Solo documentación |
 | Índices y PDF del documento | Microsoft Word (Office 16.0.14332.20255) | `tools/docs/word_update.js` (por `cscript`) | Licencia de Microsoft Office. Solo documentación |
-| Sistema operativo | Windows 10 Pro 10.0.19045 (PC de la documentación, Ryzen 3 PRO 4350G) | — | [PENDIENTE: sistema operativo y equipo completo del PC de referencia, Ryzen 7 7800X3D] |
+| Sistema operativo | Windows 10 Pro 10.0.19045 (PC de la documentación, Ryzen 3 PRO 4350G); Windows 11 Pro 10.0.26200 (PC de referencia, Ryzen 7 7800X3D) | — | El gate completo, la exportación y la release se hacen en el PC de referencia (@tab:d8-entorno) |
 
 Nota. Los SHA-256 se acortan con `…`; los completos están en `VERSIONS.md`. Git, Java, Python y Word se leyeron en el
 PC de la documentación el 2026-10-23 (`git --version`, `java -version`, `python --version` y las propiedades de
@@ -536,41 +554,43 @@ detalla cada paso.
 
 ## 5.5 Deuda técnica
 
-La @tab:deuda registra la deuda conocida el 2026-10-23. En `src/` no hay marcas `TODO`, `FIXME` ni `HACK`: toda la
-deuda sale de los registros del proyecto (`docs/HANDOFF.md`, `docs/STATUS.md`), de los logs de pruebas y de la revisión
-para este documento. La prioridad es una estimación del equipo.
+La @tab:deuda registra la deuda técnica al cierre de I4 (2026-10-26). En `src/` no hay marcas `TODO`, `FIXME` ni
+`HACK`: toda la deuda sale de los registros del proyecto (`docs/HANDOFF.md`, `docs/STATUS.md`), de los logs de pruebas
+y de la revisión del código para este documento. La prioridad es una estimación del equipo. Las deudas pagadas en I4
+se conservan en la tabla con el commit que las pagó.
 
 Tabla: Registro de deuda técnica {#tab:deuda}
 
 | ID | Descripción | Ubicación | Causa | Impacto | Plan y prioridad |
 |---|---|---|---|---|---|
 | DT-01 | Quien va sobre una caja física que cae se separa hasta ~45 px en un cliente (22 px en el anfitrión) | `BoxAuthority` (`src/levels/mechanics/box_authority.gd`), `LooseWeapon.Track` (`src/weapons/loose_weapon.gd`) | El cliente arranca la caja con ~26 px/s y no modela el `LINEAR_DAMP` 0,2 del anfitrión | Solo en el nivel de prueba 201; Erick lo aceptó el 2026-10-15 | Mandar la velocidad en el paquete o modelar el freno en `Track`. Baja. Erick |
-| DT-02 | Pares M2 intermitentes por la granularidad del reloj de Windows (15,6 ms) | Escenarios M2 (`src/debug/scenarios/`) | Pruebas que leen tiempos muy justos | Gates que se repiten (R-05, DF-26) | Pruebas tolerantes al reloj, sin bajar umbrales sin el OK de Erick. Media. Erick |
-| DT-03 | `perf4` mide con reloj de pared y depende de la carga de la máquina y del procesador | `src/debug/scenarios/sc_perf4.gd` | Medida de tiempo real con umbral de 1,5 ms fijado en el Ryzen 7 7800X3D | Falsos fallos: el 2026-10-23 dio 1,745 y 1,756 ms en el Ryzen 3 PRO 4350G (DF-27, R-06) | [PENDIENTE: medida que no dependa de la carga]. Media. Erick |
+| DT-02 | Pares M2 intermitentes por la granularidad del reloj de Windows (15,6 ms) | Escenarios M2 (`src/debug/scenarios/`) | Pruebas que leen tiempos muy justos | Gates que se repiten (R-05, DF-26). En I4 aparecieron `ko_stocks/m3` y `mech_platform/rider_host` (5 de 5 al repetirlos) y se corrigió `boss_attacks/lethal_client` (`4dc40ea`) | Pruebas tolerantes al reloj, sin bajar umbrales sin el OK de Erick. Media. Erick |
+| DT-03 | `perf4` mide con reloj de pared y depende de la carga de la máquina y del procesador | `src/debug/scenarios/sc_perf4.gd` | Medida de tiempo real con umbral de 1,5 ms fijado en el Ryzen 7 7800X3D | Falsos fallos: el 2026-10-23 dio 1,745 y 1,756 ms en el Ryzen 3 PRO 4350G (DF-27, R-06); en el de referencia da 0,83 ms | Mientras tanto, gate completo solo en el PC de referencia; cambiar a una medida que no dependa de la carga. Media. Erick |
 | DT-04 | `src/debug/` (escenarios y `DebugHarness`) va entero en el build | `export_presets.cfg` (`exclude_filter`) | `tools\smoke_build.ps1` usa `net_smoke` dentro del build | Cientos de KB de más y `--scenario=` disponible en el exportado | Excluir `src/debug/scenarios/*` y usar `smoke_build.ps1 -Normal`. Baja. Erick |
 | DT-05 | El `.exe` dice "Godot Engine" en sus propiedades y no lleva icono | `export_presets.cfg` (`application/modify_resources=false`, `application/icon=""`) | Hace falta `rcedit`, una descarga sin aprobar | Aspecto poco cuidado en Windows | Aprobar `rcedit` y rellenar el preset. Baja. Erick |
-| DT-06 | El zip no lleva `D3D12Core.dll`; el arranque con ventana en otro PC no está comprobado | Build (`project.godot:163` pide `d3d12`) | Sin probar las DLL del Agility SDK | Puede caer a Vulkan o no arrancar (R-09) | Probar el zip en otro PC antes de v1.0.0 (CP-58). Alta. Daniel |
-| DT-07 | Credenciales de cliente de EOS dentro del `.pck`, extraíbles, con el sandbox Live | `data/eos/credentials.cfg` (`include_filter`) | ADR-008 | Uso indebido posible de la organización de Epic (R-11) | Sandbox de desarrollo antes de publicar. Media. Erick |
-| DT-08 | Teclas escritas en el código fuera del Input Map: unirse en la sala (`ARENA_KB1_KEYS`, `ARENA_KB2_KEYS`), salir (Tab, Retroceso), Esc de los menús y el texto `PLAYER_HELP` | `src/input/device_join.gd:85-98`, `:113-114`; `src/ui/match_menu.gd:33`; `src/lobby/lobby_menu.gd:363-366`; `src/ui/debug_overlay.gd:12-20` | P3 solo pasó al Input Map las acciones de juego | Si alguien cambia una tecla en Project Settings, estas no la siguen | Leerlas del Input Map o sacarlas de las acciones. Media. Erick |
-| DT-09 | El mando no tiene acciones en el Input Map | `GamepadInputProvider.BUTTONS` (`src/input/gamepad_input_provider.gd:15-22`) | Botones escritos como constantes | La columna de mando de la tabla del Input Map sale de constantes, no de Project Settings | Añadir acciones de mando o declararlo en @tab:input-map. Baja. Erick |
+| DT-06 | El zip no lleva `D3D12Core.dll`; el arranque con ventana en otro PC no está comprobado | Build (`project.godot:163` pide `d3d12`) | Sin probar las DLL del Agility SDK | Puede caer a Vulkan o no arrancar (R-09) | Probar el build de itch.io en otro PC (fase 11 del plan). Alta. Erick |
+| DT-07 | Credenciales de cliente de EOS dentro del `.pck`, extraíbles, con el sandbox Live | `data/eos/credentials.cfg` (`include_filter`) | ADR-008 | Uso indebido posible de la organización de Epic (R-11) | Aceptada: Erick descartó el sandbox de desarrollo aparte el 2026-10-21 (`docs/ITCH.md`). Baja. Erick |
+| DT-08 | Teclas escritas en el código fuera del Input Map: unirse en la sala (`ARENA_KB1_KEYS`, `ARENA_KB2_KEYS`), salir (Tab, Retroceso), Esc de los menús y el texto `PLAYER_HELP` | `src/input/device_join.gd:85-98`, `:113-114`; `src/ui/match_menu.gd:43`; `src/lobby/lobby_menu.gd:392`; `src/ui/debug_overlay.gd:12-20` | P3 solo pasó al Input Map las acciones de juego | Si alguien cambia una tecla en Project Settings, estas no la siguen | Leerlas del Input Map o sacarlas de las acciones. Media. Erick |
+| DT-09 | El mando no tiene acciones en el Input Map | `GamepadInputProvider.BUTTONS` (`src/input/gamepad_input_provider.gd:16-22`) | Botones escritos como constantes | La columna de mando de la tabla del Input Map sale de constantes, no de Project Settings | Añadir acciones de mando o declararlo en @tab:input-map. Baja. Erick |
 | DT-10 | Capas `projectile` (8) y `hazard` (12) con nombre pero sin ningún nodo | `project.godot:140-153`; `src/core/layers.gd:17`, `:21` | Los proyectiles van por rayos y las trampas por geometría | Capas vacías en @tab:capas | Quitarlas o marcarlas como reservadas. Baja. Erick |
-| DT-11 | La opción "sin habilidades" no se puede cambiar desde la sala | `src/input/device_join.gd:170-172`, `:389-415`; cajas en `src/lobby/arena_lobby.gd:285-298` | Solo existe H o LB en el lobby de paneles (`--classic-menu`) | Función que el jugador normal no ve | Añadir una caja en la sala o quitarla del documento. Baja. Erick |
-| DT-12 | `MatchMenu` dice al cliente "Dejas la partida y vuelves al menu principal", pero vuelve a su sala | `src/ui/match_menu.gd:43` (`CONFIRM_CLIENT`) | Texto anterior a la sala jugable | El texto no coincide con lo que pasa | Cambiar el texto en P1. Baja. Erick |
-| DT-13 | 34 avisos `WARNING: Nodes with non-equal opposite anchors ...` en la corrida de GUT | `tests/unit/test_hud.gd` (o el `Hud` que monta) | [DESCONOCIDO: origen exacto] | No hace fallar: el gate solo cuenta las líneas `ERROR:` | [PENDIENTE: decidir si se corrige]. Baja. Erick |
+| DT-11 | La opción "sin habilidades" no se puede cambiar desde la sala | `src/input/device_join.gd`; cajas en `src/lobby/arena_lobby.gd` | Solo existe H o LB en el lobby de paneles (`--classic-menu`) | Función que el jugador normal no ve | Añadir una caja en la sala o quitarla del documento. Baja. Erick |
+| DT-12 | `MatchMenu` decía al cliente "Dejas la partida y vuelves al menu principal", pero vuelve a su sala | `src/ui/match_menu.gd` (`CONFIRM_CLIENT`) | Texto anterior a la sala jugable | El texto no coincidía con lo que pasa | Pagada en P1 (`07e82af`): "Dejas la partida y vuelves a tu sala" |
+| DT-13 | Avisos `WARNING: Nodes with non-equal opposite anchors ...` en la corrida de GUT (34 el 2026-10-23) | `tests/unit/test_hud.gd` (o el `Hud` que monta) | Sin analizar | No hace fallar: el gate solo cuenta las líneas `ERROR:` | Buscar el nodo con anclas opuestas distintas. Baja. Erick |
 | DT-14 | 6 nodos huérfanos al arrancar (no crecen) | Arranque de `Main` | No se ha buscado cuáles son | Ninguno medido | Buscarlos con los monitores de `Performance`. Baja. Erick |
 | DT-15 | Con mala red, el sonido y las chispas de un golpe de trampa salen una ida y vuelta tarde | `HitFeel` (`src/fx/hit_feel.gd`) | El lanzamiento ya se predice; los efectos no | Efecto retrasado en red | Adelantarlos en `HitFeel`. Baja. Erick |
 | DT-16 | La espada y la lanza de otros jugadores no suenan al atacar, solo al conectar | Títere (`StickmanPuppet`) | El inicio del ataque del títere no viaja por la red | Falta un sonido en red | Mandar el inicio del ataque. Baja. Erick |
-| DT-17 | Un arma quieta bajo un ascensor que baja se queda dentro de la plataforma hasta que sube | Armas sueltas (`LooseWeapon`) | [DESCONOCIDO: no está analizada] | Solo visual | Abierta. Baja. Erick |
-| DT-18 | Documentos desactualizados: `docs/PROTOCOL.md` (versión 7 y 20 frente a 23), "56 mapas", `docs/MAPAS.md:219` (jefes "no existen aun"), `docs/LORE.md:23`, `:61`, `:68`, `docs/PLAN.md` §9 y `:251-252`, cabecera de `docs/STATUS.md`, `VERSIONS.md:21-22`, `docs/DECISIONS.md:42` y `CLAUDE.md:17` (una sola rama) | `docs/`, `VERSIONS.md`, `CLAUDE.md` | El código avanzó sin actualizar los planes | Incoherencia entre documento y build (R-07) | Corregirlos o marcarlos como históricos; ADR-013 para la pausa. Alta. Andres, con Erick para `CLAUDE.md` |
-| DT-19 | P1 y P2 sin pruebas todavía | `tests/unit/`, `src/debug/scenarios/` | Aún no están construidas | Sin PU ni CP automáticos de pausa, `Reiniciar ronda` ni créditos | Añadirlos al construir P1 y P2, con un escenario de pausa de nombre distinto de `pause`. Alta. Erick (pruebas) y Daniel (CP) |
-| DT-20 | `CREDITS.md` no menciona la Apache 2.0 de rapier y salva y dice que no hay ningún archivo de fuente en el repositorio (GUT trae fuentes `.ttf` con `OFL.txt`); faltaban `README.md` y `CHANGELOG.md` | `CREDITS.md:11`, `:38`; raíz del repositorio | Créditos escritos antes de revisar `THIRDPARTY.txt` | Atribución incompleta (guía 9.7) | `README.md` y `CHANGELOG.md` creados el 2026-10-23 [PENDIENTE: commit]; corregir `CREDITS.md` en P2. Alta. Andres |
+| DT-17 | Un arma quieta bajo un ascensor que baja se queda dentro de la plataforma hasta que sube | Armas sueltas (`LooseWeapon`) | Sin analizar | Solo visual | Analizar la colisión del arma posada con la plataforma que baja. Baja. Erick |
+| DT-18 | Documentos del repositorio desactualizados: `docs/PROTOCOL.md` (versión 7 frente a 26), "56 mapas" (`docs/HANDOFF.md:89`, `docs/ITCH.md:44`), `docs/MAPAS.md:225` (jefes "no existen aun"), `docs/LORE.md`, `docs/PLAN.md` §9, `VERSIONS.md:24`, `docs/DECISIONS.md:42`, `CLAUDE.md:17` (una sola rama). Además, `docs/DECISIONS.md` numera ADR-010b a ADR-010d (trampas y guardianes) y ADR-011 (partidas encadenadas) con números que en `docs/adr/` son otras decisiones; en este documento son ADR-014 a ADR-017 | `docs/`, `VERSIONS.md`, `CLAUDE.md` | El código avanzó sin actualizar los planes | Incoherencia entre registros del repositorio y build (R-07); el documento usa los datos del código | Corregirlos o marcarlos como históricos; renumerar en `docs/DECISIONS.md` las decisiones posteriores a ADR-009 como ADR-014 a ADR-017. Alta. Andres, con Erick para `CLAUDE.md` |
+| DT-19 | P1 y P2 no tenían pruebas | `tests/unit/`, `src/debug/scenarios/` | Aún no estaban construidas | Sin pruebas de pausa, `Reiniciar ronda` ni créditos | Pagada en P1 y P2: `test_pause_clock.gd` y escenario `pause_local` (`07e82af`); `test_credits_screen.gd` y escenario `credits` (`a45d4a9`) |
+| DT-20 | `CREDITS.md` no mencionaba la Apache 2.0 de rapier y salva ni las fuentes `.ttf` de GUT con `OFL.txt`; faltaban `README.md` y `CHANGELOG.md` | `CREDITS.md`; raíz del repositorio | Créditos escritos antes de revisar `THIRDPARTY.txt` | Atribución incompleta (guía 9.7) | Pagada: `CREDITS.md` corregido en P2 (`a45d4a9`); `README.md` y `CHANGELOG.md` en `bb23937` |
+| DT-21 | El aviso `SIN BALAS` no tiene prueba en red: no está comprobado que solo lo vea el PC del jugador | `EmptyGunMarker` (`src/weapons/empty_gun_marker.gd`) | `sc_empty_gun` corre en un solo proceso | Un aviso de más o de menos en un cliente | Añadir un par M2 al escenario. Baja. Erick |
 
 Nota. Fuentes: DT-01, DT-15, DT-16 y DT-17, `docs/HANDOFF.md` §4.3 y `docs/STATUS.md:4228-4242`; DT-02,
-`docs/STATUS.md:4491-4494`; DT-03, `docs/STATUS.md:1542-1545` y `.out\failures\resumen.txt`; DT-04 y DT-05,
-`docs/STATUS.md:2562-2570`; DT-06, `docs/HANDOFF.md:32-34`; DT-07, `docs/ITCH.md:21-24`; DT-13,
-`.out\logs\tests.log` del 2026-10-23; DT-14, `docs/STATUS.md:2497-2499`; DT-08 a DT-12 y DT-18 a DT-20, revisión del
-código para este documento. El responsable sale de los roles de @tab:raci.
+`docs/STATUS.md:4491-4494` y las líneas `Gate:` de I4; DT-03, `docs/STATUS.md:1542-1545` y la sección del parcial de
+`docs/STATUS.md`; DT-04 y DT-05, `docs/STATUS.md:2562-2570`; DT-06, `docs/HANDOFF.md:32-34`; DT-07, `docs/ITCH.md`;
+DT-13, `.out\logs\tests.log` del 2026-10-23; DT-14, `docs/STATUS.md:2497-2499`; DT-21, `docs/STATUS.md`, sección P5;
+DT-08 a DT-12 y DT-18 a DT-20, revisión del código para este documento. El responsable sale de los roles de @tab:raci.
 
-Las cuatro deudas de prioridad alta (DT-06, DT-18, DT-19 y DT-20) se pagan en I4, antes del tag `v1.0.0`. Las de
-prioridad media y baja quedan abiertas en la entrega y se declaran en las limitaciones conocidas de las notas de la
-versión (capítulo 7).
+En I4 se pagaron DT-12, DT-19 y DT-20. De las cuatro deudas de prioridad alta del inicio de la iteración siguen
+abiertas DT-06, que depende de probar el build en otro PC, y DT-18. Las de prioridad media y baja quedan abiertas en la versión
+1.0.0 y se declaran en las limitaciones conocidas de las notas de la versión (capítulo 7).

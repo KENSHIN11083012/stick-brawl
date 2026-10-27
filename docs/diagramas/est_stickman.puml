@@ -3,14 +3,15 @@
 ' fig:estados-jugador). Estado compuesto con regiones concurrentes (separadas por lineas discontinuas) que
 ' Stickman._physics_process avanza en orden fijo cada tick (entrada y salto, habilidad, escudo, ataque). No hay un
 ' enum unico: los nombres de codigo son Jump.Action, AttackController.Phase y ShieldController.State; los nombres
-' en mayusculas sin codigo (CONTROL, LANZADO, FLINCH, RECUPERANDO, EN EL SUELO, EN EL AIRE, REPOSO, CARGANDO,
-' CARGADO, LISTA, ACTIVA, EN COOLDOWN, KO, ELIMINADO, INVENCIBLE) son descriptivos. Numeros del golpe fuerte en
-' ticks de fisica (1 tick = 1/120 s).
-' Fuentes: src/stickman/stickman.gd:233-315, :321-373, :453-480, :1088-1100; src/stickman/jump.gd:11-61;
-' src/stickman/attack_controller.gd:40-45, :104-168, :358-389; src/stickman/shield_controller.gd:17-70;
-' src/abilities/ability_controller.gd:92-107, :288-330; src/abilities/ability_authority.gd:144-145;
-' data/stickman_config.tres:50-58; data/attacks/strong_punch.tres; data/shield.tres; data/abilities/*.tres;
-' src/game/match_referee.gd:201-222, :291-306, :435-461; src/core/match_rules.gd:14-26.
+' en mayusculas sin codigo (CONTROL, LANZADO, FLINCH, RECUPERANDO, EN EL SUELO, DE PIE, EN EL AIRE, REPOSO,
+' CARGANDO, CARGADO, LISTA, ACTIVA, EN COOLDOWN, KO, ELIMINADO, INVENCIBLE) son descriptivos; AGACHADO es
+' Locomotion.crouching (Stickman.is_crouching). Numeros del golpe fuerte en ticks de fisica (1 tick = 1/120 s).
+' Fuentes: src/stickman/stickman.gd (_physics_process, apply_knockback, apply_flinch, is_crouching);
+' src/stickman/locomotion.gd (crouching); src/stickman/stickman_config.gd (crouch_threshold, crouch_delay_ticks);
+' src/stickman/jump.gd; src/stickman/attack_controller.gd; src/stickman/shield_controller.gd;
+' src/abilities/ability_controller.gd (physics_update, _try_use); src/abilities/ability_authority.gd;
+' data/stickman_config.tres; data/attacks/strong_punch.tres; data/shield.tres; data/abilities/*.tres;
+' src/game/match_referee.gd; src/core/match_rules.gd.
 skinparam defaultFontName Arial
 skinparam defaultFontSize 12
 skinparam shadowing false
@@ -40,7 +41,13 @@ state "EN JUEGO (una vida: life_id)" as EN_JUEGO {
   }
   --
   state "Salto: Jump.Action" as R2 {
-    state "EN EL SUELO" as SUELO
+    state "EN EL SUELO" as SUELO {
+      state "DE PIE" as PIE
+      state "AGACHADO\nPoseLibrary.crouch()" as AGACHADO
+      [*] --> PIE
+      PIE --> AGACHADO : [abajo mantenido (move.y > 0,5)\ncrouch_delay_ticks = 15 ticks\ny quieto]
+      AGACHADO --> PIE : suelta abajo o se mueve
+    }
     state "EN EL AIRE\n(air_jumps = 1)" as AIRE1
     state "EN EL AIRE\n(sin salto aéreo)" as AIRE0
     [*] --> AIRE1

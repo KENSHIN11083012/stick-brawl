@@ -5,7 +5,9 @@ título, estado, contexto, decisión, consecuencias y alternativas descartadas. 
 el apartado 4.6 del documento (`docs/parcial/04b_analisis_diseno.md`).
 
 Los ADR-001 a ADR-009 se tomaron mientras se construía el juego y están también, con sus mediciones completas, en
-`docs/DECISIONS.md`. Los ADR-010 a ADR-013 recogen las decisiones del equipo del 2026-10-23 para el parcial.
+`docs/DECISIONS.md`. Los ADR-010 a ADR-013 recogen las decisiones del equipo para el parcial. Los ADR-014 a ADR-017 son
+las decisiones de Erick en las sub-fases P7, P8a, P8b y P10; en `docs/DECISIONS.md` se llaman ADR-010b, ADR-010c,
+ADR-010d y ADR-011, y aquí se numeran a continuación de los anteriores para que cada identificador sea único.
 
 | ID | Título | Fecha | Estado |
 |---|---|---|---|
@@ -18,13 +20,17 @@ Los ADR-001 a ADR-009 se tomaron mientras se construía el juego y están tambi�
 | [ADR-007](ADR-007-reintento-pares-red.md) | Reintento de pares de red intermitentes en el gate | 2026-10-14 | Aceptada |
 | [ADR-008](ADR-008-eos-eosg.md) | Epic Online Services con la parte nativa de EOSG | 2026-10-18 | Aceptada |
 | [ADR-009](ADR-009-itch-butler.md) | Publicar en itch.io con butler | 2026-10-19 | Aceptada |
-| [ADR-010](ADR-010-ragdoll-sin-characterbody2d.md) | Ragdoll activo con `RigidBody2D` y articulaciones en lugar de `CharacterBody2D` | 2026-10-23 | Aceptada (pendiente de aprobación del docente) |
-| [ADR-011](ADR-011-godot-4-7-2.md) | Godot 4.7.2 en lugar de 4.5 | 2026-10-23 | Aceptada (pendiente de aprobación del docente) |
+| [ADR-010](ADR-010-ragdoll-sin-characterbody2d.md) | Ragdoll activo con `RigidBody2D` y articulaciones en lugar de `CharacterBody2D` | 2026-10-23 (origen 2026-10-07) | Aceptada |
+| [ADR-011](ADR-011-godot-4-7-2.md) | Godot 4.7.2 en lugar de 4.5 | 2026-10-23 (origen 2026-10-07) | Aceptada |
 | [ADR-012](ADR-012-input-map-tecla-fisica.md) | Teclado leído del Input Map por tecla física | 2026-10-23 | Aceptada |
-| [ADR-013](ADR-013-pausa-local.md) | Pausa solo en partida local con el árbol en pausa | Pendiente (P1) | Propuesta |
+| [ADR-013](ADR-013-pausa-local.md) | Pausa solo en partida local con el árbol en pausa | 2026-10-23/24 | Aceptada |
+| [ADR-014](ADR-014-trampas-mortales.md) | Las trampas pueden matar | 2026-10-24 | Aceptada |
+| [ADR-015](ADR-015-fases-guardianes.md) | Los guardianes cambian de fase con el tiempo y castigan más | 2026-10-25 | Aceptada |
+| [ADR-016](ADR-016-ataque-nuevo-guardianes.md) | Un ataque nuevo por guardián, mortal en la fase 3 | 2026-10-25 | Aceptada |
+| [ADR-017](ADR-017-partidas-encadenadas.md) | Las partidas se encadenan sin volver a la sala | 2026-10-26 | Aceptada |
 
-Estados posibles: Propuesta, Aceptada, Reemplazada por ADR-NNN u Obsoleta. Un ADR aceptado no se edita: si la decisión
-cambia, se escribe uno nuevo que lo reemplaza.
+Todos los ADR están aceptados y ninguno está reemplazado. ADR-014 reemplaza una regla del plan, no un ADR: "una trampa
+nunca mata por sí sola". Un ADR aceptado no se edita: si la decisión cambia, se escribe uno nuevo que lo reemplaza.
 
 Referencia: Nygard, M. (2011, 15 de noviembre). *Documenting architecture decisions*. Cognitect.
 https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions

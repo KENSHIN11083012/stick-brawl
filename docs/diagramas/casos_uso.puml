@@ -4,11 +4,11 @@
 '   <<extend>>  comportamiento opcional que se inserta en un punto de extension de CU-01.
 '   <<include>> comportamiento obligatorio y reutilizado: las partidas en red (CU-05, CU-06) siempre
 '               juegan el flujo de partida de CU-01.
-' En gris y con borde discontinuo: pendiente de construir (P1 = CU-09, P2 = CU-10).
-' Fuentes: src/game/main.gd:194-229, src/lobby/arena_lobby.gd:578-721, :1038-1110, :1259-1300,
-' src/game/round_flow.gd, src/abilities/ability_controller.gd:288-316, src/ui/options.gd:296-323,
-' src/core/settings.gd:144-200, src/weapons/weapon_authority.gd, src/levels/mechanics/prop_authority.gd,
-' src/ui/analysis_panel.gd, src/ui/match_menu.gd:36.
+' Fuentes: src/game/main.gd (start_from_args, _apply_pause, _on_match_menu_restart), src/lobby/arena_lobby.gd,
+' src/lobby/lobby_menu.gd (_on_credits), src/game/round_flow.gd (host_restart_round),
+' src/abilities/ability_controller.gd (_try_use), src/ui/options.gd, src/core/settings.gd,
+' src/weapons/weapon_authority.gd, src/levels/mechanics/prop_authority.gd, src/ui/analysis_panel.gd,
+' src/ui/match_menu.gd, src/ui/credits_screen.gd.
 left to right direction
 skinparam defaultFontName Arial
 skinparam defaultFontSize 13
@@ -26,7 +26,7 @@ actor "Anfitrión" as AN
 actor "Epic Online\nServices" as EOS
 actor "Sistema de\narchivos\n(user://)" as FS
 
-rectangle "Super Stick Brawl (build v0.2.0 + P3)" {
+rectangle "Super Stick Brawl (versión 1.0.0)" {
   usecase U01 as "**CU-01** Jugar una partida local completa
 (flujo de pantallas)
 --
@@ -42,9 +42,9 @@ Menú de la partida (MatchMenu)"
   usecase "**CU-03** Cargar y soltar\nun golpe fuerte" as U03
   usecase "**CU-07** Recoger, usar\ny lanzar un arma" as U07
   usecase "**CU-08** Enfrentar al guardián\nen el nivel 160" as U08
-  usecase "**CU-09** Pausar y reiniciar la ronda\n(partida local; P1 pendiente)" as U09 #EEEEEE;line.dashed
+  usecase "**CU-09** Pausar y reiniciar la ronda\n(partida local)" as U09
   usecase "**CU-04** Cambiar y guardar\nuna opción (persistencia)" as U04
-  usecase "**CU-10** Consultar los créditos\n(P2 pendiente)" as U10 #EEEEEE;line.dashed
+  usecase "**CU-10** Consultar los créditos" as U10
 }
 
 J -- U01

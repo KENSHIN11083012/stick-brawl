@@ -1,22 +1,31 @@
 @startsalt
 ' DIAG-28. Wireframe del menu de la partida (MatchMenu), sobre el juego oscurecido y desenfocado (MenuBlur).
-' Textos: src/ui/match_menu.gd:31-47 y :96-114. Hoy la partida sigue debajo (no hay pausa).
-' P1 (pendiente): pausa real solo en partida local y la opcion Reiniciar ronda (RF-06, RF-07, ADR-013).
+' Textos: src/ui/match_menu.gd (constantes TITLE, NOTE_*, TEXT_*, CONFIRM_*, HINT*; _refresh_entries, _confirm).
+' En partida local el menu pausa la partida (Main._apply_pause, ADR-013); en red no hay pausa.
 {
-{^"MatchMenu, vista LIST (hoy)"
+{^"MatchMenu, vista LIST"
   <size:20><b>MENU</b></size> | .
-  <color:#FFB84C>La partida sigue: aqui no hay pausa</color> | <color:red><i>PENDIENTE P1: en partida local, pausa</i></color>
+  <color:#FFB84C>Partida en pausa</color> | <i>en red: En linea la partida no se pausa</i>
   [<b>Seguir</b>] | <i>con el foco al abrir</i>
+  [Reiniciar ronda] | <i>solo anfitrión o partida local</i>
   [Opciones] | <i>abre Options encima</i>
-  [Reiniciar ronda] | <color:red><i>PENDIENTE P1: solo partida local</i></color>
   [Salir al lobby] | <i>anfitrión o partida local (cliente: Salir de la partida)</i>
   Flechas o cruceta: moverse     Enter o A: elegir | *
   Esc, B o Start: cerrar | *
 }
-{^"MatchMenu, vista CONFIRM"
+{^"MatchMenu, vista CONFIRM (Reiniciar ronda)"
+  <size:20><b>REINICIAR</b></size> | .
+  <color:#FFB84C>La ronda vuelve a empezar:</color> | .
+  <color:#FFB84C>todos al 0 % y con todas las vidas.</color> | .
+  [<b>No, seguir jugando</b>] | <i>con el foco</i>
+  [Si, reiniciar] | .
+  Flechas o cruceta: moverse     Enter o A: elegir | *
+  Esc o B: volver     Start: cerrar | *
+}
+{^"MatchMenu, vista CONFIRM (Salir)"
   <size:20><b>SALIR</b></size> | .
   <color:#FFB84C>La partida termina para todos</color> | <i>cliente: Dejas la partida y vuelves</i>
-  <color:#FFB84C>y se vuelve al lobby.</color> | <i>al menu principal.</i>
+  <color:#FFB84C>y se vuelve al lobby.</color> | <i>a tu sala.</i>
   [<b>No, seguir jugando</b>] | <i>con el foco</i>
   [Si, salir] | .
   Flechas o cruceta: moverse     Enter o A: elegir | *

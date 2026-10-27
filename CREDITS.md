@@ -38,7 +38,7 @@ creado al arrancar (`src/fx/fx_particles.gd`), y el resplandor, que es el glow d
 El estilo (fondo azul marino con viñeta, figuras finas y planas, rótulos en mayúsculas condensadas) sigue como
 referencia visual las capturas de un juego comercial que aportó Erick; no se ha copiado ningún recurso suyo.
 
-**Fuentes:** no hay ningún archivo de fuente en el repo. Los rótulos grandes (cuenta atrás, fin de ronda) usan
+**Fuentes:** el juego no incluye ningún archivo de fuente (las de `addons/gut/fonts/` son del complemento de pruebas GUT y no van en la build). Los rótulos grandes (cuenta atrás, fin de ronda) usan
 `UiTheme.get_title_font()` (`src/ui/ui_theme.gd`), que pide al sistema la primera fuente instalada de Impact,
 Haettenschweiler o Arial Black (vienen con Windows; no se redistribuyen con el juego). Si no hay ninguna, y para
 el resto de textos, se usa la fuente por defecto de Godot (Open Sans, incluida en el motor; SIL OFL 1.1).

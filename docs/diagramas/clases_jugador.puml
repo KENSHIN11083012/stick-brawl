@@ -1,13 +1,10 @@
 @startuml clases_jugador
-' Diagrama de clases (UML 2.5.1) del jugador y el combate de Super Stick Brawl (capitulo 4.3,
-' fig:d5-clases-jugador). Complementa a clases_nucleo.puml (DIAG-05); [PENDIENTE: id DIAG en el registro].
-' Estereotipo = tipo de Godot que extiende el script. Fuentes: src/stickman/stickman.gd:9-25, :92-157, :185,
-' :321, :366, :531, :1398; src/stickman/segment.gd:6-43; src/stickman/jump.gd:11-30;
-' src/stickman/attack_controller.gd:40-69, :104-168, :358; src/stickman/shield_controller.gd:17-80;
-' src/combat/hitbox.gd:20-91; src/combat/hurtbox.gd:12-19; src/combat/combat_authority.gd:46-95, :500-527,
-' :703-713, :833; src/combat/knockback.gd:45, :98; src/combat/attack_data.gd:33-62;
-' src/input/input_router.gd:27-59, :109, :184, :208; src/input/player_input.gd:9-56;
-' src/abilities/ability_controller.gd:25-58, :92, :288.
+' DIAG-34. Diagrama de clases (UML 2.5.1) del jugador y el combate de Super Stick Brawl (capitulo 4.3,
+' fig:d5-clases-jugador). Complementa a clases_nucleo.puml (DIAG-05).
+' Estereotipo = tipo de Godot que extiende el script. Fuentes: src/stickman/stickman.gd, segment.gd, jump.gd,
+' attack_controller.gd, shield_controller.gd; src/combat/hitbox.gd, hurtbox.gd (SEGMENTS: un Hurtbox por
+' segmento), combat_authority.gd, knockback.gd, attack_data.gd; src/input/input_router.gd, player_input.gd;
+' src/abilities/ability_controller.gd.
 skinparam defaultFontName Arial
 skinparam defaultFontSize 12
 skinparam classAttributeIconSize 0
@@ -157,7 +154,7 @@ Stickman *-- "1" Jump
 Stickman *-- "1" AttackController
 Stickman *-- "1" ShieldController
 Stickman *-- "1" Hitbox
-Stickman *-- "3" Hurtbox
+Stickman *-- "11" Hurtbox
 Jump +-- JumpAction
 AttackController +-- AttackPhase
 ShieldController +-- ShieldState

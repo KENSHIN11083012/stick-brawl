@@ -25,40 +25,44 @@ repeat
     :Pegar a un amigo hasta 50 %
     (ArenaLobby.host_eliminate);
   }
-  :LOADING y COUNTDOWN: 3, 2, 1, ¡YA!
-  (RoundFlow, CountdownOverlay);
-  partition "Ronda (MatchState.Phase.PLAYING)" {
-    repeat
-      :Moverse, saltar, doble salto
-      o bajar de plataforma (Jump.update);
-      :Coger el arma que cae del cielo
-      (WeaponAuthority.request_pickup);
-      :Atacar: jab, golpe fuerte cargado, disparo,
-      lanzar el arma o habilidad del color;
-      :Bloquear con el escudo (ShieldController)
-      y esquivar trampas y guardián;
-      :Cada golpe confirmado sube el % de la víctima
-      (MatchState.percent_changed);
-      if (¿La cadera de alguien sale de Level.blast_rect?) then (sí)
-        :KO: pierde una vida
-        (MatchState.player_ko);
-        if (¿Le quedan vidas?) then (sí)
-          :Reaparece a los 1500 ms con 0 %
-          e invencible 2000 ms (MatchReferee, SpawnManager);
+  repeat
+    :LOADING y COUNTDOWN: 3, 2, 1, ¡YA!
+    (RoundFlow, CountdownOverlay);
+    partition "Ronda (MatchState.Phase.PLAYING)" {
+      repeat
+        :Moverse, agacharse, saltar, doble salto
+        o bajar de plataforma (Locomotion, Jump.update);
+        :Coger el arma que cae del cielo
+        (WeaponAuthority.request_pickup);
+        :Atacar: jab, golpe fuerte cargado, disparo,
+        lanzar el arma o habilidad del color;
+        :Bloquear con el escudo (ShieldController)
+        y esquivar trampas (las mortales matan
+        al tocarlas) y el guardián;
+        :Cada golpe confirmado sube el % de la víctima
+        (MatchState.percent_changed);
+        if (¿La cadera de alguien sale de Level.blast_rect?) then (sí)
+          :KO: pierde una vida
+          (MatchState.player_ko);
+          if (¿Le quedan vidas?) then (sí)
+            :Reaparece a los 1500 ms con 0 %
+            e invencible 2000 ms (MatchReferee, SpawnManager);
+          else (no)
+            :ELIMINADO hasta la ronda siguiente;
+          endif
         else (no)
-          :ELIMINADO hasta la ronda siguiente;
         endif
-      else (no)
-      endif
-    repeat while (¿Quedan 2 o más con vidas y el reloj de 300 s no llegó a 0:00?) is (sí) not (no)
-  }
-  :ROUND_END: FIN DE RONDA
-  (MatchReferee.host_step, RoundFlow.host_end_round);
-  :MATCH_END: ResultsOverlay con GANADOR y CrownCeremony,
-  o EMPATE si nadie gana;
-  :Si hubo ganador, lleva la corona (Crown)
-  en la sala y en la partida siguiente;
-repeat while (¿Otra partida? Vuelta a la sala a los 3000 ms) is (sí) not (no)
+      repeat while (¿Quedan 2 o más con vidas y el reloj de 300 s no llegó a 0:00?) is (sí) not (no)
+    }
+    :ROUND_END: FIN DE RONDA
+    (MatchReferee.host_step, RoundFlow.host_end_round);
+    :MATCH_END: ResultsOverlay con GANADOR y CrownCeremony,
+    o EMPATE si nadie gana;
+    :Si hubo ganador, lleva la corona (Crown)
+    en la sala y en la partida siguiente;
+  repeat while (¿Se encadena la partida siguiente? (RoundFlow._can_chain:\nnadie eligió Salir al lobby y quedan 2 o más jugadores)) is (sí: a los 3000 ms, otro nivel sin volver a la sala;\ncada jugador aparece cerca de donde quedó) not (no)
+  :Vuelta a la sala a los 3000 ms (RoundFlow._enter_lobby);
+repeat while (¿Otra partida?) is (sí) not (no)
 :LobbyMenu > Salir del juego;
 stop
 @enduml

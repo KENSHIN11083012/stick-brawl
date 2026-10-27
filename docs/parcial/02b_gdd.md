@@ -33,9 +33,11 @@ existen en `LevelTheme`, pero no tienen ningún mapa y no salen en el juego (`Le
 
 El golpe de cada trampa está en `data/traps/*.tres` y los parámetros de cada mecánica, en su recurso (`MechPath`,
 `MechBelt`, `MechBlink`, `MechCrush`, `MechSink`, `MechSweep`, `MechSwing`; RF-33, RF-34).
-Ninguna trampa mata por sí sola: suma % y lanza como un golpe sin atacante (RN-16). El juego no impone una curva de
+La lava, el láser, el láser de barrido y las paredes que aplastan matan al tocarlos; los pinchos, la sierra y la bola
+de pinchos suman mucho % y lanzan como un golpe sin atacante (RN-16, ADR-014). El juego no impone una curva de
 dificultad entre niveles, porque por defecto el nivel sale al azar (2.5.2). Como referencia, el tema Bosque no tiene
-piezas peligrosas y es el más sencillo; los mapas de Jefes añaden un enemigo que ataca a todos.
+piezas peligrosas y es el más sencillo; los mapas de Jefes añaden un enemigo que ataca a todos y que aprieta a medida
+que avanza la ronda.
 
 Un mapa nuevo entra en el juego con dejar su `.tres` en la carpeta del tema: `LevelCatalog` lo encuentra solo y
 `tests/unit/test_level_catalog.gd` comprueba que no hubo problemas de carga. `sc_levels_all` y `sc_maps_smoke` cargan
@@ -52,7 +54,8 @@ nombre de la lista arriba y la pista `GOLPE FUERTE: OTRA LISTA` abajo (@fig:d3-w
 
 Al empezar cada partida, `LevelPicker.pick(choice, theme, excluded)` (`src/game/level_picker.gd:52-63`) convierte la
 elección en un número de nivel (@tab:d3-rotacion). Una partida es una sola ronda (`rounds_per_match = 1`,
-`src/game/round_flow.gd:52`), así que cada partida nueva vuelve a elegir.
+`src/game/round_flow.gd`), así que cada partida nueva vuelve a elegir. Con las partidas encadenadas, el anfitrión
+aplica la misma regla al pasar de una partida a la siguiente, sin volver a la sala (RF-57).
 
 Tabla: Modos de rotación de niveles {#tab:d3-rotacion}
 
@@ -87,8 +90,10 @@ Tabla: Datos del nivel 160 en el código {#tab:d3-nivel160}
 | Puntos de aparición | (-940, 0), (-780, 0), (780, 0) y (940, 0); el jugador aparece con la cadera 80 px más arriba | `spawns`; `SPAWN_HIP_HEIGHT`, `src/levels/level_def.gd:15` |
 | Zona de muerte | x de -1640 a 1640, y de -1170 a 664: la geometría más 600 px a los lados, 700 arriba y 600 abajo | `LevelDef.get_blast_rect`, `level_def.gd:17-20`, `:137` |
 | Guardián | Pieza `boss_doorkeeper` en `Rect2(-480, -400, 960, 400)`; clase `BossDoorkeeper` | `pieces`; `src/levels/mechanics/boss_doorkeeper.gd` |
-| Números del guardián | `toughness` 60, `stun_ms` 3000, `min_strike_damage` 8.0, `blast_factor` 2.0, `period_ms` 4000 (valores por defecto: el mapa no fija ninguno) | `src/levels/mechanics/mech_guardian.gd:13-17` |
-| Ataque del guardián | Dos ondas a ras de suelo, una a cada lado, a 700 px/s, de 70 × 46 px, hasta 550 px del centro; golpe 47 «Onda del Portero»: 16 %, `base_knockback` 100, `knockback_growth` 90, 70°, `cooldown_ticks` 90 (0,75 s) | `boss_doorkeeper.gd:16-21`, `:34-39`; `data/traps/boss_doorkeeper.tres` |
+| Números del guardián | `toughness` 60, `stun_ms` 3000, `min_strike_damage` 8.0, `blast_factor` 2.0, `period_ms` 4000, `stage_ms` 40000 (valores por defecto: el mapa no fija ninguno) | `src/levels/mechanics/mech_guardian.gd:15-20` |
+| Ataque del guardián | Dos ondas a ras de suelo, una a cada lado, a 700 px/s, de 70 × 46 px, hasta 550 px del centro; golpe 47 «Onda del Portero»: 30 %, `base_knockback` 10, `knockback_growth` 140, 70°, `cooldown_ticks` 90 (0,75 s) | `src/levels/mechanics/boss_doorkeeper.gd` (`WAVE_SPEED`, `WAVE_WIDTH`, `WAVE_HEIGHT`); `data/traps/boss_doorkeeper.tres` |
+| Ataque nuevo | Lluvia de rocas: tres rocas de 70 px caen del techo en sitios fijos de la zona, marcados en rojo en el suelo 900 ms antes; desde la fase 2, en las vueltas impares; en la fase 3 matan al tocarlas | `boss_doorkeeper.gd` (`ROCKS`, `ROCK_WINDUP_MS`, `ROCK_SPOTS`); `MechBoss.is_new_attack_at`, `is_lethal_at` |
+| Fases | Fase 1 de 0 a 40 s (vuelta de 4000 ms), fase 2 desde los 40 s (3400 ms) y fase 3 desde los 80,8 s (2800 ms); `stage_ms` 40000 | `src/levels/mechanics/mech_boss.gd` (`STAGES`, `STAGE_PACE`); `mech_guardian.gd` |
 | Armas | Caen del cielo durante la ronda; el mapa no tiene armas fijas (`weapons` está reservado) | `src/weapons/weapon_spawner.gd:1-22`; `level_def.gd:71-73` |
 | Fondo | Matiz del tema Jefes y el dibujo de las siluetas de los cuatro guardianes | `src/levels/level_theme.gd:74-99`; `src/fx/theme_story.gd:16` |
 | Música | Pista `play` durante la ronda | `src/fx/music_player.gd:76-82` |
@@ -111,42 +116,50 @@ Nota. Esquema sin escala: cada columna es una franja de x y cada fila, una altur
 
 #### Curva de dificultad
 
-El ritmo del Portero no cambia en toda la ronda: repite su patrón cada 4000 ms, contados desde que empieza la ronda
-(`MechBoss.get_phase_at`, `src/levels/mechanics/mech_boss.gd:39-40`). Lo que sube la dificultad es el %: cada golpe y
-cada onda suman, y con más % el mismo golpe lanza más lejos (RN-03). Las armas, que aparecen desde los 8 s, añaden
-golpes más fuertes y ataques a distancia.
+La dificultad sube dentro de la ronda por dos vías. La primera es el %: cada golpe y cada onda suman, y con más % el
+mismo golpe lanza más lejos (RN-03). La segunda es el propio Portero, que pasa por tres fases según la hora de la
+ronda (`MechBoss.get_stage_at`, RN-21): cada fase repite el patrón más deprisa y, desde la fase 2, alterna su golpe
+de siempre con la lluvia de rocas, que en la fase 3 mata al tocarla (ADR-015 y ADR-016). Las armas, que aparecen desde
+los 8 s, añaden golpes más fuertes y ataques a distancia.
 
 Tabla: Curva de dificultad del nivel 160 dentro de una ronda {#tab:d3-curva160}
 
 | Momento | Qué pasa | Qué exige al jugador |
 |---|---|---|
 | Cuenta atrás (3 s) | Los jugadores aparecen con 0 % y 3 vidas, fuera del alcance de las ondas; la entrada está bloqueada | Ver el mapa y al rival |
-| 0 s (`¡YA!`) | Empieza `PLAYING` y suena la pista `play` | Acercarse al rival sin quedarse cerca del Portero |
-| 1,6 s de cada vuelta | El Portero levanta los brazos y se le encienden los ojos (aviso de 800 ms) | Prepararse para saltar o subir a una plataforma |
-| 2,4 s a unos 3,2 s de cada vuelta | Golpea el suelo y salen dos ondas a 700 px/s; quien está de pie donde pasa una onda recibe 16 % y sale lanzado a 70° | Saltar a tiempo o estar en una plataforma |
-| Cada 4 s | El patrón se repite igual, sin acelerar | Aprender el ritmo y usarlo contra el rival |
+| 0 s (`¡YA!`) | Empieza `PLAYING` y suena la pista `play`. Fase 1: vuelta de 4000 ms | Acercarse al rival sin quedarse cerca del Portero |
+| 1,6 s de cada vuelta de la fase 1 | El Portero levanta los brazos y el suelo que van a recorrer las ondas se marca en rojo (aviso de 800 ms) | Prepararse para saltar o subir a una plataforma |
+| 2,4 s a unos 3,2 s de cada vuelta de la fase 1 | Golpea el suelo y salen dos ondas a 700 px/s; quien está de pie donde pasa una onda recibe 30 % y sale lanzado a 70° | Saltar a tiempo o estar en una plataforma |
 | 8 s | Cae la primera arma; luego, un intento cada 8 a 12 s, con 3 sueltas como máximo | Llegar antes que el rival a cada arma |
-| Toda la ronda | El % sube con cada golpe; quien acumula más % sale despedido más lejos | Evitar daño y marear al Portero cuando conviene |
+| 40 s | Fase 2: destello, rugido, ojos y aura naranjas; la vuelta baja a 3400 ms y las vueltas impares son la lluvia de rocas, marcada en rojo 900 ms antes, que castiga como las ondas | Leer el aviso de cada vuelta y apartarse de las marcas |
+| 80,8 s | Fase 3: ojos y aura rojos; la vuelta baja a 2800 ms y la lluvia de rocas mata al tocarla; las ondas siguen sin matar | No quedarse bajo las marcas rojas |
+| Toda la ronda | El % sube con cada golpe; quien acumula más % sale despedido más lejos; los golpes del Portero sacan del nivel desde un 75 % aproximado | Evitar daño y marear al Portero cuando conviene |
 | Cada KO | El jugador pierde una vida y reaparece a 1,5 s con 2 s de invencibilidad | Volver a la pelea |
 | 290 s | El reloj del HUD parpadea en rojo | Cerrar la ronda |
 | 300 s | Se acaba el tiempo: gana quien tenga más vidas y, a igualdad, menos %; si empatan en las dos cosas, `EMPATE` | — |
 
-Nota. Tiempos de `boss_doorkeeper.gd:16-21` (`SLAM_AT` 0,6 y `WINDUP_MS` 800 de un periodo de 4000 ms), de
-`weapon_spawner.gd:13-15`, de `src/core/match_rules.gd:14-18` y de `src/ui/hud.gd:44-47`. La ventana de 2,4 a 3,2 s es un
-cálculo: 550 px a 700 px/s son unos 786 ms.
+Nota. Tiempos de `src/levels/mechanics/boss_doorkeeper.gd` (`SLAM_AT` 0,6 y `WINDUP_MS` 800 de cada vuelta;
+`ROCK_WINDUP_MS` 900), de `src/levels/mechanics/mech_boss.gd` (`STAGE_PACE` 1, 0,85 y 0,7), de
+`src/weapons/weapon_spawner.gd`, de `src/core/match_rules.gd` y de `src/ui/hud.gd`. La fase 3 empieza con la primera
+vuelta que arranca a partir de los 80 s: con vueltas de 3400 ms desde los 40 s, a los 80,8 s. La ventana de 2,4 a 3,2 s
+es un cálculo: 550 px a 700 px/s son unos 786 ms. En las fases 2 y 3 el golpe llega antes dentro de cada vuelta,
+porque la vuelta es más corta y el aviso dura lo mismo.
 
 #### Mecánicas que introduce
 
-- **Un enemigo que ataca a todos.** El Portero es una trampa viva (`MechBoss`, `mech_boss.gd:3-13`): ataca a todos los
-  jugadores por igual con un patrón que es función de la hora de la ronda. No tiene vida, no se le mata y no es sólido:
-  los jugadores le pasan por delante (RF-36).
-- **Esquivar saltando.** Las ondas van a ras de suelo y miden 46 px de alto: el salto y el doble salto las esquivan, y las
-  tres plataformas atravesables quedan por encima de ellas.
+- **Un enemigo que ataca a todos.** El Portero es una trampa viva (`MechBoss`): ataca a todos los jugadores por igual
+  con un patrón que es función de la hora de la ronda. No tiene vida, no se le mata y no es sólido: los jugadores le
+  pasan por delante (RF-36).
+- **Esquivar saltando.** Las ondas van a ras de suelo y miden 46 px de alto: el salto y el doble salto las esquivan, y
+  las tres plataformas atravesables quedan por encima de ellas.
+- **Leer los avisos en rojo.** Antes de cada ataque se marca en rojo lo que va a alcanzar: el suelo de las ondas o el
+  sitio de cada roca. Desde la fase 3, una roca que toca a un jugador le quita la vida; lo decide el anfitrión con la
+  hora del toque y el escudo no salva (RF-55).
 - **Marear al guardián.** Los golpes de 8 o más de daño, las balas y las explosiones (que cuentan doble) le quitan
   aguante; el jab (5) no le quita nada. Con el golpe fuerte (13) hacen falta cinco golpes: 60, 47, 34, 21, 8 y 0 (RN-15).
   Sin aguante queda mareado 3000 ms: cierra los ojos, giran tres estrellas sobre su cabeza y no ataca. Su reloj sigue
   corriendo durante el mareo, así que al despertar no empieza de cero. Cada golpe que le cuenta suena `ui_move` y el que
-  lo marea, `ui_back`; su onda, al dar a un jugador, suena `trap_boss_hit`.
+  lo marea, `ui_back`; su ataque, al dar a un jugador, suena `trap_boss_hit`, y el cambio de fase, `trap_boss_roar`.
 
 Los estados del guardián (reposo, aviso, ataque y mareado) están en @fig:estados-jefe.
 
@@ -156,17 +169,17 @@ Tabla: Elementos de la Tabla 3 de la guía en el nivel 160 {#tab:d3-tabla3}
 
 | Elemento (Tabla 3) | Cómo se cumple en el nivel 160 | RF | Prueba | Estado |
 |---|---|---|---|---|
-| Música | Suena `play` en la ronda y `lobby` en la sala y en los menús (`Main/MusicPlayer/Voice`, un `AudioStreamPlayer` en el bus `Music`). Cada acción principal tiene su efecto (@tab:d3-sfx), reproducido por `Main/SfxPlayer`. Todos los recursos de audio son propios y están registrados en @tab:licencias | RF-37, RF-38 | CP-40, CP-41 | Implementado. [PENDIENTE: escucha y visto bueno de los 59 efectos; responsable: Daniel Arteaga, Calidad y pruebas] |
-| Física | Los stickmen son ragdolls de 11 `Segment` (`RigidBody2D`) unidos por 10 `PinJoint2D` sobre Rapier 2D a 120 ticks/s; las armas sueltas son `RigidBody2D` (`LooseWeapon`) que se recogen y se lanzan; las capas de colisión tienen nombre (@tab:capas). No hay `CharacterBody2D` con `move_and_slide()`: es una decisión de diseño (ADR-010) | RF-26, RF-27 | CP-28, CP-29 | Implementado. [PENDIENTE: aprobación del docente de ADR-010] |
-| Movimientos especiales | Doble salto (`kb1_jump`, `kb2_jump`; A en el mando), golpe fuerte cargado (`kb1_attack`, `kb2_attack`; X), habilidad del color (`kb1_ability`, `kb2_ability`; Y) y bajar de una plataforma. En el 160, el doble salto esquiva las ondas y el golpe fuerte marea al Portero. Parámetros en @tab:movimientos y estados en @fig:estados-jugador | RF-17 a RF-19, RF-22 a RF-25, RF-47 | CP-19, CP-21, CP-24 a CP-27, CP-52 | Implementado. Input Map de P3 en el commit `0115940`, con el gate completo pendiente |
-| Dinámica de juego | Objetivo: quedar el último con vidas. Enemigo con comportamiento propio: el Portero. Obstáculos: las ondas y el vacío a los lados del suelo. Puntaje y recursos: % de daño, 3 vidas y armas con munición. HUD: @fig:d3-wf-hud. Victoria: `GANADOR`. Derrota: `ELIMINADO` en el panel y la victoria de otro, o `EMPATE`. Pausa y reinicio: P1 | RF-04, RF-13 a RF-16, RF-27, RF-36; RF-06, RF-07 | CP-16, CP-17, CP-38; CP-07, CP-08 | Implementado salvo pausa y reinicio: Pendiente P1 |
+| Música | Suena `play` en la ronda y `lobby` en la sala y en los menús (`Main/MusicPlayer/Voice`, un `AudioStreamPlayer` en el bus `Music`). Cada acción principal tiene su efecto (@tab:d3-sfx), reproducido por `Main/SfxPlayer`. Todos los recursos de audio son propios y están registrados en @tab:licencias | RF-37, RF-38 | CP-40, CP-41 | Implementado |
+| Física | Los stickmen son ragdolls de 11 `Segment` (`RigidBody2D`) unidos por 10 `PinJoint2D` sobre Rapier 2D a 120 ticks/s; las armas sueltas son `RigidBody2D` (`LooseWeapon`) que se recogen y se lanzan; las capas de colisión tienen nombre (@tab:capas). No hay `CharacterBody2D` con `move_and_slide()`: es una decisión de diseño (ADR-010) | RF-26, RF-27 | CP-28, CP-29 | Implementado |
+| Movimientos especiales | Doble salto (`kb1_jump`, `kb2_jump`; A en el mando), golpe fuerte cargado (`kb1_attack`, `kb2_attack`; X), habilidad del color (`kb1_ability`, `kb2_ability`; Y), bajar de una plataforma y agacharse (`kb1_move_down`, `kb2_move_down`). En el 160, el doble salto esquiva las ondas y el golpe fuerte marea al Portero. Parámetros en @tab:movimientos y estados en @fig:estados-jugador | RF-17 a RF-19, RF-22 a RF-25, RF-47, RF-56 | CP-19, CP-21, CP-24 a CP-27, CP-52, CP-68 | Implementado |
+| Dinámica de juego | Objetivo: quedar el último con vidas. Enemigo con comportamiento propio: el Portero. Obstáculos: las ondas, la lluvia de rocas y el vacío a los lados del suelo. Puntaje y recursos: % de daño, 3 vidas y armas con munición. HUD: @fig:d3-wf-hud. Victoria: `GANADOR`. Derrota: `ELIMINADO` en el panel y la victoria de otro, o `EMPATE`. Pausa y reinicio: Esc o Start abre `MatchMenu`, que en partida local pausa el juego, y `Reiniciar ronda` vuelve a empezar la ronda | RF-04, RF-13 a RF-16, RF-27, RF-36, RF-55; RF-06, RF-07 | CP-16, CP-17, CP-38, CP-67; CP-07, CP-08 | Implementado |
 | Historia implementada | La introducción muda plantea el conflicto: cae la corona y empieza la pelea. El fondo del tema Jefes dibuja las siluetas de los cuatro guardianes. La corona va sobre la cabeza del ganador anterior. La ceremonia de la corona cierra cada partida con ganador | RF-39, RF-40, RF-41 | CP-42, CP-43, CP-44 | Implementado |
 
 Nota. La introducción sale la primera vez que se abre el juego, no al empezar cada nivel (`progress/intro_seen`). Para
 mostrarla otra vez se pone `intro_seen = 0` en la sección `[progress]` de `user://settings.cfg`. Además de la Tabla 3,
-la guía (sección 4) pide menú principal (la sala y `LobbyMenu`, 2.6), pantalla de créditos (Pendiente P2) y flujo
-completo de pantallas (@fig:flujo-pantallas). CP-39 recorre el nivel completo en el build: [PENDIENTE: ejecutar en
-v1.0.0].
+la guía (sección 4) pide menú principal (la sala y `LobbyMenu`, 2.6), pantalla de créditos (`CreditsScreen`, 2.6) y
+flujo completo de pantallas (@fig:flujo-pantallas). Las pruebas citadas corren en el gate de la versión 1.0.0
+(capítulo 6).
 
 ### 2.5.4 Progresión
 
@@ -178,10 +191,14 @@ muda, en la línea del referente *Untitled Goose Game* (House House, 2019):
   lleva (RN-19, RF-40).
 - **Final oculto.** `LoreProgress` (`src/lobby/lore_progress.gd`) cuenta las victorias de los jugadores de este PC y las
   guarda en `wins`, sección `[progress]` de `user://settings.cfg`. En partida local cuentan todas las que tienen
-  ganador; en red, solo si gana un jugador de este PC. Un empate o una partida cerrada a mano no cuentan (RN-18). A la
-  décima victoria, al volver a la sala se ve el final oculto `EndingOverlay` (15 s, mudo), se guarda `ending_seen` y
-  aparece en la sala local una corona sin rótulo que lo repite al golpearla (RF-42, CP-45). Para enseñarlo sin jugar
-  diez partidas basta con poner `wins = 9` en ese archivo y ganar una partida.
+  ganador; en red, solo si gana un jugador de este PC. Un empate o una partida cerrada a mano no cuentan (RN-18). Tras
+  la décima victoria, la siguiente vez que se vuelve a la sala se ve el final oculto `EndingOverlay` (15 s, mudo), se
+  guarda `ending_seen` y aparece en la sala local una corona sin rótulo que lo repite al golpearla (RF-42, CP-45). Como
+  las partidas se encadenan, eso ocurre al salir con `Salir al lobby`. Para enseñarlo sin jugar diez partidas basta con
+  poner `wins = 9` en ese archivo, ganar una partida y volver a la sala.
+- **Partidas encadenadas.** Tras los resultados, la partida siguiente empieza sola en el nivel que toca según la caja
+  `NIVEL`, con los mismos jugadores, la corona sobre el último ganador y cada jugador en el punto de aparición libre
+  más cerca de donde quedó (RF-57, RN-22, ADR-017).
 
 \newpage
 
@@ -210,13 +227,13 @@ Tabla: Pantallas del build {#tab:d3-pantallas}
 | Unirse por IP | `JoinOverlay` (`Main/UI/JoinOverlay`) | Golpe a la caja `UNIRSE POR IP` | @fig:d3-wf-unirse-ip |
 | Jugar por internet | `CodeOverlay` (`Main/UI/CodeOverlay`) | Golpe a la caja `INTERNET` | @fig:d3-wf-internet |
 | Cuenta atrás y fin de ronda | `CountdownOverlay` (`Main/FxRig/Overlay`) | `COUNTDOWN`, inicio de `PLAYING` y `ROUND_END` | @fig:d3-wf-cuenta-atras |
-| HUD | `Hud` (`Main/UI/Hud`), `AbilityHudView`, `AmmoHud`, `DebugOverlay` | `COUNTDOWN`, `PLAYING` y `ROUND_END` | @fig:d3-wf-hud |
-| Menú de la partida (pausa) | `MatchMenu` (`Main/UI/MatchMenu`) | Esc o Start en la partida | @fig:d3-wf-menu-partida |
-| Resultados (victoria y derrota) | `ResultsOverlay` (`Main/UI/ResultsOverlay`) con `CrownCeremony` | `MATCH_END` | @fig:d3-wf-resultados |
-| Final oculto | `EndingOverlay` (`Main/UI/EndingOverlay`) | Tras la décima victoria de este PC | @fig:d3-wf-final |
+| HUD | `Hud` (`Main/UI/Hud`), `AbilityHudView`, `AmmoHud`, `EmptyGunMarker`, `DebugOverlay` | `COUNTDOWN`, `PLAYING` y `ROUND_END` | @fig:d3-wf-hud |
+| Menú de la partida (pausa en partida local) | `MatchMenu` (`Main/UI/MatchMenu`) | Esc o Start en la partida | @fig:d3-wf-menu-partida |
+| Resultados (victoria y derrota) | `ResultsOverlay` (`Main/UI/ResultsOverlay`) con `CrownCeremony` | `MATCH_END`, antes de la partida siguiente o de volver a la sala | @fig:d3-wf-resultados |
+| Final oculto | `EndingOverlay` (`Main/UI/EndingOverlay`) | Al volver a la sala tras la décima victoria de este PC | @fig:d3-wf-final |
 | Panel de análisis | `AnalysisPanel` (`Main/UI/AnalysisPanel`) | F2, en cualquier pantalla | @fig:d3-wf-panel-f2 |
 | Datos de red | `NetDebugOverlay` (`Main/UI/NetDebugOverlay`) | F3, en cualquier pantalla | Sin wireframe: texto de depuración (RF-49) |
-| Créditos | [PENDIENTE: P2] | `LobbyMenu` > `Creditos` | @fig:d3-wf-creditos |
+| Créditos `CREDITOS` | `CreditsScreen`, hija de `LobbyMenu` | `LobbyMenu` > `Creditos` | @fig:d3-wf-creditos |
 
 Nota. Nombres de nodo: `name` de cada clase en `src/ui/`, `src/lobby/` y `src/fx/fx_rig.gd:188`. Cuándo se ve cada una:
 `src/game/main.gd` y `src/lobby/arena_lobby.gd`. Los wireframes reproducen los textos del código, sin tildes como en el
@@ -231,9 +248,10 @@ una puerta (`LobbyDoor`) que se abre empujándola. Fuente: `docs/diagramas/wf_sa
 
 ![Wireframe del menú de la sala (LobbyMenu)](../diagramas/wf_menu_principal.png){#fig:d3-wf-menu-principal}
 
-Nota. Textos de `src/lobby/lobby_menu.gd:35-48`. El botón `Creditos` es de la sub-fase P2 y aún no existe (RF-11,
-HU-11); su posición en la lista es una propuesta. El encabezado de la confirmación es siempre `SALIR DEL JUEGO`
-(`lobby_menu.gd:116`), también cuando se confirma cerrar o dejar una partida en red. Fuente:
+Nota. Textos de `src/lobby/lobby_menu.gd:37-51`. Entradas: `Seguir`, `Opciones`, `Creditos` (sub-fase P2, debajo de
+`Opciones`; RF-11), `Salir de la sala`, `Cerrar la partida` o `Salir de la partida` (solo en red) y `Salir del juego`.
+El encabezado de la confirmación es siempre `SALIR DEL JUEGO` (`lobby_menu.gd:122`), también cuando se confirma cerrar
+o dejar una partida en red. Fuente:
 `docs/diagramas/wf_menu_principal.puml` (DIAG-26).
 
 ![Wireframe de la pantalla de opciones (Options)](../diagramas/wf_opciones.png){#fig:d3-wf-opciones}
@@ -247,7 +265,8 @@ con sus valores por defecto (`src/core/settings.gd:63-73`). Los porcentajes se e
 
 Nota. Las celdas de teclado salen del Input Map (`kb1_*`, `kb2_*`) con `KeyboardInputProvider.get_action_keys`; las del
 mando, de `GamepadInputProvider.BUTTONS`; la fila `Menu`, de `MatchMenu.OPEN_KEY` y `OPEN_PAD_BUTTON`
-(`src/ui/controls_screen.gd:236-261`, sub-fase P3). Es de solo lectura (RF-10). La tabla de controles completa está en
+(`src/ui/controls_screen.gd`, sub-fase P3). Debajo de la tabla, la nota `Agacharse: abajo`, `Bajar de una plataforma:
+abajo + saltar` y `Golpe fuerte: mantener atacar y soltar` (constante `NOTE`). Es de solo lectura (RF-10). La tabla de controles completa está en
 @tab:controles y el Input Map en @tab:input-map. Fuente: `docs/diagramas/wf_controles.puml`.
 
 ![Wireframe de los recuadros para unirse por IP (JoinOverlay)](../diagramas/wf_unirse_ip.png){#fig:d3-wf-unirse-ip}
@@ -271,21 +290,25 @@ entrada está bloqueada (RF-04). Fuente: `docs/diagramas/wf_cuenta_atras.puml`.
 Nota. Paneles de 212 × 70 px abajo y centrados, uno por jugador; reloj `m:ss` arriba en el centro, que parpadea en rojo
 los últimos 10 s; % con un decimal que pasa de blanco (0) a amarillo (50), naranja (100) y rojo oscuro (150 o más) y da
 un salto al cambiar (`src/ui/hud.gd:16-61`, `:91-108`). La ayuda de arriba a la izquierda es `DebugOverlay.PLAYER_HELP` y
-se quita con `Ayuda en pantalla` (RF-16, RF-49). Fuente: `docs/diagramas/wf_hud.puml` (DIAG-27).
+se quita con `Ayuda en pantalla` (RF-16, RF-49). Con un arma de fuego vacía, sobre la cabeza del jugador de este PC se
+lee `SIN BALAS` y debajo la tecla o el botón para lanzarla, y el contador del panel es un 0 rojo más grande
+(`EmptyGunMarker`, `AmmoHud.FONT_SIZE_EMPTY`; RF-52). Fuente: `docs/diagramas/wf_hud.puml` (DIAG-27).
 
 ![Wireframe del menú de la partida (MatchMenu)](../diagramas/wf_menu_partida.png){#fig:d3-wf-menu-partida}
 
-Nota. Hoy el menú se abre sobre el juego oscurecido y desenfocado (`MenuBlur`) y la partida sigue debajo; solo los
-jugadores de este PC dejan de recibir entrada (RF-05). La pausa real en partida local y `Reiniciar ronda` son de la
-sub-fase P1 y aún no existen (RF-06, RF-07, ADR-013 en estado Propuesta); en red no habrá pausa (RN-17). El texto para el
-cliente dice "vuelves al menu principal", pero vuelve a su sala (DT-12). Fuente: `docs/diagramas/wf_menu_partida.puml`
-(DIAG-28).
+Nota. El menú se abre sobre el juego oscurecido y desenfocado (`MenuBlur`) y los jugadores de este PC dejan de recibir
+entrada (RF-05). En partida local la partida queda en pausa y la nota dice `Partida en pausa`; en red la partida sigue y
+la nota dice `En linea la partida no se pausa` (RF-06, RN-17, ADR-013). Entradas: `Seguir`, `Reiniciar ronda` (solo
+anfitrión o partida local; RF-07), `Opciones` y `Salir al lobby` o, en un cliente, `Salir de la partida`. Reiniciar y
+salir piden confirmar una vez: `REINICIAR` con `Si, reiniciar` y `SALIR` con `Si, salir`; el foco va a `No, seguir
+jugando` (`src/ui/match_menu.gd:45-62`). Fuente: `docs/diagramas/wf_menu_partida.puml` (DIAG-28).
 
 ![Wireframe de los resultados (ResultsOverlay)](../diagramas/wf_resultados.png){#fig:d3-wf-resultados}
 
 Nota. La victoria es la pantalla `GANADOR` con la ceremonia de la corona (`CrownCeremony`, 2,4 s, RF-40); la derrota de
 cada jugador se ve antes en su panel del HUD (`ELIMINADO`) y aquí, en la victoria de otro. `EMPATE` sale cuando la
-deciden las reglas sin ganador y `FIN DE LA PARTIDA` cuando se cerró a mano (`src/ui/results_overlay.gd:104-140`). La
+deciden las reglas sin ganador y `FIN DE LA PARTIDA` cuando se cerró a mano (`src/ui/results_overlay.gd`). A los
+3000 ms empieza la partida siguiente (RF-57). La
 línea pequeña de abajo es la probabilidad estimada antes del último KO (`DecisionTracker.get_results_line`, RF-48).
 Fuente: `docs/diagramas/wf_resultados.puml` (DIAG-30).
 
@@ -306,62 +329,69 @@ Nota. Cinco páginas que pasan con cada pulsación de F2; tras la última se cie
 para la partida (RF-48, CU-11). Títulos y notas de `src/decision/report_text.gd:15-28`. Fuente:
 `docs/diagramas/wf_panel_f2.puml`.
 
-![Wireframe propuesto de la pantalla de créditos (P2, pendiente)](../diagramas/wf_creditos.png){#fig:d3-wf-creditos}
+![Wireframe de la pantalla de créditos (CreditsScreen)](../diagramas/wf_creditos.png){#fig:d3-wf-creditos}
 
-Nota. Propuesta: la pantalla no existe todavía (RF-11, HU-11, CU-10, CP-12). Su contenido es el de @tab:licencias.
-[PENDIENTE: P2, construir la pantalla y su botón en `LobbyMenu`; título, orden y textos definitivos; responsable: Erick
-Ocampo, desarrollo]. Fuente: `docs/diagramas/wf_creditos.puml` (DIAG-31).
+Nota. Pantalla fija `CREDITOS`, sin animación, con cinco apartados: `Equipo` (los tres integrantes y su rol),
+`Motor y bibliotecas` (Godot Engine 4.7.2, Godot Rapier Physics 2D 0.36.0, Rapier y Salva, EOSG 2.3.1, EOS SDK
+1.19.1.2 y `xaudio2_9redist.dll`, cada uno con su licencia), `Fuente` (Open Sans, SIL Open Font License 1.1), `Arte,
+musica y sonido` (generados por código) e `Inteligencia artificial`. Debajo, la nota `Textos completos de las
+licencias: carpeta licenses del juego y CREDITS.md` y el botón `Volver`; `Volver`, Enter, Esc o B la cierran
+(`src/ui/credits_screen.gd`; RF-11, CU-10). Su contenido es el de @tab:licencias. Fuente:
+`docs/diagramas/wf_creditos.puml` (DIAG-31).
 
 ### 2.6.2 Flujo de pantallas
 
-@fig:flujo-pantallas muestra el recorrido completo: arranque, introducción, sala, partida, resultados y vuelta a la
-sala. @fig:d3-flujo-menus detalla los menús de la sala y los recuadros de red. @tab:d3-transiciones da el evento exacto
+@fig:flujo-pantallas muestra el recorrido completo: arranque, introducción, sala, partida, pausa, resultados, partida
+siguiente y vuelta a la sala. @fig:d3-flujo-menus detalla los menús de la sala y los recuadros de red. @tab:d3-transiciones da el evento exacto
 de cada transición y la función que la produce. Las fases de partida (`MatchState.Phase`) están en @fig:estados-juego.
 
 ![Flujo de pantallas del build](../diagramas/flujo_pantallas.png){#fig:flujo-pantallas}
 
-Nota. En gris, lo pendiente de P1 y P2. Fuente: `docs/diagramas/flujo_pantallas.puml` (DIAG-17).
+Nota. Fuente: `docs/diagramas/flujo_pantallas.puml` (DIAG-17).
 
 ![Flujo de los menús de la sala y de los recuadros de red](../diagramas/flujo_menus.png){#fig:d3-flujo-menus}
 
-Nota. Borde de rayas: pendiente de P2. Fuente: `docs/diagramas/flujo_menus.puml`.
+Nota. Fuente: `docs/diagramas/flujo_menus.puml`.
 
 Tabla: Transiciones entre pantallas y el evento que las produce {#tab:d3-transiciones}
 
 | De | A | Evento | Código |
 |---|---|---|---|
-| Arranque | Sala `LOCAL` | Sin argumentos, `open_menu()` abre una sesión local | `main.gd:194-205` (`start_from_args`), `:218-229` (`open_menu`) |
+| Arranque | Sala `LOCAL` | Sin argumentos, `open_menu()` abre una sesión local | `main.gd` (`start_from_args`, `open_menu`) |
 | Arranque | Introducción | Primera vez (`progress/intro_seen = 0`); nunca con `--scenario`, `--quick`, `--host`, `--join` ni `--no-intro` | `arena_lobby.gd:91`, `:429-447` |
 | Introducción | Sala | Cualquier tecla, botón del ratón o del mando, o fin de los 16 s; guarda `intro_seen = 1` | `intro_overlay.gd:687-721`; `arena_lobby.gd:450-454` |
 | Sala sin jugador | Sala con jugador | Moverse o pulsar un botón de juego en un dispositivo libre | `device_join.gd:84-111`, `:389-453` |
-| Sala con jugador | Sala sin él | Mantener 0,7 s Tab (KB1), Retroceso (KB2) o Back (mando), o `LobbyMenu` > `Salir de la sala` | `device_join.gd:112-116`; `lobby_menu.gd:387-391` |
-| Sala | `LobbyMenu` | Esc, o Start de un mando que ya maneja a un jugador | `lobby_menu.gd:4-5`, `:156-167` |
-| `LobbyMenu` | Sala | `Seguir`, Esc, B o Start | `lobby_menu.gd:15-17` |
-| `LobbyMenu` | `Options` | `Opciones` | `lobby_menu.gd:375-377` |
+| Sala con jugador | Sala sin él | Mantener 0,7 s Tab (KB1), Retroceso (KB2) o Back (mando), o `LobbyMenu` > `Salir de la sala` | `device_join.gd:112-116`; `lobby_menu.gd` (`_on_leave_room`) |
+| Sala | `LobbyMenu` | Esc, o Start de un mando que ya maneja a un jugador | `lobby_menu.gd` (`_unhandled_input`, `open`) |
+| `LobbyMenu` | Sala | `Seguir`, Esc, B o Start | `lobby_menu.gd` (`close`) |
+| `LobbyMenu` | `Options` | `Opciones` | `lobby_menu.gd` (`_on_options`) |
 | `Options` | `ControlsScreen` | Fila `Controles` | `options.gd:120-123` |
-| `ControlsScreen` | `Options` | `Volver`, Enter, Esc, A o B | `controls_screen.gd:13` |
+| `ControlsScreen` | `Options` | `Volver`, Enter, Esc, A o B | `controls_screen.gd` (`_leave`) |
 | `Options` | Menú que la abrió | `Volver`, Esc o B; guarda `user://settings.cfg` si hubo cambios | `options.gd:12-15`, `:313-323` |
-| `LobbyMenu` | Créditos | `Creditos` [PENDIENTE: P2] | — |
+| `LobbyMenu` | `CreditsScreen` | `Creditos` | `lobby_menu.gd` (`_on_credits`) |
+| `CreditsScreen` | `LobbyMenu` | `Volver`, Enter, Esc o B; Start cierra todo el menú | `credits_screen.gd` (`_unhandled_input`, `_leave`); `lobby_menu.gd` (`_on_credits_closed`) |
 | `LobbyMenu` | Cierre del juego | `Salir del juego` + `Si, salir` | `arena_lobby.gd:1388-1389` (`_on_quit`) |
 | `LobbyMenu` | Sala local propia | `Cerrar la partida` (anfitrión en red) o `Salir de la partida` (cliente) + `Si, salir` | `arena_lobby.gd:1384-1385` |
 | Sala | `JoinOverlay` / `CodeOverlay` | Golpe a la caja `UNIRSE POR IP` / `INTERNET` | `arena_lobby.gd:1038`, `:1054-1063` |
 | Sala | Carga del nivel (`LOADING`) | Con 2 jugadores o más, el % de uno llega a 50 (`ELIMINATION_PERCENT`): el anfitrión lo elimina y a los 500 ms empieza la partida | `arena_lobby.gd:578-594`, `:690-721` |
-| `LOADING` | `COUNTDOWN` | Todos los PC avisan `LEVEL_LOADED`, o pasan 10 000 ms | `round_flow.gd:200-238` |
+| `LOADING` | `COUNTDOWN` | Todos los PC avisan `LEVEL_LOADED`, o pasan 10 000 ms | `round_flow.gd` (`_step_loading`, `_begin_countdown`) |
 | `COUNTDOWN` | `PLAYING` | El reloj de red llega a `start_time_ms` (3000 ms después) | `match_state.gd:124-130` |
-| `PLAYING` | `ROUND_END` | Queda un solo jugador con vidas (tras 700 ms) o se acaba el tiempo | `match_referee.gd:348-389` |
-| `ROUND_END` | `MATCH_END` | A los 3000 ms | `round_flow.gd:54`, `:93-98` |
-| `MATCH_END` | Sala | A los 3000 ms | `round_flow.gd:55`, `:99-101`, `:253-255` |
-| Partida | `MatchMenu` | Esc o Start de cualquier mando en `COUNTDOWN`, `PLAYING` o `ROUND_END` | `match_menu.gd:33-34`, `:147-153` |
-| `MatchMenu` | Partida | `Seguir`, Esc, B o Start | `match_menu.gd:155-166` |
-| `MatchMenu` | `MATCH_END` (1 s) y sala | `Salir al lobby` + `Si, salir` (anfitrión o partida local) | `main.gd:64`, `:658-668` |
-| `MatchMenu` | Sala local propia | `Salir de la partida` + `Si, salir` (cliente) | `main.gd:280-290`, `:753-776` |
-| `MatchMenu` | Pausa y reinicio de la ronda | [PENDIENTE: P1, solo en partida local] | — |
+| `PLAYING` | `ROUND_END` | Queda un solo jugador con vidas (tras 700 ms) o se acaba el tiempo | `match_referee.gd` (`host_step`, `_host_time_out`) |
+| `ROUND_END` | `MATCH_END` | A los 3000 ms | `round_flow.gd` (`round_end_ms`, `_announce_match_end`) |
+| `MATCH_END` | `LOADING` de la partida siguiente | A los 3000 ms, con las partidas encadenadas y al menos 2 jugadores: el nivel siguiente, con los mismos jugadores | `round_flow.gd` (`match_end_ms`, `_can_chain`, `_chain_next_match`) |
+| `MATCH_END` | Sala | A los 3000 ms, si quedan menos de 2 jugadores o se pidió volver a la sala | `round_flow.gd` (`_enter_lobby`) |
+| Partida | `MatchMenu` (en partida local, en pausa) | Esc o Start de cualquier mando en `COUNTDOWN`, `PLAYING` o `ROUND_END` | `match_menu.gd` (`_unhandled_input`, `open`); `main.gd` (`_apply_pause`) |
+| `MatchMenu` | Partida | `Seguir`, Esc, B o Start; en partida local la pausa se quita | `match_menu.gd` (`close`); `main.gd` (`_apply_pause`) |
+| `MatchMenu` | `LOADING` de la misma ronda | `Reiniciar ronda` + `Si, reiniciar` (anfitrión o partida local): mismo nivel, todos al 0 % y con las vidas completas | `main.gd` (`_on_match_menu_restart`); `round_flow.gd` (`host_restart_round`) |
+| `MatchMenu` | `MATCH_END` (1 s) y sala | `Salir al lobby` + `Si, salir` (anfitrión o partida local), aunque las partidas se encadenen | `main.gd` (`LEAVE_MATCH_END_MS`, `_on_match_menu_leave`); `round_flow.gd` (`host_end_match`) |
+| `MatchMenu` | Sala local propia | `Salir de la partida` + `Si, salir` (cliente) | `main.gd` (`_on_match_menu_leave`, `leave_to_menu`) |
 | Sala | Final oculto | Vuelta a `LOBBY` con la décima victoria contada (`ending_due`), o golpe a la corona sin rótulo | `lore_progress.gd:36-59`; `arena_lobby.gd:469-503` |
 | Final oculto | Sala | Cualquier tecla o botón, o fin de los 15 s; guarda `ending_seen = 1` | `ending_overlay.gd:9-15`; `arena_lobby.gd:479-485` |
 | Sesión de red | Sala local | Fin de sesión no pedido: el rótulo dice el motivo y `HAS VUELTO A TU SALA` | `arena_lobby.gd:156`, `:164-171`, `:672-685` |
 
 Nota. Rutas relativas a `src/` (`src/game/`, `src/lobby/`, `src/ui/`, `src/input/`, `src/autoload/`). F2 (`AnalysisPanel`) y
-F3 (`NetDebugOverlay`) se abren encima de cualquier pantalla y no cambian de pantalla (`src/input/debug_input.gd:21-35`).
+F3 (`NetDebugOverlay`) se abren encima de cualquier pantalla, también con la partida en pausa, y no cambian de pantalla
+(`src/input/debug_input.gd`).
 
 ### 2.6.3 Decisiones de usabilidad
 
@@ -387,14 +417,18 @@ F3 (`NetDebugOverlay`) se abren encima de cualquier pantalla y no cambian de pan
 
 - **Golpes.** `HitFeel` (`src/fx/hit_feel.gd:1-38`) da chispas en el color del atacante hacia donde sale la víctima. Un
   golpe fuerte (8 % o más, sin flinch) añade una pausa de golpe de 60 a 120 ms (85 ms el golpe fuerte de 13 %), un
-  destello blanco de la víctima y una sacudida de cámara regulada por `Sacudida de pantalla`.
+  destello blanco de la víctima y una sacudida de cámara regulada por `Sacudida de pantalla`. Mientras el golpe sale,
+  una media luna blanca va del hombro al puño y se apaga en 0,1 s (`StrikeTrail`); cada golpe que conecta lanza
+  manchas del color del golpeado que caen (`FxParticles.KIND_SPLAT`).
 - **Estado del jugador.** El brazo brilla mientras se carga el golpe fuerte (`ChargeGlow`), el jugador invencible
   parpadea (`InvincibleBlink`) y el enfriamiento de la habilidad se ve en la línea del panel (`AbilityHudView`) y en un
-  arco sobre la cabeza de los jugadores de este PC (`AbilityCooldownView`).
+  arco sobre la cabeza de los jugadores de este PC (`AbilityCooldownView`). Con un arma de fuego vacía, `SIN BALAS` y la
+  tecla para lanzarla salen sobre la cabeza y laten con cada clic en vacío (`EmptyGunMarker`).
 - **Cámara.** `CameraRig` encuadra a todos los jugadores; la cámara lenta solo llega con el KO que decide la partida
   (escala mínima 0,3, `GameFeel`; RF-50).
-- **Avisos del nivel.** El Portero levanta los brazos y enciende los ojos antes de golpear; el láser parpadea 800 ms
-  antes de encenderse; la plataforma fantasma parpadea antes de irse.
+- **Avisos del nivel.** Cada guardián marca en rojo lo que va a alcanzar mientras avisa, y al cambiar de fase destella y
+  cambia el color de sus ojos y de su aura; el láser parpadea 800 ms antes de encenderse; las paredes que aplastan
+  avisan con dientes rojos que tiemblan y el hueco en rojo; la plataforma fantasma parpadea antes de irse.
 - **Sala.** Las cajas saltan al golpearlas y, si se niegan, dicen por qué (`SOLO EL ANFITRION`, `NO HAY OTRO LIBRE`);
   sobre cada jugador se ve su %; un jugador remoto sin señal lleva una marca (`ConnectionMarks`).
 
@@ -417,11 +451,12 @@ Tabla: Opciones de accesibilidad y control del build {#tab:d3-accesibilidad}
 |---|---|---|---|
 | Volumen | `Volumen general` (80), `Volumen de efectos` (100) y `Volumen de musica` (70), de 0 a 100 en pasos de 5, aplicados en el acto | `Options`; `Settings.apply_audio` (`src/core/settings.gd:226-238`) | — |
 | Molestias por movimiento o brillo | `Sacudida de pantalla` de 0 a 100 en pasos de 10; `Brillo (glow)` Si / No | `Options`; `FxRig` | La cámara lenta del último KO no tiene ajuste |
+| Parar un momento | En partida local, el menú de la partida pausa el juego y el reloj de la ronda | `MatchMenu`; `Main._apply_pause` | En red no hay pausa (RN-17) |
 | Aprender los controles | `Ayuda en pantalla` (Si por defecto) con los controles de los tres dispositivos; pantalla `CONTROLES` | `DebugOverlay.PLAYER_HELP`; `ControlsScreen` | El texto de la ayuda está escrito a mano y no sale del Input Map (DT-08) |
 | Jugar con mando | Todos los menús se manejan con mando (RNF-06, CP-02); `Zona muerta del mando` de 10 a 50 y `Calibrar mando` para sticks con desvío | `GamepadInputProvider`; `PadCalibration` | El código de internet necesita teclado |
 | Varios jugadores en un PC | Dos teclados (KB1 con ratón) y mandos, hasta 4 jugadores | `InputRouter` (RF-47) | — |
 | Reasignar teclas | No hay remapeo dentro del juego (Won't). Las teclas del teclado son acciones del Input Map (`kb1_*`, `kb2_*`) que se cambian en Project Settings (ADR-012) | `project.godot:45-138` | El mando no tiene acciones en el Input Map (DT-09) |
-| Evitar errores | Salir de la partida o del juego pide confirmar, con el foco en la opción de quedarse | `LobbyMenu`, `MatchMenu` | — |
+| Evitar errores | Salir de la partida o del juego y reiniciar la ronda piden confirmar, con el foco en la opción de quedarse | `LobbyMenu`, `MatchMenu` | — |
 | Ver la pantalla | `Pantalla completa` y `Sincronizacion vertical` | `Options` | — |
 | Distinguir jugadores | Cada jugador tiene color y nombre en su panel del HUD | `Hud` | No hay modo para daltonismo: los cuatro colores son fijos |
 
@@ -434,7 +469,7 @@ Nota. Valores por defecto de `src/core/settings.gd:63-73`; filas de `src/ui/opti
 ### 2.7.1 Estilo visual
 
 Todo lo que se ve lo dibuja el juego por código: no hay imágenes, texturas ni archivos de fuente de terceros, y no se
-usó IA generativa de imagen (`CREDITS.md:30-36`). La referencia visual son capturas de *Stick Fight: The Game*
+usó IA generativa de imagen (`CREDITS.md`). La referencia visual son capturas de *Stick Fight: The Game*
 (Landfall Games, 2017) que aportó Erick y que están fuera del repositorio; la regla es parecerse en estilo, no copiar
 (`docs/ESTILO.md:3-9`).
 
@@ -445,16 +480,17 @@ usó IA generativa de imagen (`CREDITS.md:30-36`). La referencia visual son capt
 - **Geometría:** bloques sólidos lisos con una línea más clara arriba y plataformas atravesables como un listón fino y
   más claro (`src/levels/level.gd:3-6`). En partida, sus colores salen del fondo del nivel aclarado.
 - **Interfaz:** rótulos en mayúsculas condensadas y botones claros que crecen y brillan con el foco (`UiTheme`).
-- **Efectos:** partículas (`FxParticles`, cuya única textura es un disco degradado creado al arrancar) y el glow del
-  motor (`FxRig`).
+- **Efectos:** partículas (`FxParticles`, cuya única textura es un disco degradado creado al arrancar): chispas, humo,
+  manchas del color del golpeado y bocanadas de polvo al correr; la media luna blanca del golpe (`StrikeTrail`); y el
+  glow del motor (`FxRig`).
 - **Narrativa ambiental:** detrás de cada mapa de un tema, un dibujo tenue y sin texto del viaje de la corona
   (`ThemeStory`, opacidad 0,035).
 - **Icono:** `icon.png`, de 256 × 256 px, lo dibuja `src/debug/icon_maker.gd`: un stickman rojo que lanza un puñetazo,
   con la corona. El `.exe` exportado no lleva icono propio (DT-05).
 
-Todavía no hay arte propio por tema: todos usan `LevelSkin.new()` (`src/levels/level_theme.gd:141-144`) y el tema solo
-cambia el matiz del fondo y el dibujo de `ThemeStory`. [PENDIENTE: moodboard con capturas del build y de la referencia
-visual; responsable: Andres Rodriguez, Diseño y documentación].
+En la versión 1.0.0 los temas no tienen arte propio: todos usan `LevelSkin.new()` (`src/levels/level_theme.gd:141-144`)
+y el tema solo cambia el matiz del fondo y el dibujo de `ThemeStory`. El arte definitivo por tema es parte de la fase 10
+del plan (`docs/PLAN.md`, tabla «Fases 5 a 11»), que no se cerró en esta versión.
 
 ### 2.7.2 Paleta de colores
 
@@ -515,13 +551,13 @@ Tabla: Resolución y tratamiento de la imagen {#tab:d3-render}
 | HDR 2D | `viewport/hdr_2d=true` | `project.godot:164` |
 | Antialiasing | `anti_aliasing/quality/msaa_2d=2` (MSAA 4×) | `project.godot:165` |
 | Glow | `WorldEnvironment` con fondo de canvas; resplandece lo que pasa de 0,5 (`GLOW_THRESHOLD`) con intensidad 0,7 (`GLOW_INTENSITY`); se apaga con `Brillo (glow)` o con `--no-glow` | `src/fx/fx_rig.gd:38-49` |
-| Texturas | No hay: todo es dibujo vectorial por código, suavizado con MSAA | `CREDITS.md:30-36` |
+| Texturas | No hay: todo es dibujo vectorial por código, suavizado con MSAA | `CREDITS.md` |
 | Fuentes | Títulos: `SystemFont` con Impact, Haettenschweiler o Arial Black (del sistema); resto: la fuente por defecto de Godot (Open Sans) | `src/ui/ui_theme.gd:48`, `:121` |
 
 ### 2.7.4 Dirección de audio
 
 Toda la música y los efectos los genera el juego al arrancar, con código del proyecto: no hay archivos de audio
-(`CREDITS.md:17-27`, `:42-46`). Solo hay dos reproductores: `Main/MusicPlayer` (un `AudioStreamPlayer`) y
+(`CREDITS.md`). Solo hay dos reproductores: `Main/MusicPlayer` (un `AudioStreamPlayer`) y
 `Main/SfxPlayer` (12 `AudioStreamPlayer`). No se usa `AudioStreamPlayer2D` ni `AudioStreamPlayer3D`; el lado de cada
 sonido lo dan los buses de panorama.
 
@@ -530,7 +566,7 @@ Tabla: Buses de audio {#tab:d3-buses}
 | Bus | Envía a | Qué suena | Ajuste en Opciones (por defecto) |
 |---|---|---|---|
 | `Master` | — | Todo | `Volumen general` (80) |
-| `SFX` | `Master` | Los 59 efectos (`Main/SfxPlayer`) | `Volumen de efectos` (100) |
+| `SFX` | `Master` | Los 60 efectos (`Main/SfxPlayer`) | `Volumen de efectos` (100) |
 | `Music` | `Master` | La música (`Main/MusicPlayer/Voice`) | `Volumen de musica` (70) |
 | `SFX_L2`, `SFX_L1`, `SFX_R1`, `SFX_R2` | `SFX` | Efectos a la izquierda o a la derecha (panorama -0,6, -0,3, 0,3 y 0,6) | Los sigue el volumen de efectos |
 
@@ -565,6 +601,7 @@ Tabla: Efectos de sonido por acción {#tab:d3-sfx}
 | Disparar | `pistol_shot` y 13 `shot_*` (uno por familia de arma); `bouncer_ping` en cada rebote; `pistol_click` sin munición | Cada disparo | `WeaponAuthority` |
 | Lanzadores y explosiones | `rocket_launch`, `grenade_launch`, `thruster_launch`, `grenade_bounce`, `thruster_stick`, `thruster_push`, `explosion_big`, `explosion_small` | Lanzar, rebotar, pegarse, empujar y explotar | `ProjectileAuthority` |
 | Daño de una trampa o del guardián | `trap_spikes`, `trap_lava`, `trap_saw`, `trap_laser_hit`, `trap_pendulum_hit`, `trap_boss_hit` | La trampa o el guardián golpea a un jugador | `HitFeel` (`SfxTraps.get_hit_sound`) |
+| Cambio de fase de un guardián | `trap_boss_roar` | El guardián pasa a la fase 2 o a la fase 3 | `TrapSfx` |
 | Aviso de una mecánica | `trap_laser_on`, `trap_ghost_warn`, `trap_crush`, `trap_pendulum_whoosh` | El láser se enciende, la plataforma fantasma avisa, las paredes se cierran, el péndulo pasa cerca | `TrapSfx` |
 | Cajas rompibles | `trap_crate_hit`, `trap_crate_break` | Golpear o romper una caja | `CrateAuthority` |
 | Guardián golpeado | `ui_move`; `ui_back` al marearlo | Un golpe le quita aguante; el que lo deja a 0 | `PropAuthority` |
@@ -577,13 +614,12 @@ Tabla: Efectos de sonido por acción {#tab:d3-sfx}
 | Interfaz | `ui_move`, `ui_accept`, `ui_back` | Mover el foco o cambiar un valor; pulsar un botón o entrar un jugador; volver, salir un jugador o negarse una caja | `SfxPlayer`, `ArenaLobby` |
 
 Nota. Todos los suena `Main/SfxPlayer` por una de sus 12 voces (`Voice0` … `Voice11`, `AudioStreamPlayer` en el bus
-`SFX`; `src/fx/sfx_player.gd:35-45`, `:133-138`). Son 59 recetas: 16 en `SfxLibrary` (`src/fx/sfx_library.gd:7-22`), 27 en
-`SfxGuns` (`src/fx/sfx_guns.gd:24-50`), 12 en `SfxTraps` (`src/fx/sfx_traps.gd:22-33`) y 4 en `AbilitySfx`
+`SFX`; `src/fx/sfx_player.gd`). Son 60 recetas: 16 en `SfxLibrary` (`src/fx/sfx_library.gd:7-22`), 27 en `SfxGuns`
+(`src/fx/sfx_guns.gd:24-50`), 13 en `SfxTraps` (`src/fx/sfx_traps.gd:24-36`) y 4 en `AbilitySfx`
 (`src/abilities/ability_sfx.gd:8-11`). `play.cmd --sfx-demo` los reproduce todos con su nombre en pantalla. No tienen
 sonido propio el escudo, las cajas físicas, los pilares, las plataformas móviles ni la cinta, y no hay un sonido de
-victoria de la partida distinto de `round_end`: en `MATCH_END` solo cambia la música (RF-38, HU-37). Los sonidos se
-midieron (pico, duración, espectro), pero nadie los ha escuchado y aprobado: [PENDIENTE: escucha y visto bueno de los
-59 efectos; responsable: Daniel Arteaga, Calidad y pruebas].
+victoria de la partida distinto de `round_end`: en `MATCH_END` solo cambia la música (RF-38, HU-37). Las pruebas miden
+cada sonido por código (pico, duración y espectro) y comprueban qué efecto se pide en cada acción (`sc_sfx`).
 
 ### 2.7.5 Recursos y licencias
 
@@ -591,50 +627,50 @@ midieron (pico, duración, espectro), pero nadie los ha escuchado y aprobado: [P
 respeta la licencia del propio motor (Godot Engine, s. f.-a). Las licencias MIT de Godot, Godot Rapier Physics, EOSG y
 GUT exigen conservar el aviso de copyright y el texto de la licencia; la Apache 2.0 de rapier y salva exige además
 conservar sus avisos de atribución (Apache Software Foundation, 2004); la SIL OFL 1.1 de Open Sans exige conservar el
-aviso y la licencia al redistribuir la fuente (SIL International, 2007).
+aviso y la licencia al redistribuir la fuente (SIL International, 2007). La atribución se da en tres sitios: la
+pantalla `CREDITOS` del juego (`CreditsScreen`, RF-11), la carpeta `licenses` del zip y `CREDITS.md`.
 
 Tabla: Recursos y licencias {#tab:licencias}
 
 | Recurso (ruta en el proyecto) | Tipo | Autor | Fuente (URL) | Licencia | Atribución exigida y dónde se da |
 |---|---|---|---|---|---|
-| Godot Engine 4.7.2-stable (el runtime del `.exe` exportado; editor en `.tools\godot\`, fuera del repo) | Motor | Juan Linietsky, Ariel Manzur y colaboradores de Godot Engine | https://godotengine.org/license | MIT | Aviso de copyright y licencia de Godot y de los terceros que incluye (`Engine.get_license_text()`, `Engine.get_copyright_info()`). Se dará en Créditos [PENDIENTE: P2] |
-| Godot Rapier Physics 2D 0.36.0 (`addons/godot-rapier2d/`; va en el build como `libgodot_rapier.windows.x86_64-pc-windows-msvc.dll`) | Extensión de física | Fabrice Cipolla, Sp3ctralCat y Dragos Daian (appsinacup, s. f.) | https://github.com/appsinacup/godot-rapier-physics | MIT (`addons/godot-rapier2d/LICENSE`) | Aviso MIT. Créditos [PENDIENTE: P2] |
-| rapier, dentro de la DLL de Godot Rapier (`THIRDPARTY.txt:49-63`) | Biblioteca de física | Sébastien Crozet (Dimforge, s. f.-a) | https://github.com/dimforge/rapier | Apache 2.0 | Aviso de copyright y licencia Apache 2.0. Créditos [PENDIENTE: P2]; falta en `CREDITS.md` (DT-20) |
+| Godot Engine 4.7.2-stable (el runtime del `.exe` exportado; editor en `.tools\godot\`, fuera del repo) | Motor | Juan Linietsky, Ariel Manzur y colaboradores de Godot Engine | https://godotengine.org/license | MIT | Aviso de copyright y licencia: pantalla `CREDITOS` y `licenses/godot-LICENSE.txt` en el zip (`tools/export.ps1`) |
+| Godot Rapier Physics 2D 0.36.0 (`addons/godot-rapier2d/`; va en el build como `libgodot_rapier.windows.x86_64-pc-windows-msvc.dll`) | Extensión de física | Fabrice Cipolla, Sp3ctralCat y Dragos Daian (appsinacup, s. f.) | https://github.com/appsinacup/godot-rapier-physics | MIT (`addons/godot-rapier2d/LICENSE`) | Aviso MIT: pantalla `CREDITOS` y `licenses/godot-rapier2d-LICENSE.txt` en el zip |
+| rapier, dentro de la DLL de Godot Rapier (`THIRDPARTY.txt:49-63`) | Biblioteca de física | Sébastien Crozet (Dimforge, s. f.-a) | https://github.com/dimforge/rapier | Apache 2.0 | Aviso de copyright y licencia Apache 2.0: pantalla `CREDITOS`, `licenses/godot-rapier2d-THIRDPARTY.txt` en el zip y `CREDITS.md` |
 | salva, dentro de la DLL de Godot Rapier (`THIRDPARTY.txt:87-90`) | Biblioteca de fluidos | Dimforge (s. f.-b) | https://github.com/dimforge/salva | Apache 2.0 | Igual que rapier |
-| godot-cpp y Godot Jolt, dentro de la DLL de Godot Rapier (`THIRDPARTY.txt:26-47`, `:66-85`) | Bibliotecas | Colaboradores de Godot Engine y Mikael Hermansson; Mikael Hermansson y colaboradores de Godot Jolt | https://github.com/godotengine/godot-cpp; https://github.com/godot-jolt/godot-jolt | MIT | Aviso MIT. Créditos [PENDIENTE: P2] |
-| EOSG 2.3.1 (`addons/epic-online-services-godot/`; va en el build como `libeosg.windows.template_release.x86_64.dll`) | Extensión de red por internet | Delano Lourenco (3ddelano) (Lourenco, s. f.) | https://github.com/3ddelano/epic-online-services-godot | MIT (`LICENSE.md`) | Aviso MIT. Créditos [PENDIENTE: P2] |
-| EOS SDK 1.19.1.2 (`addons/epic-online-services-godot/bin/windows/EOSSDK-Win64-Shipping.dll`) | Biblioteca de servicios en línea | Epic Games (Epic Games, s. f.) | https://dev.epicgames.com/docs | Licencia del EOS SDK de Epic, aceptada al crear la organización en el Epic Developer Portal | [PENDIENTE: copiar el texto de la licencia y la atribución que exige]. Créditos [PENDIENTE: P2] |
-| `xaudio2_9redist.dll` (`addons/epic-online-services-godot/bin/windows/x64/`) | Biblioteca redistribuible | Microsoft (viene con el EOS SDK) | — | Redistribuible de Microsoft [PENDIENTE: términos exactos; no hay texto de licencia en el repo] | [PENDIENTE] |
-| Open Sans (fuente por defecto de Godot, dentro del motor) | Fuente | The Open Sans Project Authors (2020) | https://github.com/googlefonts/opensans | SIL OFL 1.1 | Aviso de copyright y licencia. Créditos [PENDIENTE: P2] |
+| godot-cpp y Godot Jolt, dentro de la DLL de Godot Rapier (`THIRDPARTY.txt:26-47`, `:66-85`) | Bibliotecas | Colaboradores de Godot Engine y Mikael Hermansson; Mikael Hermansson y colaboradores de Godot Jolt | https://github.com/godotengine/godot-cpp; https://github.com/godot-jolt/godot-jolt | MIT | Aviso MIT: `licenses/godot-rapier2d-THIRDPARTY.txt` en el zip |
+| EOSG 2.3.1 (`addons/epic-online-services-godot/`; va en el build como `libeosg.windows.template_release.x86_64.dll`) | Extensión de red por internet | Delano Lourenco (3ddelano) (Lourenco, s. f.) | https://github.com/3ddelano/epic-online-services-godot | MIT (`LICENSE.md`) | Aviso MIT: pantalla `CREDITOS` y `licenses/eosg-LICENSE.txt` en el zip |
+| EOS SDK 1.19.1.2 (`addons/epic-online-services-godot/bin/windows/EOSSDK-Win64-Shipping.dll`) | Biblioteca de servicios en línea | Epic Games (Epic Games, s. f.) | https://dev.epicgames.com/docs | Licencia del EOS SDK de Epic, aceptada al crear la organización en el Epic Developer Portal | Nombre del SDK, de Epic Games y de su licencia: pantalla `CREDITOS` y `CREDITS.md` |
+| `xaudio2_9redist.dll` (`addons/epic-online-services-godot/bin/windows/x64/`) | Biblioteca redistribuible | Microsoft (viene con el EOS SDK) | — | Redistribuible del EOS SDK | Nombre y autor: pantalla `CREDITOS` y `CREDITS.md` |
+| Open Sans (fuente por defecto de Godot, dentro del motor) | Fuente | The Open Sans Project Authors (2020) | https://github.com/googlefonts/opensans | SIL OFL 1.1 | Aviso de copyright y licencia: pantalla `CREDITOS` |
 | Impact, Haettenschweiler y Arial Black (`TITLE_FONT_NAMES`, `src/ui/ui_theme.gd:48`) | Fuentes del sistema | Microsoft (vienen con Windows) | — | La de Windows; el juego no las redistribuye: las pide al sistema | No aplica |
-| GUT 9.7.1 (`addons/gut/`) | Pruebas unitarias (solo desarrollo) | Tom "Butch" Wesley (Bitwes, s. f.) | https://github.com/bitwes/Gut | MIT (`addons/gut/LICENSE.md`) | No va en el build (`exclude_filter`, `export_presets.cfg:11`); se cita en el `README.md` [PENDIENTE] |
-| Fuentes de GUT (`addons/gut/fonts/*.ttf`: Anonymous Pro, Courier Prime y Lobster Two) | Fuentes (solo desarrollo) | Mark Simonson (Anonymous Pro, `OFL.txt:1`); [DESCONOCIDO: autores de Courier Prime y Lobster Two en el repo] | — | SIL OFL 1.1 (`addons/gut/fonts/OFL.txt`) | No van en el build |
-| Iconos de editor de Godot Rapier (`addons/godot-rapier2d/logo_square_2d.png`, `Radial2D.svg`, `icons/*.svg`) | Imágenes del editor | Autores de Godot Rapier Physics | https://github.com/appsinacup/godot-rapier-physics | MIT | [DESCONOCIDO: si van en el build: `exclude_filter` no los excluye]. El juego no los muestra |
-| Efectos de sonido (59): `src/fx/sfx_library.gd`, `sfx_guns.gd`, `sfx_traps.gd`, `src/abilities/ability_sfx.gd`, con el sintetizador `src/fx/sfx_synth.gd` | Audio | **Propio**: Erick Ocampo, generado por código | https://github.com/KENSHIN11083012/stick-brawl | [PENDIENTE: licencia del proyecto; el repo no tiene archivo `LICENSE`] | No exige. Se declara como propio en Créditos [PENDIENTE: P2] |
-| Música (2 pistas): `src/fx/music_synth.gd` | Audio | **Propio**: Erick Ocampo, generada por código | Igual | Igual | Igual |
-| Gráficos: stickmen, plataformas, fondos, trampas, guardianes, corona, escenas mudas e interfaz (`src/stickman/stickman_view.gd`, `src/levels/`, `src/fx/`, `src/ui/`) | Gráficos | **Propio**: Erick Ocampo, dibujo por código | Igual | Igual | Igual |
-| Icono `icon.png` (lo genera `src/debug/icon_maker.gd`) | Imagen | **Propio**: generado por código | Igual | Igual | Igual |
-| Mapas (`data/maps/**/*.tres`, `src/levels/level_0N.tscn`) | Datos de niveles | **Propio**: Erick Ocampo | Igual | Igual | Igual |
-| Código fuente (`src/`, `tests/`, `tools/`) | Código | **Propio**: Erick Ocampo, con asistencia de IA (2.7.6) | Igual | Igual | Declaración de IA en 2.7.6 y en el `README.md` [PENDIENTE] |
-| Uso de IA generativa en recursos | — | — | — | — | Ninguno: arte, sonido, música e icono se generan con código del proyecto, sin IA generativa (`CREDITS.md:26`, `:31`, `:46`) |
+| GUT 9.7.1 (`addons/gut/`) | Pruebas unitarias (solo desarrollo) | Tom "Butch" Wesley (Bitwes, s. f.) | https://github.com/bitwes/Gut | MIT (`addons/gut/LICENSE.md`) | No va en el build (`exclude_filter`, `export_presets.cfg:11`); se cita en `CREDITS.md` y en `README.md` |
+| Fuentes de GUT (`addons/gut/fonts/*.ttf`: Anonymous Pro, Courier Prime y Lobster Two) | Fuentes (solo desarrollo) | Mark Simonson (Anonymous Pro, `OFL.txt:1`) y los autores de Courier Prime y Lobster Two, distribuidas con GUT | — | SIL OFL 1.1 (`addons/gut/fonts/OFL.txt`) | No van en el build; se citan en `CREDITS.md` |
+| Iconos de editor de Godot Rapier (`addons/godot-rapier2d/logo_square_2d.png`, `Radial2D.svg`, `icons/*.svg`) | Imágenes del editor | Autores de Godot Rapier Physics | https://github.com/appsinacup/godot-rapier-physics | MIT | Las cubre el aviso MIT del addon. El juego no los muestra |
+| Efectos de sonido (60): `src/fx/sfx_library.gd`, `sfx_guns.gd`, `sfx_traps.gd`, `src/abilities/ability_sfx.gd`, con el sintetizador `src/fx/sfx_synth.gd` | Audio | **Propio**: Erick Ocampo, generado por código | https://github.com/KENSHIN11083012/stick-brawl | — | Se declara como propio en la pantalla `CREDITOS` y en `CREDITS.md` |
+| Música (2 pistas): `src/fx/music_synth.gd` | Audio | **Propio**: Erick Ocampo, generada por código | Igual | — | Igual |
+| Gráficos: stickmen, plataformas, fondos, trampas, guardianes, corona, efectos, escenas mudas e interfaz (`src/stickman/stickman_view.gd`, `src/levels/`, `src/fx/`, `src/ui/`) | Gráficos | **Propio**: Erick Ocampo, dibujo por código | Igual | — | Igual |
+| Icono `icon.png` (lo genera `src/debug/icon_maker.gd`) | Imagen | **Propio**: generado por código | Igual | — | Igual |
+| Mapas (`data/maps/**/*.tres`, `src/levels/level_0N.tscn`) | Datos de niveles | **Propio**: Erick Ocampo | Igual | — | No exige |
+| Código fuente (`src/`, `tests/`, `tools/`) | Código | **Propio**: Erick Ocampo, con asistencia de IA (2.7.6) | Igual | — | Declaración de IA en 2.7.6, en la pantalla `CREDITOS` y en `README.md` |
+| Uso de IA generativa en recursos | — | — | — | — | Ninguno: arte, sonido, música e icono se generan con código del proyecto, sin IA generativa (`CREDITS.md`) |
 
 Nota. Licencias y autores tomados de `CREDITS.md`, de los archivos `LICENSE` de cada addon, de
 `addons/godot-rapier2d/THIRDPARTY.txt`, de `VERSIONS.md` y del aviso de copyright que lleva Godot 4.7.2 (Open Sans:
-"2020, The Open Sans Project Authors"). Las herramientas que no van en el build (GDScript-formatter 0.27.0, butler
-15.32.0 y PlantUML 1.2025.4) no se registran como recursos. La atribución se dará en la pantalla de Créditos de P2 y en
-el `README.md`; antes hay que corregir `CREDITS.md`, que no nombra la Apache 2.0 de rapier y salva y dice que no hay
-ningún archivo de fuente en el repositorio (DT-20). [PENDIENTE: corregir `CREDITS.md` y crear `README.md`;
-responsable: Andres Rodriguez, Diseño y documentación].
+"2020, The Open Sans Project Authors"). Los textos de la pantalla `CREDITOS` son los de `src/ui/credits_screen.gd`
+(constante `LINES`); `tools/export.ps1` copia al zip las licencias de Godot, Godot Rapier Physics (con su
+`THIRDPARTY.txt`) y EOSG en la carpeta `licenses`. Las herramientas que no van en el build (GDScript-formatter 0.27.0,
+butler 15.32.0 y PlantUML 1.2025.4) no se registran como recursos.
 
 ### 2.7.6 Uso de inteligencia artificial
 
 - **Recursos.** No se usó IA generativa para el arte, el sonido, la música ni el icono: todo se genera con código del
-  proyecto (`CREDITS.md:26`, `:31`, `:46`). El plan preveía packs de Kenney, jsfxr y una herramienta de imagen con IA
+  proyecto (`CREDITS.md`). El plan preveía packs de Kenney, jsfxr y una herramienta de imagen con IA
   (`docs/PLAN.md:78-80`); no se usó ninguna. La introducción se hizo por código en vez de con un video generado
-  (`docs/STATUS.md`, sección L1). `CREDITS.md:3-4` obliga a anotar en el mismo commit cualquier recurso generado con IA.
+  (`docs/STATUS.md`, sección L1). `CREDITS.md` obliga a anotar en el mismo commit cualquier recurso generado con IA.
 - **Código.** El código se escribió con asistencia de agentes de IA (Claude Code, de Anthropic; Anthropic, s. f.).
-  Hasta la versión 0.2.0 (`76e0963`, 2026-10-21) hay 148 commits en `main`, todos del mismo autor en git (Erick Ocampo,
-  `KENSHIN11083012`): 146 llevan la línea `Co-Authored-By: Claude Opus 5.5` y 2, `Co-Authored-By: Claude Fable 5.1`
-  (`git log`). Los commits posteriores también llevan la de Claude Opus 5.5. La regla del proyecto es que ningún
-  commit entra sin el gate automático en verde (`tools/gate.ps1`: importación, reglas, formato, pruebas GUT y
-  escenarios; `CLAUDE.md:31-32`); 121 de esos 148 commits llevan en su mensaje la línea `Gate:` con el resultado.
+  Hasta el commit `a383a78` (2026-10-26), `main` tiene 170 commits, todos del mismo autor en git (Erick Ocampo,
+  `KENSHIN11083012`): 168 llevan la línea `Co-Authored-By: Claude Opus 5.5` y 2, `Co-Authored-By: Claude Fable 5.1`
+  (`git log`). Además hay 14 commits de integración, uno por pull request (#1 a #14). La regla del proyecto es que
+  ningún commit entra sin el gate automático en verde (`tools/gate.ps1`: importación, reglas, formato, pruebas GUT y
+  escenarios; `CLAUDE.md:31-32`); 139 de esos 170 commits llevan en su mensaje la línea `Gate:` con el resultado.

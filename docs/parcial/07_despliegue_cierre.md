@@ -1,11 +1,8 @@
 # 7. Despliegue y cierre
 
 Este capítulo reúne lo necesario para usar, reconstruir y continuar Super Stick Brawl: el manual de usuario, el manual
-técnico, las notas de versión, las métricas de proceso con las contribuciones de cada integrante y la retrospectiva con
-las lecciones aprendidas y el trabajo futuro.
-
-<!-- Fuente de los hechos: docs/parcial/_ids.md (§1, §11, §13.2), docs/parcial/_hechos/05_proceso.md, docs/ITCH.md,
-     tools/*.ps1 y git. Referencias del capítulo: docs/parcial/_refs/d9.md. -->
+técnico, las notas de la versión 1.0.0, las métricas de proceso con las contribuciones de cada integrante y la
+retrospectiva con las lecciones aprendidas y el trabajo futuro.
 
 ## 7.1 Manual de usuario
 
@@ -25,12 +22,13 @@ Tabla: Requisitos del equipo para jugar {#tab:d9-requisitos}
 | Gráfica | Compatible con DirectX 12 |
 | Controles | Teclado y ratón; opcionalmente, un segundo jugador en el mismo teclado y hasta 4 mandos |
 | Red (opcional) | Red local para jugar en la misma casa; conexión a internet para jugar con código de sala |
-| Espacio | Unos 54 MB para el zip (53,7 MB en la versión 0.2.0) [PENDIENTE: tamaño de la versión 1.0.0] |
+| Espacio | {{ZIP_MB}} MB para el zip de la versión 1.0.0, más lo que ocupa descomprimido |
 
 ### 7.1.3 Descarga y ejecución
 
-1. Descarga `super-stick-brawl-win64.zip` desde la página de itch.io o desde la release v1.0.0 del repositorio
-   (enlaces en la portada).
+1. Descarga el juego desde la página de itch.io ([https://kenshin1108.itch.io/super-stick-brawl](https://kenshin1108.itch.io/super-stick-brawl))
+   o el zip de la release v1.0.0 del repositorio
+   ([https://github.com/KENSHIN11083012/stick-brawl/releases/tag/v1.0.0](https://github.com/KENSHIN11083012/stick-brawl/releases/tag/v1.0.0)).
 2. Descomprime el zip en una carpeta (no hace falta instalar nada ni tener Godot).
 3. Abre `super-stick-brawl.exe`.
 4. La primera vez que crees o te unas a una partida en red, Windows pide permiso en el Firewall: marca las redes
@@ -48,14 +46,16 @@ Tabla: Controles del juego {#tab:d9-controles}
 | Moverse | A / D (W y S arriba y abajo) | Flechas | Stick izquierdo o cruceta |
 | Apuntar | Ratón | Dirección en la que te mueves | Stick derecho |
 | Saltar (y doble salto en el aire) | W o Espacio | Flecha arriba o Ctrl | A |
+| Agacharse (de pie y quieto) | Mantener S | Mantener flecha abajo | Mantener abajo |
 | Bajar de una plataforma | Abajo y saltar | Abajo y saltar | Abajo y A |
 | Atacar: toque = golpe rápido; mantener y soltar = golpe fuerte | Clic izquierdo | C | X |
 | Escudo | Clic derecho | V | B |
 | Lanzar el arma | F | B | RB |
 | Habilidad de tu color | Q | N | Y |
-| Menú | Esc | — | Start |
+| Menú (en partida local, también pausa) | Esc | — | Start |
 
-La tabla completa también está dentro del juego, en `Opciones` > `Controles` (@tab:controles del capítulo 2).
+La tabla completa también está dentro del juego, en `Opciones` > `Controles` (@tab:controles del capítulo 2). Para
+agacharse hay que mantener abajo 15 ticks (0,125 s): así, abajo y saltar sigue bajando de una plataforma.
 
 ### 7.1.5 Cómo se juega
 
@@ -65,25 +65,37 @@ La tabla completa también está dentro del juego, en `Opciones` > `Controles` (
    Blink, verde: Pisoton, azul: Onda de choque). Quien hace de anfitrión golpea la caja `NIVEL` para elegir el mapa.
 3. **Empezar.** Con 2 jugadores o más, lleva a un amigo al 50 % de daño: la partida empieza tras la cuenta atrás
    `3`, `2`, `1`, `¡YA!`.
-4. **Pelear.** Golpea, carga golpes fuertes, usa tu habilidad, recoge las armas que caen del cielo y cuidado con las
-   trampas y los guardianes. Si sales de la pantalla pierdes una vida y reapareces a los 1,5 s con 2 s de
-   invencibilidad.
+4. **Pelear.** Golpea, carga golpes fuertes, usa tu habilidad y recoge las armas que caen del cielo. Cuando tu arma de
+   fuego se queda sin balas, aparece `SIN BALAS` sobre tu cabeza con la tecla para lanzarla. Cuidado con las trampas:
+   la lava, los láseres y las paredes que aplastan matan al tocarlas, y los pinchos y las sierras quitan mucho %. En
+   los mapas de jefes, el guardián acelera a los 40 s y a los 80 s; desde los 40 s lanza un ataque nuevo, avisado en
+   rojo, que a partir de los 80 s mata al tocarlo. Si sales de la pantalla pierdes una vida y reapareces a los 1,5 s
+   con 2 s de invencibilidad.
 5. **Ganar.** Cada jugador tiene 3 vidas y la ronda dura como mucho 5 minutos. Gana el último que conserve vidas; si se
-   acaba el tiempo, gana quien tenga más vidas y, si empatan, el que tenga menos %. Después se vuelve a la sala.
+   acaba el tiempo, gana quien tenga más vidas y, si empatan, el que tenga menos %.
+6. **Seguir jugando.** Después de los resultados empieza la siguiente partida en el nivel siguiente, con los mismos
+   jugadores, y cada uno aparece cerca de donde quedó. Para volver a la sala, elige `Salir al lobby` en el menú de la
+   partida; también se vuelve a la sala si no quedan jugadores suficientes.
 
 ### 7.1.6 Pantallas y HUD
 
 - **Sala de entrada** (@fig:d3-wf-sala): la sala `LOCAL` y, cruzando la puerta, la sala `ONLINE` con las cajas
   `CREAR PARTIDA`, `BUSCAR PARTIDA`, `UNIRSE POR IP` e `INTERNET`.
-- **Menú** (Esc o Start, @fig:d3-wf-menu-principal): `Seguir`, `Opciones`, `Salir de la sala` y `Salir del juego`.
+- **Menú de la sala** (Esc o Start, @fig:d3-wf-menu-principal): `Seguir`, `Opciones`, `Creditos`, `Salir de la sala` y
+  `Salir del juego`; en una sesión de red, además, `Cerrar la partida` (anfitrión) o `Salir de la partida` (cliente).
 - **Opciones** (@fig:d3-wf-opciones): volúmenes, pantalla completa, sincronización vertical, sacudida de pantalla,
   ayuda en pantalla, brillo, zona muerta y calibración del mando, controles y nombre del jugador.
 - **HUD de la partida** (@fig:d3-wf-hud): abajo, un panel por jugador con su color, nombre, un punto por cada vida, su
   % (de blanco a rojo según sube) y la línea de su habilidad; arriba, el reloj, que parpadea en rojo los últimos 10 s.
-- **Menú de la partida** (Esc o Start, @fig:d3-wf-menu-partida): `Seguir`, `Opciones` y `Salir al lobby` (o `Salir de
-  la partida` si te uniste a otro PC) [PENDIENTE: pausa y `Reiniciar ronda` de P1].
+  El contador de balas se pone en rojo y más grande cuando el arma está vacía.
+- **Menú de la partida** (Esc o Start, @fig:d3-wf-menu-partida): `Seguir`, `Reiniciar ronda` (en la partida local o
+  para el anfitrión), `Opciones` y `Salir al lobby` (o `Salir de la partida` si te uniste a otro PC). En una partida
+  en este PC el menú la pone en pausa y dice `Partida en pausa`; en red la partida sigue y el menú dice
+  `En linea la partida no se pausa`. `Reiniciar ronda` y las salidas piden confirmar una vez.
 - **Resultados** (@fig:d3-wf-resultados): `GANADOR` con su ceremonia de la corona, `EMPATE` o `FIN DE LA PARTIDA`.
-- **Créditos** [PENDIENTE: pantalla de P2].
+- **Créditos** (menú de la sala > `Creditos`, @fig:d3-wf-creditos): el equipo, el motor y las bibliotecas con su
+  licencia, la fuente, el arte y el sonido hechos por código y el uso de IA en el desarrollo. Se cierra con `Volver`,
+  Enter, Esc o B.
 
 ### 7.1.7 Jugar en red
 
@@ -96,10 +108,9 @@ La tabla completa también está dentro del juego, en `Opciones` > `Controles` (
 ### 7.1.8 Qué se guarda
 
 El juego no guarda partidas. Guarda solo los ajustes de `Opciones`, el nombre, la calibración de los mandos y el
-progreso de la historia (si viste la introducción y las victorias) en `settings.cfg`, dentro de la carpeta
-`stick-brawl` de los datos de usuario de Windows [PENDIENTE: comprobar la ruta exacta en el build]. Se guarda solo: al
-cerrar `Opciones`, al calibrar un mando y cuando gana un jugador de este PC. Si el archivo se borra o se estropea, el juego arranca con los valores de
-fábrica.
+progreso de la historia (si viste la introducción y las victorias) en `%APPDATA%\stick-brawl\settings.cfg` (Godot
+Engine, s. f.-n). Se guarda solo: al cerrar `Opciones`, al calibrar un mando y cuando gana un jugador de este PC. Si el
+archivo se borra o se estropea, el juego arranca con los valores de fábrica.
 
 ### 7.1.9 Problemas frecuentes
 
@@ -109,17 +120,19 @@ Tabla: Problemas frecuentes y solución {#tab:d9-problemas}
 |---|---|
 | El juego no abre o se cierra al empezar | Comprueba que la gráfica admite DirectX 12 y actualiza su controlador. Descomprime el zip entero: el `.exe` necesita los archivos `.pck` y `.dll` que lo acompañan |
 | No encuentro la partida de mi amigo en la red local | Acepta el aviso del Firewall de Windows (redes privadas y públicas). Si sigue sin aparecer, usa `UNIRSE POR IP` con la dirección que muestra el anfitrión |
-| "Otra versión" al unirme | Los dos PCs deben tener la misma versión del juego |
+| "Otra versión" al unirme | Los dos PCs deben tener la misma versión del juego: un build 0.2.0 no se une a uno 1.0.0 |
 | La caja `INTERNET` dice `SIN EOS` | Ese build no trae los servicios de Epic: usa la red local o la IP |
 | Mi muñeco se mueve solo con el mando | Suelta los sticks y elige `Opciones` > `Calibrar mando`; si sigue, sube la `Zona muerta del mando` |
+| Mi muñeco se agacha al querer bajar de una plataforma | Pulsa saltar enseguida después de abajo: el agachado solo llega si mantienes abajo 0,125 s |
 | Molesta el texto de ayuda de arriba | `Opciones` > `Ayuda en pantalla` > `No` |
 | La pantalla tiembla demasiado | `Opciones` > `Sacudida de pantalla`, más bajo |
 
 ### 7.1.10 Créditos
 
-Hecho por Erick Ocampo, Daniel Arteaga y Andres Rodriguez con Godot Engine (MIT), Godot Rapier Physics 2D (MIT), EOSG
-(MIT) y el EOS SDK de Epic Games. Todo el arte, la música y los sonidos los genera el juego por código. El detalle de
-licencias está en `CREDITS.md`, dentro del zip, y en el capítulo 2.7 [PENDIENTE: pantalla de créditos de P2].
+Hecho por Erick Ocampo, Daniel Arteaga y Andres Rodriguez con Godot Engine (MIT), Godot Rapier Physics 2D (MIT, con
+Rapier y Salva bajo Apache 2.0), EOSG (MIT) y el EOS SDK de Epic Games. Todo el arte, la música y los sonidos los
+genera el juego por código. El detalle está en la pantalla `CREDITOS` del juego, en `CREDITS.md` y en la carpeta
+`licenses` del zip, y en el capítulo 2.7.
 
 ## 7.2 Manual técnico
 
@@ -161,7 +174,7 @@ El proyecto no abre en Godot 4.5 porque Rapier 2D 0.36.0 exige Godot 4.7 (ADR-01
 2. La primera importación crea `.godot/`. Por línea de comandos se hace con `tools\import.ps1`, que también crea los
    `.uid` que falten (se versionan).
 3. F5 ejecuta el juego desde la escena principal, `src/game/main.tscn`. Para lanzarlo sin el editor: `play.cmd`
-   (`--quick` salta la sala); para probar en red en un solo PC: `host.cmd` y `join.cmd`.
+   (`--quick` salta la sala y `--level=<id>` elige el mapa); para probar en red en un solo PC: `host.cmd` y `join.cmd`.
 
 ### 7.2.4 Complementos
 
@@ -185,26 +198,27 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\run_scene.ps1 -Scenari
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\gate.ps1
 ```
 
-- `run_tests.ps1` corre las 1968 pruebas GUT y deja el reporte JUnit en `.out\gut.xml`.
+- `run_tests.ps1` corre las 2042 pruebas GUT y deja el reporte JUnit en `.out\gut.xml`.
 - `run_scene.ps1` corre un escenario (`src/debug/scenarios/sc_<nombre>.gd`) y muestra su veredicto.
-- `gate.ps1` encadena import, lint, formato, GUT, los escenarios M1 y los pares de red M2. Tarda unos 80 minutos y su
-  última línea (`Gate: …`) va en el mensaje de cada commit. Con `-SkipM2` se salta la parte de red.
+- `gate.ps1` encadena import, lint, formato, GUT, los 112 escenarios M1 (290 corridas) y los 177 pares de red M2. Su
+  última línea (`Gate: …`) va en el mensaje de cada commit de código. Con `-SkipM2` se salta la parte de red.
 
 Una corrida es verde solo si no hay tiempo agotado, Godot sale con 0, el log existe, no hay líneas `ERROR:` y aparece el
-centinela (ADR-001). No hay que lanzar Godot a mano ni matar procesos por nombre.
+centinela (ADR-001). No hay que lanzar Godot a mano ni matar procesos por nombre. `perf4` mide con el reloj de la
+máquina: el gate completo se corre en el PC de referencia y sin otras cargas (DT-03).
 
 ### 7.2.6 Exportar el build
 
 - **Desde el editor:** Project › Export…, preset `Windows Desktop` (ya configurado en `export_presets.cfg`), y
   `Export Project…`. El preset excluye `tests/`, `tools/`, `docs/` y `addons/gut/`.
 - **Por línea de comandos:** `tools\export.ps1` exporta a `.out\build\` y deja el zip
-  `.out\build\super-stick-brawl-win64.zip` (exe, pck, las DLL y las licencias). Después, `tools\smoke_build.ps1`
-  comprueba que el build exportado arranca y se une a un anfitrión.
+  `.out\build\super-stick-brawl-win64.zip` (exe, pck, las DLL, `CREDITS.md` y las licencias de Godot, Rapier y EOSG en
+  `licenses/`). Después, `tools\smoke_build.ps1` comprueba que el build exportado arranca y se une a un anfitrión.
 
 ### 7.2.7 Publicar una versión
 
-1. Subir `config/version` en `project.godot` y `application/file_version` en `export_presets.cfg`, y añadir la sección
-   de la versión a `CHANGELOG.md`.
+1. Subir `config/version` en `project.godot` y `application/file_version` y `application/product_version` en
+   `export_presets.cfg`, y añadir la sección de la versión a `CHANGELOG.md`.
 2. Con el gate en verde y todo en `main`, crear el tag anotado y la release con el zip (GitHub, s. f.-b):
 
    ```powershell
@@ -216,39 +230,78 @@ centinela (ADR-001). No hay que lanzar Godot a mano ni matar procesos por nombre
 3. Subir el build a itch.io con `tools\publish_itch.ps1 -Target <usuario>/super-stick-brawl` (ADR-009; detalle en
    `docs/ITCH.md`).
 
-[PENDIENTE: que una persona ajena al grupo siga este manual en un PC limpio y obtenga el mismo build (guía, lista de
-chequeo 16)].
+### 7.2.8 Grabar escenarios en video
+
+El video demo se montó con tomas del propio juego. `tools\run_scene.ps1 -Scenario <nombre> -Movie <ruta.avi>` graba la
+ventana de un escenario con su sonido mediante Movie Maker de Godot, a 60 cuadros por segundo y con la hora del juego
+contada en ticks (Godot Engine, s. f.-p). Dos escenarios existen para eso y corren también en el gate:
+
+- `trailer_ending`: el final oculto completo; se cierra solo.
+- `trailer_brawl`: una partida local de cuatro jugadores controlados por guion en el mapa que dice `--seed`, con sus
+  KO, golpes fuertes y habilidades.
+
+`tests/unit/test_sfx_export.gd` deja además los bucles de música en `.out\sfx\` para la mezcla. Los videos y los
+archivos de montaje van en `.out\`, que no se versiona.
 
 ## 7.3 Notas de versión
 
 `CHANGELOG.md`, en la raíz del repositorio, sigue el formato de Keep a Changelog (Keep a Changelog, s. f.) con una
-sección por versión: 0.1.0 (2026-10-19), 0.2.0 (2026-10-21) y la 1.0.0 en preparación. Estas son las notas de la
-versión 1.0.0 tal como quedan hoy:
+sección por versión: 0.1.0 (2026-10-19), 0.2.0 (2026-10-21) y 1.0.0 (2026-10-26). Estas son las notas de la versión
+1.0.0, la que se entrega:
 
-**[1.0.0] - [PENDIENTE: fecha de entrega]**
+**[1.0.0] - 2026-10-26**
 
-- **Añadido:** las 18 acciones de teclado en el Input Map (`kb1_*` y `kb2_*`), leídas por tecla física (P3, ADR-012).
-  [PENDIENTE: pausa en partida local y `Reiniciar ronda` (P1); pantalla `Créditos` (P2)].
-- **Cambiado:** `ControlsScreen` muestra las teclas que dice el Input Map.
-- **Corregido:** [PENDIENTE: lo que se corrija en I4, por ejemplo DF-04].
+**Añadido**
+
+- Pausa en la partida local: Esc o Start abren el menú de la partida y la detienen; en red la partida sigue (P1, ADR-013).
+- `Reiniciar ronda` en el menú de la partida, para la partida local o el anfitrión: todos al 0 % y con las vidas completas, en el mismo nivel (P1).
+- Entrada `Creditos` en el menú de la sala y pantalla de créditos con el equipo, cada dependencia con su licencia, la fuente, el arte y el sonido hechos por código y el uso de IA. La licencia de Godot va en el zip, en `licenses/` (P2).
+- Las 18 acciones de los dos teclados en el Input Map (`kb1_*` y `kb2_*`), leídas por tecla física (P3, ADR-012).
+- Aviso `SIN BALAS` sobre la cabeza del jugador con un arma de fuego vacía, con la tecla o el botón para lanzarla (P5).
+- Media luna blanca que sigue al puño en cada golpe y manchas del color del golpeado (P6b).
+- Fases de los guardianes del trono según la hora de la ronda (0-40 s, 40-80 s y desde 80 s), cada una más rápida, con ojos y aura del color de la fase, destello y rugido al cambiar y avisos en rojo de lo que va a golpear (P8a, ADR-015).
+- Un ataque nuevo por guardián desde la fase 2 (lluvia de rocas del Portero, tajo bajo de la Armadura, bomba gigante del Bufón y rayo de los ojos del Trono), que en la fase 3 mata al tocarlo (P8b, ADR-016).
+- Agacharse: de pie, quieto y con abajo mantenido, el stickman baja la cadera 32 px; el tajo alto de la Armadura le pasa por encima (P9).
+- Partidas encadenadas: tras los resultados empieza la siguiente partida en el nivel siguiente con los mismos jugadores, y cada uno aparece cerca de donde quedó; `Salir al lobby` vuelve a la sala (P10, ADR-017).
+- Herramientas del video demo: `tools\run_scene.ps1 -Movie` y los escenarios `trailer_ending` y `trailer_brawl`.
+
+**Cambiado**
+
+- Los golpes y las balas alcanzan los 11 segmentos del cuerpo, no solo cabeza, pecho y cadera, y un golpe horizontal alcanza a un rival tumbado (P4).
+- El cuerpo se mueve como el del referente: de pie recto y quieto, giro libre en el aire, aterrizaje más hondo y golpes que hacen girar el cuerpo entero (P6a); el puñetazo inclina todo el cuerpo (P6c); al correr va inclinado, con zancadas largas, los brazos abiertos y polvo a cada paso (P6d).
+- La lava, el láser, el láser de barrido y las paredes que aplastan matan al tocarlos; los pinchos quitan 35 %, la sierra 30 % y la bola de pinchos 40 % (P7, ADR-014).
+- Los guardianes castigan más (25 a 30 % por golpe) y su golpe aturde como el de un jugador (P8a).
+- La pantalla `CONTROLES` muestra las teclas que dice el Input Map y explica cómo agacharse.
+- El contador de balas del HUD se pone en rojo y más grande con el arma vacía (P5).
+- `Protocol.VERSION` 26: un build 0.2.0 no puede unirse a una partida 1.0.0.
+
+**Corregido**
+
+- La espada de la Armadura Vacía pasaba por encima de un stickman de pie y no daba a nadie (P8a).
+- El cliente que dejaba la partida leía que volvía al menú principal; ahora dice que vuelve a su sala (P1).
+- `CREDITS.md` incluye la licencia Apache 2.0 de Rapier y Salva y las fuentes OFL de GUT (P2).
 
 Limitaciones conocidas de la versión 1.0.0:
 
-- Solo Windows de 64 bits con DirectX 12; no hay versión web ni de Linux.
+- Solo Windows de 64 bits con DirectX 12; no hay versión web ni de Linux. El zip no se ha probado todavía en un PC
+  distinto del de desarrollo (DT-06).
 - En red no hay pausa ni migración de anfitrión: si el anfitrión se va, la partida termina para todos.
 - No se pueden reasignar las teclas dentro del juego.
 - Defectos abiertos: la escopeta apenas empuja al rival (DF-02), la granada atraviesa a los jugadores (DF-03) y la
-  espada no ataca en el aire (DF-04) [PENDIENTE: actualizar si se corrigen].
+  espada no ataca en el aire (DF-04).
 - Las credenciales de cliente de EOS van dentro del juego y se pueden extraer (ADR-008).
+- El arte es provisional: el arte definitivo es la fase 10 del plan.
 - El resto de la deuda técnica está en el capítulo 5.5.
 
 ## 7.4 Métricas de proceso
 
 ### 7.4.1 Velocidad por iteración
 
-Las historias de usuario se estimaron en puntos al escribir este documento, a partir de lo que se construyó en cada
-iteración (estimación retrospectiva, capítulo 1.5); en I1 a I3 no hubo compromiso previo, así que los puntos
-comprometidos son los terminados. El backlog total es de 50 historias y 270 puntos.
+Las historias de usuario se estimaron en puntos a partir de lo que se construyó en cada iteración (estimación
+retrospectiva, capítulo 1.5); en I1 a I3 no hubo compromiso previo, así que los puntos comprometidos son los
+terminados. En I4 se comprometieron las cuatro historias del parcial (14 puntos) y se terminaron 14 historias (66
+puntos): las cuatro y HU-51 a HU-60, que se añadieron en la iteración con los pedidos de Erick tras jugar cada
+sub-fase. El backlog total es de 60 historias y 322 puntos.
 
 Tabla: Velocidad por iteración {#tab:velocidad}
 
@@ -257,32 +310,36 @@ Tabla: Velocidad por iteración {#tab:velocidad}
 | I1 | 2026-10-07 a 2026-10-08 (2 días) | 111 | 111 | 24 | 55 | 55,5 |
 | I2 | 2026-10-12 a 2026-10-16 (5 días) | 92 | 92 | 14 | 67 | 18,4 |
 | I3 | 2026-10-17 a 2026-10-21 (5 días) | 53 | 53 | 8 | 26 | 10,6 |
-| I4 | 2026-10-23 a [PENDIENTE: entrega] | 14 | [PENDIENTE] | [PENDIENTE] (comprometidas: HU-06, HU-07, HU-11 y HU-46) | [PENDIENTE] | [PENDIENTE] |
-| Total | 12 días con commits hasta I3 | 270 | 256 | 46 | 148 | 21,3 |
+| I4 | 2026-10-23 a 2026-10-26 (4 días) | 14 | 66 | 14 (HU-06, HU-07, HU-11, HU-46 y HU-51 a HU-60) | 36 | 16,5 |
+| Total | 16 días con commits | 270 | 322 | 60 | 184 | 20,1 |
 
-Nota. Puntos y commits de `docs/parcial/_ids.md` (§1) y de `git log` sobre `main` hasta `76e0963`.
-[PENDIENTE: el equipo confirma la estimación retrospectiva].
+Nota. Puntos del backlog del capítulo 3; commits de `git log` sobre `main` hasta `a383a78`. Los 36 commits de I4
+incluyen los 14 de merge de los pull requests. El total de puntos comprometidos (270) es menor que el de terminados
+(322) porque los 52 puntos de HU-51 a HU-60 no estaban comprometidos al empezar I4.
 
 ### 7.4.2 Burndown
 
 La @fig:burndown muestra los puntos que quedaban al final de cada iteración frente a la línea ideal, que reparte los
-270 puntos por igual entre las 4 iteraciones.
+322 puntos por igual entre las 4 iteraciones.
 
 ![Burndown del proyecto: puntos de historia restantes por iteración](../diagramas/burndown.png){#fig:burndown}
 
 Nota. Elaboración propia con `tools/docs/burndown_chart.py`. Datos en `docs/diagramas/burndown.csv` (DIAG-33): quedaban
-270, 159, 67 y 14 puntos al empezar y al final de I1, I2 e I3. La línea real de I4 se completa al entregar.
+322 puntos al empezar, y 211, 119, 66 y 0 al final de I1, I2, I3 e I4.
 
 Análisis:
 
-- **El ritmo fue muy alto al principio y bajó después.** En I1 se terminó el 41 % del backlog en 2 días: el núcleo
+- **El ritmo fue muy alto al principio y bajó después.** En I1 se terminó el 34 % del backlog en 2 días: el núcleo
   (ragdoll, red, combate y sala) se hizo con agentes de IA trabajando en paralelo, y cada historia era grande. La
   velocidad bajó de 55,5 a 18,4 y a 10,6 puntos por día porque las historias de I2 e I3 (armas, mapas, red por
   internet, narrativa) tenían más ajustes a ojo y más pruebas de red, que corren en tiempo real.
 - **La línea real va siempre por debajo de la ideal:** el proyecto iba adelantado sobre un reparto uniforme. Al cerrar
-  I3 quedaban 14 puntos, los de la iteración del parcial.
+  I3 quedaban 66 puntos, los de la iteración del parcial, y al cerrar I4 no queda ninguno.
+- **I4 sube respecto de I3.** La velocidad pasa a 16,5 puntos por día: las historias de P4 a P10 (HU-51 a HU-60, 52
+  puntos) cambiaban sistemas que ya existían, cada una en su rama y con su gate.
 - **Lo que no muestra el burndown:** los puntos son retrospectivos, así que el gráfico mide lo que se hizo, no la
-  precisión de una planificación previa. El trabajo de documentación de I4 no tiene historias de usuario y no aparece.
+  precisión de una planificación previa. HU-51 a HU-60 se añadieron durante I4, así que el alcance creció en la última
+  iteración. El video demo, el documento y la release no son historias del backlog y no aparecen.
 
 ### 7.4.3 Contribuciones por integrante
 
@@ -290,57 +347,88 @@ Tabla: Contribuciones por integrante {#tab:d9-contribuciones}
 
 | Integrante | Rol | Commits | PR creados | PR revisados | HU terminadas (puntos) |
 |---|---|---|---|---|---|
-| Erick Ocampo (`KENSHIN11083012`) | Líder técnico y desarrollo | 149 en `main`; 182 en todas las ramas | 0 [PENDIENTE] | 0 [PENDIENTE] | 46 (256) |
-| Daniel Arteaga | Calidad y pruebas | 0 [PENDIENTE] | 0 [PENDIENTE] | 0 [PENDIENTE] | 0 [PENDIENTE] |
-| Andres Rodriguez | Diseño y documentación | 0 [PENDIENTE] | 0 [PENDIENTE] | 0 [PENDIENTE] | 0 [PENDIENTE] |
+| Erick Ocampo (`KENSHIN11083012`) | Líder técnico y desarrollo | 184 en `main` (170 y 14 de merge); 218 contando todas las ramas y etiquetas | 14 | 0 | 60 (322) |
+| Daniel Arteaga | Calidad y pruebas | 0 | 0 | 0 | 0 |
+| Andres Rodriguez | Diseño y documentación | 0 | 0 | 0 | 0 |
 
-Nota. Commits contados con `git shortlog -sn --no-merges` (Git, s. f.) el 2026-10-23. Todos los commits llevan la línea
-`Co-Authored-By` de un agente de IA (Claude Opus 5.5 o Claude Fable 5.1; ver 2.7.6 y 1.3.2).
+Nota. Commits contados con `git shortlog -sn` (Git, s. f.) el 2026-10-26; pull requests y revisiones, con
+`gh pr list --state all` (GitHub, s. f.-c). Todos los commits que no son de merge llevan la línea `Co-Authored-By` de
+un agente de IA (Claude Opus 5.5 o Claude Fable 5.1; ver 2.7.6 y 1.3.2).
 
-**Por qué la participación es tan desigual.** Hasta el 2026-10-21 el proyecto tuvo una sola rama y un solo autor en
-git: Erick dirigió el desarrollo con agentes de IA, con la regla "una sola rama, nunca crear ramas", y por eso no hay
-pull requests. El riesgo R-04 (un solo autor y 0 PR) se materializó. Desde el 2026-10-23 el equipo trabaja con ramas y
-pull requests revisados por otro integrante (capítulo 5.3.2) [PENDIENTE: registrar aquí los commits, los PR y las
-revisiones de Daniel y Andres en I4; la guía pide al menos 8 PR revisados, repartidos entre todos los integrantes].
+**Por qué la participación en git es tan desigual.** Hasta el 2026-10-21 el proyecto tuvo una sola rama y un solo autor
+en git: Erick dirigió el desarrollo con agentes de IA, con la regla "una sola rama, nunca crear ramas". En I4 el
+trabajo pasó a ramas y pull requests (capítulo 5.3.2), pero el historial sigue registrando una sola cuenta: todos los
+commits y los 14 pull requests son de `KENSHIN11083012`, y los pull requests se integraron sin revisión registrada en
+GitHub porque Erick pidió integrarlos sin esperarla (`docs/HANDOFF.md`, sección 0). Por eso no se cumple el criterio de
+la guía de 8 pull requests revisados por un integrante distinto del autor (1.1.9); el riesgo R-04 queda mitigado solo
+en parte.
+
+### 7.4.4 Métricas de la iteración del parcial
+
+En I4, en 4 días, entraron en `main` 14 sub-fases, cada una con su pull request y su gate completo en verde. Las
+pruebas crecieron de 1961 a 2042 en GUT (81 más), de 262 a 290 corridas M1 (28 más) y de 176 a 177 pares M2. Cada
+sub-fase añadió al menos un escenario o una prueba GUT propios, y ninguna quitó un escenario del gate. `Protocol.VERSION`
+subió tres veces (24, 25 y 26), en P7, P8a y P8b.
+
+Algunas sub-fases necesitaron varios gates antes del verde: P6a, seis (cada fallo destapó un efecto del cambio en el
+cuerpo: el retroceso de la escopeta, el propulsor, las trampas, el brazo apuntado, la ráfaga de jabs en red y un valor
+de prueba olvidado); P6c y P9, tres; P6d y P10, dos. En P6c y P6d los umbrales que cambiaron los aprobó Erick, y en
+P9 se corrigieron dos umbrales del plan que estaban mal calculados (`docs/STATUS.md`, secciones de cada sub-fase).
 
 ## 7.5 Retrospectiva y lecciones aprendidas
 
 ### 7.5.1 Qué funcionó
 
-- **El gate en cada commit.** 121 de los 148 commits de `main` llevan su línea `Gate:`. Las pruebas pasaron de 6 a
-  1961 (GUT), de 1 a 262 corridas M1 y de 0 a 176 pares de red, y cada escenario nuevo se quedó en el gate como prueba
-  de regresión.
+- **El gate en cada commit.** 139 de los 170 commits de `main` que no son de merge llevan su línea `Gate:`. Las
+  pruebas pasaron de 6 a 2042 (GUT), de 1 a 290 corridas M1 y de 0 a 177 pares de red, y cada escenario nuevo se quedó
+  en el gate como prueba de regresión.
 - **Medir antes de decidir.** El motor de física (ADR-002), el umbral de las articulaciones (ADR-003) y la detección de
   caídas (ADR-006) se decidieron con mediciones y umbrales, y no hubo que volver atrás.
 - **Un solo código para local y red.** La partida local es su propio anfitrión, así que cada prueba local prueba
   también la lógica del anfitrión; la red por internet (EOS) llegó en dos sub-fases y funcionó en la primera prueba
   entre dos redes (H-04).
-- **Ritmo de entrega.** Dos versiones publicables (0.1.0 y 0.2.0) en 15 días.
+- **Jugar cada sub-fase y compararla con el referente.** Las sesiones de juego de Erick en I4 dieron hallazgos
+  concretos que se convirtieron en sub-fases: el puñetazo no parecía del original porque el cuerpo no acompañaba (P6c,
+  que Erick aprobó); correr era "totalmente diferente al original" (P6d; tras el cambio, Erick: "ya me parece bien, me
+  gusta cómo quedó"); y pidió jefes más castigadores con fases por tiempo (P8a, P8b), agacharse (P9) y encadenar
+  partidas (P10).
+- **Ramas encadenadas.** Catorce sub-fases, cada una con su rama, su pull request y su gate, se integraron en `main` en
+  orden, en un solo paso.
+- **Ritmo de entrega.** Tres versiones publicadas (0.1.0, 0.2.0 y 1.0.0) en 20 días.
 
 ### 7.5.2 Qué no funcionó
 
 - **Las pruebas de red intermitentes** (R-05, DF-26): del 2026-10-14 al 2026-10-19 hubo gates repetidos por carreras de
-  las propias pruebas, hasta el reintento acotado de ADR-007.
+  las propias pruebas, hasta el reintento acotado de ADR-007; en I4 volvieron a salir dos intermitentes y se corrigió
+  un tercero.
 - **Una prueba que depende de la máquina** (R-06, DF-27): `perf4` falló en el equipo secundario con 1,745 ms y pasa en
   el de referencia con 0,83 ms.
-- **La documentación de plan se quedó atrás** (R-07): `docs/PLAN.md`, `docs/PROTOCOL.md` y otros textos siguen con
-  datos viejos ("56 mapas", `Protocol.VERSION` 7 y 20).
-- **Proceso individual** (R-04): un autor, una rama y ningún pull request, que la guía exige.
-- **Pocas pruebas con personas:** solo las pruebas a mano de Erick, con defectos abiertos desde el 2026-10-15 (DF-02 a
-  DF-04), y ningún tester externo todavía.
+- **Los registros del repositorio se quedaron atrás** (R-07, DT-18): `docs/PROTOCOL.md`, `docs/ITCH.md` y otros
+  textos siguen con datos viejos ("56 mapas", `Protocol.VERSION` 7), y `docs/DECISIONS.md` numera sus últimas
+  decisiones con números que `docs/adr/` usa para otras.
+- **Revisión entre integrantes** (R-04): hubo ramas y pull requests, pero ninguna revisión registrada y un solo autor
+  en git.
+- **Sin pruebas con personas ajenas al equipo** (R-08): no hubo sesiones con testers externos; el playtesting fue el
+  de Erick. Los defectos de su primera prueba del build (DF-02 a DF-04, del 2026-10-15) siguen abiertos.
+- **El primer tráiler.** A Erick le pareció aburrido: casi todo pasaba en el nivel de pruebas. Se rehízo tres veces
+  hasta la versión final de 3:19, con una pelea de cuatro en mapas con tema, las habilidades de cerca y la física en
+  plena pelea.
 - **Cortes de trabajo por la cuota de los agentes** (R-12): con más de 3 agentes a la vez la sesión se cortaba.
 
 ### 7.5.3 Qué haríamos distinto
 
-- Trabajar con ramas y pull requests desde el primer día, con cada integrante como autor y como revisor.
-- Probar el build exportado y con mandos reales desde la primera semana, no solo con entrada simulada.
+- Trabajar con ramas y pull requests desde el primer día, con cada integrante como autor y como revisor, y exigir la
+  revisión antes de integrar.
+- Probar el build exportado en otro PC y con mandos reales desde la primera semana, no solo con entrada simulada.
 - Hacer sesiones cortas de prueba con personas externas en cada iteración, no al final.
+- Grabar el referente y el juego en las mismas condiciones antes de cambiar la sensación de juego, y medir ahí los
+  umbrales de las pruebas.
+- Hacer un primer montaje corto del video demo pronto y validarlo con quien decide el gusto.
 - Actualizar los documentos de diseño en el mismo commit que el código.
 - Separar las pruebas de rendimiento del gate de cada commit, o medirlas con métricas que no dependan de la carga.
 
 ### 7.5.4 Lecciones aprendidas
 
-<!-- GEN:LECCIONES -->
 Tabla: Lecciones aprendidas {#tab:d9-lecciones}
 
 | ID | Área | Situación (qué ocurrió) | Impacto en el proyecto | Recomendación |
@@ -349,7 +437,7 @@ Tabla: Lecciones aprendidas {#tab:d9-lecciones}
 | LA-02 | Pruebas | El código de salida de Godot no sirve como veredicto: un error de parseo o un `push_error` salen con 0 | Sin un criterio propio habría falsos verdes | Exigir log sin `ERROR:`, centinela y `gut.xml` |
 | LA-03 | Red | Con los ajustes por defecto de ENet el anfitrión recibía 121 de 152 snapshots y el títere se congelaba | Corrección de la red el primer día | Probar con dos procesos desde la primera sub-fase de red (M2) |
 | LA-04 | Pruebas de red | Los pares M2 fallaban por carreras del guion, no del juego (con N = 130 y p = 1 %, solo el 27 % de gates limpios) | Gates repetidos (R-05) | Esperar condiciones observables, variantes `_late` y reintento acotado |
-| LA-05 | Rendimiento | `perf4` dio 1,14 ms con 6 procesos de Godot y 1,68-1,87 ms con 12-16; hoy falló con 1,745 ms | Gates rojos que no son del juego | Medir en máquina en silencio o con métricas que no dependan de la carga |
+| LA-05 | Rendimiento | `perf4` dio 1,14 ms con 6 procesos de Godot y 1,68-1,87 ms con 12-16; el 2026-10-23 falló con 1,745 ms en el Ryzen 3 PRO 4350G y pasó con 0,83 ms en el de referencia | Gates rojos que no son del juego | Medir en máquina en silencio o con métricas que no dependan de la carga |
 | LA-06 | Build | Las teclas de prueba K, R, F6 y F7 funcionaban en el juego exportado, también en red | Se podía volar en una partida online | Separar las herramientas de depuración con `OS.is_debug_build()` y probar el exportado pronto |
 | LA-07 | Proceso | Los documentos de plan no se actualizaron con el código (`docs/PLAN.md` §9, `docs/PROTOCOL.md`, "56 mapas") | Incoherencias que la guía penaliza (R-07) | Actualizar la documentación en el mismo commit que el código |
 | LA-08 | Herramientas | `git worktree remove` siguió el enlace `.tools` y borró el formateador de `main` | Restauración y procedimiento nuevo | Procedimiento fijo de borrado de copias |
@@ -357,20 +445,28 @@ Tabla: Lecciones aprendidas {#tab:d9-lecciones}
 | LA-10 | Red local | En un PC con WSL la sala mostraba la IP del adaptador virtual y los broadcast no cruzaban de cable a Wi-Fi | Unirse fallaba (DF-08, DF-09) | Saltar adaptadores virtuales y preguntar directamente a la red /24 |
 | LA-11 | Motor | Una constante `Array[PackedStringArray]` con literales cuelga Godot 4.7.2 al recorrerla | Cuelgue del motor (DF-22) | Evitar construcciones poco usadas del motor y aislar el caso en una prueba |
 | LA-12 | Narrativa | La intro de L1 "se partía por la mitad" y se rehízo en tres rondas con el visto bueno de Erick | Un día más de trabajo (`7000834`) | Validar pronto con quien decide el gusto |
+| LA-13 | Sensación de juego | Un análisis con IA (Gemini) de un video que alternaba ventanas del juego y del referente acertó en el puñetazo, pero no en el reposo ni en el salto: en esos tramos el muñeco estaba pegando. Revisado fotograma a fotograma, solo el puñetazo se cambió (P6c) | Se evitó cambiar el reposo y el salto con datos equivocados; la comparación se descartó el 2026-10-26 | Comparar con el referente fotograma a fotograma y con tomas grabadas para eso |
+| LA-14 | Pruebas | Algunos umbrales del plan de una sub-fase estaban mal calculados: 12 ticks para tumbarse en el golpe cuando el referente mide 16 (P6c), y 20 px de bajada en 30 ticks al agacharse cuando la caída libre ya baja 23 (P9) | Gates rojos que no eran del juego; en P6c el umbral se cambió con el OK de Erick y en P9 se corrigió el cálculo | Medir el referente o el caso límite antes de fijar el umbral |
+| LA-15 | Comunicación | El primer tráiler, casi todo en el nivel de pruebas, le pareció aburrido a Erick; se rehízo tres veces hasta la versión de 3:19 | Cuatro montajes del video demo | Enseñar pronto un montaje corto con tomas del juego real |
 
-Nota. Fuente de cada lección en `docs/parcial/_ids.md` (§13.2): ADR, defecto, commit o sección de `docs/STATUS.md`.
-<!-- /GEN:LECCIONES -->
+Nota. Fuente de cada lección: el ADR, el defecto, el commit o la sección de `docs/STATUS.md` que se cita en ella.
 
 ### 7.5.5 Trabajo futuro
 
 Queda fuera de la versión 1.0.0 (ver "Fuera de alcance" en el capítulo 1 y los requisitos Won't del capítulo 3):
 
-- Reasignar las teclas dentro del juego y probar con más modelos de mando.
+- Arte definitivo (fase 10 del plan), hecho por código como el actual, con el icono dentro del `.exe` (DT-05).
+- Probar el build descargado de itch.io en un PC que no sea el de desarrollo (fase 11 del plan), y con ello el
+  arranque sin `D3D12Core.dll` (DT-06).
+- Revisión de los pull requests por otro integrante antes de integrarlos.
+- Sesiones de juego con testers externos y probar con más modelos de mando.
+- Reasignar las teclas dentro del juego.
 - Pausa en red y migración de anfitrión; unirse a mitad de partida y reconexión.
 - Bots para jugar solo; modo por rondas; equipos.
 - Los mapas de los temas Desierto, Invierno y Oeste con las mecánicas físicas (cajas, barriles, hielo y cadenas), que
   hoy solo se usan en el nivel de prueba 201.
 - Corregir los defectos abiertos (DF-02, DF-03 y DF-04) y pagar la deuda técnica del capítulo 5.5, empezando por la
-  separación de quien va encima de una caja que cae en un cliente (DT-01).
+  separación de quien va encima de una caja que cae en un cliente (DT-01) y los registros desactualizados del
+  repositorio (DT-18).
 - Versión para Linux y, si se mantiene Godot, versión web.
-- Arte definitivo y nombres propios para las armas.
+- Nombres propios para las armas.

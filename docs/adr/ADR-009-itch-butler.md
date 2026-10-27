@@ -21,7 +21,7 @@ herramienta oficial de itch.io (itch.io, s. f.), que vive en `.tools\butler\` (f
 ## Consecuencias
 
 - butler solo sube lo que cambia entre una build y otra.
-- La página la crea y la gestiona Erick, en borrador hasta completar la lista de `docs/ITCH.md`.
+- La página la crea y la gestiona Erick, con la lista de comprobación de `docs/ITCH.md`.
 - La versión del juego (`config/version`) es aparte de `Protocol.VERSION`, que solo cambia con la red.
 
 ## Alternativas descartadas

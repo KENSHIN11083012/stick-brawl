@@ -9,7 +9,7 @@ Superiores Comfanorte, FESC). Docente: Yeison Sanabria Ascanio.
 
 ## Grupo
 
-Grupo [PENDIENTE: número que asigne el docente], 3 integrantes:
+Grupo de 3 integrantes:
 
 | Integrante | Rol |
 |---|---|
@@ -19,10 +19,10 @@ Grupo [PENDIENTE: número que asigne el docente], 3 integrantes:
 
 ## Enlaces
 
-- Release v1.0.0 con el build de Windows: [PENDIENTE: enlace a la release]
+- Release v1.0.0 con el build de Windows: https://github.com/KENSHIN11083012/stick-brawl/releases/tag/v1.0.0
 - Descarga en itch.io: https://kenshin1108.itch.io/super-stick-brawl
-- Video demo: [PENDIENTE: enlace]
-- Documento del parcial: `docs/Parcial_GrupoN_SuperStickBrawl.pdf` [PENDIENTE: número de grupo y PDF final]
+- Video demo: https://drive.google.com/drive/folders/1CuGu0njepjeZ6Ck2Ate70r9dbvsa9eUs?usp=sharing
+- Documento del parcial: `docs/Parcial_SuperStickBrawl.pdf`
 
 ## Versiones
 

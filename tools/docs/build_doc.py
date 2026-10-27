@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = Path(os.environ.get("DOCS_SRC", str(ROOT / "docs" / "parcial")))
 
 # Orden del documento (Tabla 6 de la guia): todos los .md de docs/parcial que empiezan por dos digitos,
-# en orden de nombre (02_gdd.md, 02b_gdd.md, ...). portada.md, LEEME.md, _ids.md y _hechos/ no entran.
+# en orden de nombre (02_gdd.md, 02b_gdd.md, ...). portada.md y LEEME.md no entran.
 def chapter_files() -> list[Path]:
     return sorted(p for p in SRC.glob("*.md") if re.match(r"^\d\d", p.name))
 
@@ -503,12 +503,7 @@ def emit_cover(doc: Doc) -> None:
     def one(key: str, default: str = "") -> str:
         return (c.get(key) or [default])[0]
 
-    logo = SRC / "logo.png"
-    if logo.exists():
-        doc.para(doc.image(logo, "Logo de la institución"), "PortadaCentro")
-    else:
-        doc.para(doc.runs("[PENDIENTE: logo de la institución en docs/parcial/logo.png]"), "PortadaCentro")
-    doc.para(doc.runs(one("institucion", "[PENDIENTE: institución]")), "PortadaCentro")
+    doc.para(doc.runs(one("institucion")), "PortadaCentro")
     doc.para(doc.runs(one("programa")), "PortadaCentro")
     doc.para(doc.runs(one("asignatura")), "PortadaCentro")
     doc.para("", "PortadaEspacio")

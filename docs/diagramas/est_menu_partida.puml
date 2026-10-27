@@ -1,9 +1,11 @@
 @startuml est_menu_partida
 ' DIAG-14. Maquina de estados (UML 2.5.1) del menu de la partida: MatchMenu.View con el menu cerrado como
 ' estado inicial (capitulo 4.3, fig:d5-estados-menu). Eventos: tecla, boton o senal; [guarda]; / accion.
-' "Reiniciar ronda" (P1) no existe en el build: va en gris y con borde discontinuo.
-' Fuentes: src/ui/match_menu.gd:1-22, :25-29, :33-34, :116-127, :147-201, :252-256, :328-353;
-' src/game/main.gd:492-513 (available), :658-668 (_on_match_menu_leave).
+' La vista CONFIRM confirma una de dos cosas (MatchMenu.Confirm): LEAVE (salir) o RESTART (reiniciar la ronda).
+' Fuentes: src/ui/match_menu.gd (View, Confirm, open, close, set_available, _refresh_entries, _on_options,
+' _on_options_closed, _on_restart, _on_leave, _confirm, _on_confirm_no, _on_confirm_yes, _unhandled_input);
+' src/game/main.gd (_update_view: available; _on_match_menu_toggled, _apply_pause, _on_match_menu_restart,
+' _on_match_menu_leave); ADR-013.
 skinparam defaultFontName Arial
 skinparam defaultFontSize 12
 skinparam shadowing false
@@ -15,28 +17,32 @@ hide empty description
 state "CERRADO\n(visible = false)" as CERRADO
 
 state "Abierto (MatchMenu.View)" as ABIERTO {
-  state "LIST\nSeguir · Opciones ·\nSalir al lobby / Salir de la partida" as LIST
-  state "CONFIRM\nNo, seguir jugando · Si, salir" as CONFIRM
+  state "LIST\nSeguir · Reiniciar ronda · Opciones ·\nSalir al lobby / Salir de la partida" as LIST
+  state "CONFIRM\nREINICIAR: No, seguir jugando · Si, reiniciar\nSALIR: No, seguir jugando · Si, salir" as CONFIRM
   state "OPTIONS\nOptions encima del menu" as OPTIONS
   LIST -right-> OPTIONS : Opciones\n/ _on_options(): _options.open()
   OPTIONS -left-> LIST : Options.closed\n/ _on_options_closed()
-  LIST -down-> CONFIRM : Salir al lobby o Salir de la partida\n/ _on_leave()
+  LIST -down-> CONFIRM : Reiniciar ronda [anfitrión o partida local]\n/ _on_restart(): _confirm(RESTART)
+  LIST -down-> CONFIRM : Salir al lobby o Salir de la partida\n/ _on_leave(): _confirm(LEAVE)
   CONFIRM -up-> LIST : No, seguir jugando o ui_cancel (Esc, B)\n/ _on_confirm_no()
-  state "Reiniciar ronda\n[PENDIENTE: P1]" as REINICIAR #EEEEEE ##[dashed]
-  LIST -[dashed]-> REINICIAR : Reiniciar ronda\n[partida local] (P1)
 }
 
 [*] -down-> CERRADO
 CERRADO -down-> LIST : Esc (OPEN_KEY) o Start (OPEN_PAD_BUTTON)\n[available: COUNTDOWN, PLAYING o ROUND_END]\n/ open(): opened.emit()
 LIST -up-> CERRADO : Seguir, ui_cancel o Start\n/ close(): closed.emit()
+CONFIRM -up-> CERRADO : Si, reiniciar\n/ _on_confirm_yes(): close() y restart_confirmed.emit()\n(Main._on_match_menu_restart → RoundFlow.host_restart_round)
 CONFIRM -up-> CERRADO : Si, salir\n/ _on_confirm_yes(): close() y leave_confirmed.emit()\n(Main._on_match_menu_leave)
 ABIERTO -up-> CERRADO : Start desde cualquier vista\no set_available(false) / close()
 
 note right of CERRADO
   Main pone available = true solo con sesión y fase
   COUNTDOWN, PLAYING o ROUND_END (Main._update_view).
-  Hoy el menú dice "La partida sigue: aqui no hay pausa"
-  (NOTE); la pausa local es P1 (ADR-013, Propuesta).
+  Al abrirse y al cerrarse, Main._apply_pause: en partida
+  local el menú dice "Partida en pausa" y el árbol queda
+  en pausa mientras está abierto; en red dice "En linea
+  la partida no se pausa" y la partida sigue.
+  Reiniciar ronda solo se ve si NetManager.is_host()
+  (anfitrión o partida local).
 end note
 
 @enduml

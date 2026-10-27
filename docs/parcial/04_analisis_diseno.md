@@ -4,13 +4,10 @@ Este capítulo describe cómo está construido por dentro el build de Super Stic
 niveles del modelo C4, los patrones de diseño que se ven en el código, los modelos UML (clases, secuencia, estados y
 actividades), el árbol de escenas y nodos, las señales, el Input Map, las capas de colisión, los datos y la
 persistencia, y los registros de decisiones de arquitectura (ADR). Todos los nombres de clases, nodos, funciones,
-señales, acciones y archivos se escriben igual que en el repositorio. Los datos salen del commit `76e0963`
-(2026-10-21, "chore(release): version 0.2.0") más la rama `feat/p3-input-map` (2026-10-23), que trae el Input Map
-de la sub-fase P3. Cada diagrama tiene su archivo fuente PlantUML en `docs/diagramas/`, con las rutas y líneas del
-código que representa en su cabecera.
-
-<!-- Fuente de los hechos: docs/parcial/_hechos/03_arquitectura.md (§0-§13) y docs/parcial/_ids.md (§12, §14).
-     Referencias del capítulo: docs/parcial/_refs/d5.md (4.1-4.3) y _refs/d6.md (4.4-4.6). -->
+señales, acciones y archivos se escriben igual que en el repositorio. Los datos corresponden a la versión 1.0.0: la
+rama `main` con las sub-fases P1 a P10 del parcial integradas (pull requests #1 a #14, 2026-10-26). Cada diagrama
+tiene su archivo fuente PlantUML en `docs/diagramas/`, con las rutas y líneas del código que representa en su
+cabecera.
 
 ## 4.1 Arquitectura
 
@@ -44,7 +41,7 @@ Tabla: Elementos del diagrama de contexto {#tab:d5-c4-contexto}
 
 | Elemento | Tipo C4 | Qué hace o qué relación tiene con el juego | Dónde se ve en el repositorio |
 |---|---|---|---|
-| Super Stick Brawl | Sistema | Juego de lucha de plataformas 2D para Windows x86_64, hecho con Godot 4.7.2 y GDScript | `project.godot` (`config/name`, `config/version` 0.2.0) |
+| Super Stick Brawl | Sistema | Juego de lucha de plataformas 2D para Windows x86_64, hecho con Godot 4.7.2 y GDScript | `project.godot` (`config/name`, `config/version`) |
 | Jugador local | Persona | De 1 a 4 por PC: teclado 1 con ratón (KB1), teclado 2 (KB2) y mandos | `src/input/input_router.gd:11-13` |
 | Jugador remoto | Persona externa | Juega desde otro PC con el mismo build | `docs/PROTOCOL.md` |
 | Equipo de desarrollo | Persona | Exporta el build y lo sube a itch.io | `tools/export.ps1`, `tools/publish_itch.ps1` |
@@ -99,21 +96,21 @@ Tabla: Componentes del ejecutable y su responsabilidad {#tab:d5-componentes}
 | `DebugHarness` | Autoload (`Node`) | Corre un escenario de prueba con `--scenario=<nombre>`; sin ese argumento no hace nada | `src/autoload/debug_harness.gd` |
 | `Settings` | Clase estática (`RefCounted`) | Lee, valida y guarda `user://settings.cfg`; avisa de cambios con `Settings.events` | `src/core/settings.gd` |
 | `ContentDB`, `AbilityDB`, `LevelCatalog`, `MatchRules`, `Protocol`, `CmdArgs` | Clases estáticas (`RefCounted`) | Catálogos de ataques, armas, habilidades y mapas; reglas puras de la partida; formato de los mensajes; argumentos de línea de comandos | `src/core/`, `src/abilities/ability_db.gd`, `src/levels/level_catalog.gd`, `src/net/protocol.gd` |
-| `Main` | `Node` (raíz de `main.tscn`) | Crea los nodos que faltan, enlaza las señales entre ellos y decide qué pantalla se ve (`_update_view`) | `src/game/main.gd` |
+| `Main` | `Node` (raíz de `main.tscn`) | Crea los nodos que faltan, enlaza las señales entre ellos, decide qué pantalla se ve (`_update_view`) y pone en pausa la partida local mientras el menú de la partida está abierto (`_apply_pause`) | `src/game/main.gd` |
 | `ArenaLobby` | `Node` | Sala de entrada jugable (salas `LOCAL` y `ONLINE`), cajas de color, nivel y red, inicio de la partida al eliminar a un amigo | `src/lobby/arena_lobby.gd` |
 | `InputRouter`, `DeviceJoin` | `Node` | Leen teclados y mandos y entregan un `PlayerInput` por jugador; unen y quitan dispositivos | `src/input/input_router.gd`, `src/input/device_join.gd` |
-| `RoundFlow` | `Node` | Única máquina que cambia de fase, solo en el anfitrión (4.3.3) | `src/game/round_flow.gd` |
-| `MatchReferee` | `Node` | KO, vidas, reaparición, reloj, ganador y corona (en el anfitrión) | `src/game/match_referee.gd` |
+| `RoundFlow` | `Node` | Única máquina que cambia de fase, solo en el anfitrión; reinicia la ronda y encadena una partida con la siguiente (4.3.3) | `src/game/round_flow.gd` |
+| `MatchReferee` | `Node` | KO (también los de una trampa mortal, `host_trap_ko`), vidas, reaparición, reloj, ganador y corona (en el anfitrión) | `src/game/match_referee.gd` |
 | `LevelLoader` | `Node` | Carga y descarga el nivel de la ronda en `World/LevelSlot` | `src/levels/level_loader.gd` |
 | `SpawnManager` | `Node` | Crea y libera los `Stickman` propios y los `StickmanPuppet` de otros PCs | `src/game/spawn_manager.gd` |
-| `Stickman` | `Node2D` | El jugador: ragdoll de 11 `Segment`, músculos, salto, ataque, escudo y habilidad | `src/stickman/stickman.gd` |
+| `Stickman` | `Node2D` | El jugador: ragdoll de 11 `Segment`, músculos, carrera, salto, agachado, ataque, escudo y habilidad | `src/stickman/stickman.gd` |
 | `CombatAuthority` | `Node` | Cadena del golpe: propuesta del atacante, validación del anfitrión, aplicación en el PC de la víctima y confirmación del % | `src/combat/combat_authority.gd` |
 | `AbilityAuthority` | `Node` | Valida y difunde los usos de las habilidades de color | `src/abilities/ability_authority.gd` |
-| `WeaponAuthority` | `Node` | Caída, recogida, disparo y lanzamiento de armas | `src/weapons/weapon_authority.gd` |
-| `TrapAuthority` | `Node` | Trampas, mecánicas de mapa y guardianes del nivel cargado | `src/levels/traps/trap_authority.gd` |
+| `WeaponAuthority` | `Node` | Caída, recogida, disparo y lanzamiento de armas; aviso `SIN BALAS` sobre el jugador (`EmptyGunMarker`) | `src/weapons/weapon_authority.gd`, `src/weapons/empty_gun_marker.gd` |
+| `TrapAuthority` | `Node` | Trampas (las mortales y las que castigan), mecánicas de mapa y guardianes del nivel cargado | `src/levels/traps/trap_authority.gd` |
 | `RagdollRelay` | `Node` | Envía y reenvía los snapshots de los ragdolls (30 por segundo) | `src/net/ragdoll_relay.gd` |
-| `CameraRig`, `FxRig`, `HitFeel`, `SfxPlayer`, `MusicPlayer` | `Node` y `Camera2D` | Cámara de grupo, partículas, respuesta a los golpes, efectos de sonido y música | `src/game/camera_rig.gd`, `src/fx/` |
-| `Main/UI` | `Control` | `Hud`, `MatchMenu`, `ResultsOverlay`, `Options` y el resto de pantallas | `src/ui/`, `src/lobby/lobby_menu.gd` |
+| `CameraRig`, `FxRig`, `HitFeel`, `SfxPlayer`, `MusicPlayer` | `Node` y `Camera2D` | Cámara de grupo, partículas (también las manchas de color de los golpes), media luna del golpe (`StrikeTrail`), respuesta a los golpes, efectos de sonido y música | `src/game/camera_rig.gd`, `src/fx/` |
+| `Main/UI` | `Control` | `Hud`, `MatchMenu`, `ResultsOverlay`, `Options`, `CreditsScreen` y el resto de pantallas | `src/ui/`, `src/lobby/lobby_menu.gd` |
 | `DecisionTracker`, `AnalysisPanel` | `Node`, `Control` | Datos y panel F2 de Teoría de Decisiones | `src/decision/decision_tracker.gd`, `src/ui/analysis_panel.gd` |
 
 ## 4.2 Patrones de diseño
@@ -127,18 +124,19 @@ Tabla: Patrones de diseño aplicados {#tab:d5-patrones}
 
 | Patrón | Problema que resuelve | Dónde se aplica (escena, script) | Alternativa considerada | Consecuencias (ventajas y costos) |
 |---|---|---|---|---|
-| Máquina de estados (Nystrom, 2014) | Que todas las pantallas, reglas y PCs estén de acuerdo en qué momento de la partida se está (sala, carga, cuenta atrás, ronda, fin) | `MatchState.Phase` (`src/autoload/match_state.gd:30-42`) y `RoundFlow._physics_process` (`src/game/round_flow.gd:82-101`); también `AttackController.Phase`, `ShieldController.State`, `MatchMenu.View` y `NetManager.Mode` | Que cada pantalla decida por su cuenta con banderas sueltas | Ventaja: un solo lugar decide (el anfitrión) y todos aplican el mismo anuncio `MATCH_PHASE`. Costo: cada cambio anuncia el estado entero |
+| Máquina de estados (Nystrom, 2014) | Que todas las pantallas, reglas y PCs estén de acuerdo en qué momento de la partida se está (sala, carga, cuenta atrás, ronda, fin) | `MatchState.Phase` (`src/autoload/match_state.gd:30-42`) y `RoundFlow._physics_process` (`src/game/round_flow.gd:98-120`); también `AttackController.Phase`, `ShieldController.State`, `MatchMenu.View` y `NetManager.Mode` | Que cada pantalla decida por su cuenta con banderas sueltas | Ventaja: un solo lugar decide (el anfitrión) y todos aplican el mismo anuncio `MATCH_PHASE`. Costo: cada cambio anuncia el estado entero |
 | Autoload como singleton (Godot Engine, s. f.-i) | Estado de sesión y de partida que sobrevive a la carga de niveles y que leen HUD, reglas y red | Los 5 autoloads de `project.godot` (`[autoload]`): `NetManager`, `PlayerRegistry`, `MatchState`, `GameFeel`, `DebugHarness` | Pasar referencias de nodo en nodo; para los ajustes se eligió a propósito una clase con estado estático (`Settings`, `src/core/settings.gd:1-5`) | Ventaja: acceso global por nombre y orden de arranque fijo. Costo: acoplamiento global; se limita con la regla de que solo el anfitrión los cambia |
-| Observador con señales (Godot Engine, s. f.-l) | Que la interfaz, el sonido y las reglas reaccionen a cambios sin que el emisor los conozca | 46 conexiones, todas por código (4.4.3). Ejemplo: `MatchState.percent_changed` → `Hud._on_percent_changed` (`src/ui/hud.gd:206-213`) | Que `MatchState` llame al HUD directamente | Ventaja: el HUD "no tiene lógica de juego" (`hud.gd:10-11`) y se prueba aparte. Costo: el flujo se sigue peor; por eso el mapa de señales de 4.4.3 |
-| Composición de escenas y nodos (Godot Engine, s. f.-h) | Armar piezas reutilizables sin herencia profunda | `main.tscn` contiene a `InputRouter`, `World`, `SpawnManager`, `LevelLoader`…; `LevelLoader.load_level` instancia el nivel dentro de `World/LevelSlot`; `Stickman.create` compone 11 `Segment`, 10 `PinJoint2D`, `Hitbox` y 3 `Hurtbox` | Una escena `.tscn` por cada pieza (jugador, HUD, menús) | Ventaja: los niveles son escenas o datos intercambiables y todo el jugador se crea en una función que se prueba. Costo: el árbol del jugador no se ve en el editor; se documenta en @fig:d6-arbol-stickman |
+| Observador con señales (Godot Engine, s. f.-l) | Que la interfaz, el sonido y las reglas reaccionen a cambios sin que el emisor los conozca | Todas las conexiones se hacen por código (4.4.3). Ejemplo: `MatchState.percent_changed` → `Hud._on_percent_changed` (`src/ui/hud.gd:206-213`) | Que `MatchState` llame al HUD directamente | Ventaja: el HUD "no tiene lógica de juego" (`hud.gd:10-11`) y se prueba aparte. Costo: el flujo se sigue peor; por eso el mapa de señales de 4.4.3 |
+| Composición de escenas y nodos (Godot Engine, s. f.-h) | Armar piezas reutilizables sin herencia profunda | `main.tscn` contiene a `InputRouter`, `World`, `SpawnManager`, `LevelLoader`…; `LevelLoader.load_level` instancia el nivel dentro de `World/LevelSlot`; `Stickman.create` compone 11 `Segment`, 10 `PinJoint2D`, `Hitbox` y 11 `Hurtbox` (uno por segmento) | Una escena `.tscn` por cada pieza (jugador, HUD, menús) | Ventaja: los niveles son escenas o datos intercambiables y todo el jugador se crea en una función que se prueba. Costo: el árbol del jugador no se ve en el editor; se documenta en @fig:d6-arbol-stickman |
 | Estrategia | Leer teclados, mandos y jugadores simulados de la misma forma | `InputProvider` y sus subclases `KeyboardInputProvider`, `GamepadInputProvider` y `ScriptInputProvider` (`src/input/`); también `Transport` → `EnetTransport` y `EosTransport` (`src/net/`) | Un `if` por dispositivo dentro de `Stickman` | Ventaja: `Stickman` solo lee `PlayerInput`, y las pruebas sustituyen al jugador por un guion. Costo: una clase más por dispositivo |
-| Método plantilla | Que las cuatro habilidades sigan el mismo ciclo (preparar, empezar, avanzar, terminar) | `Ability` define `prepare`, `start`, `tick`, `finish` y `blocks_actions` (`src/abilities/ability.gd:72-95`); `AbilityDash`, `AbilityBlink`, `AbilityStomp` y `AbilityShockwave` los redefinen; mismo esquema en `Trap` → `MechProp` → `MechBoss` | Una función por habilidad con su propio ciclo | Ventaja: `AbilityController.physics_update` es igual para todas. Costo: el ciclo común limita habilidades muy distintas |
+| Método plantilla | Que las cuatro habilidades sigan el mismo ciclo (preparar, empezar, avanzar, terminar) | `Ability` define `prepare`, `start`, `tick`, `finish` y `blocks_actions` (`src/abilities/ability.gd:72-95`); `AbilityDash`, `AbilityBlink`, `AbilityStomp` y `AbilityShockwave` los redefinen; mismo esquema en `Trap` → `MechProp` → `MechBoss` (por ejemplo, `Trap.is_lethal_at`, que `MechBoss` redefine para que solo mate su ataque nuevo en la fase 3) | Una función por habilidad con su propio ciclo | Ventaja: `AbilityController.physics_update` es igual para todas. Costo: el ciclo común limita habilidades muy distintas |
 | Datos como recurso (`Resource`) | Ajustar ataques, armas, habilidades y mapas sin tocar código | `AttackData`, `WeaponData`, `Ability`, `LevelDef`, `StickmanConfig`… con sus `.tres` en `data/` (4.5.1) | Constantes dentro de cada script | Ventaja: los números se ven en el Inspector y se validan al arrancar (`ContentDB.report_problems()`). Costo: un error de datos se descubre al ejecutar, no al compilar |
 
 ### 4.2.1 Máquina de estados: `RoundFlow`
 
 Solo el anfitrión avanza las fases. Cada tick de física mira la fase actual y, cuando se cumple la condición, pasa a
-la siguiente y la anuncia (`src/game/round_flow.gd:82-101`):
+la siguiente y la anuncia. Al terminar una partida, si `chain_matches` está encendido (lo enciende `Main` al jugar),
+empieza la siguiente en otro nivel en lugar de volver a la sala (`src/game/round_flow.gd:98-120`):
 
 ```gdscript
 func _physics_process(_delta: float) -> void:
@@ -160,7 +158,10 @@ func _physics_process(_delta: float) -> void:
 					_begin_loading(MatchState.round_number + 1)
 		MatchState.Phase.MATCH_END:
 			if now_ms >= _deadline_ms:
-				_enter_lobby()
+				if _can_chain():
+					_chain_next_match()
+				else:
+					_enter_lobby()
 ```
 
 ### 4.2.2 Autoload como singleton: `MatchState`
@@ -316,7 +317,7 @@ se escribe en mayúsculas y la cabecera del archivo `.puml` lo marca como descri
 
 ### 4.3.1 Diagramas de clases
 
-Las 229 clases con `class_name` de `src/` (sin contar `src/debug/`) no caben en un diagrama legible, así que se
+Las 232 clases con `class_name` de `src/` (sin contar `src/debug/`) no caben en un diagrama legible, así que se
 dibujaron tres vistas con las 28 clases núcleo y sus jerarquías. En cada clase, el estereotipo dice de qué tipo de
 Godot hereda (`extends`); los atributos y métodos llevan sus tipos tal como están en el código; las señales llevan el
 estereotipo «signal».
@@ -324,7 +325,7 @@ estereotipo «signal».
 - @fig:clases, núcleo de la partida, la red y el mundo: `Main`, `RoundFlow`, `MatchReferee`, `SpawnManager`,
   `LevelLoader`, `Level` y los autoloads `MatchState`, `NetManager` y `PlayerRegistry`.
 - @fig:d5-clases-jugador, el jugador y el combate: `Stickman` (compuesto por 11 `Segment`, 10 `PinJoint2D`, `Hitbox`,
-  3 `Hurtbox`, `Jump`, `AttackController` y `ShieldController`), `InputRouter`, `PlayerInput`, `CombatAuthority`,
+  11 `Hurtbox`, `Jump`, `AttackController` y `ShieldController`), `InputRouter`, `PlayerInput`, `CombatAuthority`,
   `Knockback` y `AttackData`.
 - @fig:d5-clases-2, las jerarquías de herencia: `InputProvider` y sus 3 subclases; `Ability` y sus 4 subclases;
   `Trap` → `MechProp` → `MechBoss` → `BossDoorkeeper`, `BossArmour`, `BossJester` y `BossThrone`; `Transport` →
@@ -359,7 +360,8 @@ víctima) son el mismo proceso.
   cuando el jugador sale de la zona de muerte; el anfitrión llama a `_host_ko`, que anuncia el KO y quita al jugador
   (`host_despawn_player`); a los 1500 ms (`RESPAWN_DELAY_MS`) `_host_respawn_due` lo hace reaparecer con 2000 ms de
   invencibilidad (`INVINCIBLE_MS`). Si queda uno solo con vidas (`MatchRules.is_decided`), `RoundFlow.host_end_round`
-  y `_announce_match_end` llevan a `ResultsOverlay`.
+  y `_announce_match_end` llevan a `ResultsOverlay`. Una trampa mortal sigue el mismo camino desde el anfitrión:
+  `TrapAuthority._host_lethal` llama a `MatchReferee.host_trap_ko`, que anuncia el KO con la causa `KoCause.TRAP`.
 - **Movimiento especial Blink** (@fig:d5-sec-blink). `AbilityController._try_use` comprueba la puerta
   (`AbilityAuthority.can_use_now`) y el enfriamiento; `AbilityBlink.prepare` busca un hueco libre y `start` llama a
   `Stickman.teleport`; el uso se predice en local (`ability_predicted`) y se envía al anfitrión, que lo acepta
@@ -393,18 +395,20 @@ Tabla: Máquinas de estado del build {#tab:d5-maquinas}
 
 | Máquina | Estados (nombre en el código) | Dónde está | Figura |
 |---|---|---|---|
-| Jugador (`Stickman`), con sus movimientos especiales | Regiones concurrentes: control y aturdimiento (CONTROL, LANZADO, FLINCH, RECUPERANDO); salto (`Jump.Action`: `GROUND_JUMP`, `AIR_JUMP`, `DROP`); ataque (`AttackController.Phase`: `IDLE`, `STARTUP`, `ACTIVE`, `RECOVERY`, con la carga del golpe fuerte); escudo (`ShieldController.State`: `DOWN`, `RAISING`, `UP`); habilidad (LISTA, ACTIVA, EN COOLDOWN); vida (EN JUEGO, KO, INVENCIBLE, ELIMINADO) | `src/stickman/stickman.gd:233-318`; `jump.gd:11-16`; `attack_controller.gd:40-45`; `shield_controller.gd:17-21`; `src/abilities/ability_controller.gd:92-107` | @fig:estados-jugador |
-| Enemigo: guardián `BossDoorkeeper` (el Portero, mapa 160) | REPOSO, AVISO, ATAQUE y MAREADO, calculados con funciones puras de la hora (`get_phase_at`, `is_attacking_at`, `is_stunned_at`) | `src/levels/mechanics/mech_boss.gd:37-55`, `:100-120`; `boss_doorkeeper.gd:3-8` | @fig:estados-jefe |
-| Ciclo del juego | `MatchState.Phase`: `LOBBY`, `LOADING`, `COUNTDOWN`, `PLAYING`, `ROUND_END`, `MATCH_END` [PENDIENTE: estado de pausa de P1] | `src/autoload/match_state.gd:30-42`; `src/game/round_flow.gd:82-255` | @fig:estados-juego |
-| Menú de la partida | Cerrado y `MatchMenu.View`: `LIST`, `CONFIRM`, `OPTIONS` [PENDIENTE: `Reiniciar ronda` de P1] | `src/ui/match_menu.gd:25-29`, `:147-201` | @fig:d5-estados-menu |
-| Sesión de red | `NetManager.Mode`: `OFFLINE`, `HOSTING`, `CONNECTING`, `CLIENT` | `src/autoload/net_manager.gd:22-27`, `:149-203` | @fig:d5-estados-red |
+| Jugador (`Stickman`), con sus movimientos especiales | Regiones concurrentes: control y aturdimiento (CONTROL, LANZADO, FLINCH, RECUPERANDO); movimiento (de pie, corriendo, agachado con `Locomotion.crouching`, en el aire); salto (`Jump.Action`: `GROUND_JUMP`, `AIR_JUMP`, `DROP`); ataque (`AttackController.Phase`: `IDLE`, `STARTUP`, `ACTIVE`, `RECOVERY`, con la carga del golpe fuerte); escudo (`ShieldController.State`: `DOWN`, `RAISING`, `UP`); habilidad (LISTA, ACTIVA, EN COOLDOWN); vida (EN JUEGO, KO, INVENCIBLE, ELIMINADO) | `src/stickman/stickman.gd:259-350`; `locomotion.gd:20-46`; `jump.gd:11-16`; `attack_controller.gd:40-45`; `shield_controller.gd:17-21`; `src/abilities/ability_controller.gd:92-107` | @fig:estados-jugador |
+| Enemigo: guardián `BossDoorkeeper` (el Portero, mapa 160) | REPOSO, AVISO, ATAQUE y MAREADO, en tres fases según la hora de la ronda (FASE 1, FASE 2, FASE 3) y con el ataque nuevo en las vueltas impares desde la fase 2; todo se calcula con funciones puras de la hora (`get_stage_at`, `get_phase_at`, `is_new_attack_at`, `is_lethal_at`, `is_stunned_at`) | `src/levels/mechanics/mech_boss.gd:88-149`, `:160-162`; `boss_doorkeeper.gd:3-14` | @fig:estados-jefe |
+| Ciclo del juego | `MatchState.Phase`: `LOBBY`, `LOADING`, `COUNTDOWN`, `PLAYING`, `ROUND_END`, `MATCH_END`; la pausa de la partida local no es una fase: es el árbol en pausa con la hora de la partida congelada | `src/autoload/match_state.gd:30-42`; `src/game/round_flow.gd:98-120`, `:201-213`, `:297-324`; `src/game/main.gd:679-683` | @fig:estados-juego |
+| Menú de la partida | Cerrado y `MatchMenu.View`: `LIST`, `CONFIRM` (para salir o para reiniciar, `MatchMenu.Confirm`: `LEAVE`, `RESTART`), `OPTIONS` | `src/ui/match_menu.gd:29-39`, `:195-226` | @fig:d5-estados-menu |
+| Sesión de red | `NetManager.Mode`: `OFFLINE`, `HOSTING`, `CONNECTING`, `CLIENT` | `src/autoload/net_manager.gd:22-27`, `:154-211` | @fig:d5-estados-red |
 
 El stickman no tiene un `enum` único: su estado es la combinación de varias máquinas que `Stickman._physics_process`
 avanza cada tick en orden fijo (entrada y salto, habilidad, escudo, ataque). Por eso la @fig:estados-jugador es un
 estado compuesto con regiones concurrentes. Estando aturdido, la entrada se ignora, el escudo baja y el ataque se
 corta. Los movimientos especiales del capítulo 2.4 aparecen como transiciones: el doble salto (`AIR_JUMP`, si quedan
 `air_jumps`), el golpe fuerte cargado (soltar `attack` tras 36 ticks o más) y la habilidad del color (`ability`, con
-su enfriamiento).
+su enfriamiento). Desde la sub-fase P9, `Locomotion.update` agacha al jugador cuando está en el suelo, sin moverse y
+con abajo mantenido durante `crouch_delay_ticks` (15 ticks); así abajo y saltar sigue bajando de una plataforma
+atravesable sin agachar.
 
 ![Máquina de estados del jugador (Stickman) con sus movimientos especiales](../diagramas/est_stickman.png){#fig:estados-jugador}
 
@@ -412,10 +416,15 @@ Nota. Elaboración propia. Fuente: `docs/diagramas/est_stickman.puml` (DIAG-11).
 son descriptivos.
 
 El guardián no guarda su estado: lo calcula cada PC a partir de los milisegundos de red desde el inicio de la ronda
-(`get_phase_at` devuelve `posmod(elapsed_ms, maxi(spec.period_ms, 1))`, con `period_ms` = 4000 por defecto en
-`MechGuardian`) y del aguante, que replica el anfitrión. Los
+y del aguante, que replica el anfitrión. Desde la sub-fase P8a (ADR-015) pasa por tres fases según la hora de la
+ronda (`get_stage_at`): la 2 empieza con la primera vuelta del patrón que arranca a partir de `stage_ms` (40 000 ms)
+y la 3 a partir del doble, de modo que ninguna vuelta se corta. Cada fase va más rápida: la vuelta dura 1, 0,85 y 0,7
+veces `period_ms` (4000 ms por defecto en `MechGuardian`), y `get_phase_at` devuelve el punto de la vuelta actual
+(`posmod(elapsed_ms - get_stage_start(stage), get_stage_period(stage))`). Al cambiar de fase destella y ruge. Desde la
+sub-fase P8b (ADR-016), en las fases 2 y 3 las vueltas impares son de su ataque nuevo (`is_new_attack_at`; en el
+Portero, una lluvia de rocas marcada en rojo en el suelo), que en la fase 3 mata al tocarlo (`is_lethal_at`). Los
 golpes fuertes, las balas y las explosiones le quitan aguante (`PropAuthority.host_damage`); con aguante 0 queda
-MAREADO durante `stun_ms` (3000 ms) y luego vuelve a su patrón.
+MAREADO durante `stun_ms` (3000 ms), sin avisar ni atacar, y luego vuelve a su patrón.
 
 ![Máquina de estados del guardián BossDoorkeeper](../diagramas/est_guardian.png){#fig:estados-jefe}
 
@@ -424,25 +433,36 @@ Nota. Elaboración propia. Fuente: `docs/diagramas/est_guardian.puml` (DIAG-12).
 El ciclo del juego lo decide solo `RoundFlow` en el anfitrión y lo aplica cada PC al recibir `MATCH_PHASE`. La única
 transición que hace cada proceso por su cuenta es `COUNTDOWN` → `PLAYING`, con el reloj común de red. La victoria y la
 derrota son `MATCH_END` con o sin `winner_id`, que `ResultsOverlay` muestra como `GANADOR`, `EMPATE` o
-`FIN DE LA PARTIDA`. Hoy el build no tiene pausa: `MatchMenu` dice "La partida sigue: aqui no hay pausa"
-(`src/ui/match_menu.gd:36`). La pausa en partida local y la opción `Reiniciar ronda` son la sub-fase P1 (RF-06, RF-07
-y ADR-013); en la figura van en gris y con borde discontinuo [PENDIENTE: P1, actualizar la figura al construirla].
+`FIN DE LA PARTIDA`. Tras `MATCH_END`, si `chain_matches` está encendido y quedan jugadores suficientes
+(`_can_chain`), `RoundFlow._chain_next_match` anuncia `LOADING` de la ronda 1 en el nivel siguiente (el de la regla
+de la sala o, sin ella, el siguiente de la lista) y cada jugador aparece en el punto libre más cerca de donde quedó
+(`get_carried_spawn`); si no, se vuelve a `LOBBY` (ADR-017). `Reiniciar ronda` hace que el anfitrión vuelva a
+anunciar `LOADING` con la misma ronda y el mismo nivel (`RoundFlow.host_restart_round`): el nivel se recarga y todos
+empiezan con 0 % y las vidas completas. La pausa de la partida local (ADR-013) no es una fase: con el menú de la
+partida abierto y sin sesión de red, `Main._apply_pause` pone el árbol en pausa (`get_tree().paused`) y congela la
+hora de la partida (`NetManager.set_clock_frozen`), así que al seguir no salta ni el reloj de la ronda ni las
+reapariciones, los enfriamientos o las trampas. En red el menú se abre, pero la partida sigue: el aviso del menú dice
+"En linea la partida no se pausa" (`src/ui/match_menu.gd:47`).
 
 ![Máquina de estados del ciclo del juego (MatchState.Phase)](../diagramas/est_ciclo_partida.png){#fig:estados-juego}
 
 Nota. Elaboración propia. Fuente: `docs/diagramas/est_ciclo_partida.puml` (DIAG-13).
 
 El menú de la partida se abre con Esc (`OPEN_KEY`) o Start (`OPEN_PAD_BUTTON`) solo si `available` es verdadero, es
-decir, con sesión y en `COUNTDOWN`, `PLAYING` o `ROUND_END` (`Main._update_view`). "Si, salir" cierra el menú y
-emite `leave_confirmed`, que `Main._on_match_menu_leave` convierte en el fin de la partida (anfitrión o partida local)
-o en la salida de la sesión (cliente).
+decir, con sesión y en `COUNTDOWN`, `PLAYING` o `ROUND_END` (`Main._update_view`). La lista tiene `Seguir`,
+`Reiniciar ronda` (solo en el anfitrión o en partida local), `Opciones` y `Salir al lobby` (`Salir de la partida` en
+un cliente). Reiniciar y salir pasan por la vista `CONFIRM`, con el foco en "No, seguir jugando". "Si, reiniciar"
+cierra el menú y emite `restart_confirmed`, que `Main._on_match_menu_restart` convierte en
+`RoundFlow.host_restart_round`. "Si, salir" cierra el menú y emite `leave_confirmed`, que `Main._on_match_menu_leave`
+convierte en el fin de la partida con vuelta a la sala, aunque las partidas se encadenen (anfitrión o partida local,
+`host_end_match` con `to_lobby`), o en la salida de la sesión (cliente).
 
 ![Máquina de estados del menú de la partida (MatchMenu.View)](../diagramas/est_menu_partida.png){#fig:d5-estados-menu}
 
 Nota. Elaboración propia. Fuente: `docs/diagramas/est_menu_partida.puml` (DIAG-14).
 
 La sesión de red empieza siempre en `OFFLINE` (partida local). `host` pasa a `HOSTING`; `join` pasa a `CONNECTING` y,
-con un `WELCOME` de la misma versión de protocolo (`Protocol.VERSION` = 23), a `CLIENT`. Toda salida vuelve a
+con un `WELCOME` de la misma versión de protocolo (`Protocol.VERSION` = 26), a `CLIENT`. Toda salida vuelve a
 `OFFLINE` con un motivo (`REASON_*`) que lleva la señal `session_ended`: el jugador salió, la conexión falló, otra
 versión, partida en curso, carga demasiado lenta, expulsión, o 4000 ms sin oír al anfitrión (`SilenceWatch`, ADR-006).
 
@@ -456,9 +476,11 @@ La @fig:actividad-core recorre el core loop completo con dos carriles: lo que ha
 anfitrión (en partida local, el mismo PC). En la sala, los jugadores se unen, eligen color y el anfitrión elige el
 nivel; la partida empieza cuando un jugador lleva a otro al 50 % (`ELIMINATION_PERCENT`). Durante la ronda, el jugador
 se mueve y ataca, recoge armas, usa su habilidad y se enfrenta a trampas y guardianes, mientras el anfitrión valida
-cada acción, deja caer armas y decide los KO. La ronda se repite hasta que queda un solo jugador con vidas o se agota
-el reloj de 300 s; entonces se muestran los resultados, se vuelve a la sala y, en la décima victoria de un jugador de
-ese PC, aparece el final oculto. El diagrama del capítulo 2 (@fig:core-loop) muestra el mismo bucle desde el punto de
+cada acción, deja caer armas y decide los KO, también los de las trampas mortales. La ronda se repite hasta que queda
+un solo jugador con vidas o se agota el reloj de 300 s; entonces se muestran los resultados y empieza la partida
+siguiente en otro nivel, con los mismos jugadores (ADR-017). Se vuelve a la sala cuando el anfitrión elige
+`Salir al lobby` o quedan menos jugadores de los necesarios; al volver, en la décima victoria de un jugador de ese PC,
+aparece el final oculto. El diagrama del capítulo 2 (@fig:core-loop) muestra el mismo bucle desde el punto de
 vista del jugador, sin carriles.
 
 ![Diagrama de actividades del core loop, con carriles Jugador y Anfitrión](../diagramas/act_core_loop.png){#fig:actividad-core}

@@ -2,10 +2,12 @@
 ' DIAG-16. Diagrama de actividades (UML 2.5.1) del core loop, con carriles Jugador y Anfitrion (capitulo 4.3,
 ' fig:actividad-core). En partida local el anfitrion es el mismo PC (OfflineMultiplayerPeer). Clases, funciones y
 ' senales con el nombre que tienen en src/; los textos en mayusculas son los que ve el jugador.
-' Fuentes: src/lobby/arena_lobby.gd:96-98, :578-594, :716-721, :990-1030; src/game/round_flow.gd:82-101,
-' :107-142, :200-255; src/game/match_referee.gd:201-222, :291-306, :348-394, :435-461; src/core/match_rules.gd:14-47;
-' src/weapons/weapon_authority.gd:561, :664; src/abilities/ability_controller.gd:288-316;
-' src/levels/mechanics/prop_authority.gd:258; src/lobby/lore_progress.gd:11-24.
+' Fuentes: src/lobby/arena_lobby.gd (_on_color_crate, _on_level_crate, host_eliminate, _host_start_match);
+' src/game/round_flow.gd (host_start_match, _step_loading, _begin_countdown, _announce_match_end, _can_chain,
+' _chain_next_match, get_carried_spawn, host_end_match, _enter_lobby); src/game/main.gd (chain_matches,
+' _on_match_menu_leave); src/game/match_referee.gd (_report_own_kos, _host_ko, _host_respawn_due, host_step);
+' src/core/match_rules.gd; src/weapons/weapon_authority.gd; src/abilities/ability_controller.gd (_try_use);
+' src/levels/mechanics/prop_authority.gd (host_damage); src/lobby/lore_progress.gd (ending_due).
 skinparam defaultFontName Arial
 skinparam defaultFontSize 12
 skinparam shadowing false
@@ -30,43 +32,46 @@ repeat
   |Anfitrión|
   :host_eliminate(player_id) y _host_start_match()
   → RoundFlow.host_start_match();
-  :LOADING (_step_loading) y COUNTDOWN (_begin_countdown):
-  3, 2, 1, ¡YA!;
   repeat
-    |Jugador|
-    fork
-      :Moverse, saltar y atacar
-      (jab o golpe fuerte cargado);
-    fork again
-      :Recoger un arma (request_pickup),
-      disparar o lanzarla;
-    fork again
-      :Usar la habilidad del color
-      (AbilityController._try_use);
-    fork again
-      :Esquivar trampas y golpear
-      al guardián (PropAuthority.host_damage);
-    end fork
-    |Anfitrión|
-    :Validar golpes, KO y habilidades,
-    y dejar caer armas (host_spawn_weapon);
-    if (¿Llegó un KO? (petición KO que envía\n_report_own_kos al salir de la zona de muerte)) then (sí)
-      :_host_ko(): resta una vida (KO);
-      if (¿Le quedan vidas?) then (sí)
-        :Reaparece a los 1500 ms con 2000 ms
-        de invencibilidad (_host_respawn_due);
+    :LOADING (_step_loading) y COUNTDOWN (_begin_countdown):
+    3, 2, 1, ¡YA!;
+    repeat
+      |Jugador|
+      fork
+        :Moverse, agacharse, saltar y atacar
+        (jab o golpe fuerte cargado);
+      fork again
+        :Recoger un arma (request_pickup),
+        disparar o lanzarla;
+      fork again
+        :Usar la habilidad del color
+        (AbilityController._try_use);
+      fork again
+        :Esquivar trampas y golpear
+        al guardián (PropAuthority.host_damage);
+      end fork
+      |Anfitrión|
+      :Validar golpes, KO y habilidades,
+      y dejar caer armas (host_spawn_weapon);
+      if (¿Llegó un KO? (petición KO que envía\n_report_own_kos al salir de la zona de muerte)) then (sí)
+        :_host_ko(): resta una vida (KO);
+        if (¿Le quedan vidas?) then (sí)
+          :Reaparece a los 1500 ms con 2000 ms
+          de invencibilidad (_host_respawn_due);
+        else (no)
+          :Queda ELIMINADO;
+        endif
       else (no)
-        :Queda ELIMINADO;
       endif
-    else (no)
-    endif
-  repeat while (¿Queda más de uno con vidas y el reloj\nno llegó a 300 s? (MatchRules.is_decided, host_step)) is (sí)
+    repeat while (¿Queda más de uno con vidas, el reloj no llegó a 300 s\ny nadie eligió Salir al lobby en MatchMenu?\n(MatchRules.is_decided, host_step, host_end_match)) is (sí)
+    -> no;
+    :ROUND_END y MATCH_END (_announce_match_end);
+    |Jugador|
+    :Ver GANADOR con la ceremonia de la corona,
+    EMPATE o FIN DE LA PARTIDA (ResultsOverlay);
+    |Anfitrión|
+  repeat while (¿Se encadena la partida siguiente? (_can_chain:\nchain_matches, sin Salir al lobby y con 2 o más jugadores)) is (sí: _chain_next_match(), otro nivel;\ncada jugador aparece cerca de donde quedó)
   -> no;
-  :ROUND_END y MATCH_END (_announce_match_end);
-  |Jugador|
-  :Ver GANADOR con la ceremonia de la corona,
-  EMPATE o FIN DE LA PARTIDA (ResultsOverlay);
-  |Anfitrión|
   :Volver a la sala (_enter_lobby);
   |Jugador|
   if (¿Décima victoria en este PC?\n(LoreProgress.ending_due)) then (sí)

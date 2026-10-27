@@ -1,18 +1,30 @@
 @startsalt
-' DIAG-31. Wireframe de la pantalla de creditos. PROPUESTA: la pantalla no existe todavia (sub-fase P2, RF-11).
-' Contenido: la Tabla 13 del documento (recursos de terceros, autores y licencias) y los recursos propios.
-' Titulo, orden y textos definitivos: pendientes de P2.
-{^"Créditos: PENDIENTE P2 (propuesta, se abre desde LobbyMenu)"
-  {+
-    <size:20><b>CREDITOS</b></size> | <color:red><i>título por decidir en P2</i></color>
-    <b>Motor</b> | Godot Engine 4.7.2 - MIT
-    <b>Física</b> | Godot Rapier Physics 2D 0.36.0 - MIT; rapier y salva - Apache 2.0
-    <b>Internet</b> | EOSG 2.3.1 - MIT; EOS SDK 1.19.1.2 - licencia de Epic Games; xaudio2_9redist.dll - Microsoft
-    <b>Fuente</b> | Open Sans - SIL OFL 1.1 (dentro de Godot)
-    <b>Propios</b> | arte, música y efectos de sonido hechos por código, sin IA generativa
-    <b>Equipo</b> | Erick Ocampo, Daniel Arteaga y Andres Rodriguez
-    <i>textos de licencia completos</i> | <i>desplazables (Godot y terceros, MIT, Apache 2.0, OFL)</i>
-    [<b>Volver</b>] | .
-  }
+' DIAG-31. Wireframe de la pantalla de creditos (CreditsScreen), que se abre desde LobbyMenu ("Creditos").
+' Textos: src/ui/credits_screen.gd (TITLE, LINES, NOTE, TEXT_BACK, HINT). Sin fondo propio: se ve la sala
+' oscurecida de LobbyMenu. Los rotulos de apartado van en mayusculas (UiTheme.make_hint con uppercase).
+{^"CreditsScreen (sobre la sala oscurecida)"
+  <size:24><b>CREDITOS</b></size>
+  <b>EQUIPO</b>
+  Erick Ocampo  -  lider tecnico y desarrollo
+  Daniel Arteaga  -  calidad y pruebas
+  Andres Rodriguez  -  diseno y documentacion
+  Diseno Multimedia y Videojuegos, FESC, 2026
+  <b>MOTOR Y BIBLIOTECAS</b>
+  Godot Engine 4.7.2  -  (c) Juan Linietsky, Ariel Manzur y colaboradores de Godot  -  licencia MIT
+  Godot Rapier Physics 2D 0.36.0  -  appsinacup y colaboradores  -  licencia MIT
+  Rapier y Salva  -  Dimforge  -  licencia Apache 2.0
+  EOSG 2.3.1  -  Delano Lourenco (3ddelano)  -  licencia MIT
+  EOS SDK 1.19.1.2  -  Epic Games  -  licencia del EOS SDK de Epic
+  xaudio2_9redist.dll  -  Microsoft  -  redistribuible del EOS SDK
+  <b>FUENTE</b>
+  Open Sans  -  The Open Sans Project Authors  -  SIL Open Font License 1.1
+  <b>ARTE, MUSICA Y SONIDO</b>
+  Todo el arte, la musica y los efectos de sonido los genera el juego por codigo
+  <b>INTELIGENCIA ARTIFICIAL</b>
+  Desarrollado con ayuda de agentes de IA (Claude, de Anthropic)
+  Sin IA generativa de imagen ni de audio
+  <i>Textos completos de las licencias: carpeta licenses del juego y CREDITS.md</i>
+  [<b>Volver</b>]
+  <i>Enter o A: volver     Esc o B: volver</i>
 }
 @endsalt

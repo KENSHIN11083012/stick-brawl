@@ -1,7 +1,5 @@
 # Referencias
 
-<!-- Generado desde docs/parcial/_refs/*.md (y las entradas de la guia que faltaban). Formato APA 7. -->
-
 Anthropic. (s. f.). *Claude Code* [Software]. https://www.anthropic.com/claude-code
 
 Apache Software Foundation. (2004). *Apache License, version 2.0*. https://www.apache.org/licenses/LICENSE-2.0
@@ -75,6 +73,8 @@ Godot Engine. (s. f.-m). *Version control systems*. https://docs.godotengine.org
 Godot Engine. (s. f.-n). *Data paths*. https://docs.godotengine.org/en/4.5/tutorials/io/data_paths.html
 
 Godot Engine. (s. f.-o). *Physics introduction*. https://docs.godotengine.org/en/4.5/tutorials/physics/physics_introduction.html
+
+Godot Engine. (s. f.-p). *Creating movies*. https://docs.godotengine.org/en/4.5/tutorials/animation/creating_movies.html
 
 HAL Laboratory. (1999). *Super Smash Bros.* [Videojuego]. Nintendo.
 
