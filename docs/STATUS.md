@@ -4932,4 +4932,5 @@ sub-fase). Solo cambia el aspecto de los 12 mapas de la Fábrica (ids 35-46).
   proceso que no simula a la víctima podía ir un tick por detrás, recibir el KO antes de entrar a esperarlo y
   quedarse esperando otro. Ahora se espera ese KO concreto (jugador y vida), no "uno más que antes". Los 16 pares
   de red que usan `lethal_touch` (lava, láser, aplastador, barrido, jefes) pasan, la lava 5 de 5. El juego no cambia.
-- Gate: `import OK {{GATE}} lint OK {{GATE}} fmt OK {{GATE}} gut 2054{{GATE}}2054 {{GATE}} M1 292{{GATE}}292 {{GATE}} M2 177{{GATE}}177`.
+- Gate: `import OK | lint OK | fmt OK | gut 2054/2054 | M1 292/292 | M2 177/177` (al tercer intento: el primero falló
+  por carga del PC; el segundo, por la carrera de `lethal_touch` arreglada arriba).
