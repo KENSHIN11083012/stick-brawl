@@ -69,11 +69,18 @@ func _process(_delta: float) -> void:
 	_follow_camera()
 
 
-## Tema del nivel (LevelTheme.Id): se ve el paisaje de ese tema, si lo tiene.
+## Tema del nivel (LevelTheme.Id): se ve el paisaje de ese tema, si lo tiene. Un tema sin paisaje (la
+## sala, por ejemplo) suelta las capas: nada del ultimo paisaje se queda en memoria entre partidas.
 func set_theme(theme: int) -> void:
 	_theme = theme
 	visible = has_scenery(theme)
 	_anchored = false
+	if not visible and _built_theme != LevelTheme.NONE:
+		_built_theme = LevelTheme.NONE
+		_layers = []
+		for mesh: Backdrop.Mesh2D in _meshes:
+			mesh.data = null
+			mesh.queue_redraw()
 	if visible and _built_theme != theme:
 		_built_theme = theme
 		_layers = build_for(theme)
@@ -98,7 +105,10 @@ func get_layer_offset(layer: int) -> float:
 
 ## Verdadero si ese tema tiene paisaje.
 static func has_scenery(theme: int) -> bool:
-	return theme == LevelTheme.Id.WOODS or theme == LevelTheme.Id.FACTORY
+	match theme:
+		LevelTheme.Id.WOODS, LevelTheme.Id.FACTORY, LevelTheme.Id.CASTLE:
+			return true
+	return false
 
 
 ## Las tres capas del paisaje del tema, de la lejana a la cercana (vacio si no tiene). Siempre las mismas.
@@ -108,6 +118,8 @@ static func build_for(theme: int) -> Array[BackdropDesign.Layer]:
 			return WoodsBackdrop.build_layers()
 		LevelTheme.Id.FACTORY:
 			return FactoryBackdrop.build_layers()
+		LevelTheme.Id.CASTLE:
+			return CastleBackdrop.build_layers()
 	var none: Array[BackdropDesign.Layer] = []
 	return none
 

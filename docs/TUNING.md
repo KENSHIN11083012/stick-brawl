@@ -2404,3 +2404,22 @@ Qué cambia y por qué:
   jugador (mínimo 3); los 12 mapas del tema (35-46) válidos y con la misma colisión que en plano; el Bosque sigue
   igual (huella `1d0784738f56c6fd`). p95 2,52 ms en el 35 con 4 jugadores y ráfagas (umbral 8,3 ms); ningún frame
   de más de 33 ms.
+
+## Arte del Castillo (sub-fase 10c, 2026-10-28)
+
+> Se mide con `theme_art` (M1, semilla 4 = el tema), `test_theme_art.gd` y, con ventana, `fx_showcase` (semilla 30
+> con `--level=55`).
+
+- **Piedra (`StoneSkin`):** sillares en hiladas de 30 px a tresbolillo, de 52-112 px de largo (la mitad en las filas
+  impares), cada uno con su tono y un brillo arriba; uno de cada cuatro, con una esquina desconchada de 7 px. Arriba
+  (donde se pisa), una hilada de losas de 9 px más clara, de 64 px de largo. Las atravesables, viga de madera con
+  flejes de hierro cada 96 px. Relleno `#544f5c` (luminancia ~0,08, la del gris de antes).
+- **Castillo de fondo (`CastleBackdrop`, semilla 4409):** lejos, sobre colinas, murallas almenadas de 80-130 px, 11
+  torres redondas de 46-76 x 170-300 px con tejado cónico y bandera, y 3 torres del homenaje de 110-150 x 280-380 px;
+  en medio, una muralla almenada de 150 px que recorre la capa y 6 torres cuadradas de 110-160 x 280-420 px (al 65 %
+  en el centro); cerca y a más de 660 px del centro, 4 torres grandes de 170-230 x 540-700 px con estandartes de 56 x
+  190 px colgando hacia dentro.
+- **Medido:** luminancia de las capas 0,0161 / 0,0071 / 0,0024 (tope 0,048); contraste mínimo 4,47 con un color de
+  jugador (mínimo 3); los 12 mapas del tema (55-66) válidos y con la misma colisión que en plano; el Bosque y la
+  Fábrica siguen igual (huellas `1d0784738f56c6fd` y `a2c86a7bba46368c`). p95 2,42 ms en el 55 con 4 jugadores y
+  ráfagas (umbral 8,3 ms); ningún frame de más de 33 ms.

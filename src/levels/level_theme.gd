@@ -139,13 +139,14 @@ static func get_edge_color(theme: int) -> Color:
 	return EDGE[theme] if is_valid(theme) else EDGE[Id.CLASSIC]
 
 
-## Como se pinta la geometria de los mapas de ese tema: el Bosque, con madera (WoodSkin); la Fabrica,
-## con chapa (MetalSkin); los demas, con el dibujo plano de LevelSkin. El arte definitivo de cada tema
-## entra aqui.
+## Como se pinta la geometria de los mapas de ese tema: cada tema con arte definitivo, con su aspecto
+## (WoodSkin, MetalSkin, StoneSkin...); los demas, con el dibujo plano de LevelSkin.
 static func make_skin(theme: int) -> LevelSkin:
 	match theme:
 		Id.WOODS:
 			return WoodSkin.new()
 		Id.FACTORY:
 			return MetalSkin.new()
+		Id.CASTLE:
+			return StoneSkin.new()
 	return LevelSkin.new()

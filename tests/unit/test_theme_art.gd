@@ -11,6 +11,7 @@ const NEAR: int = ThemeScenery.NEAR
 const CHECKSUMS: Dictionary[int, String] = {
 	LevelTheme.Id.WOODS: "1d0784738f56c6fd",
 	LevelTheme.Id.FACTORY: "a2c86a7bba46368c",
+	LevelTheme.Id.CASTLE: "906bbc6e1fcdb73e",
 }
 
 
@@ -170,6 +171,7 @@ func test_the_backdrop_shows_the_scenery_of_each_theme() -> void:
 	)
 	backdrop.clear()
 	assert_false(scenery.visible, "al quitar el nivel")
+	assert_true(scenery.get_layers().is_empty(), "al quitar el nivel no se queda con las capas")
 
 
 func test_the_scenery_follows_the_camera() -> void:
@@ -202,6 +204,8 @@ static func _expected_skin(theme: int) -> Script:
 			return WoodSkin
 		LevelTheme.Id.FACTORY:
 			return MetalSkin
+		LevelTheme.Id.CASTLE:
+			return StoneSkin
 	return LevelSkin
 
 

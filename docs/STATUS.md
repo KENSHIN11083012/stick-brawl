@@ -15,6 +15,8 @@
 > Con el PC libre (sin Wallpaper Engine, Epic, CurseForge ni Steam) pasó. Para gates: cerrar esos programas antes.
 > **2026-10-27: sub-fase 10b hecha:** chapa remachada y fábrica de fondo en los 12 mapas de la Fábrica (35-46);
 > lo común de los paisajes pasa a `ThemeScenery`. Ver la última sección.
+> **2026-10-28: sub-fase 10c hecha:** sillares de piedra y castillo de fondo en los 12 mapas del Castillo (55-66).
+> Ver la última sección.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -4934,3 +4936,23 @@ sub-fase). Solo cambia el aspecto de los 12 mapas de la Fábrica (ids 35-46).
   de red que usan `lethal_touch` (lava, láser, aplastador, barrido, jefes) pasan, la lava 5 de 5. El juego no cambia.
 - Gate: `import OK | lint OK | fmt OK | gut 2054/2054 | M1 292/292 | M2 177/177` (al tercer intento: el primero falló
   por carga del PC; el segundo, por la carrera de `lethal_touch` arreglada arriba).
+
+### 10c: Castillo (2026-10-28, en `main`)
+
+Tercer tema del arte definitivo (serie 10b-10h aprobada por Erick el 2026-10-27). Solo cambia el aspecto de los 12
+mapas del Castillo (ids 55-66).
+
+- **Plataformas de piedra** (`src/levels/skins/stone_skin.gd`, `StoneSkin`): sillares a tresbolillo con su tono,
+  brillo y alguna esquina desconchada, rematados por losas claras donde se pisa; las atravesables, viga de madera con
+  flejes de hierro. La colisión no cambia.
+- **Castillo de fondo** (`src/fx/castle_backdrop.gd`, `CastleBackdrop`): murallas con torres redondas y torres del
+  homenaje lejos, una muralla continua con torres cuadradas en medio y torres grandes con estandartes cerca, solo a
+  los lados. Lo dibuja `ThemeScenery`, como los demás.
+- **Medido:** luminancia 0,0161 / 0,0071 / 0,0024 (tope 0,048), contraste mínimo 4,47 (mínimo 3), p95 2,42 ms en el
+  mapa 55 con 4 jugadores (umbral 8,3 ms). Detalle en `docs/TUNING.md`.
+- **Pruebas:** `test_theme_art.gd` cubre el Castillo (huella `906bbc6e1fcdb73e` en `CHECKSUMS`) y `theme_art` suma
+  la semilla 4 en el gate.
+- **Arreglo:** `ThemeScenery` se quedaba con las capas del último paisaje al volver a la sala (3 objetos de más).
+  `ui_cycle` (semilla 1) lo vio en cuanto un ciclo cayó en un mapa con paisaje (el 58). Ahora un tema sin paisaje
+  suelta las capas; `test_theme_art.gd` lo comprueba.
+- Gate: `import OK | lint OK | fmt OK | gut 2054/2054 | M1 293/293 | M2 177/177`.
