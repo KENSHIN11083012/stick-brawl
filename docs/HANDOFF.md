@@ -23,7 +23,7 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
   Bosque (`WoodSkin`, `WoodsBackdrop`), ver la última sección de `docs/STATUS.md`. Erick aprobó el aspecto y
   toda la serie 10b-10h (un tema por sub-fase). **10b hecha:** la Fábrica (`MetalSkin`, `FactoryBackdrop`; lo
   común de los paisajes en `ThemeScenery`). **10c hecha:** el Castillo (`StoneSkin`, `CastleBackdrop`). **10d hecha:** el Láser (`LabSkin`,
-  `LaserBackdrop`). Fase 11: falta que Erick pruebe la build de itch.io en otro PC.
+  `LaserBackdrop`). **10e hecha:** la Lava (`BasaltSkin`, `LavaBackdrop`). Fase 11: falta que Erick pruebe la build de itch.io en otro PC.
 - **De otra sesión, no tocar aquí:** el arte definitivo (`docs/research/investigacion_arte_2026-10.md`, sección
   "Arte definitivo" de `docs/ESTILO.md`) y la intro al estilo Alan Becker. Sus archivos sin commitear (`AGENTS.md`,
   cambios de `docs/ESTILO.md`, la investigación) no van en los commits de las sub-fases.

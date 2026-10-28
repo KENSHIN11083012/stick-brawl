@@ -2442,3 +2442,22 @@ Qué cambia y por qué:
   jugador (mínimo 3); los 8 mapas del tema (100-107) válidos y con la misma colisión que en plano; Bosque, Fábrica y
   Castillo siguen igual (huellas en `CHECKSUMS`). p95 2,27 ms en el 100 con 4 jugadores y ráfagas (umbral 8,3 ms);
   ningún frame de más de 33 ms.
+
+## Arte de la Lava (sub-fase 10e, 2026-10-28)
+
+> Se mide con `theme_art` (M1, semilla 8 = el tema), `test_theme_art.gd` y, con ventana, `fx_showcase` (semilla 30
+> con `--level=130`).
+
+- **Basalto (`BasaltSkin`):** columnas verticales de 38-78 px de ancho con el tono variando (hasta un 70 %), una
+  grieta horizontal cada 70 px en el 45 % de las columnas y 3 grietas de lava por cada 1000 px de ancho (5 quiebros,
+  2 px). Arriba (donde se pisa), costra chamuscada de 7 px con una brasa de 2 px cada 46 px de media. Las
+  atravesables, losa de costra enfriada con un hilo de lava de 2 px por debajo. Relleno `#594a45` (luminancia
+  ~0,07, la del gris de antes).
+- **Paisaje volcánico (`LavaBackdrop`, semilla 8117):** lejos, una cordillera de picos de 60-190 px y 4 volcanes de
+  300-430 px con cráter abierto de 70 x 26 px y una columna de 6 bocanadas de humo (radio 22-46 px); en medio,
+  2 arcos de roca, 9 agujas de 170-360 x 50-90 px (al 60 % en el centro) y 8 peñascos de radio 30-70 px; cerca y a
+  más de 620 px del centro, 4 grupos de 4-7 columnas de basalto de 34-52 x 220-620 px.
+- **Medido:** luminancia de las capas 0,0166 / 0,0078 / 0,0028 (tope 0,048); contraste mínimo 4,44 con un color de
+  jugador (mínimo 3); los 8 mapas del tema (130-137) válidos y con la misma colisión que en plano; Bosque, Fábrica,
+  Castillo y Láser siguen igual (huellas en `CHECKSUMS`). p95 2,39 ms en el 130 con 4 jugadores y ráfagas (umbral
+  8,3 ms); ningún frame de más de 33 ms.

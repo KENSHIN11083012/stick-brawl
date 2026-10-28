@@ -19,6 +19,8 @@
 > Ver la última sección.
 > **2026-10-28: sub-fase 10d hecha:** paneles de laboratorio y laboratorio de fondo en los 8 mapas del Láser
 > (100-107). Ver la última sección.
+> **2026-10-28: sub-fase 10e hecha:** basalto y paisaje volcánico en los 8 mapas de la Lava (130-137). Ver la
+> última sección.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -4974,4 +4976,20 @@ mapas del Láser (ids 100-107).
   mapa 100 con 4 jugadores (umbral 8,3 ms). Detalle en `docs/TUNING.md`.
 - **Pruebas:** `test_theme_art.gd` cubre el Láser (huella `db2b2f9331226d32` en `CHECKSUMS`) y `theme_art` suma
   la semilla 6 en el gate.
-- Gate: `Gate: import OK | lint OK | fmt OK | gut 2054/2054 | M1 294/294 | M2 177/177`.
+- Gate: `import OK | lint OK | fmt OK | gut 2054/2054 | M1 294/294 | M2 177/177`.
+
+### 10e: Lava (2026-10-28, en `main`)
+
+Quinto tema del arte definitivo (serie 10b-10h aprobada por Erick el 2026-10-27). Solo cambia el aspecto de los 8
+mapas de la Lava (ids 130-137).
+
+- **Plataformas de basalto** (`src/levels/skins/basalt_skin.gd`, `BasaltSkin`): columnas de roca con grietas y
+  alguna grieta que brilla de lava, y una costra chamuscada arriba con brasas; las atravesables, losa de costra
+  enfriada con un hilo de lava debajo. La colisión no cambia.
+- **Paisaje volcánico** (`src/fx/lava_backdrop.gd`, `LavaBackdrop`): cordillera con volcanes humeantes lejos;
+  agujas, peñascos y arcos de roca en medio; columnas de basalto cerca, solo a los lados.
+- **Medido:** luminancia 0,0166 / 0,0078 / 0,0028 (tope 0,048), contraste mínimo 4,44 (mínimo 3), p95 2,39 ms en el
+  mapa 130 con 4 jugadores (umbral 8,3 ms). Detalle en `docs/TUNING.md`.
+- **Pruebas:** `test_theme_art.gd` cubre la Lava (huella `3cc464336c673f8a` en `CHECKSUMS`) y `theme_art` suma la
+  semilla 8 en el gate.
+- Gate: `import OK | lint OK | fmt OK | gut 2054/2054 | M1 295/295 | M2 177/177 (intermitentes: guns/host_shoots_late 5/5)`.

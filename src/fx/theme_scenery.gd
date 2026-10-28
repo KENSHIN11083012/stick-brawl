@@ -106,7 +106,9 @@ func get_layer_offset(layer: int) -> float:
 ## Verdadero si ese tema tiene paisaje.
 static func has_scenery(theme: int) -> bool:
 	match theme:
-		LevelTheme.Id.WOODS, LevelTheme.Id.FACTORY, LevelTheme.Id.CASTLE, LevelTheme.Id.LASER:
+		LevelTheme.Id.WOODS, LevelTheme.Id.FACTORY, LevelTheme.Id.CASTLE, LevelTheme.Id.LASER, LevelTheme \
+				.Id \
+				.LAVA:
 			return true
 	return false
 
@@ -122,6 +124,8 @@ static func build_for(theme: int) -> Array[BackdropDesign.Layer]:
 			return CastleBackdrop.build_layers()
 		LevelTheme.Id.LASER:
 			return LaserBackdrop.build_layers()
+		LevelTheme.Id.LAVA:
+			return LavaBackdrop.build_layers()
 	var none: Array[BackdropDesign.Layer] = []
 	return none
 

@@ -151,4 +151,6 @@ static func make_skin(theme: int) -> LevelSkin:
 			return StoneSkin.new()
 		Id.LASER:
 			return LabSkin.new()
+		Id.LAVA:
+			return BasaltSkin.new()
 	return LevelSkin.new()
