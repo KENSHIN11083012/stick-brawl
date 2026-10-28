@@ -21,6 +21,8 @@
 > (100-107). Ver la última sección.
 > **2026-10-28: sub-fase 10e hecha:** basalto y paisaje volcánico en los 8 mapas de la Lava (130-137). Ver la
 > última sección.
+> **2026-10-28: sub-fase 10f hecha:** cripta y cementerio de fondo en los 7 mapas de Halloween (145-151). Ver la
+> última sección.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -4993,3 +4995,20 @@ mapas de la Lava (ids 130-137).
 - **Pruebas:** `test_theme_art.gd` cubre la Lava (huella `3cc464336c673f8a` en `CHECKSUMS`) y `theme_art` suma la
   semilla 8 en el gate.
 - Gate: `import OK | lint OK | fmt OK | gut 2054/2054 | M1 295/295 | M2 177/177 (intermitentes: guns/host_shoots_late 5/5)`.
+
+### 10f: Halloween (2026-10-28, en `main`)
+
+Sexto tema del arte definitivo (serie 10b-10h aprobada por Erick el 2026-10-27). Solo cambia el aspecto de los 7
+mapas de Halloween (ids 145-151).
+
+- **Plataformas de cripta** (`src/levels/skins/grave_skin.gd`, `GraveSkin`): losas de piedra vieja con grietas,
+  tierra oscura arriba y telarañas en las esquinas de los bloques altos; las atravesables, tablones podridos con
+  huecos y alguna punta rota. La colisión no cambia.
+- **Cementerio de fondo** (`src/fx/halloween_backdrop.gd`, `HalloweenBackdrop`): iglesia, casas torcidas y
+  arbolillos sobre colinas lejos; lápidas, verja de lanzas y árboles secos en medio; árboles grandes y farolas
+  torcidas cerca, solo a los lados.
+- **Medido:** luminancia 0,0156 / 0,0072 / 0,0025 (tope 0,048), contraste mínimo 4,50 (mínimo 3), p95 2,28 ms en el
+  mapa 145 con 4 jugadores (umbral 8,3 ms). Detalle en `docs/TUNING.md`.
+- **Pruebas:** `test_theme_art.gd` cubre Halloween (huella `fd7cdd194b280812` en `CHECKSUMS`) y `theme_art` suma la
+  semilla 9 en el gate.
+- Gate: `import OK | lint OK | fmt OK | gut 2054/2054 | M1 296/296 | M2 177/177`.

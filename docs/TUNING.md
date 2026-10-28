@@ -2461,3 +2461,23 @@ Qué cambia y por qué:
   jugador (mínimo 3); los 8 mapas del tema (130-137) válidos y con la misma colisión que en plano; Bosque, Fábrica,
   Castillo y Láser siguen igual (huellas en `CHECKSUMS`). p95 2,39 ms en el 130 con 4 jugadores y ráfagas (umbral
   8,3 ms); ningún frame de más de 33 ms.
+
+## Arte de Halloween (sub-fase 10f, 2026-10-28)
+
+> Se mide con `theme_art` (M1, semilla 9 = el tema), `test_theme_art.gd` y, con ventana, `fx_showcase` (semilla 30
+> con `--level=145`).
+
+- **Cripta (`GraveSkin`):** losas de piedra vieja en filas de 52 px de alto y 90-180 px de ancho, con el tono
+  variando (hasta un 60 %) y una grieta de 4 quiebros en el 40 % de las losas. Arriba (donde se pisa), tierra oscura
+  de 8 px con una mota cada 22 px; los bloques de más de 80 px de alto llevan telarañas de 30 px (4 radios, 3
+  anillos) en las esquinas de arriba. Las atravesables, tablones podridos de 46-96 px con huecos de 2-7 px y una
+  punta rota en el 30 %. Relleno `#544c5c` (luminancia ~0,08, la del gris de antes).
+- **Cementerio de fondo (`HalloweenBackdrop`, semilla 9311):** lejos, sobre colinas, una iglesia de 140 px con
+  campanario de 230 px y cruz, 9 casas de tejado torcido de 70-120 x 60-110 px y 12 árboles secos pequeños; en
+  medio, 26 lápidas de 28-54 px (redondas y en cruz, torcidas hasta 0,22 rad), una verja de lanzas de 120 px (cada
+  26 px, al 60 % en el centro) y 4 árboles secos; cerca y a más de 640 px del centro, 4 árboles grandes de
+  380-500 px con las ramas hacia dentro (4 niveles, nunca más de 1,25 rad desde la vertical) y 2 farolas torcidas.
+- **Medido:** luminancia de las capas 0,0156 / 0,0072 / 0,0025 (tope 0,048); contraste mínimo 4,50 con un color de
+  jugador (mínimo 3); los 7 mapas del tema (145-151) válidos y con la misma colisión que en plano; Bosque, Fábrica,
+  Castillo, Láser y Lava siguen igual (huellas en `CHECKSUMS`). p95 2,28 ms en el 145 con 4 jugadores y ráfagas
+  (umbral 8,3 ms); ningún frame de más de 33 ms.
