@@ -5124,7 +5124,7 @@ armas, 10j iconos de mando y teclado (Kenney Input Prompts). Esta es la primera.
   nueva (`tools\export.ps1`, `smoke_build.ps1` y `publish_itch.ps1`) publica contenido, así que espera el OK de Erick.
 - **Build con la fase 10, lista en este PC (2026-10-28):** `export.ps1` en verde (zip de 54 075 564 bytes, con la
   licencia de Kenney) y `smoke_build.ps1` en verde (host y cliente conectan, motor Rapier2D, `rtt_ms` 8). Está en
-  `.outuild\` y no se ha subido. Antes de subirla:
+  `.out\build\` y no se ha subido. Antes de subirla:
   - `publish_itch.ps1` se para si hay cambios sin commit en archivos versionados, y `docs/ESTILO.md` los tiene (de
     la otra sesión): hay que commitearlos o apartarlos antes.
   - `config/version` sigue en 1.0.0, así que en itch.io saldría como `1.0.0+<commit>`. Subir la versión (p. ej. a
