@@ -363,6 +363,9 @@ $scenarios = @(
     # Sub-fases 10b-10g: arte de cada tema (aspecto propio, paisaje oscuro en capas, colision igual en todos sus
     # mapas, los demas temas sin cambios). La semilla es el tema (LevelTheme.Id): 3 Fabrica, 4 Castillo, 6 Laser, 8 Lava, 9 Halloween, 10 Jefes.
     @{ Name = 'theme_art'; Seconds = 30; Seeds = @(3, 4, 6, 8, 9, 10) },
+    # Sub-fase 10i: logo (LogoView, dos lineas del mismo ancho, cabe en pantalla) y hoja de siluetas de armas
+    # (WeaponSheet, siempre igual y con silueta en cada celda). Deja .out\brand\weapons.png.
+    @{ Name = 'brand_art'; Seconds = 15; Seeds = @(1) },
     # Sub-fase L7: los guardianes del trono en "La puerta del castillo" (160): la onda del Portero da una vez,
     # cinco golpes fuertes entre ondas lo marean, mareado no da y al pasar la hora vuelve entero. Semilla 2:
     # espejado.

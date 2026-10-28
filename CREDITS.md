@@ -34,7 +34,9 @@ recetas y no se distribuyen con el juego.
 generativa de imagen (las únicas piezas de terceros son las dos fuentes de abajo): los stickmen (`src/stickman/stickman_view.gd`), las plataformas
 (`src/levels/level.gd`), el fondo de cada nivel —una viñeta oscura con un matiz por nivel—
 (`src/fx/backdrop_design.gd`, `src/fx/backdrop.gd`), las partículas, cuya única "textura" es un disco degradado
-creado al arrancar (`src/fx/fx_particles.gd`), y el resplandor, que es el glow del motor (`src/fx/fx_rig.gd`); el icono de la aplicación (`icon.png`) lo dibuja `src/debug/icon_maker.gd` (se regenera con el escenario `app_icon`).
+creado al arrancar (`src/fx/fx_particles.gd`), y el resplandor, que es el glow del motor (`src/fx/fx_rig.gd`); el icono de la aplicación (`icon.png`) lo dibuja `src/debug/icon_maker.gd` (se regenera con el escenario `app_icon`). El logo (`src/ui/logo_view.gd`, con la fuente Anton y la
+corona del juego) y la hoja de iconos de armas (`src/fx/weapon_sheet.gd`, las siluetas de las armas del juego) también
+los dibuja el juego; el escenario `brand_art` los guarda como PNG.
 El estilo (fondo azul marino con viñeta, figuras finas y planas, rótulos en mayúsculas condensadas) sigue como
 referencia visual las capturas de un juego comercial que aportó Erick; no se ha copiado ningún recurso suyo.
 

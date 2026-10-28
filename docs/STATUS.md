@@ -26,6 +26,8 @@
 > **2026-10-28: sub-fase 10g hecha:** salón del trono en los 4 mapas de los Jefes (160-163). Ver la última sección.
 > **2026-10-28: sub-fase 10h hecha:** Anton y Barlow van con el juego (adiós a Impact del sistema). Ver la última
 > sección.
+> **2026-10-28: sub-fase 10i hecha:** logo dibujado por código en el menú y la intro, y hoja de iconos de armas.
+> Ver la última sección.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -5051,3 +5053,20 @@ armas, 10j iconos de mando y teclado (Kenney Input Prompts). Esta es la primera.
 - **Pruebas:** `test_fx_look.gd` comprueba que las dos fuentes van con el juego y sus licencias; `ui_style`, que
   cada texto lleva la fuente de su variante.
 - Gate: `Gate: import OK | lint OK | fmt OK | gut 2054/2054 | M1 297/297 | M2 177/177`.
+
+### 10i: Logo e iconos de armas (2026-10-28, en `main`)
+
+- **Logo** (`src/ui/logo_view.gd`, `LogoView`): "SUPER STICK" sobre "BRAWL", las dos líneas del mismo ancho en
+  Anton, con sombra y la corona del ganador ladeada sobre la S. Sustituye al rótulo de texto en el menú principal y
+  al final de la intro. Se dibuja en vivo (`draw_string`), así que se ve nítido a cualquier resolución.
+- **Hoja de iconos de armas** (`src/fx/weapon_sheet.gd`, `WeaponSheet`): la silueta de las 19 armas, sacada de los
+  mismos polígonos con los que se dibujan en partida, rasterizada por código (sin motor de dibujo: sale igual sin
+  ventana). Las largas van en diagonal.
+- **Escenario `brand_art`** (en el gate): comprueba la hoja (siempre igual, silueta en cada celda) y las medidas del
+  logo, y deja `.out\brand\weapons.png`; con `-Visual` deja también `.out\brand\logo.png` (fondo transparente),
+  para la página de itch.io y el documento. Esos PNG no se versionan: se regeneran con el escenario.
+- **Pruebas:** `test_brand_art.gd` (anchos del logo, que cabe y escala, que el menú y la intro lo llevan en lugar
+  del rótulo; que la hoja tiene todas las armas, cada una dentro de su celda, y su huella).
+- Cambio respecto al plan: el logo no se lee de un PNG horneado; se dibuja en vivo, y el PNG lo saca el escenario
+  con ventana (sin ventana Godot no pinta texto a imagen).
+- Gate: `Gate: import OK | lint OK | fmt OK | gut 2060/2060 | M1 298/298 | M2 177/177`.

@@ -18,10 +18,9 @@ const DURATION: float = 16.0
 ## Donde empieza el fundido al titulo y lo que dura.
 const TITLE_AT: float = 13.8
 const FADE_SECONDS: float = 0.8
-const TITLE: String = "SUPER STICK BRAWL"
 
 var _scene: IntroScene = null
-var _title: Label = null
+var _title: LogoView = null
 var _shade: ColorRect = null
 var _closing: bool = false
 
@@ -662,10 +661,10 @@ func _init() -> void:
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_shade)
-	_title = UiTheme.make_title(TITLE)
+	# El logo (LogoView) se centra solo en su rectangulo, que es toda la pantalla.
+	_title = LogoView.new()
 	_title.name = "Title"
-	_title.set_anchors_preset(Control.PRESET_CENTER)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_title.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	add_child(_title)
 	_scene.finished.connect(_close)
@@ -681,7 +680,6 @@ func _process(_delta: float) -> void:
 	_title.modulate.a = into_title
 	# Las figuras se dibujan encima de todo (top_level): el fundido las apaga a ellas tambien.
 	_scene.set_tint(Color(1.0, 1.0, 1.0, 1.0 - into_title * 0.85))
-	_title.position = (size - _title.size) * 0.5
 
 
 func _input(event: InputEvent) -> void:

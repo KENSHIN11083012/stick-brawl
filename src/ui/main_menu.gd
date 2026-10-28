@@ -11,7 +11,6 @@ signal host_pressed(port: int)
 signal join_pressed(address: String, port: int)
 signal quit_pressed
 
-const TITLE: String = "SUPER STICK BRAWL"
 const HINT: String = "Flechas o cruceta: moverse     Enter, Espacio o A: elegir     Tab: pasar a la IP y al puerto"
 const FONT_SIZE: int = 40
 const BUTTON_SIZE: Vector2 = Vector2(520.0, 84.0)
@@ -42,7 +41,7 @@ func _init() -> void:
 	column.add_theme_constant_override("separation", 22)
 	center.add_child(column)
 
-	column.add_child(UiTheme.make_title(TITLE))
+	column.add_child(LogoView.new())
 	_reason_label = _make_label("", FONT_SIZE - 8, COLOR_REASON)
 	_reason_label.name = "Reason"
 	_reason_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

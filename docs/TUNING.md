@@ -2520,3 +2520,17 @@ Qué cambia y por qué:
   pantalla 16:9.
 - **Medido:** `ui_style` sin solapes ni textos cortados, contraste mínimo de texto 5,13 (mínimo 4,5); el texto
   sobre el blanco atenuado, 4,71.
+
+## Logo e iconos de armas (sub-fase 10i, 2026-10-28)
+
+> Se mide con `brand_art` (M1; con ventana deja además `.out\brand\logo.png`), `ui_style` y `test_brand_art.gd`.
+
+- **Logo (`LogoView`):** "SUPER STICK" a 110 px y "BRAWL" al tamaño que la iguala en ancho (197 px; 501 / 500 px de
+  ancho, tolerancia 3 %), colocadas por el alto de las mayúsculas de Anton (0,859 em) con un hueco de 0,16 × 110 px.
+  Sombra desplazada 0,05 × 110 px. Corona de 0,62 × 110 px de ancho (proporción `Crown.ICON_ASPECT`), ladeada
+  −0,3 rad sobre la S. Mide 541 × 353 px (el rótulo de antes era una sola línea); el menú principal sigue cabiendo
+  en 1080 con su margen (`ui_style` en verde).
+- **Hoja de armas (`WeaponSheet`):** 19 armas en celdas de 128 px, 5 columnas (640 × 512 px), margen del 10 %,
+  4 sublíneas por píxel. Las armas más de 3 veces más largas que altas van en diagonal (−45°): en horizontal la
+  lanza llenaba el 2,6 % de su celda; en diagonal, la más fina llena el 4,5 % (mínimo 3 %). Sale en 49 ms y siempre
+  igual (huella en `test_brand_art.gd`).
