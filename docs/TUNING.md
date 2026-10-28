@@ -2501,3 +2501,22 @@ Qué cambia y por qué:
   jugador (mínimo 3); los 4 mapas del tema (160-163) válidos y con la misma colisión que en plano; Bosque, Fábrica,
   Castillo, Láser, Lava y Halloween siguen igual (huellas en `CHECKSUMS`). p95 2,51 ms en el 160 con 4 jugadores y
   ráfagas (umbral 8,3 ms); ningún frame de más de 33 ms.
+
+## Fuentes (sub-fase 10h, 2026-10-28)
+
+> Se mide con `ui_style` (M1), `credits` (M1, con y sin ventana), `test_fx_look.gd`, `test_hud.gd` y
+> `test_pad_calibration.gd`.
+
+- **Anton para títulos, rótulos, botones y HUD; Barlow SemiBold para ayudas y notas** (`UiTheme.font_for`). Los
+  tamaños (`SIZE_*`) no cambian.
+- **Caja vertical de Anton:** la original deja 1,505 em por línea (ascendente 2409, descendente −674 sobre 2048) y
+  la columna de opciones medía 1207 px (tope 1032 = 1080 − 2 × 24). Ajustada al rango de las letras que usa el juego
+  (Á y É llegan a 2254; g y j bajan a −260): 1,2275 em por línea, como Impact (1,22). Con −300 abajo medía 1041; con
+  −260, 1027. Ningún glifo cambia ni se recorta.
+- **Barlow es un 10 % más ancha que Impact** a igual tamaño: la ayuda de opciones medía 1137 px en una columna de
+  1040; se abrevia "Izquierda / derecha" a "Izq. / der." (1015 px). Anton es algo más estrecha que Impact: 16 "W"
+  caben a tamaño completo en 200 px, así que la prueba de nombres largos usa 150 px.
+- **Créditos:** las tres fuentes van en una sola línea; con una línea por fuente, la última se salía de una
+  pantalla 16:9.
+- **Medido:** `ui_style` sin solapes ni textos cortados, contraste mínimo de texto 5,13 (mínimo 4,5); el texto
+  sobre el blanco atenuado, 4,71.

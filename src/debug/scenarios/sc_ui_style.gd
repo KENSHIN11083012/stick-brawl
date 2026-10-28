@@ -366,6 +366,11 @@ func _check_theme() -> void:
 		theme.get_font(&"font", UiTheme.TYPE_DEBUG) != UiTheme.get_title_font(),
 		"los datos de prueba llevan la fuente de la interfaz",
 	)
+	for type: StringName in UiTheme.TEXT_FONT_TYPES:
+		_expect(
+			theme.get_font(&"font", type) == UiTheme.get_text_font(),
+			"%s no lleva la fuente de texto" % type,
+		)
 	var backdrop: Color = MenuBackdrop.get_lightest_color()
 	var table: PackedStringArray = PackedStringArray()
 	for pair: Array in [
@@ -790,9 +795,7 @@ func _check_themed(screen: String, controls: Array[Control], min_interactive: in
 				"%s: el fondo no es el del tema" % what,
 			)
 		elif control is Label:
-			var wanted: Font = UiTheme.get_title_font()
-			if control.theme_type_variation == UiTheme.TYPE_DEBUG:
-				wanted = ThemeDB.fallback_font
+			var wanted: Font = UiTheme.font_for(control.theme_type_variation)
 			_expect(not control.has_theme_font_override(&"font"), "%s fija su fuente" % what)
 			_expect(
 				control.get_theme_font(&"font") == wanted,

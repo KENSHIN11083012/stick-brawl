@@ -160,15 +160,26 @@ func test_environment_glows_softly_on_bright_things_only() -> void:
 	assert_gt(Color(text.g, 0.0, 0.0).srgb_to_linear().r, FxRig.GLOW_THRESHOLD)
 
 
-func test_title_font_is_one_shared_system_font() -> void:
+func test_fonts_ship_with_the_game() -> void:
 	var font: Font = UiTheme.get_title_font()
 	assert_not_null(font)
 	assert_eq(UiTheme.get_title_font(), font, "siempre la misma instancia")
-	var system: SystemFont = font as SystemFont
-	assert_not_null(system, "es una fuente del sistema: no hay archivos de fuente en el proyecto")
-	assert_eq(system.font_names, UiTheme.TITLE_FONT_NAMES)
-	assert_eq(UiTheme.TITLE_FONT_NAMES[0], "Impact")
-	# Medir un texto no da errores, haya o no fuente del sistema (entonces mide con la del motor).
+	assert_true(font is FontFile, "va con el juego: no se pide al sistema")
+	assert_eq(UiTheme.get_title_font_name(), "Anton")
+	var text: Font = UiTheme.get_text_font()
+	assert_true(text is FontFile, "va con el juego")
+	assert_eq(text.get_font_name(), "Barlow SemiBold")
+	assert_eq(UiTheme.get_text_font(), text, "siempre la misma instancia")
+	assert_ne(text, font, "dos fuentes distintas")
+	assert_eq(UiTheme.font_for(UiTheme.TYPE_HINT), text)
+	assert_eq(UiTheme.font_for(UiTheme.TYPE_NOTE), text)
+	assert_eq(UiTheme.font_for(UiTheme.TYPE_TITLE), font)
+	assert_eq(UiTheme.font_for(&""), font)
+	assert_eq(UiTheme.font_for(UiTheme.TYPE_DEBUG), ThemeDB.fallback_font)
+	# Las licencias viajan con el juego.
+	for path: String in ["res://licenses/OFL-Anton.txt", "res://licenses/OFL-Barlow.txt"]:
+		assert_true(FileAccess.file_exists(path), path)
+	# Medir un texto da algo con sentido.
 	var size: Vector2 = font.get_string_size(
 		CountdownOverlay.TEXT_ROUND_END,
 		HORIZONTAL_ALIGNMENT_LEFT,
@@ -176,7 +187,6 @@ func test_title_font_is_one_shared_system_font() -> void:
 		CountdownOverlay.ROUND_END_SIZE,
 	)
 	assert_gt(size.x, size.y, "el texto mide algo")
-	gut.p("fuente de titulos del sistema: '%s'" % UiTheme.get_title_font_name())
 
 
 func test_rig_follows_the_glow_setting() -> void:

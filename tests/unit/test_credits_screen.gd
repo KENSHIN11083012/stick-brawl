@@ -25,6 +25,8 @@ func test_names_the_team_and_every_third_party_piece_with_its_license() -> void:
 		"EOSG 2.3.1",
 		"EOS SDK 1.19.1.2",
 		"xaudio2_9redist.dll",
+		"Anton",
+		"Barlow",
 		"Open Sans",
 		"SIL Open Font License 1.1",
 	]:
@@ -37,7 +39,7 @@ func test_headings_are_shown_without_their_mark() -> void:
 	for line: String in CreditsScreen.LINES:
 		if line.begins_with(CreditsScreen.HEADING_MARK):
 			headings += 1
-	assert_eq(headings, 5, "equipo, motor, fuente, arte y sonido, IA")
+	assert_eq(headings, 5, "equipo, motor, fuentes, arte y sonido, IA")
 	for text: String in _screen.get_shown_text():
 		assert_false(text.begins_with(CreditsScreen.HEADING_MARK), "'%s' sale con la marca" % text)
 

@@ -30,18 +30,26 @@ ni librería de terceros, no se ha descargado nada, no se ha usado ninguna herra
 audio.** Los WAV que deja la prueba `test_sfx_export` en `.out\sfx\` (para oírlos fuera del juego) salen de esas mismas
 recetas y no se distribuyen con el juego.
 
-**Arte:** todo lo que se ve lo dibuja el propio juego por código, sin imágenes, texturas ni archivos de fuente
-de terceros y sin IA generativa de imagen: los stickmen (`src/stickman/stickman_view.gd`), las plataformas
+**Arte:** todo lo que se ve lo dibuja el propio juego por código, sin imágenes ni texturas de terceros y sin IA
+generativa de imagen (las únicas piezas de terceros son las dos fuentes de abajo): los stickmen (`src/stickman/stickman_view.gd`), las plataformas
 (`src/levels/level.gd`), el fondo de cada nivel —una viñeta oscura con un matiz por nivel—
 (`src/fx/backdrop_design.gd`, `src/fx/backdrop.gd`), las partículas, cuya única "textura" es un disco degradado
 creado al arrancar (`src/fx/fx_particles.gd`), y el resplandor, que es el glow del motor (`src/fx/fx_rig.gd`); el icono de la aplicación (`icon.png`) lo dibuja `src/debug/icon_maker.gd` (se regenera con el escenario `app_icon`).
 El estilo (fondo azul marino con viñeta, figuras finas y planas, rótulos en mayúsculas condensadas) sigue como
 referencia visual las capturas de un juego comercial que aportó Erick; no se ha copiado ningún recurso suyo.
 
-**Fuentes:** el juego no incluye ningún archivo de fuente (las de `addons/gut/fonts/` son del complemento de pruebas GUT y no van en la build). Los rótulos grandes (cuenta atrás, fin de ronda) usan
-`UiTheme.get_title_font()` (`src/ui/ui_theme.gd`), que pide al sistema la primera fuente instalada de Impact,
-Haettenschweiler o Arial Black (vienen con Windows; no se redistribuyen con el juego). Si no hay ninguna, y para
-el resto de textos, se usa la fuente por defecto de Godot (Open Sans, incluida en el motor; SIL OFL 1.1).
+**Fuentes:** el juego lleva dos fuentes libres en `assets/fonts/` (sub-fase 10h), las dos con la SIL Open Font
+License 1.1, cuyo texto va en `licenses/OFL-Anton.txt` y `licenses/OFL-Barlow.txt` y dentro del zip de la build:
+
+- **Anton** 2.116 (© 2020 The Anton Project Authors, https://github.com/googlefonts/AntonFont), para títulos,
+  rótulos, botones y el HUD (`UiTheme.get_title_font()`). Va con la caja vertical ajustada al rango de las letras
+  que usa el juego (ascendente 2254, descendente −260; ningún glifo cambia): la original deja 1,5 em por línea y
+  los menús no cabían en 1080 px. Anton no tiene nombre reservado, así que la versión ajustada conserva el nombre.
+- **Barlow SemiBold** 1.408 (© 2017 The Barlow Project Authors, https://github.com/jpt/barlow), sin cambios, para
+  los textos de ayuda y las notas (`UiTheme.get_text_font()`).
+
+Los datos de depuración usan la fuente por defecto de Godot (Open Sans, incluida en el motor; SIL OFL 1.1). Las
+fuentes de `addons/gut/fonts/` son del complemento de pruebas GUT y no van en la build.
 
 **Música:** los dos bucles (sala de entrada y resultados; ronda) los genera el propio juego por código, en un hilo
 al arrancar, con `src/fx/music_synth.gd` (acordes, bajo, notas sueltas y un latido hechos solo con senos y nada de

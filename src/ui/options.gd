@@ -27,7 +27,7 @@ const CONTROLS: StringName = &"controls"
 ## Clave de la fila "Calibrar mando" (tampoco es un ajuste): aprende el reposo de los sticks.
 const CALIBRATE: StringName = &"calibrate_pad"
 const TITLE: String = "OPCIONES"
-const HINT: String = "Arriba / abajo: moverse     Izquierda / derecha: cambiar     Enter o A: alternar     Esc o B: volver"
+const HINT: String = "Arriba / abajo: moverse     Izq. / der.: cambiar     Enter o A: alternar     Esc o B: volver"
 const LABELS: Dictionary[StringName, String] = {
 	Settings.MASTER_VOLUME: "Volumen general",
 	Settings.SFX_VOLUME: "Volumen de efectos",

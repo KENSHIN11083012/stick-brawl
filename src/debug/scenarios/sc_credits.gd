@@ -34,6 +34,8 @@ const MUST_SAY: PackedStringArray = [
 	"EOS SDK",
 	"Epic Games",
 	"xaudio2_9redist.dll",
+	"Anton",
+	"Barlow",
 	"Open Sans",
 	"SIL Open Font License 1.1",
 	"por codigo",

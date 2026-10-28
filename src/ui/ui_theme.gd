@@ -37,15 +37,16 @@ extends RefCounted
 ##   LineEdit, PanelContainer, HSlider, ProgressBar, CheckBox, CheckButton
 ##               oscuros y translucidos, con el acento en blanco.
 ##
-## La fuente (get_title_font) es una SystemFont: pide al sistema la primera que tenga de
-## TITLE_FONT_NAMES (Impact viene con Windows). No hay ningun archivo de fuente en el proyecto. Si
-## no hay ninguna, o no hay sistema al que pedirsela, el texto sale con la fuente por defecto del
-## motor, sin errores.
+## Las fuentes van con el juego (sub-fase 10h, assets/fonts, SIL OFL 1.1: licencias en licenses/):
+## Anton (get_title_font), condensada y muy gruesa, para todo lo que es rotulo, boton o titulo; y
+## Barlow SemiBold (get_text_font), mas abierta, para los textos de ayuda y las notas (font_for
+## dice cual lleva cada variante). Se ven igual en cualquier PC: no se piden al sistema.
 ##
 ## Los tamanos son para la base de 1920x1080 (la ventana de 1280x720 lo ve todo a 2/3).
 
-## Fuentes del sistema que valen para la interfaz, por orden de preferencia.
-const TITLE_FONT_NAMES: PackedStringArray = ["Impact", "Haettenschweiler", "Arial Black"]
+## Fuentes de la interfaz: titulos y rotulos, y textos de ayuda.
+const TITLE_FONT: FontFile = preload("res://assets/fonts/Anton-Regular.ttf")
+const TEXT_FONT: FontFile = preload("res://assets/fonts/Barlow-SemiBold.ttf")
 
 const TYPE_TITLE: StringName = &"UiTitle"
 const TYPE_HEADING: StringName = &"UiHeading"
@@ -57,6 +58,8 @@ const TYPE_BACKDROP_TEXT: StringName = &"UiBackdropText"
 const TYPE_DEBUG: StringName = &"UiDebug"
 const TYPE_ROW: StringName = &"UiRow"
 const TYPE_PANEL_CLEAR: StringName = &"UiPanelClear"
+## Variantes de etiqueta que van con la fuente de texto (Barlow) y no con la de titulos.
+const TEXT_FONT_TYPES: Array[StringName] = [TYPE_HINT, TYPE_NOTE]
 
 const SIZE_TITLE: int = 112
 const SIZE_HEADING: int = 72
@@ -113,28 +116,31 @@ const TEXT_STATES: Array[StringName] = [
 ## Marca que deja attach() en la capa: no se engancha dos veces.
 const META_ATTACHED: StringName = &"ui_theme_attached"
 
-static var _title_font: SystemFont = null
 static var _theme: Theme = null
 
 
-## Fuente de la interfaz (ver la cabecera). Se crea la primera vez que se pide.
+## Fuente de titulos, rotulos y botones (Anton). Siempre la misma instancia.
 static func get_title_font() -> Font:
-	if _title_font == null:
-		var font: SystemFont = SystemFont.new()
-		font.font_names = TITLE_FONT_NAMES
-		font.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
-		font.allow_system_fallback = true
-		_title_font = font
-	return _title_font
+	return TITLE_FONT
 
 
-## Nombre de la fuente del sistema que se esta usando, o "" si no hay ninguna de TITLE_FONT_NAMES
-## instalada (entonces se ve la fuente por defecto del motor).
+## Fuente de los textos de ayuda y las notas (Barlow SemiBold). Siempre la misma instancia.
+static func get_text_font() -> Font:
+	return TEXT_FONT
+
+
+## Nombre de la familia de la fuente de titulos ("Anton").
 static func get_title_font_name() -> String:
-	for font_name: String in TITLE_FONT_NAMES:
-		if not OS.get_system_font_path(font_name).is_empty():
-			return font_name
-	return ""
+	return TITLE_FONT.get_font_name()
+
+
+## La fuente que lleva una etiqueta de la variante `type` (&"" = la etiqueta normal).
+static func font_for(type: StringName) -> Font:
+	if type == TYPE_DEBUG:
+		return ThemeDB.fallback_font
+	if type in TEXT_FONT_TYPES:
+		return TEXT_FONT
+	return TITLE_FONT
 
 
 ## El tema de la interfaz. Se construye la primera vez que se pide.
@@ -236,6 +242,8 @@ static func _build_labels(theme: Theme) -> void:
 	_label_variation(theme, TYPE_VALUE, SIZE_ROW, COLOR_ACCENT)
 	_label_variation(theme, TYPE_BACKDROP_TEXT, SIZE_BACKDROP_TEXT, COLOR_BACKDROP_TEXT)
 	_label_variation(theme, TYPE_KEY, SIZE_TEXT, COLOR_INK)
+	for type: StringName in TEXT_FONT_TYPES:
+		theme.set_font(&"font", type, TEXT_FONT)
 	var key_box: UiButtonBox = _box(COLOR_FILL)
 	key_box.content_margin_left = 16.0
 	key_box.content_margin_right = 16.0

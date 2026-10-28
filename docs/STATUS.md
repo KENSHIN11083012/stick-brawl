@@ -24,6 +24,8 @@
 > **2026-10-28: sub-fase 10f hecha:** cripta y cementerio de fondo en los 7 mapas de Halloween (145-151). Ver la
 > última sección.
 > **2026-10-28: sub-fase 10g hecha:** salón del trono en los 4 mapas de los Jefes (160-163). Ver la última sección.
+> **2026-10-28: sub-fase 10h hecha:** Anton y Barlow van con el juego (adiós a Impact del sistema). Ver la última
+> sección.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -5030,4 +5032,22 @@ de los 4 mapas de los Jefes (ids 160-163).
   la semilla 10 en el gate.
 - Con esto los 7 temas con mapas propios tienen arte; Clásico sigue plano a propósito y Desierto, Invierno y Oeste
   esperan a tener mapas. Queda la 10h (logo e iconos de armas).
+- Gate: `Gate: import OK | lint OK | fmt OK | gut 2054/2054 | M1 297/297 | M2 177/177`.
+
+### 10h: Fuentes (2026-10-28, en `main`)
+
+Erick aprobó el 2026-10-28 partir lo que quedaba de la fase 10 en tres sub-fases: 10h fuentes, 10i logo e iconos de
+armas, 10j iconos de mando y teclado (Kenney Input Prompts). Esta es la primera.
+
+- **Fuentes con el juego** (`assets/fonts/`, SIL OFL 1.1; licencias en `licenses/OFL-Anton.txt` y
+  `licenses/OFL-Barlow.txt`, que `tools/export.ps1` mete en el zip): **Anton** para títulos, rótulos, botones y HUD
+  (`UiTheme.get_title_font()`) y **Barlow SemiBold** para las ayudas y las notas (`UiTheme.get_text_font()`;
+  `UiTheme.font_for` dice cuál lleva cada variante). Ya no se pide Impact al sistema: se ve igual en cualquier PC.
+- **Anton con la caja vertical ajustada** al rango de las letras que usa el juego, para que los menús quepan en
+  1080 px como con Impact. Detalle y medidas en `docs/TUNING.md`; origen y SHA-256 (original y ajustada) en
+  `VERSIONS.md`.
+- **Textos:** la ayuda de opciones abrevia "Izq. / der." y los créditos nombran las tres fuentes en una línea
+  (`CREDITS.md` reescrito). El capítulo 2.7 del documento del parcial (otra sesión) aún dice Impact.
+- **Pruebas:** `test_fx_look.gd` comprueba que las dos fuentes van con el juego y sus licencias; `ui_style`, que
+  cada texto lleva la fuente de su variante.
 - Gate: `Gate: import OK | lint OK | fmt OK | gut 2054/2054 | M1 297/297 | M2 177/177`.

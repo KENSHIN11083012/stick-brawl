@@ -250,7 +250,7 @@ func test_big_digits_fit_in_the_panel() -> void:
 
 func test_long_names_are_written_smaller_to_fit() -> void:
 	assert_eq(Hud.fit_font_size("Ana", 200.0), Hud.NAME_SIZE)
-	var long_size: int = Hud.fit_font_size("WWWWWWWWWWWWWWWW", 200.0)
+	var long_size: int = Hud.fit_font_size("WWWWWWWWWWWWWWWW", 150.0)
 	assert_between(long_size, Hud.MIN_NAME_SIZE, Hud.NAME_SIZE - 1, "16 letras anchas: mas pequeno")
 	assert_eq(Hud.fit_font_size("WWWWWWWWWWWWWWWW", 20.0), Hud.MIN_NAME_SIZE, "nunca ilegible")
 	assert_eq(Hud.fit_font_size("", 0.0), Hud.NAME_SIZE)

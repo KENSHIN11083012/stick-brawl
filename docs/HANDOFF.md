@@ -25,7 +25,8 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
   común de los paisajes en `ThemeScenery`). **10c hecha:** el Castillo (`StoneSkin`, `CastleBackdrop`). **10d hecha:** el Láser (`LabSkin`,
   `LaserBackdrop`). **10e hecha:** la Lava (`BasaltSkin`, `LavaBackdrop`).
   **10f hecha:** Halloween (`GraveSkin`, `HalloweenBackdrop`). **10g hecha:** los Jefes
-  (`ThroneSkin`, `BossBackdrop`). Fase 11: falta que Erick pruebe la build de itch.io en otro PC.
+  (`ThroneSkin`, `BossBackdrop`). **10h hecha:** fuentes Anton y Barlow con el juego. Quedan la 10i
+  (logo e iconos de armas) y la 10j (iconos de mando de Kenney). Fase 11: falta que Erick pruebe la build de itch.io en otro PC.
 - **De otra sesión, no tocar aquí:** el arte definitivo (`docs/research/investigacion_arte_2026-10.md`, sección
   "Arte definitivo" de `docs/ESTILO.md`) y la intro al estilo Alan Becker. Sus archivos sin commitear (`AGENTS.md`,
   cambios de `docs/ESTILO.md`, la investigación) no van en los commits de las sub-fases.
