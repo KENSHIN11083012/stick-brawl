@@ -155,4 +155,6 @@ static func make_skin(theme: int) -> LevelSkin:
 			return BasaltSkin.new()
 		Id.HALLOWEEN:
 			return GraveSkin.new()
+		Id.BOSS:
+			return ThroneSkin.new()
 	return LevelSkin.new()

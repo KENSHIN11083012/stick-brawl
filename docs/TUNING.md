@@ -2481,3 +2481,23 @@ Qué cambia y por qué:
   jugador (mínimo 3); los 7 mapas del tema (145-151) válidos y con la misma colisión que en plano; Bosque, Fábrica,
   Castillo, Láser y Lava siguen igual (huellas en `CHECKSUMS`). p95 2,28 ms en el 145 con 4 jugadores y ráfagas
   (umbral 8,3 ms); ningún frame de más de 33 ms.
+
+## Arte de los Jefes (sub-fase 10g, 2026-10-28)
+
+> Se mide con `theme_art` (M1, semilla 10 = el tema), `test_theme_art.gd` y, con ventana, `fx_showcase` (semilla 30
+> con `--level=160`).
+
+- **Salón del trono (`ThroneSkin`):** losas de piedra pulida en filas de 60 px de alto y 120-210 px de ancho (la
+  mitad en filas alternas), con el tono variando (hasta un 55 %) y un reflejo en diagonal de 3 px en la mitad de las
+  losas. Arriba (donde se pisa), alfombra granate de 7 px con un ribete dorado de 2 px debajo. Las atravesables,
+  losa con los cantos dorados y un rombo de 4 px cada 64 px. Relleno `#4f454f` (luminancia ~0,07, la del gris de
+  antes).
+- **Salón de fondo (`BossBackdrop`, semilla 1061):** lejos, una columnata de arcos de medio punto (una columna de
+  30 x 330 px cada 170 px, arcos de 22 px y cornisa de 18 px); en medio, una escalinata de 4 peldaños (60 x 16 px)
+  y 1000 px de ancho en el centro, hasta 4 braseros de 110-150 px con su llama fuera de ella y 4 estandartes de
+  70 x 300 px a más de 520 px del centro; cerca y a más de 680 px del centro, 4 columnas de 110-140 px de grueso
+  con basa y capitel y 2 lámparas de hierro con cadenas de 160-280 px.
+- **Medido:** luminancia de las capas 0,0137 / 0,0061 / 0,0020 (tope 0,048); contraste mínimo 4,64 con un color de
+  jugador (mínimo 3); los 4 mapas del tema (160-163) válidos y con la misma colisión que en plano; Bosque, Fábrica,
+  Castillo, Láser, Lava y Halloween siguen igual (huellas en `CHECKSUMS`). p95 2,51 ms en el 160 con 4 jugadores y
+  ráfagas (umbral 8,3 ms); ningún frame de más de 33 ms.

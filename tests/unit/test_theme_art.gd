@@ -15,6 +15,7 @@ const CHECKSUMS: Dictionary[int, String] = {
 	LevelTheme.Id.LASER: "db2b2f9331226d32",
 	LevelTheme.Id.LAVA: "3cc464336c673f8a",
 	LevelTheme.Id.HALLOWEEN: "fd7cdd194b280812",
+	LevelTheme.Id.BOSS: "abbfd5dec55258af",
 }
 
 
@@ -215,6 +216,8 @@ static func _expected_skin(theme: int) -> Script:
 			return BasaltSkin
 		LevelTheme.Id.HALLOWEEN:
 			return GraveSkin
+		LevelTheme.Id.BOSS:
+			return ThroneSkin
 	return LevelSkin
 
 

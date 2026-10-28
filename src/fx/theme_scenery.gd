@@ -108,7 +108,7 @@ static func has_scenery(theme: int) -> bool:
 	match theme:
 		LevelTheme.Id.WOODS, LevelTheme.Id.FACTORY, LevelTheme.Id.CASTLE, LevelTheme.Id.LASER, LevelTheme \
 				.Id \
-				.LAVA, LevelTheme.Id.HALLOWEEN:
+				.LAVA, LevelTheme.Id.HALLOWEEN, LevelTheme.Id.BOSS:
 			return true
 	return false
 
@@ -128,6 +128,8 @@ static func build_for(theme: int) -> Array[BackdropDesign.Layer]:
 			return LavaBackdrop.build_layers()
 		LevelTheme.Id.HALLOWEEN:
 			return HalloweenBackdrop.build_layers()
+		LevelTheme.Id.BOSS:
+			return BossBackdrop.build_layers()
 	var none: Array[BackdropDesign.Layer] = []
 	return none
 

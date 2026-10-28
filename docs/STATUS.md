@@ -23,6 +23,7 @@
 > última sección.
 > **2026-10-28: sub-fase 10f hecha:** cripta y cementerio de fondo en los 7 mapas de Halloween (145-151). Ver la
 > última sección.
+> **2026-10-28: sub-fase 10g hecha:** salón del trono en los 4 mapas de los Jefes (160-163). Ver la última sección.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -5012,3 +5013,21 @@ mapas de Halloween (ids 145-151).
 - **Pruebas:** `test_theme_art.gd` cubre Halloween (huella `fd7cdd194b280812` en `CHECKSUMS`) y `theme_art` suma la
   semilla 9 en el gate.
 - Gate: `import OK | lint OK | fmt OK | gut 2054/2054 | M1 296/296 | M2 177/177`.
+
+### 10g: Jefes (2026-10-28, en `main`)
+
+Séptimo y último tema del arte definitivo (serie 10b-10h aprobada por Erick el 2026-10-27). Solo cambia el aspecto
+de los 4 mapas de los Jefes (ids 160-163).
+
+- **Plataformas del salón del trono** (`src/levels/skins/throne_skin.gd`, `ThroneSkin`): losas de piedra pulida con
+  reflejos y una alfombra granate arriba con ribete dorado debajo; las atravesables, losa con cantos dorados y
+  rombos. La colisión no cambia.
+- **Salón de fondo** (`src/fx/boss_backdrop.gd`, `BossBackdrop`): columnata con arcos lejos; escalinata, braseros y
+  estandartes en medio; columnas enormes y lámparas de hierro colgando cerca, solo a los lados.
+- **Medido:** luminancia 0,0137 / 0,0061 / 0,0020 (tope 0,048), contraste mínimo 4,64 (mínimo 3), p95 2,51 ms en el
+  mapa 160 con 4 jugadores (umbral 8,3 ms). Detalle en `docs/TUNING.md`.
+- **Pruebas:** `test_theme_art.gd` cubre los Jefes (huella `abbfd5dec55258af` en `CHECKSUMS`) y `theme_art` suma
+  la semilla 10 en el gate.
+- Con esto los 7 temas con mapas propios tienen arte; Clásico sigue plano a propósito y Desierto, Invierno y Oeste
+  esperan a tener mapas. Queda la 10h (logo e iconos de armas).
+- Gate: `Gate: import OK | lint OK | fmt OK | gut 2054/2054 | M1 297/297 | M2 177/177`.
