@@ -13,6 +13,8 @@
 > Gate verde al cuarto intento (`M2 177/177`, intermitente `guns2/lag_late` 5/5). Los tres primeros fallaron solo en
 > M2 por carga del PC: un gate de diagnóstico sobre `main` sin la 10a también falló en red (`guns2/lag_late` 3 de 5).
 > Con el PC libre (sin Wallpaper Engine, Epic, CurseForge ni Steam) pasó. Para gates: cerrar esos programas antes.
+> **2026-10-27: sub-fase 10b hecha:** chapa remachada y fábrica de fondo en los 12 mapas de la Fábrica (35-46);
+> lo común de los paisajes pasa a `ThemeScenery`. Ver la última sección.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -4904,3 +4906,30 @@ Bosque (ids 10-13); los demás temas siguen igual.
 - Gate: `import OK | lint OK | fmt OK | gut 2051/2051 | M1 291/291 | M2 177/177 (intermitentes: guns2/lag_late 5/5)`.
 - **Pendiente de Erick:** comparar las capturas con las del original y decir si sigue (los otros 10 temas) o qué
   cambia. Siguen sin decidir la fuente (Impact o Anton + Barlow) y los iconos de mando (Kenney o código).
+
+### 10b: Fábrica (2026-10-27, en `main`)
+
+Segundo tema del arte definitivo (Erick aprobó el 2026-10-27 el Bosque y toda la serie 10b-10h, un tema por
+sub-fase). Solo cambia el aspecto de los 12 mapas de la Fábrica (ids 35-46).
+
+- **Plataformas de chapa** (`src/levels/skins/metal_skin.gd`, `MetalSkin`): paneles remachados, chapa estriada arriba
+  y franja de aviso abajo en los bloques altos; las atravesables, pasarela de rejilla. La colisión no cambia.
+- **Fábrica de fondo** (`src/fx/factory_backdrop.gd`, `FactoryBackdrop`): naves, chimeneas y depósitos lejos; tuberías,
+  silos y engranajes en medio; torres de celosía con grúa y engranajes grandes cerca, solo a los lados.
+- **Lo común de los paisajes** pasa a `src/fx/theme_scenery.gd` (`ThemeScenery`, el nodo que ahora va en `Backdrop`):
+  capas en pantalla, colores por tema, paralaje, la franja libre de arriba, el centro libre de la capa cercana, la
+  huella y los ayudantes de dibujo (polígono, caja, círculo, barra, suelo, reparto). `WoodsBackdrop` y
+  `FactoryBackdrop` solo construyen sus capas (`build_layers`); el bosque sale idéntico (misma huella). El azar sin
+  estado de las juntas pasa a `LevelSkin.noise` y `LevelSkin.key_of`, para todos los aspectos.
+- **Medido:** luminancia 0,0166 / 0,0071 / 0,0024 (tope 0,048), contraste mínimo 4,44 (mínimo 3), p95 2,52 ms en el
+  mapa 35 con 4 jugadores (umbral 8,3 ms). Detalle en `docs/TUNING.md`.
+- **Pruebas:** `test_theme_art.gd` (9 tests, para todos los temas con arte: aspecto propio, colisión igual, huella
+  fija en `CHECKSUMS`, oscuridad, franja y centro libres, paralaje) y el escenario `theme_art` (M1; la semilla es el
+  id del tema: 3; con `-Visual` deja capturas en `.out/shots/art/`). `test_woods_art.gd` queda en lo propio del
+  Bosque; `woods_art` es ahora `theme_art` con el tema fijo.
+- **Arreglo de una prueba de red** (`src/debug/trap_scenario.gd`, `lethal_touch`): `trap_lava/victim_host` fallaba
+  2 de 5 veces con "B (con escudo): la trampa no lo mato" (también antes de la 10b). Era una carrera del guion: el
+  proceso que no simula a la víctima podía ir un tick por detrás, recibir el KO antes de entrar a esperarlo y
+  quedarse esperando otro. Ahora se espera ese KO concreto (jugador y vida), no "uno más que antes". Los 16 pares
+  de red que usan `lethal_touch` (lava, láser, aplastador, barrido, jefes) pasan, la lava 5 de 5. El juego no cambia.
+- Gate: `import OK {{GATE}} lint OK {{GATE}} fmt OK {{GATE}} gut 2054{{GATE}}2054 {{GATE}} M1 292{{GATE}}292 {{GATE}} M2 177{{GATE}}177`.

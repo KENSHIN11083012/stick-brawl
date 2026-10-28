@@ -360,6 +360,9 @@ $scenarios = @(
     # Sub-fase 10a: arte del Bosque (madera en los mapas 10-13, bosque de fondo en capas con paralaje, oscuro
     # para que se vea a los cuatro jugadores; los demas temas sin cambios).
     @{ Name = 'woods_art'; Seconds = 30; Seeds = @(1) },
+    # Sub-fases 10b-10g: arte de cada tema (aspecto propio, paisaje oscuro en capas, colision igual en todos sus
+    # mapas, los demas temas sin cambios). La semilla es el tema (LevelTheme.Id): 3 Fabrica.
+    @{ Name = 'theme_art'; Seconds = 30; Seeds = @(3) },
     # Sub-fase L7: los guardianes del trono en "La puerta del castillo" (160): la onda del Portero da una vez,
     # cinco golpes fuertes entre ondas lo marean, mareado no da y al pasar la hora vuelve entero. Semilla 2:
     # espejado.

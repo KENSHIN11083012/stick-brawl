@@ -196,14 +196,14 @@ func test_backdrop_node_shows_and_clears_a_design() -> void:
 	assert_eq(backdrop.layer, Backdrop.LAYER_INDEX)
 	assert_lt(backdrop.layer, 0, "va por detras del mundo")
 	assert_false(backdrop.follow_viewport_enabled, "va pegado a la pantalla, no al mundo")
-	# La vineta, el bosque (solo en los mapas del Bosque, sub-fase 10a) y el dibujo tenue del viaje de
-	# la corona (docs/LORE.md). Sin nivel del Bosque, el bosque no se ve.
+	# La vineta, el paisaje del tema (solo en los temas con arte, fase 10) y el dibujo tenue del viaje
+	# de la corona (docs/LORE.md). Sin nivel, el paisaje no se ve.
 	assert_eq(
 		backdrop.get_child_count(),
 		3,
-		"la vineta, el bosque y el viaje de la corona, nada mas",
+		"la vineta, el paisaje y el viaje de la corona, nada mas",
 	)
-	assert_false(backdrop.get_woods().visible, "sin nivel del Bosque no hay bosque")
+	assert_false(backdrop.get_scenery().visible, "sin nivel no hay paisaje")
 	assert_not_null(backdrop.get_story())
 	var design: BackdropDesign = BackdropDesign.build(3)
 	var screen: Vector2 = backdrop.get_viewport().get_visible_rect().size

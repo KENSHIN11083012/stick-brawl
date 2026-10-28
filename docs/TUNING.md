@@ -2385,3 +2385,22 @@ Qué cambia y por qué:
   `Camera2D.global_position` (la sacudida va en `offset` y no mueve el bosque).
 - **Medido:** luminancia 0,0188 / 0,0088 / 0,0032 (tope 0,048); contraste en imagen 4,08-13,40 (mínimo 3); p95
   2,28-2,41 ms con 4 jugadores (umbral 8,3 ms).
+
+## Arte de la Fábrica (sub-fase 10b, 2026-10-27)
+
+> Se mide con `theme_art` (M1, semilla 3 = el tema), `test_theme_art.gd` y, con ventana, `fx_showcase` (semilla 30
+> con `--level=35`). Desde la 10b, lo común a todos los paisajes (lienzo, capas, colores, paralaje, franja de
+> arriba, centro libre y la huella) vive en `ThemeScenery`; cada tema solo dibuja sus siluetas.
+
+- **Chapa (`MetalSkin`):** paneles en filas de 64 px de alto y 96-176 px de ancho, remaches de 4 px a 7 px de cada
+  esquina; chapa estriada de 8 px arriba (donde se pisa); franja de aviso de 12 px abajo, solo en bloques de 90 px o
+  más, con el amarillo apagado (`#94731f`); las atravesables, pasarela de rejilla. Relleno `#4d5259` (luminancia
+  ~0,08, la del gris de antes).
+- **Fábrica de fondo (`FactoryBackdrop`, semilla 3511):** lejos, naves de 150-300 x 130-290 px con tejado plano, a
+  dos aguas o en diente de sierra, 9 chimeneas de 330-560 px y 3 depósitos de agua; en medio, 4 tramos de tubería,
+  7 silos y 4 engranajes (la capa media, al 70 % en el centro); cerca y a más de 640 px del centro, 6 torres de
+  celosía (la mitad con brazo de grúa, cadena y gancho hacia dentro) y 4 engranajes grandes.
+- **Medido:** luminancia de las capas 0,0166 / 0,0071 / 0,0024 (tope 0,048); contraste mínimo 4,44 con un color de
+  jugador (mínimo 3); los 12 mapas del tema (35-46) válidos y con la misma colisión que en plano; el Bosque sigue
+  igual (huella `1d0784738f56c6fd`). p95 2,52 ms en el 35 con 4 jugadores y ráfagas (umbral 8,3 ms); ningún frame
+  de más de 33 ms.

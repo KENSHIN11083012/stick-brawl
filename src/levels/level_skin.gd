@@ -40,3 +40,17 @@ func draw_solid(canvas: CanvasItem, rect: Rect2) -> void:
 func draw_oneway(canvas: CanvasItem, rect: Rect2) -> void:
 	canvas.draw_rect(rect, Color(oneway_color, ONEWAY_BODY_ALPHA))
 	canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x, ONEWAY_SLAB_HEIGHT)), oneway_color)
+
+
+## Numero propio de cada pieza, sacado de su posicion: el mismo mapa da siempre las mismas juntas.
+static func key_of(rect: Rect2) -> int:
+	return roundi(rect.position.x) * 92821 + roundi(rect.position.y) * 68917
+
+
+## Valor entre 0 y 1 que depende solo de `a` y `b` (un hash entero): sin estado y sin azar. Lo usan
+## los aspectos de cada tema para repartir juntas, vetas y remaches.
+static func noise(a: int, b: int) -> float:
+	var value: int = (a * 73856093) ^ (b * 19349663)
+	value = (value ^ (value >> 13)) * 1274126177
+	value = value ^ (value >> 16)
+	return float(value & 0xFFFF) / 65535.0

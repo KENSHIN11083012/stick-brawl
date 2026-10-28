@@ -167,21 +167,25 @@ func wait_commits(count: int, what: String, timeout_ticks: int = HIT_WAIT_TICKS)
 ## (dentro de la trampa) hasta que el host lo mata; todos los procesos esperan a verlo reaparecer en
 ## su vida nueva, donde decida el arbitro. Apunta un problema si no muere en
 ## `timeout_ticks`.
+##
+## Se espera ESE KO (el de esa vida del jugador), no "uno mas que antes": en red, el proceso que no
+## simula al jugador puede ir un tick por detras y recibir el KO antes de llegar aqui.
 func lethal_touch(
 	player_id: int,
 	hip: Vector2,
 	what: String,
 	timeout_ticks: int = WAIT_TICKS,
 ) -> void:
-	_expected_lives[player_id] = (_expected_lives.get(player_id, 0) + 1) % 256
-	var kos_before: int = trap_kos.size()
+	var dying_life: int = _expected_lives.get(player_id, 0)
+	_expected_lives[player_id] = (dying_life + 1) % 256
+	var ko: String = "%d:%d" % [player_id, dying_life]
 	var waited: int = 0
-	while trap_kos.size() == kos_before and waited < timeout_ticks:
+	while not trap_kos.has(ko) and waited < timeout_ticks:
 		if owns(player_id) and spawner.get_player_node(player_id) != null:
 			place(player_id, hip)
 		await stepped
 		waited += 1
-	expect(trap_kos.size() > kos_before, "%s: la trampa no lo mato" % what)
+	expect(trap_kos.has(ko), "%s: la trampa no lo mato" % what)
 	# Solo que haya reaparecido (el KO ya lo dice trap_kos): si el guion pide otra reaparicion justo
 	# despues, la vida nueva llega sin invencibilidad y "reaparecido e invencible" no se cumpliria.
 	await wait_until(
