@@ -30,6 +30,8 @@
 > Ver la última sección.
 > **2026-10-28: sub-fase 10j hecha y fase 10 cerrada:** iconos de Kenney en la pantalla de controles. Etiqueta
 > `fase-10` puesta. Ver la última sección.
+> **2026-10-28: fase 11, todo hecho menos lo que es de Erick.** 11a–11d cerradas; falta probar el zip en un
+> PC sin Godot y decidir si se sube una build nueva a itch.io. Ver la última sección.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -5105,3 +5107,25 @@ armas, 10j iconos de mando y teclado (Kenney Input Prompts). Esta es la primera.
   queda plano.
 - **Pendiente de Erick:** jugar 10 minutos y dar sus 3 respuestas sobre la sensación (cierre de fase); probar la
   build de itch.io en otro PC (fase 11); el OK para hacer público el repositorio.
+
+### Estado de la fase 11 (2026-10-28)
+
+- **Gate de la fase (PLAN, tabla de fases):** "el transporte entra sin tocar nada fuera de `src/net/` y el lobby; el
+  zip arranca en un PC sin Godot".
+  - Transporte: hecho. EOS (11b, 11c, ADR-008) vive en `src/net/transports/` y el lobby; Erick jugó por internet con
+    código de 6 letras entre este PC y su portátil, en redes distintas (cierre de la 11c, 2026-10-19).
+  - Build publicable: hecha. 11a (nombre), 11d (itch.io con butler, ADR-009) y la versión 1.0.0 (`87a14fb`, en itch.io
+    y en la release de GitHub).
+  - **"Arranca en un PC sin Godot": a medias.** La build del 2026-10-19 arrancó en el portátil de Erick (11c), pero
+    no consta si ese PC tenía Godot, y la build de itch.io no se ha probado fuera de este PC (casilla abierta en
+    `docs/ITCH.md`). Desde aquí no hay otro PC ni Windows Sandbox (activarlo es un ajuste del sistema y es de Erick).
+    Por eso la etiqueta `fase-11` no se pone todavía.
+- **La build de itch.io es la 1.0.0:** no trae nada de la fase 10 (13 commits después en `main`). Subir una build
+  nueva (`tools\export.ps1`, `smoke_build.ps1` y `publish_itch.ps1`) publica contenido, así que espera el OK de Erick.
+- **Pendiente de Erick:**
+  - Probar el zip en otro PC: descargarlo de itch.io, descomprimirlo, abrir `super-stick-brawl.exe`, jugar una partida
+    local y crear una sala por internet. Con eso se marca la última casilla de `docs/ITCH.md` y se pone `fase-11`.
+  - Decir si se sube a itch.io una build con el arte de la fase 10.
+  - La casilla de `docs/ITCH.md` sobre las credenciales de EOS que van dentro del juego: es suya (saberlo y aceptarlo).
+  - Jugar 10 minutos y dar las 3 respuestas del cierre de la fase 10.
+  - El OK para hacer público el repositorio.
