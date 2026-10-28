@@ -2534,3 +2534,14 @@ Qué cambia y por qué:
   4 sublíneas por píxel. Las armas más de 3 veces más largas que altas van en diagonal (−45°): en horizontal la
   lanza llenaba el 2,6 % de su celda; en diagonal, la más fina llena el 4,5 % (mínimo 3 %). Sale en 49 ms y siempre
   igual (huella en `test_brand_art.gd`).
+
+## Iconos de teclas y mando (sub-fase 10j, 2026-10-28)
+
+> Se mide con `controls_icons` (M1), `ui_style`, `credits` y `test_input_prompts.gd`.
+
+- **Imagen (`InputPrompts`):** 27 iconos de Kenney Input Prompts 1.5A de 64 px en 8 columnas (512 × 256 px,
+  12 205 bytes). Cada celda tiene entre el 15 % y el 95 % de píxeles pintados (ni vacía ni un cuadrado lleno), y
+  todos los iconos de la imagen se usan en la tabla.
+- **Tabla de controles:** iconos de 60 px con 6 px entre ellos; la fila pasa de 52 a 60 px. 23 de las 24 celdas
+  van con iconos (la de "Última dirección" del teclado 2 sigue en texto, en su caja). Tabla de 1342 × 567 px; margen
+  al borde 73 px en 1080. La barra entre dos iconos va en blanco: en gris contrastaba 4,43 en píxeles (mínimo 4,5).

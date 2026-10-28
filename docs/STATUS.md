@@ -28,6 +28,8 @@
 > sección.
 > **2026-10-28: sub-fase 10i hecha:** logo dibujado por código en el menú y la intro, y hoja de iconos de armas.
 > Ver la última sección.
+> **2026-10-28: sub-fase 10j hecha y fase 10 cerrada:** iconos de Kenney en la pantalla de controles. Etiqueta
+> `fase-10` puesta. Ver la última sección.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -5070,3 +5072,36 @@ armas, 10j iconos de mando y teclado (Kenney Input Prompts). Esta es la primera.
 - Cambio respecto al plan: el logo no se lee de un PNG horneado; se dibuja en vivo, y el PNG lo saca el escenario
   con ventana (sin ventana Godot no pinta texto a imagen).
 - Gate: `Gate: import OK | lint OK | fmt OK | gut 2060/2060 | M1 298/298 | M2 177/177`.
+
+### 10j: Iconos de teclas y mando (2026-10-28, en `main`)
+
+- **Iconos** (`src/ui/input_prompts.gd`, `InputPrompts`): los 27 iconos de Kenney Input Prompts 1.5A (CC0) que usa
+  la tabla (letras, espacio, Esc, Ctrl, flechas, botones del ratón y botones, sticks y cruceta del mando de Xbox),
+  juntos en una sola imagen (`assets/ui/input_prompts.png`), para no meter 27 PNG sueltos con sus `.import`. Cada
+  tecla, botón del ratón o botón del mando sabe su icono; lo que no tiene icono devuelve "" y sale en texto.
+- **Pantalla de controles:** cada celda pinta los iconos de las mismas teclas que nombra su texto (`get_cell_icons`
+  sale de los proveedores de entrada, como el texto), con una barra entre dos que hacen lo mismo. El texto queda
+  como ayuda al pasar el ratón. "Última dirección" (teclado 2) no es una tecla y sigue en texto.
+- **Licencia y créditos:** `licenses/Kenney-Input-Prompts.txt` (el `License.txt` del zip) va en el zip de la build;
+  `CREDITS.md`, la pantalla de créditos y `VERSIONS.md` (SHA del zip, de la imagen y de la licencia) lo citan.
+- **Escenario `controls_icons`** (en el gate): 23 celdas con iconos, cada icono de 60 px, dentro de su celda y de la
+  pantalla, sin pisar a otro. `ui_style` cuenta las celdas con iconos como cajas de tecla y no toma los iconos por un
+  fondo; `credits` exige "Kenney" y "CC0".
+- **Pruebas:** `test_input_prompts.gd` (cada celda de la imagen tiene su icono, los mapas apuntan a iconos que
+  existen, lo que no tiene icono sale en texto, cada celda usa los iconos de sus teclas y tantas barras como " / "
+  tiene su texto, y la imagen no lleva iconos que no se usen).
+- Cambio respecto al plan: en vez de un PNG por icono, una sola imagen con los 27 (el plan pedía solo los PNG que se
+  usaran; así siguen siendo solo esos y la sub-fase no pasa de 6 archivos nuevos).
+- Gate: `Gate: import OK | lint OK | fmt OK | gut 2067/2067 | M1 299/299 | M2 177/177`.
+
+### Cierre de la fase 10 (2026-10-28)
+
+- **Hecho:** temas de los mapas (10a–10g: Bosque, Fábrica, Castillo, Láser, Lava, Halloween y Jefes), fuentes Anton
+  y Barlow (10h), logo e iconos de armas (10i) e iconos de teclas y mando (10j). Etiqueta `fase-10`.
+- **Gate de la fase (PLAN, tabla de fases):** cada asset figura en `CREDITS.md` (las dos fuentes y los iconos de
+  Kenney son lo único de terceros; lo demás se dibuja por código), y con 4 jugadores y ventana el p95 por frame
+  quedó entre 2,27 y 2,52 ms en cada tema (umbral 8,3 ms).
+- **Fuera de la fase, a propósito:** Desierto, Invierno y Oeste no llevan arte hasta que tengan mapas; Clásico se
+  queda plano.
+- **Pendiente de Erick:** jugar 10 minutos y dar sus 3 respuestas sobre la sensación (cierre de fase); probar la
+  build de itch.io en otro PC (fase 11); el OK para hacer público el repositorio.

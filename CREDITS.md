@@ -31,7 +31,7 @@ audio.** Los WAV que deja la prueba `test_sfx_export` en `.out\sfx\` (para oírl
 recetas y no se distribuyen con el juego.
 
 **Arte:** todo lo que se ve lo dibuja el propio juego por código, sin imágenes ni texturas de terceros y sin IA
-generativa de imagen (las únicas piezas de terceros son las dos fuentes de abajo): los stickmen (`src/stickman/stickman_view.gd`), las plataformas
+generativa de imagen (las únicas piezas de terceros son las dos fuentes y los iconos de teclas y mando de abajo): los stickmen (`src/stickman/stickman_view.gd`), las plataformas
 (`src/levels/level.gd`), el fondo de cada nivel —una viñeta oscura con un matiz por nivel—
 (`src/fx/backdrop_design.gd`, `src/fx/backdrop.gd`), las partículas, cuya única "textura" es un disco degradado
 creado al arrancar (`src/fx/fx_particles.gd`), y el resplandor, que es el glow del motor (`src/fx/fx_rig.gd`); el icono de la aplicación (`icon.png`) lo dibuja `src/debug/icon_maker.gd` (se regenera con el escenario `app_icon`). El logo (`src/ui/logo_view.gd`, con la fuente Anton y la
@@ -39,6 +39,13 @@ corona del juego) y la hoja de iconos de armas (`src/fx/weapon_sheet.gd`, las si
 los dibuja el juego; el escenario `brand_art` los guarda como PNG.
 El estilo (fondo azul marino con viñeta, figuras finas y planas, rótulos en mayúsculas condensadas) sigue como
 referencia visual las capturas de un juego comercial que aportó Erick; no se ha copiado ningún recurso suyo.
+
+**Iconos de teclas y mando:** la pantalla de controles pinta cada tecla, botón del ratón y botón del mando con su
+icono de **Input Prompts 1.5A** de Kenney (www.kenney.nl, CC0 1.0: dominio público; sub-fase 10j). Solo van los 27
+que usa la tabla, juntos en una imagen (`assets/ui/input_prompts.png`, armada con los PNG de 64 px de las carpetas
+"Keyboard & Mouse/Default" y "Xbox Series/Default" del pack, sin cambios); la lista y el orden están en
+`src/ui/input_prompts.gd`. La licencia va en `licenses/Kenney-Input-Prompts.txt` y dentro del zip de la build.
+CC0 no obliga a citar al autor; se cita igual.
 
 **Fuentes:** el juego lleva dos fuentes libres en `assets/fonts/` (sub-fase 10h), las dos con la SIL Open Font
 License 1.1, cuyo texto va en `licenses/OFL-Anton.txt` y `licenses/OFL-Barlow.txt` y dentro del zip de la build:

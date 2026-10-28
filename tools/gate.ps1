@@ -366,6 +366,9 @@ $scenarios = @(
     # Sub-fase 10i: logo (LogoView, dos lineas del mismo ancho, cabe en pantalla) y hoja de siluetas de armas
     # (WeaponSheet, siempre igual y con silueta en cada celda). Deja .out\brand\weapons.png.
     @{ Name = 'brand_art'; Seconds = 15; Seeds = @(1) },
+    # Sub-fase 10j: iconos de Kenney en la pantalla de controles (todas las celdas con teclas menos una, cada
+    # icono de su tamano, dentro de su celda y sin pisar a otro).
+    @{ Name = 'controls_icons'; Seconds = 15; Seeds = @(1) },
     # Sub-fase L7: los guardianes del trono en "La puerta del castillo" (160): la onda del Portero da una vez,
     # cinco golpes fuertes entre ondas lo marean, mareado no da y al pasar la hora vuelve entero. Semilla 2:
     # espejado.

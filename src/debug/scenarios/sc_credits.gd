@@ -38,6 +38,8 @@ const MUST_SAY: PackedStringArray = [
 	"Barlow",
 	"Open Sans",
 	"SIL Open Font License 1.1",
+	"Kenney",
+	"CC0",
 	"por codigo",
 	"IA",
 ]

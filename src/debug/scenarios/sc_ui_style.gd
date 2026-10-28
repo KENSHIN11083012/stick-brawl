@@ -487,8 +487,8 @@ func _check_controls_screen(screen: String, options: Options) -> void:
 	var grid: GridContainer = null
 	for control: Control in inside:
 		if (
-			control is ColorRect or control is Panel
-			or control is PanelContainer or control is TextureRect
+			control is ColorRect or control is Panel or control is PanelContainer
+			or (control is TextureRect and not _is_prompt(control))
 		):
 			_problems.append("%s: la tabla trae un fondo propio (%s)" % [screen, control.name])
 		if control is GridContainer:
@@ -505,8 +505,11 @@ func _check_controls_screen(screen: String, options: Options) -> void:
 				key_width = label.size.x
 			elif absf(label.size.x - key_width) > 0.5:
 				uneven += 1
-	var wanted: int = ControlsScreen.get_row_count() * (ControlsScreen.COLUMNS - 1)
+	# Cada tecla va en su caja o con su icono (sub-fase 10j).
+	var icon_cells: int = table.get_icon_cell_count()
+	var wanted: int = ControlsScreen.get_row_count() * (ControlsScreen.COLUMNS - 1) - icon_cells
 	metrics["%s_key_boxes" % screen] = keys
+	metrics["%s_icon_cells" % screen] = icon_cells
 	metrics["%s_key_box_width" % screen] = snappedf(key_width, 0.1)
 	_expect(titles == 1, "%s: %d titulos de pantalla (se esperaba 1)" % [screen, titles])
 	_expect(keys == wanted, "%s: %d cajas de tecla (se esperaban %d)" % [screen, keys, wanted])
@@ -535,6 +538,13 @@ func _check_controls_screen(screen: String, options: Options) -> void:
 			seen_below += 1
 	metrics["%s_rows_seen_below" % screen] = seen_below
 	_expect(seen_below == 0, "%s: se ven %d filas de las opciones debajo" % [screen, seen_below])
+
+
+## Verdadero si es un icono de tecla o boton (InputPrompts) y no un fondo.
+func _is_prompt(control: Control) -> bool:
+	var picture: TextureRect = control as TextureRect
+	var texture: AtlasTexture = picture.texture as AtlasTexture if picture != null else null
+	return texture != null and texture.atlas == InputPrompts.get_atlas()
 
 # --- Muestra del tema ---
 

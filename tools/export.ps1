@@ -115,6 +115,7 @@ if (-not $NoZip) {
         @{ Path = (Join-Path $project 'licenses\godot-LICENSE.txt'); Name = 'licenses/godot-LICENSE.txt' },
         @{ Path = (Join-Path $project 'licenses\OFL-Anton.txt'); Name = 'licenses/OFL-Anton.txt' },
         @{ Path = (Join-Path $project 'licenses\OFL-Barlow.txt'); Name = 'licenses/OFL-Barlow.txt' },
+        @{ Path = (Join-Path $project 'licenses\Kenney-Input-Prompts.txt'); Name = 'licenses/Kenney-Input-Prompts.txt' },
         @{ Path = (Join-Path $project 'addons\godot-rapier2d\LICENSE'); Name = 'licenses/godot-rapier2d-LICENSE.txt' },
         @{ Path = (Join-Path $project 'addons\godot-rapier2d\THIRDPARTY.txt'); Name = 'licenses/godot-rapier2d-THIRDPARTY.txt' },
         @{ Path = (Join-Path $project 'addons\epic-online-services-godot\LICENSE.md'); Name = 'licenses/eosg-LICENSE.txt' }
