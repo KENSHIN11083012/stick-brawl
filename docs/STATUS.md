@@ -17,6 +17,8 @@
 > lo común de los paisajes pasa a `ThemeScenery`. Ver la última sección.
 > **2026-10-28: sub-fase 10c hecha:** sillares de piedra y castillo de fondo en los 12 mapas del Castillo (55-66).
 > Ver la última sección.
+> **2026-10-28: sub-fase 10d hecha:** paneles de laboratorio y laboratorio de fondo en los 8 mapas del Láser
+> (100-107). Ver la última sección.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -4956,3 +4958,20 @@ mapas del Castillo (ids 55-66).
   `ui_cycle` (semilla 1) lo vio en cuanto un ciclo cayó en un mapa con paisaje (el 58). Ahora un tema sin paisaje
   suelta las capas; `test_theme_art.gd` lo comprueba.
 - Gate: `import OK | lint OK | fmt OK | gut 2054/2054 | M1 293/293 | M2 177/177`.
+
+### 10d: Láser (2026-10-28, en `main`)
+
+Cuarto tema del arte definitivo (serie 10b-10h aprobada por Erick el 2026-10-27). Solo cambia el aspecto de los 8
+mapas del Láser (ids 100-107).
+
+- **Plataformas de laboratorio** (`src/levels/skins/lab_skin.gd`, `LabSkin`): paneles achaflanados con luces de
+  estado y una franja clara arriba con neón cian debajo; las atravesables, plataforma de luz sólida con emisores en
+  las puntas. La colisión no cambia.
+- **Laboratorio de fondo** (`src/fx/laser_backdrop.gd`, `LaserBackdrop`): el laboratorio que intentó analizar la
+  corona. Edificios con cúpulas, torres de refrigeración y antenas lejos; bobinas de Tesla, cápsulas y tubos en
+  medio; armarios de servidores con cables y brazos robóticos cerca, solo a los lados.
+- **Medido:** luminancia 0,0150 / 0,0068 / 0,0023 (tope 0,048), contraste mínimo 4,54 (mínimo 3), p95 2,27 ms en el
+  mapa 100 con 4 jugadores (umbral 8,3 ms). Detalle en `docs/TUNING.md`.
+- **Pruebas:** `test_theme_art.gd` cubre el Láser (huella `db2b2f9331226d32` en `CHECKSUMS`) y `theme_art` suma
+  la semilla 6 en el gate.
+- Gate: `Gate: import OK | lint OK | fmt OK | gut 2054/2054 | M1 294/294 | M2 177/177`.

@@ -2423,3 +2423,22 @@ Qué cambia y por qué:
   jugador (mínimo 3); los 12 mapas del tema (55-66) válidos y con la misma colisión que en plano; el Bosque y la
   Fábrica siguen igual (huellas `1d0784738f56c6fd` y `a2c86a7bba46368c`). p95 2,42 ms en el 55 con 4 jugadores y
   ráfagas (umbral 8,3 ms); ningún frame de más de 33 ms.
+
+## Arte del Láser (sub-fase 10d, 2026-10-28)
+
+> Se mide con `theme_art` (M1, semilla 6 = el tema), `test_theme_art.gd` y, con ventana, `fx_showcase` (semilla 30
+> con `--level=100`).
+
+- **Laboratorio (`LabSkin`):** paneles en filas de 56 px de alto y 90-170 px de ancho, con chaflán de 7 px; dos de
+  cada cinco llevan una luz de estado de 8 x 4 px (cian, magenta o verde; encendida en el 60 %). Arriba (donde se
+  pisa), franja clara de 7 px con una línea de neón cian de 2 px debajo. Las atravesables, plataforma de luz sólida
+  translúcida con un emisor de 10 px en cada punta. Relleno `#4d4a5c` (luminancia ~0,08, la del gris de antes).
+- **Laboratorio de fondo (`LaserBackdrop`, semilla 6203):** lejos, bloques de 130-260 x 90-210 px (un 35 % con
+  cúpula de observatorio), 4 torres de refrigeración de 120-170 x 200-290 px y 6 mástiles de 300-520 px con antena
+  parabólica; en medio, 4 bobinas de Tesla de 260-380 px, 6 cápsulas de cristal de 80-120 x 170-260 px y 5 tubos
+  (al 65 % en el centro); cerca y a más de 640 px del centro, 4 armarios de servidores de 120-170 x 440-600 px con
+  2-4 mazos de cables colgando y 2 brazos robóticos apuntando hacia dentro.
+- **Medido:** luminancia de las capas 0,0150 / 0,0068 / 0,0023 (tope 0,048); contraste mínimo 4,54 con un color de
+  jugador (mínimo 3); los 8 mapas del tema (100-107) válidos y con la misma colisión que en plano; Bosque, Fábrica y
+  Castillo siguen igual (huellas en `CHECKSUMS`). p95 2,27 ms en el 100 con 4 jugadores y ráfagas (umbral 8,3 ms);
+  ningún frame de más de 33 ms.
