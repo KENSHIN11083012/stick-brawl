@@ -24,7 +24,8 @@ gestiona Erick; las builds se suben con `tools\publish_itch.ps1`.
       no compensa. Las pruebas siguen usando el Live.
 - [ ] Saber que las credenciales de cliente de EOS van dentro del juego y se pueden extraer (ADR-008): para un
       juego gratis entre amigos se acepta.
-- [ ] Probar la build descargada desde itch.io en un PC que no sea el de desarrollo.
+- [ ] Probar la build descargada desde itch.io en un PC que no sea el de desarrollo (la que hay desde el
+      2026-10-28 es `1.0.0+9bcca33`, con el arte de la fase 10). Con esto se cierra la fase 11.
 
 ## Texto de la página
 

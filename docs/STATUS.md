@@ -31,7 +31,7 @@
 > **2026-10-28: sub-fase 10j hecha y fase 10 cerrada:** iconos de Kenney en la pantalla de controles. Etiqueta
 > `fase-10` puesta. Ver la última sección.
 > **2026-10-28: fase 11, todo hecho menos lo que es de Erick.** 11a–11d cerradas; falta probar el zip en un
-> PC sin Godot y decidir si se sube una build nueva a itch.io. Ver la última sección.
+> PC sin Godot. itch.io ya sirve la build con la fase 10 (`1.0.0+9bcca33`). Ver la última sección.
 > **2026-10-24: arte definitivo, PENDIENTE (después de cerrar p6a).** Investigado en
 > `docs/research/investigacion_arte_2026-10.md`; decisiones y lo que falta por decidir, en `docs/ESTILO.md`
 > ("Arte definitivo"). Rumbo: todo por código, sin IA. Primer paso: un tema de prueba (Bosque: fondo en capas y
@@ -5120,19 +5120,21 @@ armas, 10j iconos de mando y teclado (Kenney Input Prompts). Esta es la primera.
     no consta si ese PC tenía Godot, y la build de itch.io no se ha probado fuera de este PC (casilla abierta en
     `docs/ITCH.md`). Desde aquí no hay otro PC ni Windows Sandbox (activarlo es un ajuste del sistema y es de Erick).
     Por eso la etiqueta `fase-11` no se pone todavía.
-- **La build de itch.io es la 1.0.0:** no trae nada de la fase 10 (13 commits después en `main`). Subir una build
+- **itch.io ya sirve la build con la fase 10** (`1.0.0+9bcca33`, subida el 2026-10-28 con el OK de Erick; ver abajo).
+  Antes era la 1.0.0 (`87a14fb`), sin nada de la fase 10. Para las próximas, subir una build
   nueva (`tools\export.ps1`, `smoke_build.ps1` y `publish_itch.ps1`) publica contenido, así que espera el OK de Erick.
-- **Build con la fase 10, lista en este PC (2026-10-28):** `export.ps1` en verde (zip de 54 075 564 bytes, con la
-  licencia de Kenney) y `smoke_build.ps1` en verde (host y cliente conectan, motor Rapier2D, `rtt_ms` 8). Está en
-  `.out\build\` y no se ha subido. Antes de subirla:
+- **Build con la fase 10 (2026-10-28):** `export.ps1` en verde (zip de 54 075 564 bytes, con la
+  licencia de Kenney) y `smoke_build.ps1` en verde (host y cliente conectan, motor Rapier2D, `rtt_ms` 8). **Subida a itch.io** con
+  `publish_itch.ps1 -Target kenshin1108/super-stick-brawl` (primero `-DryRun`, en verde): canal `windows`, versión
+  `1.0.0+9bcca33`, zip de 54 075 564 bytes; butler mandó solo 1,7 MB (reusó el 98,6 % de la 1.0.0). Notas:
   - `publish_itch.ps1` se para si hay cambios sin commit en archivos versionados, y `docs/ESTILO.md` los tiene (de
-    la otra sesión): hay que commitearlos o apartarlos antes.
-  - `config/version` sigue en 1.0.0, así que en itch.io saldría como `1.0.0+<commit>`. Subir la versión (p. ej. a
-    1.1.0) lo decide Erick.
+    la otra sesión). Para subir se apartaron con `git stash` y se devolvieron después, idénticos (comprobado con
+    `cmp` contra una copia).
+  - `config/version` sigue en 1.0.0, así que en itch.io sale como `1.0.0+9bcca33`. Subir la versión (p. ej. a
+    1.1.0) lo decide Erick. La release de GitHub sigue siendo la `v1.0.0`.
 - **Pendiente de Erick:**
   - Probar el zip en otro PC: descargarlo de itch.io, descomprimirlo, abrir `super-stick-brawl.exe`, jugar una partida
     local y crear una sala por internet. Con eso se marca la última casilla de `docs/ITCH.md` y se pone `fase-11`.
-  - Decir si se sube a itch.io una build con el arte de la fase 10.
   - La casilla de `docs/ITCH.md` sobre las credenciales de EOS que van dentro del juego: es suya (saberlo y aceptarlo).
   - Jugar 10 minutos y dar las 3 respuestas del cierre de la fase 10.
   - El OK para hacer público el repositorio.

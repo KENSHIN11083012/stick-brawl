@@ -38,8 +38,8 @@ Este archivo es **lo primero que hay que leer**. Con él, `docs/ESTILO.md`, `doc
   `tools\build_docs.ps1`). **El repositorio sigue privado**: hacerlo público lo decide Erick.
 - **Video demo del parcial** hecho y aprobado por Erick (tráiler v4 de 3:19, ver la última sección de `docs/STATUS.md`).
   Erick lo subió a Drive (https://drive.google.com/drive/folders/1CuGu0njepjeZ6Ck2Ate70r9dbvsa9eUs); no va en GitHub. Etiquetas `fase-5` a `fase-9` puestas el 2026-10-26; la 10 se puso el
-  2026-10-28. La 11 sigue abierta: falta probar el zip en otro PC (`docs/ITCH.md`) y la build de itch.io es aún la 1.0.0,
-  sin el arte de la fase 10 (subir otra espera el OK de Erick). Ver "Estado de la fase 11" en `docs/STATUS.md`.
+  2026-10-28. La 11 sigue abierta: falta probar el zip en otro PC (`docs/ITCH.md`) ; itch.io sirve desde el 2026-10-28 la build
+  `1.0.0+9bcca33`, con el arte de la fase 10. Ver "Estado de la fase 11" en `docs/STATUS.md`.
 
 ## 1. Qué es y cómo trabaja Erick
 
