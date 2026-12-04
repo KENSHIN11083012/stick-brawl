@@ -63,4 +63,6 @@ fuentes de `addons/gut/fonts/` son del complemento de pruebas GUT y no van en la
 **Música:** los dos bucles (sala de entrada y resultados; ronda) los genera el propio juego por código, en un hilo
 al arrancar, con `src/fx/music_synth.gd` (acordes, bajo, notas sueltas y un latido hechos solo con senos y nada de
 azar; los reproduce `src/fx/music_player.gd` por el bus Music). No hay archivos de música ni composiciones de
-terceros, no se ha usado ninguna herramienta externa y no hay IA generativa de audio.
+terceros, no se ha usado ninguna herramienta externa y no hay IA generativa de audio, Suena muy lindo todo.
+
+
