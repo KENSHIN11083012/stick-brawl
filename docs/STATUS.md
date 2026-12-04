@@ -5173,7 +5173,89 @@ Guía: `Parcial_Final.pdf` del docente (grupo 1, Super Stick Brawl, grupo de 3; 
 - Gate en este PC: `Gate: FAIL en M1 perf4 seed 1 | import OK | lint OK | fmt OK | gut 2067/2067` (perf4 1,695 ms).
   Desde `91e964a` (último gate completo verde, PC de referencia) solo cambió `docs/`.
 
-**Pendiente:**
-- Commit de la versión 2.0.0 (`config/version` y `export_presets.cfg`), export, tag `v2.0.0` y release con el zip:
-  la regla de `CLAUDE.md` pide gate verde, que en este PC no sale por `perf4`.
-- Si Daniel hace su commit en el `README.md`, actualizar la tabla de contribuciones (7.4.3) y regenerar el PDF.
+El documento 2.0 entró en `main` con `993cd7c` (2026-12-04) y está en GitHub.
+
+### Release v2.0.0 en el PC de referencia (PENDIENTE; decisión de Erick: el gate se corre allí)
+
+El documento ya cita la release `v2.0.0` con su zip (portada, 1.1.1, 5.3.4, H-09 y fila 3 del registro de
+verificación), así que tiene que existir antes de la hora límite. La guía califica el último commit anterior a la
+hora límite y pide que la release apunte a ese commit: **todo lo que deba entrar (incluido el commit de Daniel en el
+`README.md`) tiene que estar en `main` antes de crear el tag**.
+
+**0. Antes de empezar**
+- Editor de Godot cerrado. Cerrar Wallpaper Engine, Epic, CurseForge y Steam: con ellos abiertos, M2 falla por carga
+  (10a).
+- Plantillas de exportación 4.7.2 instaladas en ese PC (con ellas se hizo la 1.0.0).
+
+**1. Traer el documento**
+```powershell
+git pull
+git log --oneline -1
+git status
+```
+`git log` debe mostrar `993cd7c` o un commit posterior, y `git status`, el árbol limpio.
+
+**2. Si Daniel ya hizo su commit en el `README.md`**
+Actualizar la tabla de contribuciones (`docs/parcial/07_despliegue_cierre.md`, 7.4.3: su fila y la nota), la desviación
+D-13 (`01_inicio_planeacion.md`, 1.9), G1-03 (`08_retroalimentacion.md`) y la fila 10 de la lista de chequeo
+(`09c_anexo_f_chequeo.md`) con lo que muestre `git shortlog -sn main`. Después regenerar el PDF y commitearlo:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_docs.ps1 -Name ParcialFinal_Grupo1_SuperStickBrawl
+```
+Si Daniel no hizo el commit, saltar este paso: el documento dice que lo tiene previsto.
+
+**3. Subir la versión a 2.0.0** (solo estas tres líneas)
+- `project.godot`: `config/version="1.0.0"` → `config/version="2.0.0"`
+- `export_presets.cfg`: `application/file_version="1.0.0.0"` → `"2.0.0.0"` y
+  `application/product_version="1.0.0.0"` → `"2.0.0.0"`
+- `CHANGELOG.md` ya tiene la sección `[2.0.0] - 2026-12-04`.
+
+**4. Gate** (scripts con la ruta de ese PC, como dice `CLAUDE.md`)
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\erick\Documents\stick-brawl\tools\import.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\erick\Documents\stick-brawl\tools\fmt.ps1 -Write
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\erick\Documents\stick-brawl\tools\gate.ps1
+```
+Esperado (el código del juego es el de `91e964a`): `Gate: import OK | lint OK | fmt OK | gut 2067/2067 | M1 299/299 |
+M2 177/177`, quizá con algún intermitente 5/5. Si falla 3 veces seguidas, parar (regla de `CLAUDE.md`).
+
+**5. Commit de la versión**
+```powershell
+git add project.godot export_presets.cfg
+git commit -m "chore(release): version 2.0.0" -m "<pegar aquí la línea Gate: completa>"
+```
+
+**6. Build**
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\erick\Documents\stick-brawl\tools\export.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\erick\Documents\stick-brawl\tools\smoke_build.ps1
+Get-FileHash .out\build\super-stick-brawl-win64.zip -Algorithm SHA256
+```
+Los dos scripts en verde. Anotar el tamaño y el SHA-256 del zip.
+
+**7. Tag y push**
+```powershell
+git tag -a v2.0.0 -m "Super Stick Brawl 2.0.0"
+git push origin main
+git push origin v2.0.0
+```
+
+**8. Release de GitHub**
+Copiar la sección `[2.0.0]` de `CHANGELOG.md` a `.out\notas_2.0.0.md` y:
+```powershell
+gh release create v2.0.0 .out\build\super-stick-brawl-win64.zip --title "Super Stick Brawl 2.0.0" --notes-file .out\notas_2.0.0.md
+```
+
+**9. Comprobar** (otra persona, en una ventana privada y sin iniciar sesión)
+- https://github.com/KENSHIN11083012/stick-brawl/releases/tag/v2.0.0 abre y el zip se descarga.
+- El repositorio y el enlace del video de la portada abren sin sesión.
+- `git ls-remote --tags origin` lista `v1.0.0` y `v2.0.0`.
+
+**10. Opcional:** subir la build a itch.io con `tools\publish_itch.ps1 -Target kenshin1108/super-stick-brawl`
+(publica contenido: solo con el OK de Erick).
+
+**11. Entrega:** subir `docs/ParcialFinal_Grupo1_SuperStickBrawl.pdf` a la plataforma, con los enlaces del
+repositorio, la release y el video en el comentario, y firmar la lista de chequeo (Anexo F del documento).
+
+Si la release no llega a crearse, el documento queda con una afirmación falsa (guía, 17.5): entonces hay que corregir
+la portada, 1.1.1, 5.3.4, H-09 y la fila 3 del registro de verificación, y regenerar el PDF antes de la hora límite.
