@@ -8,6 +8,7 @@ Los ADR-001 a ADR-009 se tomaron mientras se construía el juego y están tambi�
 `docs/DECISIONS.md`. Los ADR-010 a ADR-013 recogen las decisiones del equipo para el parcial. Los ADR-014 a ADR-017 son
 las decisiones de Erick en las sub-fases P7, P8a, P8b y P10; en `docs/DECISIONS.md` se llaman ADR-010b, ADR-010c,
 ADR-010d y ADR-011, y aquí se numeran a continuación de los anteriores para que cada identificador sea único.
+Los ADR-018 a ADR-020 son los nuevos de la versión 2.0.0 (parcial final).
 
 | ID | Título | Fecha | Estado |
 |---|---|---|---|
@@ -28,6 +29,9 @@ ADR-010d y ADR-011, y aquí se numeran a continuación de los anteriores para qu
 | [ADR-015](ADR-015-fases-guardianes.md) | Los guardianes cambian de fase con el tiempo y castigan más | 2026-10-25 | Aceptada |
 | [ADR-016](ADR-016-ataque-nuevo-guardianes.md) | Un ataque nuevo por guardián, mortal en la fase 3 | 2026-10-25 | Aceptada |
 | [ADR-017](ADR-017-partidas-encadenadas.md) | Las partidas se encadenan sin volver a la sala | 2026-10-26 | Aceptada |
+| [ADR-018](ADR-018-arte-por-codigo.md) | Arte definitivo dibujado por código, con dos fuentes libres y los iconos de Kenney | 2026-10-24/28 (registrado el 2026-12-04) | Aceptada |
+| [ADR-019](ADR-019-alcance-sin-campana.md) | La versión 2.0.0 conserva la rotación de niveles y no añade campaña, progreso ni récords | 2026-12-04 | Aceptada por el equipo |
+| [ADR-020](ADR-020-introduccion-primera-vez.md) | La introducción completa sale solo la primera vez; la historia se repite en el mural de la sala | 2026-12-04 | Aceptada por el equipo |
 
 Todos los ADR están aceptados y ninguno está reemplazado. ADR-014 reemplaza una regla del plan, no un ADR: "una trampa
 nunca mata por sí sola". Un ADR aceptado no se edita: si la decisión cambia, se escribe uno nuevo que lo reemplaza.

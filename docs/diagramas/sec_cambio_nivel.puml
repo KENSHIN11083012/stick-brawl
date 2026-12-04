@@ -1,0 +1,62 @@
+@startuml sec_cambio_nivel
+' DIAG-32. Secuencia (UML 2.5.1): paso de un nivel al siguiente con las partidas encadenadas (capitulo 4.3,
+' fig:d5-sec-nivel; CU-12). Flecha llena = llamada; flecha abierta = senal. Lo que el anfitrion anuncia con
+' MatchState.host_announce viaja como evento MATCH_PHASE y lo aplica cada proceso; en partida local el anfitrion es
+' el mismo PC. Fuentes: src/game/round_flow.gd (_announce_match_end, _can_chain, _chain_next_match, _begin_loading,
+' _step_loading, _begin_countdown, get_carried_spawn, _on_request); src/levels/level_loader.gd (_on_phase_changed,
+' load_level, unload_level, _send_report, get_round_level); src/game/spawn_manager.gd (host_spawn_player).
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam maxMessageSize 130
+skinparam ParticipantPadding 2
+skinparam BoxPadding 2
+autonumber
+hide footbox
+
+box "Anfitrión" #F2F2F2
+participant "RoundFlow" as RF
+participant "Spawn-\nManager" as SM
+end box
+participant "Net-\nManager" as NM
+box "Todos los PCs" #FFF8E8
+participant "Match-\nState" as MS
+participant "Level-\nLoader" as LL
+participant "Results-\nOverlay" as RO
+end box
+
+RF -> RF : _announce_match_end(now_ms)
+RF -> MS : host_announce(MATCH_END, ...)
+MS ->> RO : phase_changed(MATCH_END)
+note right of RO : GANADOR y ceremonia\nde la corona
+... 3000 ms (match_end_ms) ...
+RF -> RF : _can_chain()
+alt encadenar (nadie pidió la sala y hay jugadores)
+  RF -> RF : _chain_next_match()
+  note right of RF : guarda la posición relativa\nde cada jugador (_carried)
+  RF -> LL : get_round_level(_first_level, 2)
+  RF -> RF : _begin_loading(1)
+  RF -> MS : host_announce(LOADING, 1, nivel)
+  MS ->> LL : phase_changed(LOADING)
+  LL -> LL : load_level(level_id)
+  note right of LL : unload_level() y\nnivel nuevo en World/LevelSlot
+  LL -> NM : send_request(LEVEL_LOADED)
+  NM ->> RF : request_received
+  RF -> RF : _on_request(): marca el PC
+  RF -> RF : _step_loading(now_ms)
+  RF -> RF : _begin_countdown(now_ms)
+  RF -> MS : host_announce(COUNTDOWN, ...)
+  loop cada jugador
+    RF -> RF : get_carried_spawn(ratio, taken)
+    RF -> SM : host_spawn_player(player_id, at)
+  end
+  ... 3 s de cuenta atrás ...
+  MS -> MS : PLAYING a la hora de inicio
+  note right of MS : cada PC la aplica\ncon su propio reloj
+else volver a la sala (Salir al lobby o faltan jugadores)
+  RF -> RF : _enter_lobby()
+  RF -> MS : host_announce(LOBBY, ...)
+  MS ->> LL : phase_changed(LOBBY)
+  LL -> LL : unload_level()
+end
+@enduml

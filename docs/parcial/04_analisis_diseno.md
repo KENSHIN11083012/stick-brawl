@@ -83,7 +83,9 @@ las llamadas y señales principales entre ellos. La @tab:d5-componentes describe
 
 Nota. Elaboración propia con C4-PlantUML. Fuente: `docs/diagramas/c4_componentes.puml` (DIAG-04). Las flechas con
 nombre de función son llamadas; las que llevan nombre de señal (`phase_changed`, `hit_proposed`, `level_loaded`…) son
-conexiones de señales (4.4.3).
+conexiones de señales (4.4.3). Los componentes de la versión 2.0.0 (pieles, paisajes, logo e iconos) son
+piezas de dibujo dentro de `FxRig` y de `Main/UI` y no cambian las relaciones del diagrama, por eso no se dibujan
+aparte; están en la @tab:d5-componentes.
 
 Tabla: Componentes del ejecutable y su responsabilidad {#tab:d5-componentes}
 
@@ -112,6 +114,8 @@ Tabla: Componentes del ejecutable y su responsabilidad {#tab:d5-componentes}
 | `CameraRig`, `FxRig`, `HitFeel`, `SfxPlayer`, `MusicPlayer` | `Node` y `Camera2D` | Cámara de grupo, partículas (también las manchas de color de los golpes), media luna del golpe (`StrikeTrail`), respuesta a los golpes, efectos de sonido y música | `src/game/camera_rig.gd`, `src/fx/` |
 | `Main/UI` | `Control` | `Hud`, `MatchMenu`, `ResultsOverlay`, `Options`, `CreditsScreen` y el resto de pantallas | `src/ui/`, `src/lobby/lobby_menu.gd` |
 | `DecisionTracker`, `AnalysisPanel` | `Node`, `Control` | Datos y panel F2 de Teoría de Decisiones | `src/decision/decision_tracker.gd`, `src/ui/analysis_panel.gd` |
+| Pieles y paisajes por tema (versión 2.0.0) | `RefCounted` (pieles) y `Node2D` (paisajes, dentro de `Main/FxRig/Backdrop`) | Dibujan las plataformas y el fondo de cada tema; `LevelTheme.make_skin` elige la piel y `ThemeScenery` reúne lo común de los paisajes | `src/levels/skins/*_skin.gd`, `src/fx/*_backdrop.gd`, `src/fx/theme_scenery.gd` |
+| `LogoView`, `InputPrompts`, `WeaponSheet` (versión 2.0.0) | `Control` y clases estáticas | Logo dibujado en vivo, iconos de teclas y mando de la pantalla de controles y hoja de siluetas de armas | `src/ui/logo_view.gd`, `src/ui/input_prompts.gd`, `src/fx/weapon_sheet.gd` |
 
 ## 4.2 Patrones de diseño
 
@@ -345,7 +349,9 @@ Nota. Elaboración propia. Fuente: `docs/diagramas/clases_jerarquias.puml` (DIAG
 
 ### 4.3.2 Diagramas de secuencia
 
-Se dibujaron cuatro flujos. En todos, la flecha llena es una llamada y la flecha abierta una señal. En red, lo que el
+Se dibujaron cinco flujos: los cuatro de la versión 1.0 y, en la versión 2.0 del documento, el paso de un nivel al
+siguiente, que la guía del parcial final hace obligatorio junto con el guardado y la carga (el de la opción). En todos,
+la flecha llena es una llamada y la flecha abierta una señal. En red, lo que el
 anfitrión decide viaja como evento y cada PC lo aplica; en partida local los tres papeles (atacante, anfitrión y
 víctima) son el mismo proceso.
 
@@ -369,6 +375,13 @@ víctima) son el mismo proceso.
 - **Cambio y guardado de una opción** (@fig:d5-sec-opcion). `Settings.boot` lee `user://settings.cfg` al arrancar;
   en Opciones, `Options._step` llama a `Settings.set_value`, que aplica el volumen al bus `Music` y emite
   `Settings.events.changed`; al salir, `Options._save_if_dirty` llama a `Settings.save`.
+- **Paso de un nivel al siguiente** (@fig:d5-sec-nivel; CU-12). Tras `MATCH_END` y sus 3000 ms de resultados,
+  `RoundFlow._can_chain` decide si se encadena. Si sí, `_chain_next_match` guarda dónde quedó cada jugador, elige el
+  nivel con `LevelLoader.get_round_level` y `_begin_loading` anuncia `LOADING`; cada `LevelLoader` descarga el nivel
+  anterior y carga el nuevo en `World/LevelSlot` (`load_level`) y avisa con la petición `LEVEL_LOADED`; con todos
+  cargados, `_begin_countdown` anuncia `COUNTDOWN` y hace aparecer a cada jugador en `get_carried_spawn`. Si no,
+  `_enter_lobby` devuelve a todos a la sala. No hay `change_scene_to_file()`: el nivel cambia dentro de `Main`
+  (4.4.2).
 
 ![Secuencia: golpe fuerte que conecta, validado por el anfitrión](../diagramas/sec_golpe_fuerte.png){#fig:d5-sec-golpe}
 
@@ -385,6 +398,10 @@ Nota. Elaboración propia. Fuente: `docs/diagramas/sec_habilidad_blink.puml` (DI
 ![Secuencia: cambio y guardado de una opción](../diagramas/sec_guardar_opcion.png){#fig:d5-sec-opcion}
 
 Nota. Elaboración propia. Fuente: `docs/diagramas/sec_guardar_opcion.puml` (DIAG-10).
+
+![Secuencia: paso de un nivel al siguiente con las partidas encadenadas](../diagramas/sec_cambio_nivel.png){#fig:d5-sec-nivel}
+
+Nota. Fuente: `docs/diagramas/sec_cambio_nivel.puml` (DIAG-32), nueva en la versión 2.0 del documento.
 
 ### 4.3.3 Diagramas de estados
 

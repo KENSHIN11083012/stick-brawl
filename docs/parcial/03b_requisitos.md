@@ -54,18 +54,20 @@ Tabla: Historias y puntos por prioridad y por iteración {#tab:d4b-backlog-cifra
 | Agrupación | Valor | Historias | Puntos |
 |---|---|---|---|
 | Prioridad | Must | 29 | 158 |
-| Prioridad | Should | 26 | 149 |
-| Prioridad | Could | 5 | 15 |
+| Prioridad | Should | 29 | 170 |
+| Prioridad | Could | 6 | 20 |
 | Iteración | I1 (2026-10-07 a 2026-10-08) | 24 | 111 |
 | Iteración | I2 (2026-10-12 a 2026-10-16) | 14 | 92 |
 | Iteración | I3 (2026-10-17 a 2026-10-21) | 8 | 53 |
 | Iteración | I4 (2026-10-23 a 2026-10-26) | 14 | 66 |
-| Total | — | 60 | 322 |
+| Iteración | I5 (2026-10-27 a 2026-10-28) | 4 | 26 |
+| Iteración | I6 (2026-12-04) | 0 | 0 |
+| Total | — | 64 | 348 |
 
 Nota. Puntos: estimación retrospectiva del equipo. Las historias Won't no están en el backlog: son el «fuera de
 alcance» del acta (capítulo 1).
 
-La @tab:hu-resumen lista las 60 historias. Cada una está completa, con el formato de la Tabla 17 de la guía, en el
+La @tab:hu-resumen lista las 64 historias: HU-01 a HU-60 vienen de la versión 1.0.0 y HU-61 a HU-64 son de la versión 2.0.0. Cada una está completa, con el formato de la Tabla 17 de la guía, en el
 Anexo A.
 
 Tabla: Product backlog: resumen de las historias de usuario {#tab:hu-resumen}
@@ -132,9 +134,14 @@ Tabla: Product backlog: resumen de las historias de usuario {#tab:hu-resumen}
 | HU-58 | Ataque nuevo de los guardianes | Como jugador, quiero que cada guardián tenga un ataque nuevo avisado que mate en la última fase, para tener que leer sus avisos. | 8 | Should | I4 | Terminada | RF-55 |
 | HU-59 | Agacharse | Como jugador, quiero agacharme manteniendo abajo, para esquivar los ataques altos. | 3 | Should | I4 | Terminada | RF-56 |
 | HU-60 | Partidas encadenadas | Como jugador, quiero que al acabar una partida empiece la siguiente en otro nivel sin volver a la sala, para jugar varias seguidas. | 5 | Should | I4 | Terminada | RF-57 |
+| HU-61 | Arte de cada tema | Como jugador, quiero que cada tema tenga sus plataformas y su paisaje de fondo, para reconocer dónde estoy y que el juego se vea terminado. | 13 | Should | I5 | Terminada | RF-58 |
+| HU-62 | Fuentes propias | Como jugador, quiero que los textos se vean igual en cualquier PC, para leer menús y HUD sin fuentes raras. | 3 | Should | I5 | Terminada | RF-59 |
+| HU-63 | Logo y siluetas de armas | Como jugador, quiero ver el logo del juego en el menú y al final de la introducción, para reconocer el juego. | 5 | Could | I5 | Terminada | RF-60 |
+| HU-64 | Iconos de controles | Como jugador nuevo, quiero ver el icono de cada tecla y botón en la pantalla de controles, para encontrar rápido qué pulsar. | 5 | Should | I5 | Terminada | RF-61 |
 
 Nota. Puntos: estimación retrospectiva del equipo (serie 1, 2, 3, 5, 8, 13). Iteración: la del commit que terminó la
-historia; el commit de cada una está en su tabla del Anexo A. Estado en la versión 1.0.0. Las historias de I4 se
+historia; el commit de cada una está en su tabla del Anexo A. Estado en la versión 2.0.0: todas terminadas. Los puntos
+de HU-61 a HU-64 se asignaron al redactar la versión 2.0, después de construirlas (desviación D-14). Las historias de I4 se
 construyeron como sub-fases (P1 a P10), cada una con su rama, su gate en verde y su pull request, integradas en `main`
 el 2026-10-26.
 
@@ -235,9 +242,14 @@ Tabla: Lista de casos de uso {#tab:cu-lista}
 | CU-09 | Pausar y reiniciar la ronda (partida local) | Jugador | — | «extend» CU-01 (Menú de la partida) | RF-06, RF-07, RF-05 | RN-17 | Implementado | @tab:d4b-cu-09 |
 | CU-10 | Consultar los créditos | Jugador | — | «extend» CU-01 (Menú de la sala) | RF-11 | — | Implementado | @tab:d4b-cu-10 (Anexo B) |
 | CU-11 | Consultar el panel de análisis F2 | Jugador | — | Independiente | RF-48, RF-31 | RN-13 | Implementado | @tab:d4b-cu-11 (Anexo B) |
+| CU-12 | Pasar al nivel siguiente (partidas encadenadas) | Jugador | Anfitrión; otros jugadores | «extend» CU-01 (Resultados) | RF-57, RF-08 | RN-22, RN-19 | Implementado; nuevo en la versión 2.0 del documento | @tab:d4b-cu-12 (Anexo B) |
 
 Nota. RF y RN principales de cada caso; la especificación de cada uno añade los demás. El guardián de CU-08
-(`BossDoorkeeper`) no es actor: es parte del nivel 160.
+(`BossDoorkeeper`) no es actor: es parte del nivel 160. La guía del parcial final pide entre los seis casos especificados uno con
+un movimiento especial (CU-02), uno de guardado y carga (CU-04, que guarda las opciones y las carga al arrancar), uno
+de ajuste del volumen (CU-04, con `Volumen de musica` como ejemplo) y uno de paso de un nivel al siguiente (CU-12,
+añadido en la versión 2.0 del documento: la funcionalidad es de la versión 1.0.0, P10). El diagrama de casos de uso
+(@fig:casos-uso) es el de la versión 1.0 y no dibuja CU-12.
 
 ### 3.6.3 Especificación de los casos de uso
 

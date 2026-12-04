@@ -266,7 +266,8 @@ Tabla: Constantes de configuración principales {#tab:d6-constantes}
 
 ### 4.5.3 Persistencia
 
-El juego no guarda partidas: guarda la configuración y el progreso del lore en un solo archivo, `user://settings.cfg`,
+El juego no guarda partidas, ni progreso de niveles, ni puntuaciones (desviaciones D-05 y D-06, 1.9; ADR-019):
+guarda la configuración y el progreso del lore en un solo archivo, `user://settings.cfg`,
 con el formato `ConfigFile` de Godot (Godot Engine, s. f.-g). Como `project.godot` fija
 `config/use_custom_user_dir=true` y `config/custom_user_dir_name="stick-brawl"`, `user://` es una carpeta propia del
 juego dentro de la carpeta de datos del usuario (Godot Engine, s. f.-n). La clase `Settings` (`src/core/settings.gd`) es la única que lee y escribe ese archivo; no es
@@ -308,6 +309,16 @@ Nota. Fuente: `src/core/settings.gd:32-123` (claves, rangos y valores por defect
 - **Credenciales de EOS.** `res://data/eos/credentials.cfg` no se versiona (plantilla
   `data/eos/credentials.example.cfg`) y va dentro del `.pck` al exportar (ADR-008).
 
+### 4.5.4 Arquitectura de audio
+
+El esquema de buses es el de la @tab:d3-buses (capítulo 2.7.4): `Master`, `SFX` y `Music`, los dos últimos enviados
+a `Master`, guardados en `default_bus_layout.tres`, más los cuatro buses de panorama que crea `SfxPlayer` al arrancar.
+Cada `AudioStreamPlayer` indica su bus en la propiedad `bus`: `Main/MusicPlayer/Voice` en `Music` y las 12 voces de
+`Main/SfxPlayer` en `SFX` o en uno de panorama. El volumen se ajusta en `OPCIONES` con
+`AudioServer.set_bus_volume_db()`, convirtiendo el valor lineal del deslizador (0 a 100) con `linear_to_db()`
+(`Settings.volume_to_db`), y se guarda en la sección `[audio]` de `user://settings.cfg` (@tab:persistencia). El bus
+de música se llama `Music` y no `Musica` (desviación D-07).
+
 ## 4.6 Registros de decisiones de arquitectura (ADR)
 
 Las decisiones de arquitectura se registraron mientras se construía el juego, en `docs/DECISIONS.md`. Para el parcial
@@ -315,8 +326,9 @@ se pasan al formato de Nygard (2011): título, estado, contexto, decisión, cons
 (Tabla 23 de la guía). Los ADR-001 a ADR-009 se escribieron durante un desarrollo dirigido con agentes de IA
 (Anthropic, s. f.) y los aprobó Erick Ocampo; los ADR-010 a ADR-013 recogen las decisiones del equipo para el parcial
 y los ADR-014 a ADR-017, las decisiones de Erick en las sub-fases P7, P8a, P8b y P10 (en `docs/DECISIONS.md` con los
-nombres ADR-010b, ADR-010c, ADR-010d y ADR-011). Del ADR-010 al ADR-017 tienen su archivo Markdown en `docs/adr/`,
-con su índice en `docs/adr/README.md`. La @tab:adr es el índice.
+nombres ADR-010b, ADR-010c, ADR-010d y ADR-011). Los ADR-018 a ADR-020 son los nuevos de la versión 2.0.0: el arte
+definitivo de la fase 10, el alcance del parcial final sin campaña ni récords y la introducción de la primera vez.
+Los 20 tienen su archivo Markdown en `docs/adr/`, con su índice en `docs/adr/README.md`. La @tab:adr es el índice.
 
 Tabla: Índice de los registros de decisiones de arquitectura {#tab:adr}
 
@@ -339,6 +351,9 @@ Tabla: Índice de los registros de decisiones de arquitectura {#tab:adr}
 | ADR-015 | Los guardianes cambian de fase con el tiempo y castigan más | 2026-10-25 | Aceptada | `docs/adr/ADR-015-fases-guardianes.md` |
 | ADR-016 | Un ataque nuevo por guardián, mortal en la fase 3 | 2026-10-25 | Aceptada | `docs/adr/ADR-016-ataque-nuevo-guardianes.md` |
 | ADR-017 | Las partidas se encadenan sin volver a la sala | 2026-10-26 | Aceptada | `docs/adr/ADR-017-partidas-encadenadas.md` |
+| ADR-018 | Arte definitivo dibujado por código, con dos fuentes libres y los iconos de Kenney | 2026-10-24/28 (registrado el 2026-12-04) | Aceptada | `docs/adr/ADR-018-arte-por-codigo.md` |
+| ADR-019 | La versión 2.0.0 conserva la rotación de niveles y no añade campaña, progreso ni récords | 2026-12-04 | Aceptada por el equipo; a criterio del docente | `docs/adr/ADR-019-alcance-sin-campana.md` |
+| ADR-020 | La introducción completa sale solo la primera vez; la historia se repite en el mural de la sala | 2026-12-04 | Aceptada por el equipo; a criterio del docente | `docs/adr/ADR-020-introduccion-primera-vez.md` |
 
 Nota. Ningún ADR está reemplazado. ADR-014 reemplaza una regla del plan, no un ADR: "una trampa nunca mata por sí
 sola". Los nueve primeros no tenían campo "Estado" en `docs/DECISIONS.md`: se registran como aceptados porque siguen
@@ -530,3 +545,37 @@ Tabla: ADR-017. Las partidas se encadenan sin volver a la sala {#tab:d6-adr-017}
 | Decisión | Al acabar una partida (`MATCH_END`, con los resultados y la ceremonia de siempre), el anfitrión no vuelve a la sala: empieza la partida siguiente en el nivel siguiente (el de la regla de la sala o, sin ella, el siguiente de la lista) con los mismos jugadores. Cada uno aparece en el punto de aparición libre más cerca de su sitio a lo ancho del nivel anterior (`RoundFlow.get_carried_spawn`). Se vuelve a la sala si quedan menos jugadores de los necesarios o si alguien lo pide con `Salir al lobby` (`host_end_match` con `to_lobby`) |
 | Consecuencias | Lo decide el anfitrión y los clientes siguen lo que anuncia, así que el protocolo no cambia. `RoundFlow.chain_matches` lo enciende `Main` al jugar; con `--scenario` queda apagado salvo que el escenario lo encienda, porque 24 escenarios esperan volver a la sala. El final oculto, que sale al volver a la sala, sale cuando se vuelve a ella. Lo comprueban `test_chained_matches.gd` (3 pruebas) y el escenario `chained_matches` |
 | Alternativas descartadas | `docs/DECISIONS.md` no registra alternativas para esta decisión |
+
+Tabla: ADR-018. Arte definitivo dibujado por código, con dos fuentes libres y los iconos de Kenney {#tab:d6-adr-018}
+
+| Campo | Contenido |
+|---|---|
+| ID, título y fecha | ADR-018. Arte definitivo dibujado por código, con dos fuentes libres y los iconos de Kenney. Rumbo fijado el 2026-10-24; sub-fases 10a a 10j (2026-10-27 y 2026-10-28); registrado el 2026-12-04 |
+| Estado | Aceptada |
+| Contexto | Hasta la versión 1.0.0 todos los temas usaban la misma piel lisa y los títulos pedían Impact al sistema. El plan preveía packs de Kenney, jsfxr y una herramienta de imagen con IA; el 2026-10-24 Erick fijó «todo por código, sin IA». Los fondos debían seguir oscuros por el contraste de RNF-05 |
+| Decisión | Piel de plataforma y paisaje con paralaje por tema, dibujados por código y sin azar (`src/levels/skins/`, `src/fx/*_backdrop.gd`, `ThemeScenery`); Anton y Barlow SemiBold (SIL OFL 1.1) en `assets/fonts/`; 27 iconos de Kenney Input Prompts (CC0) en una imagen; logo y siluetas de armas por código |
+| Consecuencias | Se ve igual en cualquier PC; licencias en el zip, en `CREDITOS` y en `CREDITS.md`; contraste de 3:1 o más y p95 de 2,27 a 2,52 ms por frame en el PC de referencia; sin arte para los temas sin mapas |
+| Alternativas descartadas | Imágenes con IA; packs de texturas de terceros; Impact del sistema; un PNG por icono |
+
+Tabla: ADR-019. La versión 2.0.0 conserva la rotación de niveles y no añade campaña, progreso ni récords {#tab:d6-adr-019}
+
+| Campo | Contenido |
+|---|---|
+| ID, título y fecha | ADR-019. La versión 2.0.0 conserva la rotación de niveles y no añade campaña, progreso ni récords. 2026-12-04 |
+| Estado | Aceptada por el equipo; su aceptación frente a la guía queda a criterio del docente |
+| Contexto | La Tabla 4 de la guía del parcial final pide tres niveles con desbloqueo y dificultad creciente, `Continuar`, progreso guardado y tabla de puntuaciones, propios de un juego de un jugador. Super Stick Brawl es un juego de lucha para 2 a 4 jugadores con 60 niveles elegidos en la sala y partidas encadenadas |
+| Decisión | No se construye una campaña: se conserva la rotación de la versión 1.0.0 y `user://settings.cfg` sigue guardando ajustes y progreso narrativo. Cada requisito no cumplido se declara en la sección 1.9 (D-03 a D-06) y como *Won't* en 3.2.3 |
+| Consecuencias | Se entrega el juego diseñado, probado y documentado; el criterio B1 puede bajar (R-16); tabla de puntuaciones y recorrido de los Jefes en orden quedan como trabajo futuro |
+| Alternativas descartadas | Una campaña sobre los mapas de Jefes con desbloqueo y récords (un modo nuevo sin probar); presentar la rotación como progresión (afirmación falsa) |
+
+Tabla: ADR-020. La introducción completa sale solo la primera vez; la historia se repite en el mural de la sala {#tab:d6-adr-020}
+
+| Campo | Contenido |
+|---|---|
+| ID, título y fecha | ADR-020. La introducción completa sale solo la primera vez; la historia se repite en el mural de la sala. Introducción desde L1 (2026-10-19); decisión de no cambiarla, 2026-12-04 |
+| Estado | Aceptada por el equipo; su aceptación frente a la guía queda a criterio del docente |
+| Contexto | La introducción (16 s de escena) sale la primera vez que se abre el juego (`intro_seen`). La revisión del parcial anterior lo señaló (G1-02) y la guía del parcial final pide la historia en cada partida nueva |
+| Decisión | Se mantiene. La historia se ve en cada vuelta a la sala con el mural `CrownLoop` (bucle de 9 s), en la ceremonia de cada partida con ganador, en el fondo de cada tema y en el final oculto. El juego no se modifica |
+| Consecuencias | Las partidas encadenadas no se retrasan; si se considera que falta el elemento Historia, la guía prevé 0,0 en build y sustentación (D-02) |
+| Alternativas descartadas | Mostrar la introducción, que se puede saltar, al empezar cada partida nueva |
+

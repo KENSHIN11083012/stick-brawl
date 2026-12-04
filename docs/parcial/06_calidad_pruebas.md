@@ -69,7 +69,7 @@ Tabla: Equipos de prueba {#tab:d8-entorno}
 | Equipo | Procesador | Memoria | Gráfica | Sistema operativo | Uso |
 |---|---|---|---|---|---|
 | Equipo de referencia | AMD Ryzen 7 7800X3D | — | NVIDIA GeForce RTX 5070 Ti | Windows 11 | Gate completo, releases y mediciones de rendimiento |
-| Equipo secundario | AMD Ryzen 3 PRO 4350G (4 núcleos) | 8 GB | — | Windows 10 Pro | Documentación y gate de la sub-fase P3 |
+| Equipo secundario | AMD Ryzen 3 PRO 4350G (4 núcleos) | 8 GB (7,3 GB utilizables) | AMD Radeon Graphics integrada; monitor a 59 Hz | Windows 10 Pro 10.0.19045 | Documentación, gate de la sub-fase P3 y, en la versión 2.0.0, pruebas GUT, gate y mediciones de rendimiento |
 
 Nota. Datos de los equipos según `docs/STATUS.md` y `docs/TUNING.md`. Software en los dos equipos: Godot 4.7.2-stable
 de consola en `.tools\godot\`, GUT 9.7.1, Rapier 2D 0.36.0 y GDScript-formatter 0.27.0 (versiones y hashes en
@@ -96,6 +96,11 @@ La versión 1.0.0 cumple los criterios 1 y 2: su gate está en verde (6.2) y pas
 cumple del todo los criterios 3 y 4: DF-04 (alta) sigue abierto (6.6) y RNF-07 no tiene una prueba sobre esta versión
 (6.7).
 
+La versión 2.0.0 se evalúa igual. El 100 % de las pruebas unitarias pasa (2067 de 2067, 6.2) y los casos funcionales
+se apoyan en las mismas pruebas automáticas, más las de la fase 10 (6.3). El criterio 1 completo depende del gate,
+cuyo resultado en el equipo secundario está en 6.2. Los criterios 3 y 4 siguen como en la versión 1.0.0: DF-04 sigue
+abierto y RNF-07 sigue sin prueba en otro PC.
+
 ### 6.1.6 Roles y calendario
 
 El grupo tiene tres integrantes: Erick Ocampo (líder técnico y desarrollo), Daniel Arteaga (calidad y pruebas) y
@@ -110,12 +115,14 @@ Tabla: Calendario de pruebas por iteración {#tab:d8-calendario}
 | I2 | 2026-10-12 a 2026-10-16 | Gate en cada commit; reintento de pares intermitentes (ADR-007); primera build y primeras pruebas a mano de Erick en dos PCs (`docs/PRUEBAS.md`) |
 | I3 | 2026-10-17 a 2026-10-21 | Gate en cada commit; partida por internet probada a mano por Erick entre dos redes (H-04); gate completo de la versión 0.2.0 |
 | I4 | 2026-10-23 a 2026-10-26 | Gate completo de cada sub-fase P1 a P10 (pull requests #1 a #14) y de las herramientas del video demo; sesiones de juego de Erick (6.5); gate de la versión 1.0.0 |
+| I5 | 2026-10-27 a 2026-10-28 | Gate completo de cada sub-fase 10a a 10j, con escenarios nuevos (`woods_art`, `brand_art`, `controls_icons`) y la medición de contraste y rendimiento de cada tema |
+| I6 | 2026-12-04 | Pruebas GUT con reporte JUnit sobre el código de la versión 2.0.0; mediciones de rendimiento 2 × 3 (6.4); gate completo en el equipo secundario |
 
 ## 6.2 Pruebas unitarias automatizadas
 
 El proyecto usa GUT 9.7.1 (Bitwes, s. f.), instalado en `addons/gut/` (versión en `addons/gut/plugin.cfg` y en
-`VERSIONS.md`). La guía cita la 9.5.0, que es la de Godot 4.5; con Godot 4.7.2 se usa la 9.7.1 (ADR-011). Hay **152
-archivos de prueba con 2042 funciones `test_`** en `tests/unit/` (la guía usa `test/unit`; la ruta real la fija
+`VERSIONS.md`). La guía cita la 9.5.0, que es la de Godot 4.5; con Godot 4.7.2 se usa la 9.7.1 (ADR-011). En la versión 2.0.0 hay
+**156 archivos de prueba con 2067 funciones `test_`** en `tests/unit/` (152 y 2042 en la versión 1.0.0) (la guía usa `test/unit`; la ruta real la fija
 `.gutconfig.json`). Cada archivo extiende `GutTest`; la física se espera con `await wait_physics_frames(n)` y solo se
 comprueban umbrales sobre ventanas de ticks, nunca trayectorias exactas.
 
@@ -133,8 +140,19 @@ tiene al menos una prueba y 0 fallos (ADR-001).
 
 La @tab:pu (Anexo C) es la lista de las 108 pruebas unitarias que cita el documento, con el requisito o la regla que
 verifica cada una; cubren reglas de negocio, daño y knockback, vidas, máquinas de estado, movimiento, habilidades,
-armas, trampas, guardianes, niveles, pausa, créditos, partidas encadenadas, guardado y carga, red y entrada. Todas
-pasan en la versión 1.0.0.
+armas, trampas, guardianes, niveles, pausa, créditos, partidas encadenadas, guardado y carga (también con el archivo
+ausente o dañado), red y entrada. PU-109 a PU-112 son las de la fase 10. Todas pasan en la versión 2.0.0.
+
+**Reporte de la última ejecución.** El 2026-12-04, sobre el código de la versión 2.0.0 (`main` en `a3985e3`; los
+commits de I6 solo cambian documentación y el número de versión), `tools\run_tests.ps1` dio `tests=2067 failures=0`,
+sin líneas de error en el log. El XML JUnit está en `docs/pruebas/reporte_gut_v2.0.0.xml`: 2067 pruebas aprobadas y 0
+fallidas, en 156 suites.
+
+**Gate completo sobre la versión 2.0.0.** El 2026-12-04, en el equipo secundario, `tools\gate.ps1` dio
+`Gate: FAIL en M1 perf4 seed 1 | import OK | lint OK | fmt OK | gut 2067/2067`: import, reglas, formato y GUT en verde,
+y fallo en `perf4` con 1,695 ms por tick (umbral 1,5 ms), el mismo fallo de procesador de DF-27. El gate para en el
+primer fallo de M1, así que no corrieron los demás escenarios ni los pares de red. El umbral no se tocó. El último
+gate completo en verde sobre el mismo código del juego es el de `91e964a` (10j), corrido en el PC de referencia.
 
 La @tab:d8-pu-resultado muestra cómo creció el conjunto de pruebas en las sub-fases del parcial. Cada fila es la línea
 `Gate:` del commit que cerró la sub-fase, todas en verde. La línea del gate completo sobre la versión 1.0.0 es
@@ -160,10 +178,22 @@ Tabla: Resultado del gate en cada sub-fase del parcial {#tab:d8-pu-resultado}
 | P9 Agacharse | #13 | `2067f0a` | 2038 de 2038 | 285 de 285 | 177 de 177 |
 | P10 Partidas encadenadas | #14 | `4dc40ea` | 2041 de 2041 | 287 de 287 | 177 de 177 |
 | Herramientas del video demo | — | `add8273` | 2042 de 2042 | 290 de 290 | 177 de 177 |
+| 10a Bosque | — | `60707fb` | 2051 de 2051 | 291 de 291 | 177 de 177 (1 intermitente) |
+| 10b Fábrica | — | `49a3856` | 2054 de 2054 | 292 de 292 | 177 de 177 |
+| 10c Castillo | — | `8f101d0` | 2054 de 2054 | 293 de 293 | 177 de 177 |
+| 10d Láser | — | `922f531` | 2054 de 2054 | 294 de 294 | 177 de 177 |
+| 10e Lava | — | `081363f` | 2054 de 2054 | 295 de 295 | 177 de 177 (1 intermitente) |
+| 10f Halloween | — | `df8099d` | 2054 de 2054 | 296 de 296 | 177 de 177 |
+| 10g Jefes | — | `13618e1` | 2054 de 2054 | 297 de 297 | 177 de 177 |
+| 10h Fuentes | — | `96747fa` | 2054 de 2054 | 297 de 297 | 177 de 177 |
+| 10i Logo y siluetas | — | `d581c42` | 2060 de 2060 | 298 de 298 | 177 de 177 |
+| 10j Iconos de mando | — | `91e964a` | 2067 de 2067 | 299 de 299 | 177 de 177 |
+| Versión 2.0.0 (solo GUT) | — | `a3985e3` | 2067 de 2067 | — | — |
 
 Nota. Fuente: la línea `Gate:` de cada commit; la de P3, de `docs/STATUS.md` (sección "P3 integrada en el PC de
-referencia"). Un intermitente es un par M2 que falló una vez y pasó las 5 repeticiones (ADR-007): `ko_stocks/m3` en P1
-y `mech_platform/rider_host` en P6a.
+referencia"). Un intermitente es un par M2 que falló una vez y pasó las 5 repeticiones (ADR-007): `ko_stocks/m3` en P1,
+`mech_platform/rider_host` en P6a, `guns2/lag_late` en 10a y `guns/host_shoots_late` en 10e. Las sub-fases 10a a 10j
+no tienen pull request: se hicieron en `main` (5.3.6).
 
 ## 6.3 Casos de prueba funcionales
 
@@ -176,6 +206,14 @@ con el Godot de consola, no desde el `.exe` exportado. La @tab:cp-resumen (Anexo
 prueba automática que lo cubre y resultado.
 
 Resultado en la versión 1.0.0: **63 de 63 casos pasan**, porque todas sus pruebas pasaron en el gate de esa versión.
+
+Resultado en la versión 2.0.0: **67 de 67 casos pasan**. Los 63 de la versión 1.0.0 y CP-70 a CP-73 están cubiertos
+por pruebas que pasaron en el último gate completo, el de la sub-fase 10j (`91e964a`, 2026-10-28:
+`import OK | lint OK | fmt OK | gut 2067/2067 | M1 299/299 | M2 177/177`). Después de ese commit solo cambiaron archivos
+de `docs/` (`git diff --name-only 91e964a a3985e3`) y, en la versión 2.0.0, el número de versión, así que el código
+del juego que se entrega es el que pasó ese gate. Las pruebas GUT se repitieron el 2026-12-04 sobre ese código con el
+mismo resultado (2067 de 2067). La guía pide 30 casos ejecutados sobre el build; aquí se ejecutan como escenarios
+dentro del juego desde el proyecto, no a mano sobre el `.exe` exportado.
 
 Las tablas siguientes muestran tres casos con todos los campos de la Tabla 26 de la guía: uno de un movimiento
 especial, uno de persistencia y uno de la pausa local.
@@ -262,10 +300,69 @@ así que el cuello de botella posible es el dibujo. La única medición con vent
 menos de un cuarto del límite de 8,3 ms. No hay mediciones de FPS con el panel Debugger de Godot (Godot Engine,
 s. f.-b), que es el método que propone la guía: los escenarios miden el tiempo por frame con su propio reloj.
 
+### 6.4.1 Mediciones de la versión 2.0.0 (2 escenarios × 3 mediciones)
+
+La guía del parcial final pide al menos dos escenarios reproducibles con tres mediciones cada uno, en el equipo de
+referencia, con el estado de la sincronización vertical declarado, y una optimización integrada por un pull request
+`perf` con sus tres mediciones de después (sección 13.4). El 2026-12-04 se midieron los dos escenarios tres veces cada
+uno, uno detrás de otro y sin otros procesos de Godot abiertos, en el **equipo secundario** (@tab:d8-entorno), porque
+es el equipo donde se preparó la versión 2.0: Ryzen 3 PRO 4350G, gráficos integrados AMD Radeon, 7,3 GB de RAM
+utilizables, Windows 10 Pro, monitor a 59 Hz, Godot 4.7.2-stable de consola y el código de `main` en `a3985e3`.
+
+- **E1, carga máxima de física.** `tools\run_scene.ps1 -Scenario perf4 -Seconds 40`: 4 stickmen con músculos y 12
+  cuerpos sueltos en el nivel de prueba, 3600 ticks (los 120 primeros de calentamiento), sin ventana y con
+  `--fixed-fps 120`. Mide con el reloj de la máquina lo que cuesta cada tick (física y scripts). La sincronización
+  vertical no aplica porque no hay ventana.
+- **E2, dibujo con 4 jugadores.** `tools\run_scene.ps1 -Scenario fx_showcase -Seed 30 -Visual -Seconds 40`: ventana de
+  1280 × 720 en el nivel 4 («El puente», el más ancho de los hechos a mano), 4 jugadores moviéndose y ráfagas de
+  partículas durante 2640 ticks (22 s). **Sincronización vertical desactivada** por el propio escenario
+  (`DisplayServer.window_set_vsync_mode(VSYNC_DISABLED)`), para medir lo que cuesta el frame y no la frecuencia del
+  monitor. Lee los monitores de `Performance` y los tiempos de dibujo de `RenderingServer`.
+
+Tabla: Resultados de rendimiento de la versión 2.0.0 {#tab:rendimiento-2x3}
+
+| RNF | Escenario | Métrica (monitor) | Umbral | Medición 1 / 2 / 3 (promedio) | Después | PR de optimización | Cumple | Evidencia |
+|---|---|---|---|---|---|---|---|---|
+| RNF-02 | E1 `perf4` | Media de ms por tick (reloj de la máquina) | ≤ 1,5 ms (presupuesto del tick: 8,33 ms) | 1,861 / 1,723 / 1,828 (1,804 ms) | No hubo | No hubo | No en este equipo (sí en el de referencia: 0,83 ms) | `docs/rendimiento/perf4_run1.json` a `_run3.json` |
+| RNF-02 | E1 `perf4` | p99 de ms por tick | ≤ 4,0 ms | 3,184 / 2,396 / 2,982 (2,854 ms) | No hubo | No hubo | Sí | Igual |
+| RNF-01 | E2 `fx_showcase` | Media del tiempo entre frames y FPS equivalentes | ≥ 60 FPS de media (≤ 16,7 ms) | 11,842 / 11,140 / 11,082 ms; 84,4 / 89,8 / 90,2 FPS (11,355 ms; 88,1 FPS) | No hubo | No hubo | Sí | `docs/rendimiento/fx_showcase_run1.json` a `_run3.json`; captura `fx_showcase_s30.png` |
+| RNF-01 | E2 `fx_showcase` | Peor frame y frames de más de 33 ms (nunca menos de 30 FPS) | 0 frames de más de 33,3 ms | 70,8 ms y 9 frames / 20,8 ms y 0 / 19,0 ms y 0 | No hubo | No hubo | No en la medición 1; sí en la 2 y la 3 | Igual |
+| RNF-01 | E2 `fx_showcase` | p95 del tiempo entre frames (umbral interno del escenario) | < 8,3 ms | 16,092 / 14,049 / 13,898 (14,680 ms) | No hubo | No hubo | No | Igual |
+| — | E2 `fx_showcase` | Tiempo de dibujo en la GPU y en la CPU por frame (`RenderingServer`) | — (diagnóstico) | GPU 9,641 / 9,383 / 9,314 (9,446 ms); CPU 0,650 / 0,644 / 0,622 (0,639 ms) | — | — | — | Igual |
+
+Nota. Los promedios son la media de las tres mediciones; los FPS equivalentes son 1000 dividido entre los ms por frame.
+El JSON de cada corrida guarda también otros monitores (`TIME_PROCESS`, `TIME_PHYSICS_PROCESS`, partículas vivas);
+la tabla usa el tiempo entre frames que mide el escenario, que es lo que ve el jugador.
+
+**Lectura.** Con la sincronización vertical desactivada, el juego corre de media a 88 FPS en el equipo secundario, por
+encima del umbral de 60 FPS de RNF-01. De los 11,4 ms que dura un frame de media, unos 9,4 ms son de dibujo en la GPU
+integrada y 0,6 ms de dibujo en la CPU: el cuello de botella es la GPU (glow del motor, HDR 2D y MSAA 4×, 2.7.3), no el
+código del juego. En el PC de referencia, con una RTX 5070 Ti, el mismo escenario da un p95 de 2,3 a 2,5 ms por frame
+en cada tema (`docs/STATUS.md`, cierre de la fase 10). La física de E1 usa un 22 % del presupuesto de un tick en este
+procesador. Los 9 frames lentos solo aparecieron en la medición 1; el escenario no guarda en qué momento de la corrida.
+
+**Optimización.** No se hizo: Erick decidió medir sin optimizar (desviación D-08, 1.9). El análisis indica dónde
+estaría la mejora en un equipo como este: apagar `Brillo (glow)` en `OPCIONES` (el escenario acepta `-Extra 'no-glow'`
+para medirlo) o bajar el MSAA. Ninguno de los dos se aplicó ni se midió, así que no hay columna de «después» y no hay
+pull request `perf`.
+
+Las mediciones no usan el panel Profiler del editor: leen los mismos monitores de `Performance` desde el escenario,
+para que se puedan repetir con un comando. La ficha del Anexo E de la guía queda cubierta por los dos escenarios
+descritos arriba y los JSON de `docs/rendimiento/`.
+
 ## 6.5 Usabilidad y playtesting
 
-No hubo sesiones con testers externos. El playtesting lo hizo Erick Ocampo: jugó la build de cada sub-fase y la
-comparó con el juego de referencia, *Stick Fight: The Game*. En las sub-fases P6a y P6c, además, grabó los dos juegos y
+**Parcial final.** La guía pide al menos una ronda con cinco testers externos, con protocolo, consentimiento,
+tareas, métricas, cuestionario SUS y hallazgos enlazados a pull requests (sección 13.5). No hubo una ronda así. Lo
+que hubo fueron partidas informales con la versión publicada del juego: en el salón de clase, con compañeros, y en
+casa de Erick Ocampo, con su familia, jugando de a 4 jugadores en el mismo PC y en línea. Según Erick, el juego fue
+bien recibido. De esas partidas no quedó registro: no hay protocolo escrito, ni consentimiento, ni hojas de sesión,
+ni tiempos por tarea, ni número de testers anotado, ni SUS. Por eso no se presentan como una ronda de playtesting, no se
+calcula ningún SUS y no se derivan hallazgos ni cambios de ellas (desviación D-10). Las plantillas del Anexo D de la
+guía (hoja de sesión con las tareas T1 a T4 y el SUS adaptado) son el plan para una ronda formal futura (7.5).
+
+**Parcial anterior (versión 1.0.0).** No hubo sesiones con testers externos. El playtesting lo hizo Erick Ocampo:
+jugó la build de cada sub-fase y la comparó con el juego de referencia, *Stick Fight: The Game*. En las sub-fases P6a y P6c, además, grabó los dos juegos y
 los comparó con un modelo de IA (Gemini), y el resultado se revisó fotograma a fotograma; los videos no se versionan.
 Antes, el 2026-10-15, Erick probó a mano la primera build en dos PCs (`docs/PRUEBAS.md`), de donde salen los defectos
 DF-01 a DF-04 (6.6).
@@ -310,7 +407,8 @@ descartó la comparación del reposo y del salto con el original (2026-10-26).
 Se registran los defectos encontrados en las pruebas automáticas, en las pruebas a mano de Erick y en la revisión,
 también los ya corregidos. La severidad mide el efecto en el juego (crítica: cierre o bloqueo; alta: impide una
 funcionalidad; media: funciona con un error visible; baja: cosmética). Un defecto "resuelto" está corregido en el
-commit indicado, que forma parte de la versión 1.0.0. La @tab:d8-defectos es la Tabla 29 de la guía.
+commit indicado, que forma parte de la versión 1.0.0. La @tab:d8-defectos es la Tabla 33 de la guía del parcial
+final. En I5 e I6 no apareció ningún defecto nuevo del juego; DF-27 volvió a darse el 2026-12-04 (6.4.1).
 
 Tabla: Registro de defectos {#tab:d8-defectos}
 
@@ -342,7 +440,7 @@ Tabla: Registro de defectos {#tab:d8-defectos}
 | DF-24 | Armas flotando sobre cajas rompibles | `docs/STATUS.md:3230-3231` | Caer al suelo / quedaban a 64 px del suelo al romperse la caja | Media | Resuelto | 2026-10-13 | `b532b2b` |
 | DF-25 | Jugador despegado de una caja que cae (cliente) | `docs/STATUS.md:4243-4249` | Seguir encima / 60-72 px (límite 60) | Media | Resuelto en parte (27-36 px); queda DT-01 | 2026-10-15 | `057ca91` |
 | DF-26 | Pares de red intermitentes en M2 | `docs/STATUS.md:4506-4507` | Gate estable / fallos de tiempos distintos en cada gate; desde el 2026-10-19, 9 al día | Media (del banco de pruebas) | Abierto (mitigado con ADR-007) | Desde 2026-10-14 | `9998b97` (mitigación) |
-| DF-27 | `perf4` falla en el equipo secundario | `docs/STATUS.md:4556-4559` | Media ≤ 1,5 ms / 1,745 ms el 2026-10-23 | Media (del banco de pruebas) | Abierto (depende del procesador: pasa en el equipo de referencia) | Árbol con P3, 2026-10-23 | — |
+| DF-27 | `perf4` falla en el equipo secundario | `docs/STATUS.md:4556-4559` | Media ≤ 1,5 ms / 1,745 ms el 2026-10-23; 1,861, 1,723 y 1,828 ms el 2026-12-04 | Media (del banco de pruebas) | Abierto (depende del procesador: pasa en el equipo de referencia) | Árbol con P3, 2026-10-23; v2.0.0 | — |
 | DF-28 | Gate verde sin el escenario nuevo | `docs/STATUS.md:4468-4470` | Escenario `lore_ending` en el gate / la edición de `gate.ps1` no se aplicó | Baja (de proceso) | Resuelto | 2026-10-19 | `352e5cf` |
 | DF-29 | Opciones: el ratón no pulsaba `Volver` | `docs/STATUS.md:1687-1688` | Volver / la fila tomaba el clic como cambio de valor | Media | Resuelto | 2026-10-08 | `968cfb1` |
 | DF-30 | La espada de la Armadura pasaba por encima de un jugador de pie | `docs/STATUS.md:4743-4744` | Dar a quien está de pie / volaba a 130 px del suelo y no daba a nadie | Alta | Resuelto (ahora va a 90 px) | 2026-10-25 | `203c407` |
@@ -359,34 +457,36 @@ alta: la versión 1.0.0 se entregó con él abierto, sin cumplir el criterio de 
 
 ## 6.7 Matriz de trazabilidad
 
-La matriz de trazabilidad (@tab:trazabilidad, Anexo E) tiene una fila por cada uno de los 57 requisitos funcionales y
-los 16 no funcionales. Cada fila recorre la cadena completa que se demuestra en la sustentación: el requisito, su
+La matriz de trazabilidad (@tab:trazabilidad, Anexo E) tiene una fila por cada uno de los 61 requisitos funcionales y
+los 16 no funcionales de la versión 2.0.0, en el mismo orden y con el mismo ID que @tab:rf y @tab:rnf. Cada fila recorre la cadena completa que se demuestra en la sustentación: el requisito, su
 historia de usuario o caso de uso, su diseño (diagrama del capítulo 4, patrón o ADR), la escena o el nodo, el script y
 la función, la prueba unitaria, el caso funcional y el resultado con su versión. La columna de código da la ruta y el
 nombre de la función tal como están en el repositorio, para abrirlos en vivo en el editor.
 
 Estado de las cuatro condiciones de la guía:
 
-1. **Todo requisito tiene al menos una prueba.** 70 de los 73 requisitos tienen una prueba automática del gate que
-   pasa en la versión 1.0.0. RNF-01 tiene una medición de rendimiento fuera del gate (6.4) y RNF-15, una inspección del
-   repositorio. RNF-07 (el build en dos PCs con Windows 10 y 11) no tiene una prueba sobre la versión 1.0.0: su
-   evidencia es la primera build, que arrancó en dos PCs (H-03).
-2. **Toda prueba remite a un requisito.** Cada una de las 108 pruebas unitarias del Anexo C y cada uno de los 63 casos
+1. **Todo requisito tiene al menos una prueba.** 74 de los 77 requisitos tienen una prueba automática que pasa sobre
+   el código de la versión 2.0.0 (6.2 y 6.3). RNF-01 tiene una medición de rendimiento fuera del gate (6.4.1) y RNF-15,
+   una inspección del repositorio. RNF-07 (el build en dos PCs con Windows 10 y 11) no tiene una prueba sobre la
+   versión 2.0.0: su evidencia sigue siendo la primera build, que arrancó en dos PCs (H-03). RNF-02 pasa en el PC de
+   referencia y no en el equipo secundario (6.4.1).
+2. **Toda prueba remite a un requisito.** Cada una de las 112 pruebas unitarias del Anexo C y cada uno de los 67 casos
    funcionales del Anexo D nombra los requisitos que verifica.
 3. **Todo script y escena principal aparece en una fila.** `main.tscn` y los niveles, los 5 autoloads y los nodos de
    `Main` de la @tab:d5-componentes están en las filas de sus requisitos.
 4. **Toda funcionalidad observable del build tiene su fila.** Los requisitos salen del GDD y de un recorrido del build
-   (capítulo 3); lo que añadieron las sub-fases P4 a P10 tiene sus propios requisitos, RF-51 a RF-57.
+   (capítulo 3); lo que añadieron las sub-fases P4 a P10 tiene sus propios requisitos, RF-51 a RF-57, y lo de la fase 10, RF-58 a RF-61.
 
 Tabla: Resumen de cobertura de la matriz de trazabilidad {#tab:cobertura}
 
 | Medida | Valor |
 |---|---|
-| Requisitos en la matriz | 73 (57 RF y 16 RNF) |
-| Requisitos con al menos una prueba automática aprobada en la versión 1.0.0 | 70 (96 %) |
-| Requisitos verificados por otra vía | 2: RNF-01 (medición con ventana, 6.4) y RNF-15 (inspección del repositorio) |
-| Requisitos sin prueba sobre la versión 1.0.0 | 1: RNF-07 (build en dos PCs) |
-| Pruebas unitarias citadas y aprobadas | 108 de 108 (en el gate: 2042 de 2042) |
-| Casos funcionales aprobados | 63 de 63 (100 %) |
+| Requisitos en la matriz | 77 (61 RF y 16 RNF) |
+| Requisitos con al menos una prueba automática aprobada sobre el código de la versión 2.0.0 | 74 (96 %) |
+| Requisitos verificados por otra vía | 2: RNF-01 (medición con ventana, 6.4.1) y RNF-15 (inspección del repositorio) |
+| Requisitos sin prueba sobre la versión 2.0.0 | 1: RNF-07 (build en dos PCs) |
+| Pruebas unitarias citadas y aprobadas | 112 de 112 (en total: 2067 de 2067) |
+| Casos funcionales aprobados | 67 de 67 (100 %) |
+| Cobertura de requisitos (con prueba o verificación) | 76 de 77 (98,7 %) |
 
 Nota. Cifras contadas sobre los anexos C, D y E.

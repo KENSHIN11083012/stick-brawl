@@ -39,6 +39,13 @@ dificultad entre niveles, porque por defecto el nivel sale al azar (2.5.2). Como
 piezas peligrosas y es el más sencillo; los mapas de Jefes añaden un enemigo que ataca a todos y que aprieta a medida
 que avanza la ronda.
 
+La guía del parcial final pide tres niveles completos con progresión por desbloqueo, selección o continuación,
+dificultad creciente y un elemento nuevo por nivel (Tabla 4). El build tiene 60 niveles con selección en la sala y un
+elemento nuevo por tema, pero no tiene desbloqueo ni una curva de dificultad fija, porque el nivel sale al azar por
+defecto. Es la desviación D-03 (1.9; ADR-019). Para recorrer una subida de dificultad, el orden recomendado es el de
+los cuatro mapas de Jefes: 160 (el Portero, un patrón que se esquiva saltando), 161 (la Armadura Vacía), 162 (el
+Bufón) y 163 (el Trono), que se eligen en la caja `NIVEL` con la lista `Jefes`.
+
 Un mapa nuevo entra en el juego con dejar su `.tres` en la carpeta del tema: `LevelCatalog` lo encuentra solo y
 `tests/unit/test_level_catalog.gd` comprueba que no hubo problemas de carga. `sc_levels_all` y `sc_maps_smoke` cargan
 todos los niveles en el gate (CP-34).
@@ -200,6 +207,10 @@ muda, en la línea del referente *Untitled Goose Game* (House House, 2019):
   `NIVEL`, con los mismos jugadores, la corona sobre el último ganador y cada jugador en el punto de aparición libre
   más cerca de donde quedó (RF-57, RN-22, ADR-017).
 
+No hay botón `Continuar` ni progreso de niveles guardado: no hay una partida en curso que continuar ni niveles que
+desbloquear (desviaciones D-04 y D-05, 1.9). Lo que el juego guarda entre sesiones es el progreso narrativo (`wins`,
+`intro_seen` y `ending_seen`) y los ajustes (4.5).
+
 \newpage
 
 ## 2.6 Interfaz y experiencia de usuario
@@ -266,8 +277,11 @@ con sus valores por defecto (`src/core/settings.gd:63-73`). Los porcentajes se e
 Nota. Las celdas de teclado salen del Input Map (`kb1_*`, `kb2_*`) con `KeyboardInputProvider.get_action_keys`; las del
 mando, de `GamepadInputProvider.BUTTONS`; la fila `Menu`, de `MatchMenu.OPEN_KEY` y `OPEN_PAD_BUTTON`
 (`src/ui/controls_screen.gd`, sub-fase P3). Debajo de la tabla, la nota `Agacharse: abajo`, `Bajar de una plataforma:
-abajo + saltar` y `Golpe fuerte: mantener atacar y soltar` (constante `NOTE`). Es de solo lectura (RF-10). La tabla de controles completa está en
-@tab:controles y el Input Map en @tab:input-map. Fuente: `docs/diagramas/wf_controles.puml`.
+abajo + saltar` y `Golpe fuerte: mantener atacar y soltar` (constante `NOTE`). Es de solo lectura (RF-10). Desde la versión 2.0.0 cada celda pinta, además
+del texto, el icono de Kenney Input Prompts de cada tecla, botón del ratón o botón del mando (`InputPrompts`,
+`ControlsScreen.get_cell_icons`; RF-61); el texto queda como ayuda al pasar el ratón. El wireframe muestra la
+disposición, que no cambió. La tabla de controles completa está en @tab:controles y el Input Map en @tab:input-map.
+Fuente: `docs/diagramas/wf_controles.puml`.
 
 ![Wireframe de los recuadros para unirse por IP (JoinOverlay)](../diagramas/wf_unirse_ip.png){#fig:d3-wf-unirse-ip}
 
@@ -333,8 +347,9 @@ para la partida (RF-48, CU-11). Títulos y notas de `src/decision/report_text.gd
 
 Nota. Pantalla fija `CREDITOS`, sin animación, con cinco apartados: `Equipo` (los tres integrantes y su rol),
 `Motor y bibliotecas` (Godot Engine 4.7.2, Godot Rapier Physics 2D 0.36.0, Rapier y Salva, EOSG 2.3.1, EOS SDK
-1.19.1.2 y `xaudio2_9redist.dll`, cada uno con su licencia), `Fuente` (Open Sans, SIL Open Font License 1.1), `Arte,
-musica y sonido` (generados por código) e `Inteligencia artificial`. Debajo, la nota `Textos completos de las
+1.19.1.2 y `xaudio2_9redist.dll`, cada uno con su licencia), `Fuentes` (Anton, Barlow y Open Sans, SIL Open Font
+License 1.1), `Arte, musica y sonido` (los iconos de Kenney Input Prompts, CC0, y el resto generado por código) e
+`Inteligencia artificial`. Las líneas de fuentes y de Kenney son de la versión 2.0.0 (sub-fases 10h y 10j). Debajo, la nota `Textos completos de las
 licencias: carpeta licenses del juego y CREDITS.md` y el botón `Volver`; `Volver`, Enter, Esc o B la cierran
 (`src/ui/credits_screen.gd`; RF-11, CU-10). Su contenido es el de @tab:licencias. Fuente:
 `docs/diagramas/wf_creditos.puml` (DIAG-31).
@@ -400,8 +415,10 @@ F3 (`NetDebugOverlay`) se abren encima de cualquier pantalla, también con la pa
 - **Una base fija.** La resolución base es 1920 × 1080 con estirado `canvas_items` y aspecto `expand`
   (`project.godot:38-43`). Los tamaños de letra de `UiTheme` son para esa base: título 112, encabezado 72, botón 52,
   fila 44, texto 34 y pista 28 (`src/ui/ui_theme.gd:61-69`). La ventana de 1280 × 720 lo ve todo a 2/3.
-- **Títulos condensados.** Los rótulos grandes usan Impact, Haettenschweiler o Arial Black, la primera que tenga el
-  sistema (`TITLE_FONT_NAMES`, `ui_theme.gd:48`); el resto, la fuente por defecto de Godot.
+- **Títulos condensados.** Desde la versión 2.0.0 (sub-fase 10h) los títulos, rótulos, botones y el HUD usan Anton, y
+  las ayudas y notas, Barlow SemiBold; las dos van con el juego en `assets/fonts/` (`UiTheme.get_title_font()`,
+  `UiTheme.get_text_font()`), así que se ven igual en cualquier PC. Anton lleva la caja vertical ajustada para que
+  los menús quepan en 1080 px. En la versión 1.0.0 los títulos pedían Impact al sistema.
 - **Contraste.** Los fondos son oscuros a propósito: la luminancia del centro de la viñeta no pasa de 0,048
   (`MAX_LUMINANCE`), para que los cuatro colores de jugador tengan un contraste de 3:1 o más con cualquier punto del
   fondo (`MIN_CONTRAST`, `src/fx/backdrop_design.gd:15-26`), el umbral de WCAG para elementos gráficos y texto grande
@@ -468,8 +485,9 @@ Nota. Valores por defecto de `src/core/settings.gd:63-73`; filas de `src/ui/opti
 
 ### 2.7.1 Estilo visual
 
-Todo lo que se ve lo dibuja el juego por código: no hay imágenes, texturas ni archivos de fuente de terceros, y no se
-usó IA generativa de imagen (`CREDITS.md`). La referencia visual son capturas de *Stick Fight: The Game*
+Todo lo que se ve lo dibuja el juego por código, sin IA generativa de imagen (`CREDITS.md`). Las únicas piezas de
+terceros son dos fuentes (Anton y Barlow SemiBold, SIL OFL 1.1) y los iconos de teclas y mando de Kenney (CC0), que
+llegaron con la versión 2.0.0. La referencia visual son capturas de *Stick Fight: The Game*
 (Landfall Games, 2017) que aportó Erick y que están fuera del repositorio; la regla es parecerse en estilo, no copiar
 (`docs/ESTILO.md:3-9`).
 
@@ -477,9 +495,13 @@ usó IA generativa de imagen (`CREDITS.md`). La referencia visual son capturas d
   (`BackdropDesign`, `Backdrop`). Cada tema tiene su matiz.
 - **Personajes:** stickman fino, plano y de color saturado (`src/stickman/stickman_view.gd`). Las escenas mudas usan
   el mismo dibujo con poses de guion (`ScenePose`).
-- **Geometría:** bloques sólidos lisos con una línea más clara arriba y plataformas atravesables como un listón fino y
-  más claro (`src/levels/level.gd:3-6`). En partida, sus colores salen del fondo del nivel aclarado.
-- **Interfaz:** rótulos en mayúsculas condensadas y botones claros que crecen y brillan con el foco (`UiTheme`).
+- **Geometría:** en el tema `Clasico`, bloques sólidos lisos con una línea más clara arriba y plataformas atravesables
+  como un listón fino y más claro (`src/levels/level.gd:3-6`). En los otros siete temas, desde la versión 2.0.0, cada
+  tema tiene su piel de plataforma dibujada por código (@tab:d3-arte-temas). La colisión es la misma en todos.
+- **Interfaz:** rótulos en mayúsculas condensadas (Anton) y botones claros que crecen y brillan con el foco
+  (`UiTheme`). El logo `SUPER STICK BRAWL` se dibuja en vivo con Anton y la corona (`LogoView`, `src/ui/logo_view.gd`)
+  en el menú y al final de la introducción. La pantalla `CONTROLES` pinta cada tecla, botón del ratón y botón del mando
+  con su icono de Kenney Input Prompts (`InputPrompts`, `src/ui/input_prompts.gd`).
 - **Efectos:** partículas (`FxParticles`, cuya única textura es un disco degradado creado al arrancar): chispas, humo,
   manchas del color del golpeado y bocanadas de polvo al correr; la media luna blanca del golpe (`StrikeTrail`); y el
   glow del motor (`FxRig`).
@@ -488,9 +510,28 @@ usó IA generativa de imagen (`CREDITS.md`). La referencia visual son capturas d
 - **Icono:** `icon.png`, de 256 × 256 px, lo dibuja `src/debug/icon_maker.gd`: un stickman rojo que lanza un puñetazo,
   con la corona. El `.exe` exportado no lleva icono propio (DT-05).
 
-En la versión 1.0.0 los temas no tienen arte propio: todos usan `LevelSkin.new()` (`src/levels/level_theme.gd:141-144`)
-y el tema solo cambia el matiz del fondo y el dibujo de `ThemeStory`. El arte definitivo por tema es parte de la fase 10
-del plan (`docs/PLAN.md`, tabla «Fases 5 a 11»), que no se cerró en esta versión.
+En la versión 1.0.0 los temas no tenían arte propio: todos usaban la misma piel lisa y el tema solo cambiaba el matiz
+del fondo y el dibujo de `ThemeStory`. La versión 2.0.0 cierra la fase 10 del plan (sub-fases 10a a 10g): cada tema
+con mapas tiene su piel de plataforma y su paisaje de fondo en capas con paralaje, dibujados por código, sin azar (el
+mismo mapa se ve siempre igual) y oscuros a propósito, para que los colores de los jugadores mantengan el contraste
+(@tab:d3-arte-temas). Lo común de los paisajes está en `ThemeScenery` (`src/fx/theme_scenery.gd`).
+
+Tabla: Arte por tema de la versión 2.0.0 {#tab:d3-arte-temas}
+
+| Tema (mapas) | Plataformas | Fondo | Sub-fase y commit |
+|---|---|---|---|
+| Bosque (10-13) | Tablones de madera a tresbolillo con vetas y musgo arriba; tabla clavada en las atravesables (`WoodSkin`) | Tres capas de pinos y árboles sobre lomas, con paralaje del 5, 10 y 18 % (`WoodsBackdrop`) | 10a, `60707fb` |
+| Fábrica (35-46) | Chapa remachada (`MetalSkin`) | Nave industrial (`FactoryBackdrop`) | 10b, `49a3856` |
+| Castillo (55-66) | Sillares de piedra (`StoneSkin`) | Castillo (`CastleBackdrop`) | 10c, `8f101d0` |
+| Láser (100-107) | Paneles de laboratorio (`LabSkin`) | Laboratorio (`LaserBackdrop`) | 10d, `922f531` |
+| Lava (130-137) | Basalto (`BasaltSkin`) | Paisaje volcánico (`LavaBackdrop`) | 10e, `081363f` |
+| Halloween (145-151) | Piedra de cripta (`GraveSkin`) | Cementerio (`HalloweenBackdrop`) | 10f, `df8099d` |
+| Jefes (160-163) | Plataformas del salón del trono (`ThroneSkin`) | Salón del trono (`BossBackdrop`) | 10g, `13618e1` |
+| Clásico (1-5) | Sin cambios: bloques lisos | Viñeta con matiz | — (se queda plano a propósito) |
+
+Nota. Pieles en `src/levels/skins/` y fondos en `src/fx/*_backdrop.gd`. Medido en la sub-fase de cada tema: contraste
+mínimo de 3:1 entre el pecho de cada jugador y el fondo (`fx_showcase --seed=20 --level=N`) y p95 por frame entre 2,27
+y 2,52 ms con 4 jugadores en el PC de referencia (`docs/STATUS.md`, cierre de la fase 10).
 
 ### 2.7.2 Paleta de colores
 
@@ -552,7 +593,7 @@ Tabla: Resolución y tratamiento de la imagen {#tab:d3-render}
 | Antialiasing | `anti_aliasing/quality/msaa_2d=2` (MSAA 4×) | `project.godot:165` |
 | Glow | `WorldEnvironment` con fondo de canvas; resplandece lo que pasa de 0,5 (`GLOW_THRESHOLD`) con intensidad 0,7 (`GLOW_INTENSITY`); se apaga con `Brillo (glow)` o con `--no-glow` | `src/fx/fx_rig.gd:38-49` |
 | Texturas | No hay: todo es dibujo vectorial por código, suavizado con MSAA | `CREDITS.md` |
-| Fuentes | Títulos: `SystemFont` con Impact, Haettenschweiler o Arial Black (del sistema); resto: la fuente por defecto de Godot (Open Sans) | `src/ui/ui_theme.gd:48`, `:121` |
+| Fuentes | Títulos, botones y HUD: Anton (`assets/fonts/Anton-Regular.ttf`); ayudas y notas: Barlow SemiBold (`assets/fonts/Barlow-SemiBold.ttf`); datos de depuración: la fuente por defecto de Godot (Open Sans) | `UiTheme.get_title_font()`, `UiTheme.get_text_font()` (`src/ui/ui_theme.gd`) |
 
 ### 2.7.4 Dirección de audio
 
@@ -563,16 +604,19 @@ sonido lo dan los buses de panorama.
 
 Tabla: Buses de audio {#tab:d3-buses}
 
-| Bus | Envía a | Qué suena | Ajuste en Opciones (por defecto) |
-|---|---|---|---|
-| `Master` | — | Todo | `Volumen general` (80) |
-| `SFX` | `Master` | Los 60 efectos (`Main/SfxPlayer`) | `Volumen de efectos` (100) |
-| `Music` | `Master` | La música (`Main/MusicPlayer/Voice`) | `Volumen de musica` (70) |
-| `SFX_L2`, `SFX_L1`, `SFX_R1`, `SFX_R2` | `SFX` | Efectos a la izquierda o a la derecha (panorama -0,6, -0,3, 0,3 y 0,6) | Los sigue el volumen de efectos |
+| Bus | Envía a | Efectos | Nodos y escenas que lo usan | Control en opciones (por defecto) | Requisito |
+|---|---|---|---|---|---|
+| `Master` | — | Ninguno | Todo el audio | `Volumen general` (80) | RF-09, RF-37, RF-38 |
+| `SFX` | `Master` | Ninguno | Las 12 voces `AudioStreamPlayer` de `Main/SfxPlayer` (60 efectos) | `Volumen de efectos` (100) | RF-38 |
+| `Music` | `Master` | Ninguno | `Main/MusicPlayer/Voice` (`AudioStreamPlayer`) | `Volumen de musica` (70) | RF-37 |
+| `SFX_L2`, `SFX_L1`, `SFX_R1`, `SFX_R2` | `SFX` | `AudioEffectPanner` (panorama -0,6, -0,3, 0,3 y 0,6) | Voces de `Main/SfxPlayer` cuando el sonido cae a la izquierda o a la derecha | Los sigue el volumen de efectos | RF-38 |
 
 Nota. `Master`, `SFX` y `Music` están en `default_bus_layout.tres`; los cuatro de panorama los crea `SfxPlayer` al
-arrancar, cada uno con un `AudioEffectPanner` (`src/fx/sfx_player.gd:6-9`, `:48`, `:344-353`). Los volúmenes son enteros
-de 0 a 100 en amplitud lineal: 100 = 0 dB, 50 = -6 dB y 0 = bus en silencio (`src/core/settings.gd:8`, `:116-119`).
+arrancar (`src/fx/sfx_player.gd:6-9`, `:48`, `:344-353`). Los volúmenes son enteros de 0 a 100 en amplitud lineal; los
+deslizadores de `OPCIONES` los aplican con `AudioServer.set_bus_volume_db()` después de convertirlos con
+`linear_to_db()` (`Settings.apply_audio` y `Settings.volume_to_db`, `src/core/settings.gd`): 100 = 0 dB, 50 = -6 dB y
+0 = bus en silencio. La guía del parcial final llama `Musica` al bus de música; en el proyecto se llama `Music`
+(desviación D-07, 1.9).
 
 Tabla: Pistas de música {#tab:d3-musica}
 
@@ -626,8 +670,9 @@ cada sonido por código (pico, duración y espectro) y comprueban qué efecto se
 @tab:licencias registra cada recurso de terceros que usa el proyecto y marca como propios los que hizo el equipo. Se
 respeta la licencia del propio motor (Godot Engine, s. f.-a). Las licencias MIT de Godot, Godot Rapier Physics, EOSG y
 GUT exigen conservar el aviso de copyright y el texto de la licencia; la Apache 2.0 de rapier y salva exige además
-conservar sus avisos de atribución (Apache Software Foundation, 2004); la SIL OFL 1.1 de Open Sans exige conservar el
-aviso y la licencia al redistribuir la fuente (SIL International, 2007). La atribución se da en tres sitios: la
+conservar sus avisos de atribución (Apache Software Foundation, 2004); la SIL OFL 1.1 de Open Sans, Anton y Barlow exige
+conservar el aviso y la licencia al redistribuir la fuente (SIL International, 2007), y la CC0 de los iconos de Kenney no
+exige atribución, aunque se da igual. La atribución se da en tres sitios: la
 pantalla `CREDITOS` del juego (`CreditsScreen`, RF-11), la carpeta `licenses` del zip y `CREDITS.md`.
 
 Tabla: Recursos y licencias {#tab:licencias}
@@ -643,13 +688,15 @@ Tabla: Recursos y licencias {#tab:licencias}
 | EOS SDK 1.19.1.2 (`addons/epic-online-services-godot/bin/windows/EOSSDK-Win64-Shipping.dll`) | Biblioteca de servicios en línea | Epic Games (Epic Games, s. f.) | https://dev.epicgames.com/docs | Licencia del EOS SDK de Epic, aceptada al crear la organización en el Epic Developer Portal | Nombre del SDK, de Epic Games y de su licencia: pantalla `CREDITOS` y `CREDITS.md` |
 | `xaudio2_9redist.dll` (`addons/epic-online-services-godot/bin/windows/x64/`) | Biblioteca redistribuible | Microsoft (viene con el EOS SDK) | — | Redistribuible del EOS SDK | Nombre y autor: pantalla `CREDITOS` y `CREDITS.md` |
 | Open Sans (fuente por defecto de Godot, dentro del motor) | Fuente | The Open Sans Project Authors (2020) | https://github.com/googlefonts/opensans | SIL OFL 1.1 | Aviso de copyright y licencia: pantalla `CREDITOS` |
-| Impact, Haettenschweiler y Arial Black (`TITLE_FONT_NAMES`, `src/ui/ui_theme.gd:48`) | Fuentes del sistema | Microsoft (vienen con Windows) | — | La de Windows; el juego no las redistribuye: las pide al sistema | No aplica |
+| Anton 2.116 (`assets/fonts/Anton-Regular.ttf`, con la caja vertical ajustada; va en el build) | Fuente | The Anton Project Authors (2020) | https://github.com/googlefonts/AntonFont | SIL OFL 1.1 (`licenses/OFL-Anton.txt`) | Aviso y licencia: pantalla `CREDITOS`, `licenses/OFL-Anton.txt` en el zip y `CREDITS.md` |
+| Barlow SemiBold 1.408 (`assets/fonts/Barlow-SemiBold.ttf`; va en el build) | Fuente | The Barlow Project Authors (2017) | https://github.com/jpt/barlow | SIL OFL 1.1 (`licenses/OFL-Barlow.txt`) | Aviso y licencia: pantalla `CREDITOS`, `licenses/OFL-Barlow.txt` en el zip y `CREDITS.md` |
+| Kenney Input Prompts 1.5A, 27 iconos juntos en `assets/ui/input_prompts.png` (va en el build) | Imágenes | Kenney (www.kenney.nl) | https://kenney.nl/assets/input-prompts | CC0 1.0 (`licenses/Kenney-Input-Prompts.txt`) | No exige; se cita en la pantalla `CREDITOS`, en `CREDITS.md` y con la licencia en el zip |
 | GUT 9.7.1 (`addons/gut/`) | Pruebas unitarias (solo desarrollo) | Tom "Butch" Wesley (Bitwes, s. f.) | https://github.com/bitwes/Gut | MIT (`addons/gut/LICENSE.md`) | No va en el build (`exclude_filter`, `export_presets.cfg:11`); se cita en `CREDITS.md` y en `README.md` |
 | Fuentes de GUT (`addons/gut/fonts/*.ttf`: Anonymous Pro, Courier Prime y Lobster Two) | Fuentes (solo desarrollo) | Mark Simonson (Anonymous Pro, `OFL.txt:1`) y los autores de Courier Prime y Lobster Two, distribuidas con GUT | — | SIL OFL 1.1 (`addons/gut/fonts/OFL.txt`) | No van en el build; se citan en `CREDITS.md` |
 | Iconos de editor de Godot Rapier (`addons/godot-rapier2d/logo_square_2d.png`, `Radial2D.svg`, `icons/*.svg`) | Imágenes del editor | Autores de Godot Rapier Physics | https://github.com/appsinacup/godot-rapier-physics | MIT | Las cubre el aviso MIT del addon. El juego no los muestra |
 | Efectos de sonido (60): `src/fx/sfx_library.gd`, `sfx_guns.gd`, `sfx_traps.gd`, `src/abilities/ability_sfx.gd`, con el sintetizador `src/fx/sfx_synth.gd` | Audio | **Propio**: Erick Ocampo, generado por código | https://github.com/KENSHIN11083012/stick-brawl | — | Se declara como propio en la pantalla `CREDITOS` y en `CREDITS.md` |
 | Música (2 pistas): `src/fx/music_synth.gd` | Audio | **Propio**: Erick Ocampo, generada por código | Igual | — | Igual |
-| Gráficos: stickmen, plataformas, fondos, trampas, guardianes, corona, efectos, escenas mudas e interfaz (`src/stickman/stickman_view.gd`, `src/levels/`, `src/fx/`, `src/ui/`) | Gráficos | **Propio**: Erick Ocampo, dibujo por código | Igual | — | Igual |
+| Gráficos: stickmen, plataformas y sus pieles por tema, fondos y paisajes, trampas, guardianes, corona, efectos, escenas mudas, logo, siluetas de armas e interfaz (`src/stickman/stickman_view.gd`, `src/levels/`, `src/levels/skins/`, `src/fx/`, `src/ui/`) | Gráficos | **Propio**: Erick Ocampo, dibujo por código | Igual | — | Igual |
 | Icono `icon.png` (lo genera `src/debug/icon_maker.gd`) | Imagen | **Propio**: generado por código | Igual | — | Igual |
 | Mapas (`data/maps/**/*.tres`, `src/levels/level_0N.tscn`) | Datos de niveles | **Propio**: Erick Ocampo | Igual | — | No exige |
 | Código fuente (`src/`, `tests/`, `tools/`) | Código | **Propio**: Erick Ocampo, con asistencia de IA (2.7.6) | Igual | — | Declaración de IA en 2.7.6, en la pantalla `CREDITOS` y en `README.md` |
@@ -659,14 +706,16 @@ Nota. Licencias y autores tomados de `CREDITS.md`, de los archivos `LICENSE` de 
 `addons/godot-rapier2d/THIRDPARTY.txt`, de `VERSIONS.md` y del aviso de copyright que lleva Godot 4.7.2 (Open Sans:
 "2020, The Open Sans Project Authors"). Los textos de la pantalla `CREDITOS` son los de `src/ui/credits_screen.gd`
 (constante `LINES`); `tools/export.ps1` copia al zip las licencias de Godot, Godot Rapier Physics (con su
-`THIRDPARTY.txt`) y EOSG en la carpeta `licenses`. Las herramientas que no van en el build (GDScript-formatter 0.27.0,
+`THIRDPARTY.txt`), EOSG, Anton, Barlow y Kenney Input Prompts en la carpeta `licenses`. Ninguna licencia queda por
+confirmar. Las herramientas que no van en el build (GDScript-formatter 0.27.0,
 butler 15.32.0 y PlantUML 1.2025.4) no se registran como recursos.
 
 ### 2.7.6 Uso de inteligencia artificial
 
 - **Recursos.** No se usó IA generativa para el arte, el sonido, la música ni el icono: todo se genera con código del
   proyecto (`CREDITS.md`). El plan preveía packs de Kenney, jsfxr y una herramienta de imagen con IA
-  (`docs/PLAN.md:78-80`); no se usó ninguna. La introducción se hizo por código en vez de con un video generado
+  (`docs/PLAN.md:78-80`); en la versión 2.0.0 se usa un solo pack de Kenney (Input Prompts, CC0, hecho a mano por su
+  autor) y ninguna herramienta de IA generativa. La introducción se hizo por código en vez de con un video generado
   (`docs/STATUS.md`, sección L1). `CREDITS.md` obliga a anotar en el mismo commit cualquier recurso generado con IA.
 - **Código.** El código se escribió con asistencia de agentes de IA (Claude Code, de Anthropic; Anthropic, s. f.).
   Hasta el commit `a383a78` (2026-10-26), `main` tiene 170 commits, todos del mismo autor en git (Erick Ocampo,
@@ -674,3 +723,40 @@ butler 15.32.0 y PlantUML 1.2025.4) no se registran como recursos.
   (`git log`). Además hay 14 commits de integración, uno por pull request (#1 a #14). La regla del proyecto es que
   ningún commit entra sin el gate automático en verde (`tools/gate.ps1`: importación, reglas, formato, pruebas GUT y
   escenarios; `CLAUDE.md:31-32`); 139 de esos 170 commits llevan en su mensaje la línea `Gate:` con el resultado.
+  Después de v1.0.0 hay 16 commits más, todos con `Co-Authored-By: Claude Opus 5.5`, y los de la versión 2.0.0 del
+  2026-12-04 lo declaran igual.
+- **Documento.** Este documento, en sus versiones 1.0 y 2.0, lo redactaron agentes de IA a partir del repositorio,
+  con las decisiones y los datos de personas aportados por Erick Ocampo. Lo generado con IA debe poder explicarlo y
+  defenderlo quien lo integró (guía, sección 17.7).
+
+\newpage
+
+## 2.8 Game feel y pulido
+
+El game feel es la sensación de control y de respuesta que transmite el juego. La guía del parcial final pide al
+grupo de 3 al menos tres técnicas documentadas con sus parámetros (Tabla 16). El build tiene nueve, todas desde la
+versión 1.0.0 (la fase 10 solo cambió el aspecto de los temas); la @tab:game-feel las recoge con los valores que
+tiene el código entregado, para que se puedan comprobar en el script. Ninguna es nueva en la versión 2.0.0, así que no
+cambian los requisitos que las trazan.
+
+Tabla: Técnicas de game feel {#tab:game-feel}
+
+| Técnica | Propósito en la experiencia | Parámetros (valor y unidad) | Script y función | Requisito | Evidencia |
+|---|---|---|---|---|---|
+| Tiempo de coyote | Que un salto pulsado justo después de dejar un borde siga valiendo, en lugar de perderse por un tick | `coyote_ticks` = 12 ticks (0,1 s a 120 ticks/s) | `src/stickman/jump.gd`, `update()`; valor en `data/stickman_config.tres` | RF-17 | `test_jump.gd` |
+| Búfer de salto | Que un salto pulsado justo antes de tocar el suelo salga al aterrizar | `jump_buffer_ticks` = 18 ticks (0,15 s) | `src/stickman/jump.gd`, `update()`; `data/stickman_config.tres` | RF-17 | `test_jump.gd` |
+| Pausa de golpe (*hit-stop*) visual | Que el impacto de un golpe fuerte se sienta: el atacante y la víctima se quedan clavados un instante | De 0,06 s con 8 % de daño a 0,12 s con 20 % o más, en línea recta (0,085 s el golpe fuerte de 13 %); solo de dibujo, la física sigue | `src/fx/hit_feel.gd`, `get_hitstop_seconds()`; `src/stickman/stickman_view.gd`, `hold_for()` | RF-50 | `test_hit_feel.gd` |
+| Sacudida de cámara por trauma | Reforzar los golpes fuertes sin marear | Trauma 0,25 con 8 % de daño + 0,02 por punto de más, tope 0,5; desplazamiento máximo 28 px por el cuadrado del trauma, 22 Hz, se apaga en 0,5 s; el jugador la escala con `Sacudida de pantalla` (0 a 100) | `src/fx/hit_feel.gd`, `get_trauma()`; `src/game/camera_rig.gd`, `add_trauma()` (`CameraShake`); se aplica en `Camera2D.offset` | RF-50 | `test_camera_shake.gd`, `test_hit_feel.gd` |
+| Cámara lenta del KO decisivo | Subrayar el golpe que decide la partida | Escala mínima 0,3; entrada 0,08 s, mantenida 0,55 s y salida 0,45 s | `src/autoload/game_feel.gd`, `_start()` y `_process()` (único sitio que toca `Engine.time_scale`); valores en `data/slow_motion.tres` | RF-15, RF-50 | `test_slow_motion.gd` |
+| Destello de la víctima | Que se vea a quién le dio un golpe fuerte | Destello blanco de 0,05 s (6 frames a 120 fps) | `src/fx/hit_feel.gd`, `FLASH_SECONDS`, en `_on_hit_confirmed()` | RF-50 | `test_hit_feel.gd` |
+| Partículas de impacto y de movimiento | Dar respuesta visual a golpes, saltos y carreras | Chispas en el color del atacante (`hit_light`, `hit_heavy`); manchas del color del golpeado: 7 por ráfaga, una ráfaga si es flojo y dos si es fuerte, vida de 1,0 a 1,4 s; polvo (4) y humo (5) al correr y aterrizar | `src/fx/fx_particles.gd`, `burst()`; `src/fx/hit_feel.gd`, `get_splat_bursts()` | RF-50, RF-54 | `test_fx_particles.gd` |
+| Media luna del golpe | Que se lea la trayectoria del puño | Arco de 80° y 12 px de ancho del hombro al puño, que se apaga en 12 ticks (0,1 s) | `src/fx/strike_trail.gd`, `track()` | RF-54 | `test_strike_trail.gd` |
+| Sonido diferenciado | Que el oído distinga un golpe flojo de uno fuerte y un ataque al aire | `hit_light` con daño por debajo de 8 % o flinch; `hit_heavy` con 8 % o más; silbido del puñetazo a -12 dB en cada ataque | `src/fx/hit_feel.gd`, `get_contact_sound()`; `src/fx/sfx_player.gd` | RF-38 | `test_hit_feel.gd`, `test_sfx_events.gd` |
+
+Nota. Constantes de `src/fx/hit_feel.gd` (`HEAVY_MIN_DAMAGE`, `HITSTOP_MIN_SECONDS`, `HITSTOP_MAX_SECONDS`,
+`HITSTOP_FULL_DAMAGE`, `TRAUMA_BASE`, `TRAUMA_PER_DAMAGE`, `TRAUMA_MAX`, `FLASH_SECONDS`, `WHOOSH_VOLUME_DB`), de
+`CameraShake` (`MAX_OFFSET_PX`, `DECAY_SECONDS`, `FREQUENCY_HZ`), de `src/fx/fx_particles.gd` (`DUST_COUNT`,
+`SMOKE_COUNT`, `SPLAT_COUNT`, `SPLAT_MIN_LIFE`, `SPLAT_MAX_LIFE`), de `src/fx/strike_trail.gd` (`FADE_TICKS`, `WIDTH`,
+`SWEEP_DEGREES`) y de `data/slow_motion.tres`. La sacudida va en `Camera2D.offset`, nunca en la posición de un ancestro
+del stickman (`CLAUDE.md`). La pausa de golpe es solo de dibujo para no romper la red: la física, la entrada y el reloj
+de la partida siguen debajo (ADR-013 explica por qué `Engine.time_scale` queda reservado a `GameFeel`).

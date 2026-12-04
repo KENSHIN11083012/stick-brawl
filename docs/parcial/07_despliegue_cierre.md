@@ -1,8 +1,9 @@
 # 7. Despliegue y cierre
 
 Este capítulo reúne lo necesario para usar, reconstruir y continuar Super Stick Brawl: el manual de usuario, el manual
-técnico, las notas de la versión 1.0.0, las métricas de proceso con las contribuciones de cada integrante y la
-retrospectiva con las lecciones aprendidas y el trabajo futuro.
+técnico, las notas de las versiones 1.0.0 y 2.0.0, las métricas de proceso con las contribuciones de cada integrante y
+la retrospectiva, comparada con la del parcial anterior, con las lecciones aprendidas y el trabajo futuro. Los textos
+corresponden al build v2.0.0, que juega igual que el v1.0.0 y se ve con el arte de la fase 10.
 
 ## 7.1 Manual de usuario
 
@@ -22,20 +23,21 @@ Tabla: Requisitos del equipo para jugar {#tab:d9-requisitos}
 | Gráfica | Compatible con DirectX 12 |
 | Controles | Teclado y ratón; opcionalmente, un segundo jugador en el mismo teclado y hasta 4 mandos |
 | Red (opcional) | Red local para jugar en la misma casa; conexión a internet para jugar con código de sala |
-| Espacio | 51,3 MB para el zip de la versión 1.0.0, más lo que ocupa descomprimido |
+| Espacio | Unos 52 MB para el zip de la versión 2.0.0 (51,3 MB el de la 1.0.0), más lo que ocupa descomprimido |
 
 ### 7.1.3 Descarga y ejecución
 
 1. Descarga el juego desde la página de itch.io ([https://kenshin1108.itch.io/super-stick-brawl](https://kenshin1108.itch.io/super-stick-brawl))
-   o el zip de la release v1.0.0 del repositorio
-   ([https://github.com/KENSHIN11083012/stick-brawl/releases/tag/v1.0.0](https://github.com/KENSHIN11083012/stick-brawl/releases/tag/v1.0.0)).
+   o el zip de la release v2.0.0 del repositorio
+   ([https://github.com/KENSHIN11083012/stick-brawl/releases/tag/v2.0.0](https://github.com/KENSHIN11083012/stick-brawl/releases/tag/v2.0.0)).
 2. Descomprime el zip en una carpeta (no hace falta instalar nada ni tener Godot).
 3. Abre `super-stick-brawl.exe`.
 4. La primera vez que crees o te unas a una partida en red, Windows pide permiso en el Firewall: marca las redes
    privadas y públicas y acepta.
 
 La primera vez que se abre el juego se ve una introducción muda de unos 16 segundos; se puede saltar con cualquier
-botón.
+botón. Las siguientes veces el juego abre directamente en la sala, donde el mural de la pared repite la historia en
+pequeño.
 
 ### 7.1.4 Controles
 
@@ -107,7 +109,8 @@ agacharse hay que mantener abajo 15 ticks (0,125 s): así, abajo y saltar sigue 
 
 ### 7.1.8 Qué se guarda
 
-El juego no guarda partidas. Guarda solo los ajustes de `Opciones`, el nombre, la calibración de los mandos y el
+El juego no guarda partidas, ni niveles desbloqueados, ni puntuaciones: no tiene campaña ni tabla de récords. Guarda
+solo los ajustes de `Opciones`, el nombre, la calibración de los mandos y el
 progreso de la historia (si viste la introducción y las victorias) en `%APPDATA%\stick-brawl\settings.cfg` (Godot
 Engine, s. f.-n). Se guarda solo: al cerrar `Opciones`, al calibrar un mando y cuando gana un jugador de este PC. Si el
 archivo se borra o se estropea, el juego arranca con los valores de fábrica.
@@ -222,9 +225,9 @@ máquina: el gate completo se corre en el PC de referencia y sin otras cargas (D
 2. Con el gate en verde y todo en `main`, crear el tag anotado y la release con el zip (GitHub, s. f.-b):
 
    ```powershell
-   git tag -a v1.0.0 -m "Super Stick Brawl 1.0.0"
-   git push origin v1.0.0
-   gh release create v1.0.0 .out\build\super-stick-brawl-win64.zip --title "Super Stick Brawl 1.0.0" --notes-file <notas>
+   git tag -a v2.0.0 -m "Super Stick Brawl 2.0.0"
+   git push origin v2.0.0
+   gh release create v2.0.0 .out\build\super-stick-brawl-win64.zip --title "Super Stick Brawl 2.0.0" --notes-file <notas>
    ```
 
 3. Subir el build a itch.io con `tools\publish_itch.ps1 -Target <usuario>/super-stick-brawl` (ADR-009; detalle en
@@ -243,11 +246,51 @@ contada en ticks (Godot Engine, s. f.-p). Dos escenarios existen para eso y corr
 `tests/unit/test_sfx_export.gd` deja además los bucles de música en `.out\sfx\` para la mezcla. Los videos y los
 archivos de montaje van en `.out\`, que no se versiona.
 
+### 7.2.9 Validación del manual técnico
+
+La guía pide que una persona ajena al grupo siga este manual y obtenga el mismo build, y que su nombre, la fecha y el
+resultado queden en un anexo (sección 14.2). **No se hizo**: nadie ajeno al grupo ha seguido el manual (desviación
+D-11, hallazgo G1-09). Lo comprobado es que los pasos funcionan en los dos equipos del proyecto: el de referencia, donde
+se hicieron la release 1.0.0 y la build de la fase 10, y el secundario, donde el 2026-12-04 se corrieron
+`tools\import.ps1`, `tools\run_tests.ps1`, `tools\run_scene.ps1` y `tools\gate.ps1` (6.2 y 6.4.1). El plan es que
+la persona que lo valide siga 7.2.1 a 7.2.6 en un PC sin el proyecto y compare el SHA-256 de su zip con el de la
+release.
+
 ## 7.3 Notas de versión
 
 `CHANGELOG.md`, en la raíz del repositorio, sigue el formato de Keep a Changelog (Keep a Changelog, s. f.) con una
-sección por versión: 0.1.0 (2026-10-19), 0.2.0 (2026-10-21) y 1.0.0 (2026-10-26). Estas son las notas de la versión
-1.0.0, la que se entrega:
+sección por versión: 0.1.0 (2026-10-19), 0.2.0 (2026-10-21), 1.0.0 (2026-10-26) y 2.0.0 (2026-12-04). La guía pide
+reproducir las notas de v1.1.0, v1.2.0 y v2.0.0; las dos intermedias no existen (desviación D-12), así que se
+reproducen las de la versión 2.0.0, la que se entrega, y se conservan las de la 1.0.0.
+
+**[2.0.0] - 2026-12-04**
+
+**Añadido**
+
+- Plataformas y paisaje de fondo propios, dibujados por código, en los siete temas con mapas: madera y bosque, chapa y fábrica, piedra y castillo, paneles y laboratorio, basalto y volcán, cripta y cementerio, y salón del trono (10a a 10g, ADR-018).
+- Fuentes Anton y Barlow SemiBold incluidas en el juego, con su licencia SIL OFL 1.1 en el zip (10h).
+- Logo dibujado por código en el menú y al final de la introducción, y hoja de siluetas de las 19 armas (10i).
+- Iconos de teclas, ratón y mando (Kenney Input Prompts, CC0) en la pantalla `CONTROLES` (10j).
+- Documento del parcial final (versión 2.0), ADR-018 a ADR-020, mediciones de rendimiento en `docs/rendimiento/` y reporte de pruebas en `docs/pruebas/`.
+
+**Cambiado**
+
+- Los títulos ya no piden Impact al sistema: se ven igual en cualquier PC.
+- La pantalla de créditos nombra las fuentes Anton, Barlow y Open Sans y los iconos de Kenney.
+- El repositorio es público.
+- `config/version` y la versión del `.exe` pasan a 2.0.0. `Protocol.VERSION` sigue en 26: un build 1.0.0 y uno 2.0.0 juegan juntos.
+
+**Corregido**
+
+- Nada: la versión 2.0.0 no corrige defectos del juego.
+
+Limitaciones conocidas de la versión 2.0.0: las de la versión 1.0.0 (abajo), salvo la del arte provisional, y además:
+
+- No hay campaña de tres niveles, botón `Continuar`, progreso de niveles guardado ni tabla de puntuaciones (1.9, D-03 a D-06).
+- La introducción completa sale solo la primera vez que se abre el juego (D-02).
+- El build no se ha probado en un PC sin Godot ni lo ha reconstruido una persona ajena al grupo (D-11).
+
+Notas de la versión 1.0.0 (parcial anterior):
 
 **[1.0.0] - 2026-10-26**
 
@@ -290,7 +333,7 @@ Limitaciones conocidas de la versión 1.0.0:
 - Defectos abiertos: la escopeta apenas empuja al rival (DF-02), la granada atraviesa a los jugadores (DF-03) y la
   espada no ataca en el aire (DF-04).
 - Las credenciales de cliente de EOS van dentro del juego y se pueden extraer (ADR-008).
-- El arte es provisional: el arte definitivo es la fase 10 del plan.
+- El arte es provisional: el arte definitivo es la fase 10 del plan (hecho en la versión 2.0.0).
 - El resto de la deuda técnica está en el capítulo 5.5.
 
 ## 7.4 Métricas de proceso
@@ -301,7 +344,8 @@ Las historias de usuario se estimaron en puntos a partir de lo que se construyó
 retrospectiva, capítulo 1.5); en I1 a I3 no hubo compromiso previo, así que los puntos comprometidos son los
 terminados. En I4 se comprometieron las cuatro historias del parcial (14 puntos) y se terminaron 14 historias (66
 puntos): las cuatro y HU-51 a HU-60, que se añadieron en la iteración con los pedidos de Erick tras jugar cada
-sub-fase. El backlog total es de 60 historias y 322 puntos.
+sub-fase. En I5 se terminaron HU-61 a HU-64 (26 puntos), sin compromiso previo, e I6 no tuvo historias. El backlog
+total es de 64 historias y 348 puntos.
 
 Tabla: Velocidad por iteración {#tab:velocidad}
 
@@ -311,21 +355,28 @@ Tabla: Velocidad por iteración {#tab:velocidad}
 | I2 | 2026-10-12 a 2026-10-16 (5 días) | 92 | 92 | 14 | 67 | 18,4 |
 | I3 | 2026-10-17 a 2026-10-21 (5 días) | 53 | 53 | 8 | 26 | 10,6 |
 | I4 | 2026-10-23 a 2026-10-26 (4 días) | 14 | 66 | 14 (HU-06, HU-07, HU-11, HU-46 y HU-51 a HU-60) | 36 | 16,5 |
-| Total | 16 días con commits | 270 | 322 | 60 | 184 | 20,1 |
+| I5 | 2026-10-27 a 2026-10-28 (2 días) | 26 (sin compromiso previo) | 26 | 4 (HU-61 a HU-64) | 16 (con `110effb`, del 2026-10-26) | 13,0 |
+| I6 | 2026-12-04 (1 día) | 0 | 0 | 0 | 2 | 0 |
+| Total | 19 días con commits | 296 | 348 | 64 | 202 | 18,3 |
 
-Nota. Puntos del backlog del capítulo 3; commits de `git log` sobre `main` hasta `a383a78`. Los 36 commits de I4
-incluyen los 14 de merge de los pull requests. El total de puntos comprometidos (270) es menor que el de terminados
+Nota. Puntos del backlog del capítulo 3; commits de `git log` sobre `main` hasta `a383a78` para I1 a I4, y desde el
+tag `v1.0.0` para I5 e I6 (los 16 commits posteriores a `v1.0.0` se cuentan en I5, aunque `110effb` es del día 20, y
+los 2 de I6 son el del documento 2.0 y el de la versión 2.0.0). Los 36 commits de I4 incluyen los 14 de merge de los
+pull requests. El total de la tabla (202) no cuenta los 12 commits que entraron en `main` entre `a383a78` y el tag
+`v1.0.0` el mismo 2026-10-26 (la rama `docs/parcial` del documento 1.0, su merge y la release 1.0.0): con ellos, `main`
+tiene 214 commits (`git rev-list --count main`). El total de puntos comprometidos (270) es menor que el de terminados
 (322) porque los 52 puntos de HU-51 a HU-60 no estaban comprometidos al empezar I4.
 
 ### 7.4.2 Burndown
 
 La @fig:burndown muestra los puntos que quedaban al final de cada iteración frente a la línea ideal, que reparte los
-322 puntos por igual entre las 4 iteraciones.
+348 puntos del backlog de la versión 2.0.0 por igual entre las 6 iteraciones.
 
 ![Burndown del proyecto: puntos de historia restantes por iteración](../diagramas/burndown.png){#fig:burndown}
 
 Nota. Elaboración propia con `tools/docs/burndown_chart.py`. Datos en `docs/diagramas/burndown.csv` (DIAG-33): quedaban
-322 puntos al empezar, y 211, 119, 66 y 0 al final de I1, I2, I3 e I4.
+348 puntos al empezar, y 237, 145, 92, 26, 0 y 0 al final de I1 a I6. En la versión 1.0 del documento el burndown
+tenía 322 puntos y 4 iteraciones; los 26 puntos de HU-61 a HU-64 son los de la fase 10.
 
 Análisis:
 
@@ -335,6 +386,9 @@ Análisis:
   internet, narrativa) tenían más ajustes a ojo y más pruebas de red, que corren en tiempo real.
 - **La línea real va siempre por debajo de la ideal:** el proyecto iba adelantado sobre un reparto uniforme. Al cerrar
   I3 quedaban 66 puntos, los de la iteración del parcial, y al cerrar I4 no queda ninguno.
+- **I5 cierra el backlog y I6 no tiene historias.** I5 terminó los 26 puntos del arte en 2 días (13 puntos por día),
+  con sub-fases pequeñas y repetitivas (un tema por sub-fase). I6 es solo documentación, mediciones y release, que no
+  son historias, y por eso la línea real queda plana en 0.
 - **I4 sube respecto de I3.** La velocidad pasa a 16,5 puntos por día: las historias de P4 a P10 (HU-51 a HU-60, 52
   puntos) cambiaban sistemas que ya existían, cada una en su rama y con su gate.
 - **Lo que no muestra el burndown:** los puntos son retrospectivos, así que el gráfico mide lo que se hizo, no la
@@ -343,27 +397,41 @@ Análisis:
 
 ### 7.4.3 Contribuciones por integrante
 
-Tabla: Contribuciones por integrante {#tab:d9-contribuciones}
+La @tab:contribuciones sigue la Tabla 35 de la guía del parcial final: primero el proyecto entero y después lo que
+cuenta para el parcial final, lo posterior al tag `v1.0.0`.
 
-| Integrante | Rol | Commits | PR creados | PR revisados | HU terminadas (puntos) |
-|---|---|---|---|---|---|
-| Erick Ocampo (`KENSHIN11083012`) | Líder técnico y desarrollo | 184 en `main` (170 y 14 de merge); 218 contando todas las ramas y etiquetas | 14 | 0 | 60 (322) |
-| Daniel Arteaga | Calidad y pruebas | 0 | 0 | 0 | 0 |
-| Andres Rodriguez | Diseño y documentación | 0 | 0 | 0 | 0 |
+Tabla: Contribuciones por integrante {#tab:contribuciones}
 
-Nota. Commits contados con `git shortlog -sn` (Git, s. f.) el 2026-10-26; pull requests y revisiones, con
-`gh pr list --state all` (GitHub, s. f.-c). Todos los commits que no son de merge llevan la línea `Co-Authored-By` de
-un agente de IA (Claude Opus 5.5 o Claude Fable 5.1; ver 2.7.6 y 1.3.2).
+| Integrante | Rol | Periodo | Commits | PR creados | PR revisados | Iteraciones con commits | HU terminadas (puntos) |
+|---|---|---|---|---|---|---|---|
+| Erick Ocampo (`KENSHIN11083012`) | Líder técnico y desarrollo | Proyecto completo | 214 en `main` (199 y 15 de merge) | 14 | 0 | I1 a I6 | 64 (348) |
+| Erick Ocampo (`KENSHIN11083012`) | Líder técnico y desarrollo | Después de `v1.0.0` | 18 (16 en I5 y 2 en I6) | 0 | 0 | I5, I6 | 4 (26) |
+| Daniel Arteaga | Calidad y pruebas | Proyecto completo y después de `v1.0.0` | 0 | 0 | 0 | Ninguna | 0 |
+| Andres Rodriguez | Diseño y documentación | Proyecto completo y después de `v1.0.0` | 0 | 0 | 0 | Ninguna | 0 |
 
-**Por qué la participación en git es tan desigual.** Hasta el 2026-10-21 el proyecto tuvo una sola rama y un solo autor
-en git: Erick dirigió el desarrollo con agentes de IA, con la regla "una sola rama, nunca crear ramas". En I4 el
-trabajo pasó a ramas y pull requests (capítulo 5.3.2), pero el historial sigue registrando una sola cuenta: todos los
-commits y los 14 pull requests son de `KENSHIN11083012`, y los pull requests se integraron sin revisión registrada en
-GitHub porque Erick pidió integrarlos sin esperarla (`docs/HANDOFF.md`, sección 0). Por eso no se cumple el criterio de
-la guía de 8 pull requests revisados por un integrante distinto del autor (1.1.9); el riesgo R-04 queda mitigado solo
-en parte.
+Nota. Commits contados con `git shortlog -sn` y `git log --merges` (Git, s. f.) sobre `main` el 2026-12-04, con los
+dos commits de I6 incluidos; pull requests y revisiones, con `gh pr list --state all` (GitHub, s. f.-c). Los 15 de
+merge son los 14 de los pull requests de I4 y uno de la rama `docs/parcial`. Todos los commits que no son de merge
+llevan la línea `Co-Authored-By` de un agente de IA (Claude Opus 5.5 o Claude Fable 5.1; ver 2.7.6 y 1.3.2).
 
-### 7.4.4 Métricas de la iteración del parcial
+**Por qué la participación en git es tan desigual.** El proyecto lo desarrolló Erick Ocampo dirigiendo agentes de IA,
+con la regla "una sola rama, nunca crear ramas" de `CLAUDE.md`. En I4 el trabajo pasó a ramas y pull requests (5.3.2),
+pero todos los commits y los 14 pull requests son de `KENSHIN11083012` y se integraron sin revisión. Después de
+`v1.0.0` no hubo pull requests: la fase 10 y la versión 2.0.0 se hicieron directamente en `main` (5.3.6). Daniel
+Arteaga y Andres Rodriguez no tienen commits, pull requests ni revisiones. La guía del parcial final prevé para ese
+caso 0,0 en el componente de build y sustentación del integrante (sección 17.6) y pide al menos tres pull requests
+propios y tres revisiones por integrante; no se cumple (desviación D-13, hallazgos G1-03 y G1-04). Si Daniel Arteaga
+hace antes de la hora límite el commit en el `README.md` que tiene previsto, el registro de git lo mostrará; este
+documento recoge el estado del 2026-12-04.
+
+### 7.4.4 Métricas de las iteraciones de los parciales
+
+En I5, en 2 días, entraron en `main` las 10 sub-fases de la fase 10, cada una con su gate completo en verde y sin
+pull request. Las pruebas crecieron de 2042 a 2067 en GUT (25 más) y de 290 a 299 corridas M1 (9 más: `woods_art`,
+`theme_art` con una semilla por tema, `brand_art` y `controls_icons`); los pares M2 siguieron en 177. Dos gates
+necesitaron repetir un par intermitente (10a y 10e) y el de la 10a falló tres veces por la carga del PC antes del
+verde. En I6 no se cambió código del juego: se repitieron las pruebas GUT (2067 de 2067), se midió el rendimiento
+(6.4.1) y el gate del equipo secundario paró en `perf4` (6.2).
 
 En I4, en 4 días, entraron en `main` 14 sub-fases, cada una con su pull request y su gate completo en verde. Las
 pruebas crecieron de 1961 a 2042 en GUT (81 más), de 262 a 290 corridas M1 (28 más) y de 176 a 177 pares M2. Cada
@@ -427,7 +495,32 @@ P9 se corrigieron dos umbrales del plan que estaban mal calculados (`docs/STATUS
 - Actualizar los documentos de diseño en el mismo commit que el código.
 - Separar las pruebas de rendimiento del gate de cada commit, o medirlas con métricas que no dependan de la carga.
 
-### 7.5.4 Lecciones aprendidas
+### 7.5.4 Comparación con el parcial anterior
+
+La guía del parcial final pide comparar el proceso de las dos entregas. La @tab:d9-comparacion lo hace con los
+hallazgos de la revisión del parcial anterior como referencia.
+
+Tabla: Proceso del parcial anterior frente al del parcial final {#tab:d9-comparacion}
+
+| Aspecto | Parcial anterior (I1 a I4, versión 1.0.0) | Parcial final (I5 e I6, versión 2.0.0) | Qué cambió |
+|---|---|---|---|
+| Repositorio | Privado: la revisión lo encontró con error 404 (G1-01) | Público | Resuelto |
+| Ramas y pull requests | 14 pull requests en I4, integrados juntos y sin revisión (G1-04) | Ningún pull request; todo en `main` | Empeoró: se volvió a la rama única |
+| Autores en git | Uno (G1-03) | Uno | Igual |
+| Iteraciones | Cuatro, con fechas sacadas del historial | Dos (I5 de 2 días e I6 de 1 día), con 36 días sin commits entre ellas | Menos iteraciones que las cuatro que pide la guía (D-14) |
+| Estimación | Retrospectiva salvo 4 historias de I4 (G1-07) | Retrospectiva | Igual |
+| Gate en cada commit | Sí | Sí en I5; en I6 el gate del equipo secundario para en `perf4` | Igual en el juego |
+| Playtesting | Solo Erick (G1-05) | Partidas informales sin registro, en el salón y en familia | Hubo jugadores externos, pero sin evidencia que la guía pueda aceptar |
+| Rendimiento | Una corrida por escenario, sin el Profiler (G1-06) | 2 escenarios × 3 mediciones con la sincronización vertical declarada, sin optimización | Mejoró la medición; falta la optimización (D-08) |
+| Documento | Versión 1.0 sin control de cambios | Versión 2.0 con control de cambios, capítulo 8 y desviaciones declaradas (1.9) | Mejoró |
+| Producto | Juego completo con arte provisional | El mismo juego con el arte definitivo | Mejoró el aspecto; ninguna mecánica nueva |
+
+En resumen, el parcial final mejoró lo que dependía del documento y de las mediciones (control de cambios, rendimiento
+2 × 3, desviaciones declaradas, repositorio público), pero no lo que dependía del trabajo en equipo en el repositorio:
+sigue habiendo un solo autor, no hubo pull requests revisados ni iteraciones planeadas, y las pruebas con usuarios no
+dejaron evidencia.
+
+### 7.5.5 Lecciones aprendidas
 
 Tabla: Lecciones aprendidas {#tab:d9-lecciones}
 
@@ -448,14 +541,28 @@ Tabla: Lecciones aprendidas {#tab:d9-lecciones}
 | LA-13 | Sensación de juego | Un análisis con IA (Gemini) de un video que alternaba ventanas del juego y del referente acertó en el puñetazo, pero no en el reposo ni en el salto: en esos tramos el muñeco estaba pegando. Revisado fotograma a fotograma, solo el puñetazo se cambió (P6c) | Se evitó cambiar el reposo y el salto con datos equivocados; la comparación se descartó el 2026-10-26 | Comparar con el referente fotograma a fotograma y con tomas grabadas para eso |
 | LA-14 | Pruebas | Algunos umbrales del plan de una sub-fase estaban mal calculados: 12 ticks para tumbarse en el golpe cuando el referente mide 16 (P6c), y 20 px de bajada en 30 ticks al agacharse cuando la caída libre ya baja 23 (P9) | Gates rojos que no eran del juego; en P6c el umbral se cambió con el OK de Erick y en P9 se corrigió el cálculo | Medir el referente o el caso límite antes de fijar el umbral |
 | LA-15 | Comunicación | El primer tráiler, casi todo en el nivel de pruebas, le pareció aburrido a Erick; se rehízo tres veces hasta la versión de 3:19 | Cuatro montajes del video demo | Enseñar pronto un montaje corto con tomas del juego real |
+| LA-16 | Proceso (parcial final) | La revisión del parcial anterior no pudo abrir el repositorio porque era privado (G1-01) | Entrega no calificable mientras no fue público | Comprobar cada enlace en una ventana privada antes de entregar, y que lo haga otra persona |
+| LA-17 | Equipo (parcial final) | Después de v1.0.0 se volvió a trabajar solo en `main`, sin pull requests ni revisiones, y dos integrantes siguen sin actividad en el repositorio (G1-03, G1-04) | Riesgo de 0,0 en build y sustentación para esos integrantes (R-17) | Repartir desde el inicio tareas reales en el repositorio para cada integrante, con pull request y revisión cruzada obligatoria |
+| LA-18 | Pruebas con usuarios (parcial final) | Hubo partidas con compañeros y familia, pero sin protocolo, hojas ni SUS (G1-05) | No cuentan como playtesting y no dan hallazgos trazables | Llevar las hojas de sesión impresas a cualquier partida con gente externa; una sesión sin hoja es una sesión perdida |
+| LA-19 | Alcance (parcial final) | La guía del parcial final añadió requisitos de un juego de un jugador (campaña, récords, guardado de progreso) que el diseño no tiene | Varios requisitos de la Tabla 4 quedan como desviaciones (1.9) | Leer la guía nueva al empezar el periodo y decidir pronto si se construye o se justifica, en lugar de dejarlo para el día de la entrega |
+| LA-20 | Medición (parcial final) | Las mediciones de la versión 2.0.0 se hicieron en el equipo secundario, donde `perf4` falla por el procesador | Resultados peores que en el PC de referencia y un gate que no queda en verde en este equipo | Hacer las mediciones de entrega en el equipo de referencia declarado en el plan de pruebas, o declarar el equipo usado como se hace aquí |
 
 Nota. Fuente de cada lección: el ADR, el defecto, el commit o la sección de `docs/STATUS.md` que se cita en ella.
 
-### 7.5.5 Trabajo futuro
+### 7.5.6 Trabajo futuro
 
-Queda fuera de la versión 1.0.0 (ver "Fuera de alcance" en el capítulo 1 y los requisitos Won't del capítulo 3):
+Queda fuera de la versión 2.0.0 (ver "Fuera de alcance" en el capítulo 1, los requisitos Won't del capítulo 3 y las
+desviaciones de 1.9):
 
-- Arte definitivo (fase 10 del plan), hecho por código como el actual, con el icono dentro del `.exe` (DT-05).
+- Un recorrido por los cuatro mapas de Jefes en orden, con desbloqueo, puntaje y una tabla local de récords guardada en
+  `user://`, que cubriría los requisitos de la Tabla 4 que el juego no tiene (D-03 a D-06; ADR-019).
+- Una opción para volver a ver la introducción desde el menú (D-02; ADR-020).
+- Una ronda de playtesting formal con cinco testers externos, con las hojas y el SUS del Anexo D de la guía (D-10).
+- Pull requests revisados por los tres integrantes, `main` protegida y releases intermedias (D-12, D-13, D-15).
+- La optimización del dibujo para gráficos integrados (glow y MSAA) con sus mediciones de después (D-08).
+- Integración continua con las pruebas GUT (DT-23).
+- El icono dentro del `.exe` (DT-05). El arte definitivo, que estaba en esta lista en la versión 1.0, se hizo en la
+  versión 2.0.0.
 - Probar el build descargado de itch.io en un PC que no sea el de desarrollo (fase 11 del plan), y con ello el
   arranque sin `D3D12Core.dll` (DT-06).
 - Revisión de los pull requests por otro integrante antes de integrarlos.

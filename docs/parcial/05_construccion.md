@@ -264,10 +264,10 @@ Tabla: Estructura mínima de la guía frente al repositorio {#tab:d7-estructura-
 | `README.md`, `CHANGELOG.md` | Creados el 2026-10-23 (`bb23937`) | Faltaban hasta I4 (DT-20) |
 | `.gitignore`, `.gitattributes` | Igual (5.3.5) | — |
 | `addons/` con su versión | `addons/gut/` 9.7.1, `addons/godot-rapier2d/` 0.36.0, `addons/epic-online-services-godot/` 2.3.1 | Versiones en `VERSIONS.md` y en @tab:config |
-| `assets/` (audio, música, sprites, fuentes) | No existe | No hay recursos externos: el juego genera el arte, los 59 efectos de sonido y las 2 pistas de música por código (`src/fx/sfx_synth.gd`, `src/fx/music_synth.gd`, `src/stickman/stickman_view.gd`). Las fuentes son la de Godot (Open Sans) y las del sistema (`CREDITS.md`) |
+| `assets/` (audio, música, sprites, fuentes) | `assets/fonts/` (Anton y Barlow) y `assets/ui/` (iconos de Kenney), desde la versión 2.0.0; sus licencias en `licenses/` | No hay audio ni sprites externos: el juego genera el arte, los efectos de sonido y las 2 pistas de música por código (`src/fx/sfx_synth.gd`, `src/fx/music_synth.gd`, `src/stickman/stickman_view.gd`) |
 | `scenes/` y `scripts/` | `src/<funcionalidad>/` con `.gd` y `.tscn` juntos | La guía admite carpetas por funcionalidad (sección 12.2); así un cambio de una mecánica queda en una sola carpeta |
-| `test/` (pruebas y reportes) | `tests/unit/` (`.gutconfig.json`: `"dirs": ["res://tests/unit/"]`) | Nombre fijado desde la Fase 0 (`ac4393b`). El reporte JUnit se escribe en `.out\gut.xml`, que no se versiona; el resultado de cada corrida queda en la línea `Gate:` del commit |
-| `docs/` (PDF, diagramas fuente, `adr/`, evidencias) | `docs/` con `adr/` (ADR-001 a ADR-013), `diagramas/` (fuentes PlantUML), `parcial/` (este documento en Markdown), `research/` y los registros del proyecto | El PDF se genera con `tools\build_docs.ps1`. Las evidencias de las pruebas son los logs del gate y su línea `Gate:` |
+| `test/` (pruebas y reportes) | `tests/unit/` (`.gutconfig.json`: `"dirs": ["res://tests/unit/"]`) y el reporte de la versión 2.0.0 en `docs/pruebas/reporte_gut_v2.0.0.xml` | Nombre fijado desde la Fase 0 (`ac4393b`). `tools\run_tests.ps1` escribe el reporte JUnit en `.out\gut.xml`; el de la versión entregada se copia a `docs/pruebas/` |
+| `docs/` (PDF, diagramas fuente, `adr/`, `planeacion/`, `playtesting/`, `rendimiento/`, `evidencias/`) | `docs/` con los PDF de las versiones 1.0 y 2.0, `adr/` (ADR-001 a ADR-020), `diagramas/` (fuentes PlantUML), `parcial/` (este documento en Markdown), `rendimiento/` (mediciones de la versión 2.0.0), `pruebas/` (reporte GUT) y los registros del proyecto | No hay `planeacion/` (no hubo actas de planeación, D-14), ni `playtesting/` (no hay hojas de sesión, D-10), ni `evidencias/` con la captura de la protección de `main` (no hay regla, D-15). La estructura del código es la desviación D-09 |
 | — | `data/` | Recursos `.tres` del juego (ataques, armas, trampas, habilidades, mapas), separados del código porque el juego los carga como datos |
 | — | `tools/` | Scripts de PowerShell del gate, la exportación y la publicación; no van en el build (`exclude_filter`) |
 
@@ -417,11 +417,16 @@ versiones publicadas:
 - 0.2.0 en `76e0963` (2026-10-21), con el tag anotado `v0.2.0` (creado el 2026-10-23) y su release de GitHub, "Super
   Stick Brawl v0.2.0", con el build `super-stick-brawl-v0.2.0-win64.zip` (53 676 270 bytes) adjunto: es la release
   intermedia que pide la guía.
-- 1.0.0, la versión entregada (2026-10-26), con el tag anotado `v1.0.0`, su release de GitHub con el zip de Windows
+- 1.0.0, la versión del parcial anterior (2026-10-26), con el tag anotado `v1.0.0`, su release de GitHub con el zip de Windows
   (51,3 MB; SHA-256 `2d8fba6cf818b2cb64e27ad8dbb85c8f984a0b9777a48ce6949b993b1ceb7c66`) y la misma build en itch.io. Su gate: `import OK | lint OK | fmt OK | gut 2042/2042 | M1 290/290 | M2 177/177 (intermitentes: weapon_pickup/client_throws 5/5, mech_boxes/puncher_host 5/5)`.
 
+- 2.0.0, la versión entregada en el parcial final (2026-12-04), con el tag anotado `v2.0.0` y su release de GitHub
+  con el zip de Windows. Entre las dos, el arte de la fase 10 se publicó en itch.io como `1.0.0+9bcca33` (2026-10-28),
+  sin cambiar `config/version` ni crear una release de GitHub. No hay versiones 1.1.0 ni 1.2.0 (desviación D-12).
+
 `Protocol.VERSION` es aparte y solo sube cuando cambian los mensajes de red: 23 en la 0.2.0 y 26 en la 1.0.0 (24 en
-P7, 25 en P8a y 26 en P8b). Un build 0.2.0 no puede unirse a una partida 1.0.0. La @tab:d7-tags lista los tags.
+P7, 25 en P8a y 26 en P8b). La versión 2.0.0 no cambia los mensajes y sigue en 26, así que un build 1.0.0 y uno 2.0.0
+pueden jugar juntos. La @tab:d7-tags lista los tags.
 
 Tabla: Tags del repositorio {#tab:d7-tags}
 
@@ -438,22 +443,24 @@ Tabla: Tags del repositorio {#tab:d7-tags}
 | `wip-weapons` | Ligero | `952dc0a` | 2026-10-08 | Trabajo aparcado, fuera de `main` (7 commits); integrado después con commits nuevos |
 | `wip-physics` | Ligero | `cbf3080` | 2026-10-14 | Trabajo aparcado, fuera de `main` (16 commits); integrado después con commits nuevos |
 | `v0.2.0` | Anotado | `76e0963` | 2026-10-23 | "Super Stick Brawl 0.2.0"; release de GitHub con el zip del build |
-| `v1.0.0` | Anotado | Commit de `main` de la entrega | 2026-10-26 | Versión entregada (H-07); release de GitHub con el zip del build |
+| `v1.0.0` | Anotado | `3e5fa84` | 2026-10-26 | Versión del parcial anterior (H-07); release de GitHub con el zip del build |
+| `fase-10` | Ligero | `91e964a` | 2026-10-28 | Fin de la fase 10, arte definitivo (H-08) |
+| `v2.0.0` | Anotado | Commit de `main` de la entrega del parcial final | 2026-12-04 | Versión entregada (H-09); release de GitHub con el zip del build |
 
 Nota. Fuente: `git tag -n9`, `git cat-file -t <tag>` y `gh release view`. Las fechas de los tags ligeros son las de su
 commit. Desde la Fase 5 el trabajo se hizo en paralelo y por lotes, y los tags `fase-5` a `fase-9` se pusieron juntos
-al cerrar el parcial. La fase 10 del plan (arte definitivo) y la 11 (falta probar el build de itch.io en otro PC)
-siguen abiertas y no tienen tag. Las sub-fases P1 a P10 no son fases del plan y no llevan tag `fase-N`.
+al cerrar el parcial. La fase 10 del plan (arte definitivo) se cerró el 2026-10-28 con el tag ligero `fase-10`; la
+11 (falta probar el build de itch.io en otro PC) sigue abierta y no tiene tag. Las sub-fases P1 a P10 no son fases del plan y no llevan tag `fase-N`.
 
 Los pasos para publicar una versión, en el PC de referencia, son estos (GitHub, s. f.-b):
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\gate.ps1
-git tag -a v1.0.0 -m "Super Stick Brawl 1.0.0"
-git push origin v1.0.0
+git tag -a v2.0.0 -m "Super Stick Brawl 2.0.0"
+git push origin v2.0.0
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\export.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\smoke_build.ps1
-gh release create v1.0.0 .out\build\super-stick-brawl-win64.zip --title "Super Stick Brawl 1.0.0" --notes-file <notas de la versión>
+gh release create v2.0.0 .out\build\super-stick-brawl-win64.zip --title "Super Stick Brawl 2.0.0" --notes-file <notas de la versión>
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish_itch.ps1 -Target kenshin1108/super-stick-brawl
 ```
 
@@ -511,6 +518,30 @@ Los `.uid` y `.import` sí se versionan, porque Godot los necesita para resolver
 EOS (`data/eos/credentials.cfg`) no entran en git; el repositorio solo trae la plantilla
 `data/eos/credentials.example.cfg`. No se usa Git LFS: los binarios son pocos y pequeños (`VERSIONS.md`).
 
+### 5.3.6 Control de versiones después de v1.0.0
+
+La guía del parcial final pide ramas de corta duración, `main` protegida con al menos una aprobación, Conventional
+Commits en commits y títulos de pull request, pull requests revisados por otro integrante (al menos 9 en el grupo de 3,
+con al menos 3 propios y 3 revisiones por integrante) y tags publicados. La @tab:d7-post-v1 compara cada punto con lo
+que hay en el repositorio después del tag `v1.0.0`.
+
+Tabla: Control de versiones después de v1.0.0 frente a la guía {#tab:d7-post-v1}
+
+| Punto de la guía | Mínimo (grupo de 3) | En el repositorio | Evidencia |
+|---|---|---|---|
+| Repositorio público | Abre sin iniciar sesión | Sí, desde antes de la entrega del parcial final | `gh api repos/KENSHIN11083012/stick-brawl`: `"visibility": "public"` (2026-12-04) |
+| Historial y tag `v1.0.0` conservados | Sin `git push --force` sobre `main` | Sí: `v1.0.0` apunta a `3e5fa84` y `main` lo contiene | `git rev-parse v1.0.0^{commit}` y `git merge-base --is-ancestor v1.0.0 main` |
+| Estrategia de ramas | Ramas cortas `feat/…`, `fix/…`; nadie integra directo en `main` | No: los 16 commits posteriores a `v1.0.0` (I5) y los de I6 entraron directamente en `main`, con la regla de la rama única de `CLAUDE.md` | `git log --first-parent v1.0.0..main` |
+| `main` protegida | Regla con una aprobación obligatoria y captura | No hay regla | API de GitHub: «Branch not protected» (2026-12-04); desviación D-15 |
+| Conventional Commits | Todos los commits de `main` y títulos de PR | Sí en los commits: los 16 posteriores a `v1.0.0` siguen la convención (`feat(art)`, `feat(ui)`, `docs(status)`, `docs`) | `git log v1.0.0..main --format=%s` filtrado con la expresión del Anexo H de la guía: 0 fuera de la convención |
+| Pull requests revisados | 9 en el grupo; 3 propios y 3 revisiones por integrante | 0 después de `v1.0.0`. Los 14 de I4 se integraron sin revisión (G1-04) | `gh pr list --state merged` |
+| Tags nuevos | 3 (v1.1.0, v1.2.0 y v2.0.0), publicados con su build | 1 release (`v2.0.0`) y el tag ligero `fase-10` | `git ls-remote --tags origin`; desviación D-12 |
+| Participación por integrante | Commits, PR y revisiones de cada uno | Solo Erick Ocampo (`KENSHIN11083012`) | @tab:contribuciones; desviación D-13 |
+
+Nota. La guía considera que un pull request fusionado sin revisión no cuenta, y que un integrante sin commits, pull
+requests ni revisiones no evidencia participación (sección 17.6). El documento lo declara tal cual en la sección 1.9 y
+no presenta como existente ningún pull request, revisión ni regla de protección.
+
 ## 5.4 Gestión de configuración
 
 La @tab:config registra cada elemento que hace falta para reproducir el build y el documento. Las versiones salen de
@@ -525,8 +556,11 @@ Tabla: Elementos de configuración {#tab:config}
 | Plantillas de exportación | 4.7.2-stable | `%APPDATA%\Godot\export_templates\4.7.2.stable\`; tpz SHA-256 `F298490B…248011`, SHA-512 comprobado contra la release oficial (`VERSIONS.md:12`) | MIT. Misma versión que el editor; `tools\export.ps1` sale con 2 si faltan |
 | Renderizador | Forward Plus, driver `d3d12` en Windows | `project.godot:19` (`config/features`), `:163-165` (`rendering_device/driver.windows="d3d12"`, `viewport/hdr_2d=true`, `msaa_2d=2`) | El zip no lleva `D3D12Core.dll` (DT-06) |
 | Física | Rapier2D, 120 ticks por segundo | `project.godot:157-159` | El tick no se cambia (`CLAUDE.md`) |
-| Versión del juego | 1.0.0 | `project.godot` (`config/version`); `export_presets.cfg` (`application/file_version` y `application/product_version`) | Tag `v1.0.0` |
-| Versión del protocolo de red | `Protocol.VERSION = 26` | `src/net/protocol.gd:10` | Las builds 0.2.0 (versión 23) no se unen a las 1.0.0 |
+| Versión del juego | 2.0.0 | `project.godot` (`config/version`); `export_presets.cfg` (`application/file_version` y `application/product_version`, 2.0.0.0) | Tag `v2.0.0` |
+| Versión del protocolo de red | `Protocol.VERSION = 26` | `src/net/protocol.gd:10` | Igual en 1.0.0 y 2.0.0; las builds 0.2.0 (versión 23) no se unen |
+| Fuentes del juego | Anton 2.116 (caja vertical ajustada) y Barlow SemiBold 1.408 | `assets/fonts/`; origen y SHA-256 en `VERSIONS.md` | SIL OFL 1.1 (`licenses/OFL-Anton.txt`, `licenses/OFL-Barlow.txt`). Van en el build (ADR-018) |
+| Iconos de teclas y mando | Kenney Input Prompts 1.5A | `assets/ui/input_prompts.png` (27 iconos); SHA-256 del zip, de la imagen y de la licencia en `VERSIONS.md` | CC0 1.0 (`licenses/Kenney-Input-Prompts.txt`). Van en el build (ADR-018) |
+| Integración continua | No hay | Sin `.github/workflows/` | Las pruebas corren en local con `tools\gate.ps1` y `tools\run_tests.ps1` (1.8) |
 | Presets de exportación | `[preset.0]` "Windows Desktop", x86_64, `export_path=".out/build/super-stick-brawl.exe"`, `embed_pck=false` | `export_presets.cfg` | `exclude_filter` deja fuera `tests/*`, `addons/gut/*`, `tools/*`, `docs/*` y `*.md`; `include_filter` mete las `.gdextension` y `data/eos/credentials.cfg` (DT-04, DT-05, DT-07). `tools\export.ps1` añade al zip `CREDITS.md` y las licencias de Godot, Rapier y EOSG en `licenses/` |
 | Complemento de pruebas | GUT 9.7.1 (tag `v9.7.1`) | `addons/gut/` (`plugin.cfg`: `version="9.7.1"`); zip SHA-256 `14969AA4…AA4086` (`VERSIONS.md:9`); configuración en `.gutconfig.json` | MIT (Bitwes, s. f.). Solo desarrollo, no va en el build. La guía cita 9.5.0, la serie de Godot 4.5 |
 | Motor de físicas 2D | Godot Rapier Physics 2D 0.36.0 | `addons/godot-rapier2d/`; zip SHA-256 `6C2C8EA8…CF542A` (`VERSIONS.md:11`) | MIT (appsinacup, s. f.); dentro de la DLL van rapier y salva, con Apache 2.0 (`THIRDPARTY.txt`). Va en el build (ADR-002) |
@@ -554,7 +588,8 @@ detalla cada paso.
 
 ## 5.5 Deuda técnica
 
-La @tab:deuda registra la deuda técnica al cierre de I4 (2026-10-26). En `src/` no hay marcas `TODO`, `FIXME` ni
+La @tab:deuda registra la deuda técnica al cierre de I6 (2026-12-04); DT-01 a DT-21 vienen de la versión 1.0 y
+DT-22 a DT-24 son nuevas. En `src/` no hay marcas `TODO`, `FIXME` ni
 `HACK`: toda la deuda sale de los registros del proyecto (`docs/HANDOFF.md`, `docs/STATUS.md`), de los logs de pruebas
 y de la revisión del código para este documento. La prioridad es una estimación del equipo. Las deudas pagadas en I4
 se conservan en la tabla con el commit que las pagó.
@@ -584,6 +619,9 @@ Tabla: Registro de deuda técnica {#tab:deuda}
 | DT-19 | P1 y P2 no tenían pruebas | `tests/unit/`, `src/debug/scenarios/` | Aún no estaban construidas | Sin pruebas de pausa, `Reiniciar ronda` ni créditos | Pagada en P1 y P2: `test_pause_clock.gd` y escenario `pause_local` (`07e82af`); `test_credits_screen.gd` y escenario `credits` (`a45d4a9`) |
 | DT-20 | `CREDITS.md` no mencionaba la Apache 2.0 de rapier y salva ni las fuentes `.ttf` de GUT con `OFL.txt`; faltaban `README.md` y `CHANGELOG.md` | `CREDITS.md`; raíz del repositorio | Créditos escritos antes de revisar `THIRDPARTY.txt` | Atribución incompleta (guía 9.7) | Pagada: `CREDITS.md` corregido en P2 (`a45d4a9`); `README.md` y `CHANGELOG.md` en `bb23937` |
 | DT-21 | El aviso `SIN BALAS` no tiene prueba en red: no está comprobado que solo lo vea el PC del jugador | `EmptyGunMarker` (`src/weapons/empty_gun_marker.gd`) | `sc_empty_gun` corre en un solo proceso | Un aviso de más o de menos en un cliente | Añadir un par M2 al escenario. Baja. Erick |
+| DT-22 | Diagramas que no dibujan lo de la versión 2.0: el de casos de uso no tiene CU-12 y el de componentes C4 no dibuja las pieles, los paisajes, el logo ni los iconos | `docs/diagramas/casos_uso.puml`, `docs/diagramas/c4_componentes.puml` | La versión 2.0 del documento se hizo en una iteración de un día | Lo que falta está en las tablas (@tab:cu-lista, @tab:d5-componentes) | Añadirlos a los diagramas. Baja. Andres Rodriguez |
+| DT-23 | No hay integración continua: las pruebas solo corren en local | Sin `.github/workflows/` | El gate necesita Godot 4.7.2, Rapier y la máquina en silencio (`perf4`) | Un cambio podría entrar sin pruebas si se salta el gate | Un flujo de GitHub Actions con las pruebas GUT en modo headless. Media. Erick |
+| DT-24 | `CLAUDE.md` sigue con la regla de la rama única y con la ruta del PC de referencia (`C:\Users\erick\...`) | `CLAUDE.md` | Se escribió antes del parcial | Choca con el flujo de ramas y pull requests que pide la guía; en otro PC hay que cambiar la ruta de los scripts | Actualizar las políticas cuando se adopte el flujo de pull requests. Media. Erick |
 
 Nota. Fuentes: DT-01, DT-15, DT-16 y DT-17, `docs/HANDOFF.md` §4.3 y `docs/STATUS.md:4228-4242`; DT-02,
 `docs/STATUS.md:4491-4494` y las líneas `Gate:` de I4; DT-03, `docs/STATUS.md:1542-1545` y la sección del parcial de
@@ -591,6 +629,7 @@ Nota. Fuentes: DT-01, DT-15, DT-16 y DT-17, `docs/HANDOFF.md` §4.3 y `docs/STAT
 DT-13, `.out\logs\tests.log` del 2026-10-23; DT-14, `docs/STATUS.md:2497-2499`; DT-21, `docs/STATUS.md`, sección P5;
 DT-08 a DT-12 y DT-18 a DT-20, revisión del código para este documento. El responsable sale de los roles de @tab:raci.
 
-En I4 se pagaron DT-12, DT-19 y DT-20. De las cuatro deudas de prioridad alta del inicio de la iteración siguen
+En I4 se pagaron DT-12, DT-19 y DT-20. En I5 e I6 no se pagó ninguna; DT-03 se materializó otra vez el 2026-12-04
+(`perf4` dio 1,86, 1,72 y 1,83 ms por tick en el equipo secundario, 6.4). De las cuatro deudas de prioridad alta del inicio de la iteración siguen
 abiertas DT-06, que depende de probar el build en otro PC, y DT-18. Las de prioridad media y baja quedan abiertas en la versión
 1.0.0 y se declaran en las limitaciones conocidas de las notas de la versión (capítulo 7).

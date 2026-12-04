@@ -20,6 +20,7 @@ printscale daily
 Project starts 2026-10-07
 2026-10-09 to 2026-10-11 are colored in #E0E0E0
 2026-10-22 is colored in #E0E0E0
+2026-10-29 to 2026-12-03 are colored in #E0E0E0
 
 -- I1: base jugable --
 [I1 (2 días)] as [I1] starts 2026-10-07 and ends 2026-10-08
@@ -70,4 +71,16 @@ Project starts 2026-10-07
 [Documento del parcial] starts 2026-10-23 and ends 2026-10-26
 [H-06 P1, P2 y P3 terminadas] happens 2026-10-24
 [H-07 Versión 1.0.0] happens 2026-10-26
+-- I5: arte definitivo (fase 10) --
+[I5 (2 días)] as [I5] starts 2026-10-27 and ends 2026-10-28
+[I5] is colored in #1F4E79
+[10a-10g temas de los mapas] starts 2026-10-27 and ends 2026-10-28
+[10h fuentes, 10i logo, 10j iconos] starts 2026-10-28 and ends 2026-10-28
+[H-08 Fase 10 cerrada] happens 2026-10-28
+
+-- I6: parcial final --
+[I6 (1 día)] as [I6] starts 2026-12-04 and ends 2026-12-04
+[I6] is colored in #1F4E79
+[Documento 2.0, rendimiento, pruebas y versión 2.0.0] starts 2026-12-04 and ends 2026-12-04
+[H-09 Versión 2.0.0] happens 2026-12-04
 @endgantt

@@ -14,6 +14,7 @@ Tabla: Glosario de términos {#tab:d1-glosario-terminos}
 | Cliente | PC que se une a la partida de un anfitrión |
 | Corona | Símbolo del lore que lleva el ganador de la partida anterior |
 | Coyote | Margen de 12 ticks para saltar desde el suelo después de dejar un borde |
+| Desviación (D-NN) | Requisito de la guía del parcial final que la versión 2.0.0 no cumple tal como se pide, declarado con su causa y su propuesta en la sección 1.9 |
 | Director de armas | Parte del anfitrión que decide qué arma cae y dónde con criterios de Teoría de Decisiones |
 | Fase del guardián | Tramo de la ronda que fija el ritmo y el castigo de un guardián: 0-40 s, 40-80 s y desde 80 s; en la fase 3 su ataque nuevo mata al tocarlo (sub-fases P8a y P8b) |
 | Escena (`.tscn`) | Archivo de nodos de Godot; el juego tiene 9 (`main.tscn` y los niveles hechos a mano) |
@@ -36,6 +37,7 @@ Tabla: Glosario de términos {#tab:d1-glosario-terminos}
 | `PinJoint2D` | Articulación de Godot que une dos cuerpos por un punto; el stickman tiene 10 |
 | Plataforma atravesable | Plataforma de la capa `world_oneway` que se cruza desde abajo y se baja con abajo + saltar |
 | Porcentaje de daño (%) | Porcentaje acumulado de la víctima; cuanto más alto, más lejos sale lanzada |
+| Piel de plataforma | Dibujo de los bloques y plataformas de un tema (madera, chapa, piedra…), hecho por código; no cambia la colisión (versión 2.0.0) |
 | Pull request | Petición de integrar una rama en otra en GitHub, con su descripción, su gate y su historial (GitHub, s. f.-a) |
 | Ragdoll activo | Personaje hecho de cuerpos rígidos unidos por articulaciones que se mantiene de pie con músculos simulados |
 | Rama (branch) | Línea de commits de git separada de `main`; en I4 cada sub-fase tuvo la suya, encadenada a la anterior |
@@ -54,6 +56,7 @@ Tabla: Glosario de términos {#tab:d1-glosario-terminos}
 | Trampa | Pieza del nivel que suma % y lanza como un golpe sin atacante. Desde P7, la lava, los láseres y las paredes que aplastan matan al tocarlas |
 | `user://` | Carpeta del usuario del juego; en Windows, `%APPDATA%\stick-brawl\`, por `config/custom_user_dir_name` de `project.godot` (Godot Engine, s. f.-n) |
 | Video demo | Tráiler de 3:19 grabado con tomas del propio juego que muestra los cinco elementos de la Tabla 3 de la guía |
+| Vacío declarado | Algo que la guía pide y que no existe en el repositorio, escrito como tal en lugar de presentarlo como hecho |
 | Vida (stock) | Cada una de las 3 oportunidades por ronda |
 | Zona de muerte (`blast_rect`) | Rectángulo del nivel; salir de él con la cadera cuesta una vida |
 

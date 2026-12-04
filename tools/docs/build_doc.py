@@ -310,6 +310,21 @@ def emit_table(doc: Doc, rows: list[list[str]]) -> None:
         weights.append(max(6, min(total, 60) * 0.6 + min(longest, 25) * 0.8))
     tot = sum(weights)
     widths = [int(TEXT_W * w / tot) for w in weights]
+    # Minimo por columna: que quepa su palabra mas larga (hasta 8 letras), para que un ID corto como "D-07" no se
+    # parta letra a letra en una tabla ancha. Lo que falta se quita de las columnas que sobran.
+    char_tw = 85 if small else 95
+    mins = []
+    for c in range(ncols):
+        longest = max(max((len(w) for w in r[c].split()), default=1) for r in rows)
+        mins.append(min(longest, 8) * char_tw + 160)
+    short = sum(max(0, mins[c] - widths[c]) for c in range(ncols))
+    if short > 0:
+        spare = sum(max(0, widths[c] - mins[c]) for c in range(ncols))
+        if spare > short:
+            widths = [
+                mins[c] if widths[c] < mins[c] else widths[c] - int(short * (widths[c] - mins[c]) / spare)
+                for c in range(ncols)
+            ]
     grid = "".join(f'<w:gridCol w:w="{w}"/>' for w in widths)
     out = [
         "<w:tbl><w:tblPr>"
@@ -516,13 +531,18 @@ def emit_cover(doc: Doc) -> None:
     doc.para("", "PortadaEspacio")
     doc.para(doc.runs("Docente: " + one("docente")), "PortadaCentro")
     doc.para(doc.runs(one("fecha")), "PortadaCentro")
+    if one("version"):
+        doc.para(doc.runs("Versión del documento: " + one("version")), "PortadaCentro")
     doc.para("", "PortadaEspacio")
     for key, label in (
         ("repositorio", "Repositorio"),
-        ("release", "Release v1.0.0"),
+        ("release", one("release_etiqueta", "Release v1.0.0")),
         ("descarga", "Descarga del juego (itch.io)"),
         ("video", "Video demo"),
+        ("tablero", "Tablero"),
     ):
+        if key == "tablero" and not one(key):
+            continue
         doc.para(doc.run(label + ": ", Fmt(b=True)) + doc.runs(one(key, "[PENDIENTE]")), "PortadaCentro")
     # Fin de la seccion de portada: sin encabezado ni numero.
     doc.body.append(
@@ -660,11 +680,25 @@ def build(out: Path) -> None:
     for want in ("00", "01", "02", "03", "04", "05", "06", "07", "08", "09"):
         if want not in names:
             warn(f"falta el capitulo {want}_*.md")
-    prescan([t for _, t in texts], doc)
+    # Control de cambios del documento (guia del parcial final, 7.3): va despues de la portada y antes
+    # de la tabla de contenido, asi que no entra en el orden de los capitulos.
+    changes_path = SRC / "control_cambios.md"
+    changes = changes_path.read_text(encoding="utf-8") if changes_path.exists() else ""
+    prescan(([changes] if changes else []) + [t for _, t in texts], doc)
     doc.n_tab = sum(1 for v in doc.labels.values() if v.startswith("Tabla"))
     doc.n_fig = sum(1 for v in doc.labels.values() if v.startswith("Figura"))
 
     emit_cover(doc)
+    if changes:
+        convert(doc, changes, changes_path)
+        # Seccion propia, sin encabezado: la numeracion empieza en la tabla de contenido (guia, Tabla 6).
+        doc.body.append(
+            '<w:p><w:pPr><w:sectPr>'
+            f'<w:pgSz w:w="{PAGE_W}" w:h="{PAGE_H}"/>'
+            f'<w:pgMar w:top="{MARGIN}" w:right="{MARGIN}" w:bottom="{MARGIN}" w:left="{MARGIN}" '
+            'w:header="708" w:footer="708" w:gutter="0"/>'
+            "</w:sectPr></w:pPr></w:p>"
+        )
     emit_indexes(doc)
     for path, text in texts:
         convert(doc, text, path)

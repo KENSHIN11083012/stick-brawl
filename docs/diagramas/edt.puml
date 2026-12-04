@@ -1,5 +1,5 @@
 @startwbs
-' DIAG-21. EDT de Super Stick Brawl v1.0.0 (3 niveles: proyecto, entregables, paquetes de trabajo).
+' DIAG-21. EDT de Super Stick Brawl v2.0.0 (3 niveles: proyecto, entregables, paquetes de trabajo).
 ' Fuente: docs/parcial/_ids.md seccion 3. El nodo sin caja bajo la raiz solo reparte las ramas a los dos lados.
 <style>
 wbsDiagram {
@@ -14,7 +14,7 @@ wbsDiagram {
   }
 }
 </style>
-* <b>1 Super Stick Brawl v1.0.0</b>\nBuild de Windows, repositorio y documento
+* <b>1 Super Stick Brawl v2.0.0</b>\nBuild de Windows, repositorio y documento
 **_ <color:white>.</color>
 ***< <b>1.1 Gestión del proyecto</b>
 ****< 1.1.1 Acta, interesados y metodología
@@ -43,6 +43,7 @@ wbsDiagram {
 ****< 1.5.4 Efectos visuales, cámara y ayudas
 ****< 1.5.5 Audio: música y efectos
 ****< 1.5.6 Narrativa muda
+****< 1.5.7 Arte definitivo por código
 ***> <b>1.6 Red y persistencia</b>
 ****> 1.6.1 Red local e IP
 ****> 1.6.2 Internet con EOS
@@ -61,6 +62,7 @@ wbsDiagram {
 ****> 1.9.2 Release y publicación
 ****> 1.9.3 Manuales y notas de versión
 ****> 1.9.4 Retrospectiva y sustentación
+****> 1.9.5 Respuesta a la retroalimentación
 ***> <b>1.10 Documentación técnica</b>
 ****> 1.10.1 Requisitos y backlog
 ****> 1.10.2 Análisis y diseño

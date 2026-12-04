@@ -680,10 +680,56 @@ Tabla: HU-60. Partidas encadenadas {#tab:d4b-hu-60}
 | Iteración y estado | Iteración: I4 (evidencia: `4dc40ea`, 2026-10-26; pull request #14)<br>Estado: Terminada<br>Responsable: Erick Ocampo |
 | Requisitos y pruebas | RF/RNF: RF-57, RF-08<br>Casos de prueba: CP-69; pruebas unitarias: PU-108 |
 
+## A.10 Iteración I5: arte definitivo (versión 2.0.0)
+
+Tabla: HU-61. Arte de cada tema {#tab:d4b-hu-61}
+
+| Campo | Contenido |
+|---|---|
+| ID y título | HU-61. Arte de cada tema |
+| Historia | Como jugador, quiero que cada tema tenga sus plataformas y su paisaje de fondo, para reconocer dónde estoy y que el juego se vea terminado. |
+| Criterios de aceptación | Escenario 1: Dado el mapa 10 del Bosque, cuando empieza la partida, entonces las plataformas son tablones de madera con musgo y detrás hay tres capas de árboles que se desplazan al contrario que la cámara.<br>Escenario 2: Dado cualquier mapa de un tema con arte, cuando se colocan los 4 jugadores, entonces el contraste entre el pecho de cada uno y el fondo es de 3:1 o más.<br>Escenario 3: Dado el mismo mapa abierto dos veces, cuando se compara su aspecto, entonces es idéntico (sin azar). |
+| Estimación y prioridad | Puntos: 13 (estimación retrospectiva)<br>Prioridad (MoSCoW): Should |
+| Iteración y estado | Iteración: I5 (evidencia: `60707fb`, `49a3856`, `8f101d0`, `922f531`, `081363f`, `df8099d`, `13618e1`, 2026-10-27 y 2026-10-28; sin pull request)<br>Estado: Terminada<br>Responsable: Erick Ocampo |
+| Requisitos y pruebas | RF/RNF: RF-58, RNF-05<br>Casos de prueba: CP-70; pruebas unitarias: PU-109 |
+
+Tabla: HU-62. Fuentes propias {#tab:d4b-hu-62}
+
+| Campo | Contenido |
+|---|---|
+| ID y título | HU-62. Fuentes propias |
+| Historia | Como jugador, quiero que los textos se vean igual en cualquier PC, para leer menús y HUD sin fuentes raras. |
+| Criterios de aceptación | Escenario 1: Dado un PC sin Impact instalada, cuando se abre el menú, entonces los títulos y botones se ven con Anton y las ayudas con Barlow SemiBold.<br>Escenario 2: Dado el menú de opciones a 1080 px, cuando se muestra entero, entonces todas sus filas caben en pantalla. |
+| Estimación y prioridad | Puntos: 3 (estimación retrospectiva)<br>Prioridad (MoSCoW): Should |
+| Iteración y estado | Iteración: I5 (evidencia: `96747fa`, 2026-10-28; sin pull request)<br>Estado: Terminada<br>Responsable: Erick Ocampo |
+| Requisitos y pruebas | RF/RNF: RF-59, RF-11<br>Casos de prueba: CP-71; pruebas unitarias: PU-110 |
+
+Tabla: HU-63. Logo y siluetas de armas {#tab:d4b-hu-63}
+
+| Campo | Contenido |
+|---|---|
+| ID y título | HU-63. Logo y siluetas de armas |
+| Historia | Como jugador, quiero ver el logo del juego en el menú y al final de la introducción, para reconocer el juego. |
+| Criterios de aceptación | Escenario 1: Dado el final de la introducción, cuando llega el título, entonces se ve el logo `SUPER STICK BRAWL` con la corona en lugar de un rótulo de texto.<br>Escenario 2: Dado el escenario `brand_art`, cuando genera la hoja de armas, entonces cada una de las 19 armas tiene su silueta dentro de su celda. |
+| Estimación y prioridad | Puntos: 5 (estimación retrospectiva)<br>Prioridad (MoSCoW): Could |
+| Iteración y estado | Iteración: I5 (evidencia: `d581c42`, 2026-10-28; sin pull request)<br>Estado: Terminada<br>Responsable: Erick Ocampo |
+| Requisitos y pruebas | RF/RNF: RF-60, RF-39<br>Casos de prueba: CP-72; pruebas unitarias: PU-111 |
+
+Tabla: HU-64. Iconos de controles {#tab:d4b-hu-64}
+
+| Campo | Contenido |
+|---|---|
+| ID y título | HU-64. Iconos de controles |
+| Historia | Como jugador nuevo, quiero ver el icono de cada tecla y botón en la pantalla de controles, para encontrar rápido qué pulsar. |
+| Criterios de aceptación | Escenario 1: Dado `Opciones` > `Controles`, cuando se abre la pantalla, entonces cada celda con teclas o botones muestra sus iconos y una barra entre dos que hacen lo mismo.<br>Escenario 2: Dado una entrada sin icono («Última dirección»), cuando se dibuja su celda, entonces sale en texto. |
+| Estimación y prioridad | Puntos: 5 (estimación retrospectiva)<br>Prioridad (MoSCoW): Should |
+| Iteración y estado | Iteración: I5 (evidencia: `91e964a`, 2026-10-28; sin pull request)<br>Estado: Terminada<br>Responsable: Erick Ocampo |
+| Requisitos y pruebas | RF/RNF: RF-61, RF-10<br>Casos de prueba: CP-73; pruebas unitarias: PU-112 |
+
 # Anexo B. Casos de uso
 
-Este anexo especifica con la Tabla 18 de la guía los seis casos de uso que no están en 3.6.3: CU-03, CU-06, CU-07,
-CU-08, CU-10 y CU-11. El diagrama es la @fig:casos-uso y la lista, la @tab:cu-lista. Los nombres de escenas, nodos,
+Este anexo especifica con la Tabla 21 de la guía del parcial final los siete casos de uso que no están en 3.6.3:
+CU-03, CU-06, CU-07, CU-08, CU-10, CU-11 y CU-12 (este último, añadido en la versión 2.0 del documento). El diagrama es la @fig:casos-uso y la lista, la @tab:cu-lista. Los nombres de escenas, nodos,
 scripts y funciones son los del repositorio, y los textos entre comillas invertidas son los que ve el jugador.
 
 ## B.1 CU-03 Cargar y soltar un golpe fuerte
@@ -813,3 +859,25 @@ Tabla: Especificación del caso de uso CU-11 {#tab:d4b-cu-11}
 
 Nota. Pruebas: CP-53 (`sc_decision`, M1 y M2, en verde en el gate de la versión 1.0.0), PU-84 y PU-90. La teoría de
 cada página está en `docs/DECISIONES.md`.
+
+## B.7 CU-12 Pasar al nivel siguiente (partidas encadenadas)
+
+Tabla: Especificación del caso de uso CU-12 {#tab:d4b-cu-12}
+
+| Campo | Contenido |
+|---|---|
+| ID y nombre | CU-12. Pasar al nivel siguiente (partidas encadenadas) |
+| Actor principal y secundarios | Principal: Jugador.<br>Secundarios: Anfitrión (el propio PC en partida local), otros jugadores. |
+| Descripción | Al terminar una partida con sus resultados, la partida siguiente empieza sola en el nivel que toca, con los mismos jugadores, sin volver a la sala. Cada jugador aparece en el punto de aparición libre más cerca de donde quedó a lo ancho del nivel anterior. |
+| Precondiciones | 1. Una partida en curso con al menos 2 jugadores.<br>2. `RoundFlow.chain_matches` encendido (lo enciende `Main` al jugar). |
+| Disparador | La partida entra en `MATCH_END` (un ganador, empate por tiempo o fin a mano sin `Salir al lobby`). |
+| Flujo básico | 1. El anfitrión anuncia `MATCH_END` (`RoundFlow._announce_match_end`) y `ResultsOverlay` muestra `GANADOR` con la ceremonia de la corona (RF-08, RF-40).<br>2. A los 3000 ms (`match_end_ms`), el anfitrión comprueba que toca encadenar (`RoundFlow._can_chain`: encadenado encendido, nadie pidió la sala y quedan jugadores suficientes).<br>3. `RoundFlow._chain_next_match` guarda la posición relativa de cada jugador en el nivel actual y elige el nivel siguiente con la regla de la caja `NIVEL` (o el siguiente de la lista con `LevelLoader.get_round_level`).<br>4. Empieza la carga (`LOADING`) y la cuenta atrás; cada jugador aparece en el punto libre más cercano a su posición anterior (`RoundFlow.get_carried_spawn`) y el último ganador lleva la corona (RN-19).<br>5. Empieza la ronda en el nivel nuevo. Los clientes siguen lo que anuncia el anfitrión. |
+| Flujos alternos | A1 (desde el paso 1): un jugador abre el menú de la partida y elige `Salir al lobby` y `Si, salir`. El anfitrión termina con `host_end_match(..., to_lobby = true)` y todos vuelven a la sala (`RoundFlow._enter_lobby`).<br>A2 (desde el paso 3): el nivel que pide la regla no existe. Se repite el nivel actual (`LevelLoader.has_level`). |
+| Flujos de excepción | E1 (desde el paso 2): quedan menos jugadores de los necesarios (por ejemplo, un cliente se fue). No se encadena: todos vuelven a la sala.<br>E2 (desde el paso 4): el anfitrión se desconecta en red. La sesión termina y cada cliente vuelve a su sala con un aviso (RF-46). |
+| Poscondiciones | Éxito: la partida siguiente está en juego en el nivel nuevo con los mismos jugadores.<br>Fallo: los jugadores vuelven a la sala con los mismos colores. |
+| Reglas de negocio y requisitos | RN: RN-22, RN-19<br>RF/RNF: RF-57, RF-08, RF-03 |
+| Escenas y scripts que lo implementan | `Main/UI/ResultsOverlay`; `src/game/round_flow.gd` (`_announce_match_end`, `_can_chain`, `_chain_next_match`, `get_carried_spawn`, `host_end_match`, `_enter_lobby`); `src/levels/level_loader.gd` (`get_round_level`, `has_level`); `src/ui/match_menu.gd` |
+
+Nota. Pruebas: CP-69 (`sc_chained_matches`), PU-108 (`test_chained_matches.gd`, 3 pruebas). Decisión de diseño en
+ADR-017.
+

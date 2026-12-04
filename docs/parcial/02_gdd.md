@@ -108,6 +108,14 @@ tropiezan, salen volando y vuelven corriendo a por más (`docs/LORE.md:12-22`).
 La narrativa no tiene escenas al empezar cada nivel: se cuenta con la introducción, el fondo de cada tema, la corona y
 la ceremonia, sin cortar la partida.
 
+La guía del parcial final pide que la historia se vea cada vez que se inicia una partida nueva, no solo la primera vez
+que se abre el juego (Tabla 3). En la versión 2.0.0 la introducción completa sigue saliendo solo la primera vez
+(`progress/intro_seen`), como en la versión 1.0.0 (hallazgo G1-02). A partir de la segunda vez, la historia se ve en
+el mural de la sala local (`CrownLoop`), que repite la misma escena en pequeño y en bucle y está a la vista cada vez
+que se vuelve a la sala para empezar a jugar, y en la ceremonia de la corona de cada partida con ganador. El juego no
+se cambió para el parcial final: la sección 1.9 (D-02) y ADR-020 explican por qué, y su aceptación queda a criterio
+del docente.
+
 El juego tiene una sola escena de juego, `src/game/main.tscn` (más las de los niveles hechos a mano). Las piezas de la
 historia no son escenas `.tscn` propias: son nodos que crea el código dentro de `Main`. La @tab:d2-piezas-narrativa da
 para cada pieza su clase, su script y el nodo donde vive.
@@ -164,10 +172,11 @@ que la historia salga de lo que hacen los personajes. Las razones:
 - La introducción presenta a cada clan usando su habilidad: enseña los personajes y los movimientos especiales a la
   vez, con el mismo dibujo y las mismas habilidades del juego.
 - No hay textos de historia que traducir ni que mantener al cambiar el juego.
-- Cumple la Tabla 3 de la guía con piezas dentro del build: la introducción plantea el conflicto y la ceremonia lo
-  cierra al terminar cada partida. La introducción solo sale la primera vez (RF-39); para volver a verla hay que
-  poner `intro_seen` a 0 en la sección `[progress]` de `user://settings.cfg`. En el nivel completo (mapa 160) el
-  conflicto se recuerda con el fondo del tema `Jefes` y con la corona del ganador anterior.
+- La historia está dentro del build: la introducción plantea el conflicto, el mural y los fondos lo desarrollan y la
+  ceremonia y el final oculto lo cierran. La introducción solo sale la primera vez (RF-39); para volver a verla hay
+  que poner `intro_seen` a 0 en la sección `[progress]` de `user://settings.cfg`. En el nivel completo (mapa 160) el
+  conflicto se recuerda con el fondo del tema `Jefes` y con la corona del ganador anterior. Que la introducción
+  completa no salga en cada partida nueva es la desviación D-02 (1.9).
 
 ### 2.2.4 Fichas de personaje
 

@@ -1,0 +1,19 @@
+{
+	"headless": true,
+	"message": "media 1.83 ms por tick (max 1.5)",
+	"metrics": {
+		"invalid_state": false,
+		"max_joint_separation_px": 0.83,
+		"max_ms_per_tick": 4.746,
+		"mean_ms_per_tick": 1.828,
+		"oneway_toggles": 18,
+		"oneway_toggles_per_second": 0.6,
+		"p99_ms_per_tick": 2.982,
+		"samples": 3480
+	},
+	"passed": false,
+	"physics_engine": "Rapier2D",
+	"scenario": "perf4",
+	"seed": 1,
+	"ticks": 3600
+}

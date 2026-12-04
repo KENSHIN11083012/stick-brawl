@@ -1,3 +1,6 @@
+> **2026-12-04: parcial final (versión 2.0 del documento y versión 2.0.0).** El juego no se cambió (decisión de
+> Erick): lo que la guía nueva pide y el juego no tiene se declara en el capítulo 1.9 del documento (desviaciones
+> D-01 a D-16, ADR-019 y ADR-020). Ver la última sección.
 > **2026-10-26: sub-fases P6c, P6d, P8a, P8b, P9 y P10 hechas** (golpe y carrera como el original, jefes con fases
 > y un ataque nuevo mortal en la fase 3, agacharse, partidas encadenadas). Cada una en su rama con PR encadenado
 > (#9-#14, sobre la cadena #1-#8 del parcial), **ya integradas en `main`**; resumen en `docs/HANDOFF.md`, sección 0;
@@ -5138,3 +5141,39 @@ armas, 10j iconos de mando y teclado (Kenney Input Prompts). Esta es la primera.
   - La casilla de `docs/ITCH.md` sobre las credenciales de EOS que van dentro del juego: es suya (saberlo y aceptarlo).
   - Jugar 10 minutos y dar las 3 respuestas del cierre de la fase 10.
   - El OK para hacer público el repositorio.
+
+## Parcial final: documento 2.0 y versión 2.0.0 (2026-12-04, PC secundario)
+
+Guía: `Parcial_Final.pdf` del docente (grupo 1, Super Stick Brawl, grupo de 3; hallazgos G1-01 a G1-10 en su Anexo A).
+
+**Decisiones de Erick de hoy:**
+- El docente aceptó Godot 4.7.2 y el ragdoll sin `CharacterBody2D` (D-01). No hay documento de esa aceptación en el
+  repositorio.
+- No se toca el juego, tampoco la introducción de la primera vez: lo que no se cumple se escribe como está, con por qué
+  no se cambia y "a criterio del docente" (capítulo 1.9, ADR-019, ADR-020).
+- Solo la release `v2.0.0`; no se crean `v1.1.0` ni `v1.2.0` con fecha atrasada.
+- Rendimiento: medir 2 escenarios × 3 sin optimizar.
+- El repositorio ya es público (lo hizo Erick).
+- Daniel Arteaga prevé un commit en el `README.md`; Andres Rodriguez no trabajará en el repositorio.
+- Playtesting: hubo partidas informales (salón y familia, de a 4, local y en línea) sin evidencia: se declaran así.
+- El manual técnico no lo validó nadie externo: se declara. Video: el de la 1.0.0 (Drive, público).
+
+**Hecho:**
+- Documento 2.0 en `docs/parcial/`: control de cambios (`control_cambios.md`, que `build_doc.py` pone antes de los
+  índices), capítulos 1 a 7 actualizados, capítulo 8 nuevo (`08_retroalimentacion.md`), referencias pasan a
+  `09_referencias.md`, anexos al día (HU-61 a HU-64, CU-12, PU-109 a PU-112, CP-70 a CP-73, RF-58 a RF-61 en la matriz,
+  lista de chequeo de la Tabla 40). Portada con versión y tablero (`build_doc.py` lee `version`, `release_etiqueta` y
+  `tablero`).
+- ADR-018 (arte por código), ADR-019 (sin campaña ni récords) y ADR-020 (introducción la primera vez) en `docs/adr/`.
+- Diagrama nuevo `docs/diagramas/sec_cambio_nivel.puml`; EDT, Gantt y burndown con I5 e I6.
+- Pruebas GUT: `tests=2067 failures=0`; reporte en `docs/pruebas/reporte_gut_v2.0.0.xml`.
+- Rendimiento en este PC (Ryzen 3 PRO 4350G, Radeon integrada, monitor 59 Hz): `perf4` 1,861 / 1,723 / 1,828 ms por
+  tick (umbral 1,5: falla aquí, DF-27); `fx_showcase` semilla 30 sin vsync 11,842 / 11,140 / 11,082 ms por frame
+  (88 FPS de media; p95 14,7 ms; 9 frames de más de 33 ms en la primera corrida). JSON y captura en `docs/rendimiento/`.
+- Gate en este PC: `Gate: FAIL en M1 perf4 seed 1 | import OK | lint OK | fmt OK | gut 2067/2067` (perf4 1,695 ms).
+  Desde `91e964a` (último gate completo verde, PC de referencia) solo cambió `docs/`.
+
+**Pendiente:**
+- Commit de la versión 2.0.0 (`config/version` y `export_presets.cfg`), export, tag `v2.0.0` y release con el zip:
+  la regla de `CLAUDE.md` pide gate verde, que en este PC no sale por `perf4`.
+- Si Daniel hace su commit en el `README.md`, actualizar la tabla de contribuciones (7.4.3) y regenerar el PDF.

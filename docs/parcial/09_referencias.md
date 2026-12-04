@@ -94,6 +94,8 @@ Kanban University. (s. f.). *The official Kanban guide*. https://kanban.universi
 
 Keep a Changelog. (s. f.). *Mantenga un changelog* (versión 1.1.0). https://keepachangelog.com/es-ES/1.1.0/
 
+Kenney. (s. f.). *Input Prompts* (versión 1.5A) [Recurso gráfico]. https://kenney.nl/assets/input-prompts
+
 Landfall Games. (2017). *Stick Fight: The Game* [Videojuego]. Landfall Games.
 
 Lourenco, D. [3ddelano]. (s. f.). *Epic Online Services Godot (EOSG)* (versión 2.3.1) [Software]. GitHub. https://github.com/3ddelano/epic-online-services-godot
@@ -117,6 +119,10 @@ Project Management Institute. (2021). *A guide to the project management body of
 Schwaber, K. y Sutherland, J. (2020). *La guía de Scrum*. https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-Spanish-Latin-South-American.pdf
 
 SIL International. (2007). *SIL Open Font License* (versión 1.1). https://openfontlicense.org/
+
+The Anton Project Authors. (2020). *Anton* (versión 2.116) [Fuente tipográfica]. https://github.com/googlefonts/AntonFont
+
+The Barlow Project Authors. (2017). *Barlow* (versión 1.408) [Fuente tipográfica]. https://github.com/jpt/barlow
 
 The Open Sans Project Authors. (2020). *Open Sans* [Fuente tipográfica]. GitHub. https://github.com/googlefonts/opensans
 

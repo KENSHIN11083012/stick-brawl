@@ -1,11 +1,11 @@
 # Documento del parcial: cómo se escribe y cómo se arma
 
-Fuente del PDF `Parcial_SuperStickBrawl.pdf`. Cada capítulo de la guía del docente es un archivo Markdown de
+Fuente del PDF del parcial final, `ParcialFinal_Grupo1_SuperStickBrawl.pdf` (versión 2.0; la 1.0 es `Parcial_SuperStickBrawl.pdf`). Cada capítulo de la guía del docente es un archivo Markdown de
 esta carpeta; `tools/build_docs.ps1` los convierte en un `.docx` (Word actualiza la tabla de contenido y las listas
 de tablas y figuras) y lo exporta a PDF en `docs/`.
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_docs.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_docs.ps1 -Name ParcialFinal_Grupo1_SuperStickBrawl
 ```
 
 ## Archivos y orden
@@ -21,7 +21,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_docs.ps1
 | `05_construccion.md` | Capítulo 5. Construcción |
 | `06_calidad_pruebas.md` | Capítulo 6. Calidad y pruebas |
 | `07_despliegue_cierre.md` | Capítulo 7. Despliegue y cierre |
-| `08_referencias.md` | Referencias (APA 7) |
+| `08_retroalimentacion.md` | Capítulo 8. Respuesta a la retroalimentación y registro de verificación (versión 2.0) |
+| `control_cambios.md` | Control de cambios del documento; el conversor lo pone después de la portada y antes de los índices |
+| `09_referencias.md` | Referencias (APA 7) |
 | `09a_anexo_a_historias.md`, `09b_anexo_c_pruebas.md`, `09c_anexo_f_chequeo.md` | Anexos A a F |
 
 Diagramas: fuente PlantUML en `docs/diagramas/<nombre>.puml`; el script genera `<nombre>.png` al lado.

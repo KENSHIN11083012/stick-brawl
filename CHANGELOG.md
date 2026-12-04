@@ -4,6 +4,28 @@ Todos los cambios importantes de Super Stick Brawl. El formato sigue [Mantenga u
 y las versiones siguen el [versionado semántico](https://semver.org/lang/es/). La versión del juego está en
 `config/version` de `project.godot`; `Protocol.VERSION` (red) es aparte y solo cambia cuando cambian los mensajes.
 
+## [2.0.0] - 2026-12-04
+
+Versión del parcial final. Release de GitHub `v2.0.0` con el zip de Windows. No hubo versiones 1.1.0 ni 1.2.0: el arte
+de la fase 10 se publicó en itch.io como `1.0.0+9bcca33` el 2026-10-28.
+
+### Añadido
+
+- Plataformas y paisaje de fondo propios, dibujados por código, en los siete temas con mapas (Bosque, Fábrica,
+  Castillo, Láser, Lava, Halloween y Jefes); el tema Clásico se queda plano (fase 10, sub-fases 10a a 10g; ADR-018).
+- Fuentes Anton y Barlow SemiBold incluidas en el juego, con su licencia SIL OFL 1.1 en el zip (10h).
+- Logo dibujado por código en el menú y al final de la introducción, y hoja de siluetas de las 19 armas (10i).
+- Iconos de Kenney Input Prompts (CC0) en la pantalla de controles (10j).
+- Documento del parcial final (versión 2.0), ADR-018 a ADR-020, mediciones de rendimiento en `docs/rendimiento/` y
+  reporte de las pruebas GUT en `docs/pruebas/`.
+
+### Cambiado
+
+- Los títulos ya no piden Impact al sistema.
+- La pantalla de créditos nombra las fuentes Anton, Barlow y Open Sans y los iconos de Kenney.
+- `config/version` y la versión del `.exe` pasan a 2.0.0. `Protocol.VERSION` sigue en 26: la 1.0.0 y la 2.0.0
+  juegan juntas.
+
 ## [1.0.0] - 2026-10-26
 
 ### Añadido
