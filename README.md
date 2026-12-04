@@ -94,3 +94,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\gate.ps1
 - Desarrollo asistido por agentes de IA (Claude, de Anthropic); ver el capítulo 2.7.6 del documento.
 
 Detalle de licencias: `CREDITS.md`.
+
+^^
