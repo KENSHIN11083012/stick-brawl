@@ -356,15 +356,16 @@ Tabla: Velocidad por iteración {#tab:velocidad}
 | I3 | 2026-10-17 a 2026-10-21 (5 días) | 53 | 53 | 8 | 26 | 10,6 |
 | I4 | 2026-10-23 a 2026-10-26 (4 días) | 14 | 66 | 14 (HU-06, HU-07, HU-11, HU-46 y HU-51 a HU-60) | 36 | 16,5 |
 | I5 | 2026-10-27 a 2026-10-28 (2 días) | 26 (sin compromiso previo) | 26 | 4 (HU-61 a HU-64) | 16 (con `110effb`, del 2026-10-26) | 13,0 |
-| I6 | 2026-12-04 (1 día) | 0 | 0 | 0 | 2 | 0 |
-| Total | 19 días con commits | 296 | 348 | 64 | 202 | 18,3 |
+| I6 | 2026-12-04 (1 día) | 0 | 0 | 0 | 7 | 0 |
+| Total | 19 días con commits | 296 | 348 | 64 | 207 | 18,3 |
 
 Nota. Puntos del backlog del capítulo 3; commits de `git log` sobre `main` hasta `a383a78` para I1 a I4, y desde el
 tag `v1.0.0` para I5 e I6 (los 16 commits posteriores a `v1.0.0` se cuentan en I5, aunque `110effb` es del día 20, y
-los 2 de I6 son el del documento 2.0 y el de la versión 2.0.0). Los 36 commits de I4 incluyen los 14 de merge de los
+los 7 de I6 son cuatro de Erick, el del documento 2.0, el de los pasos de la release, el de esta actualización y el
+de la versión 2.0.0, y tres de Daniel Arteaga). Los 36 commits de I4 incluyen los 14 de merge de los
 pull requests. El total de la tabla (202) no cuenta los 12 commits que entraron en `main` entre `a383a78` y el tag
 `v1.0.0` el mismo 2026-10-26 (la rama `docs/parcial` del documento 1.0, su merge y la release 1.0.0): con ellos, `main`
-tiene 214 commits (`git rev-list --count main`). El total de puntos comprometidos (270) es menor que el de terminados
+tiene 219 commits al cerrar la versión 2.0.0 (`git rev-list --count main`). El total de puntos comprometidos (270) es menor que el de terminados
 (322) porque los 52 puntos de HU-51 a HU-60 no estaban comprometidos al empezar I4.
 
 ### 7.4.2 Burndown
@@ -404,25 +405,26 @@ Tabla: Contribuciones por integrante {#tab:contribuciones}
 
 | Integrante | Rol | Periodo | Commits | PR creados | PR revisados | Iteraciones con commits | HU terminadas (puntos) |
 |---|---|---|---|---|---|---|---|
-| Erick Ocampo (`KENSHIN11083012`) | Líder técnico y desarrollo | Proyecto completo | 214 en `main` (199 y 15 de merge) | 14 | 0 | I1 a I6 | 64 (348) |
-| Erick Ocampo (`KENSHIN11083012`) | Líder técnico y desarrollo | Después de `v1.0.0` | 18 (16 en I5 y 2 en I6) | 0 | 0 | I5, I6 | 4 (26) |
-| Daniel Arteaga | Calidad y pruebas | Proyecto completo y después de `v1.0.0` | 0 | 0 | 0 | Ninguna | 0 |
+| Erick Ocampo (`KENSHIN11083012`) | Líder técnico y desarrollo | Proyecto completo | 216 en `main` (201 y 15 de merge) | 14 | 0 | I1 a I6 | 64 (348) |
+| Erick Ocampo (`KENSHIN11083012`) | Líder técnico y desarrollo | Después de `v1.0.0` | 20 (16 en I5 y 4 en I6) | 0 | 0 | I5, I6 | 4 (26) |
+| Daniel Arteaga (`AntionART`) | Calidad y pruebas | Proyecto completo y después de `v1.0.0` | 3 (`7956742`, `a329887`, `de9ed92`, en I6) | 0 | 0 | I6 | 0 |
 | Andres Rodriguez | Diseño y documentación | Proyecto completo y después de `v1.0.0` | 0 | 0 | 0 | Ninguna | 0 |
 
-Nota. Commits contados con `git shortlog -sn` y `git log --merges` (Git, s. f.) sobre `main` el 2026-12-04, con los
-dos commits de I6 incluidos; pull requests y revisiones, con `gh pr list --state all` (GitHub, s. f.-c). Los 15 de
-merge son los 14 de los pull requests de I4 y uno de la rama `docs/parcial`. Todos los commits que no son de merge
-llevan la línea `Co-Authored-By` de un agente de IA (Claude Opus 5.5 o Claude Fable 5.1; ver 2.7.6 y 1.3.2).
+Nota. Commits contados con `git shortlog -sn` y `git log --merges` (Git, s. f.) sobre `main` el 2026-12-04, contando
+el commit de la versión 2.0.0, que se hace después de esta actualización del documento; pull requests y revisiones,
+con `gh pr list --state all` (GitHub, s. f.-c). Los 15 de merge son los 14 de los pull requests de I4 y uno de la
+rama `docs/parcial`. Los commits de Erick hasta `ff5a8ba` llevan la línea `Co-Authored-By` de un agente de IA (Claude
+Opus 5.5 o Claude Fable 5.1); los siguientes, por decisión de Erick, ya no la llevan, y los de Daniel tampoco. El uso
+de IA en el proyecto se declara en 2.7.6 y 1.3.2.
 
 **Por qué la participación en git es tan desigual.** El proyecto lo desarrolló Erick Ocampo dirigiendo agentes de IA,
 con la regla "una sola rama, nunca crear ramas" de `CLAUDE.md`. En I4 el trabajo pasó a ramas y pull requests (5.3.2),
 pero todos los commits y los 14 pull requests son de `KENSHIN11083012` y se integraron sin revisión. Después de
-`v1.0.0` no hubo pull requests: la fase 10 y la versión 2.0.0 se hicieron directamente en `main` (5.3.6). Daniel
-Arteaga y Andres Rodriguez no tienen commits, pull requests ni revisiones. La guía del parcial final prevé para ese
-caso 0,0 en el componente de build y sustentación del integrante (sección 17.6) y pide al menos tres pull requests
-propios y tres revisiones por integrante; no se cumple (desviación D-13, hallazgos G1-03 y G1-04). Si Daniel Arteaga
-hace antes de la hora límite el commit en el `README.md` que tiene previsto, el registro de git lo mostrará; este
-documento recoge el estado del 2026-12-04.
+`v1.0.0` no hubo pull requests: la fase 10 y la versión 2.0.0 se hicieron directamente en `main` (5.3.6). Daniel Arteaga tiene tres commits del 2026-12-04, hechos directamente en `main` y sin pull request, con mensajes que no siguen Conventional Commits: `7956742` añade una línea con «^^» al final del `README.md`, `a329887` añade la frase «Suena muy lindo todo.» y dos líneas vacías al final de `CREDITS.md`, y `de9ed92` añade dos líneas vacías a `.gitattributes`.
+Andres Rodriguez no tiene commits, pull requests ni revisiones. Para un integrante sin actividad, la guía del parcial
+final prevé 0,0 en el componente de build y sustentación (sección 17.6), y a cada integrante le pide al menos tres
+pull requests propios y tres revisiones; no se cumple para ninguno de los tres (desviación D-13, hallazgos G1-03 y
+G1-04).
 
 ### 7.4.4 Métricas de las iteraciones de los parciales
 

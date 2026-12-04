@@ -5195,7 +5195,9 @@ git status
 ```
 `git log` debe mostrar `993cd7c` o un commit posterior, y `git status`, el árbol limpio.
 
-**2. Si Daniel ya hizo su commit en el `README.md`**
+**2. Commits de Daniel: HECHOS** (`7956742`, `a329887`, `de9ed92`, 2026-12-04; el documento ya los recoge). Lo que sigue se deja
+por si hubiera otro commit de un integrante antes del tag.
+**Commits desde aquí sin `Co-Authored-By` (decisión de Erick, 2026-12-04)**, también el de la versión 2.0.0.
 Actualizar la tabla de contribuciones (`docs/parcial/07_despliegue_cierre.md`, 7.4.3: su fila y la nota), la desviación
 D-13 (`01_inicio_planeacion.md`, 1.9), G1-03 (`08_retroalimentacion.md`) y la fila 10 de la lista de chequeo
 (`09c_anexo_f_chequeo.md`) con lo que muestre `git shortlog -sn main`. Después regenerar el PDF y commitearlo:

@@ -531,12 +531,12 @@ Tabla: Control de versiones después de v1.0.0 frente a la guía {#tab:d7-post-v
 |---|---|---|---|
 | Repositorio público | Abre sin iniciar sesión | Sí, desde antes de la entrega del parcial final | `gh api repos/KENSHIN11083012/stick-brawl`: `"visibility": "public"` (2026-12-04) |
 | Historial y tag `v1.0.0` conservados | Sin `git push --force` sobre `main` | Sí: `v1.0.0` apunta a `3e5fa84` y `main` lo contiene | `git rev-parse v1.0.0^{commit}` y `git merge-base --is-ancestor v1.0.0 main` |
-| Estrategia de ramas | Ramas cortas `feat/…`, `fix/…`; nadie integra directo en `main` | No: los 16 commits posteriores a `v1.0.0` (I5) y los de I6 entraron directamente en `main`, con la regla de la rama única de `CLAUDE.md` | `git log --first-parent v1.0.0..main` |
+| Estrategia de ramas | Ramas cortas `feat/…`, `fix/…`; nadie integra directo en `main` | No: los 16 commits posteriores a `v1.0.0` (I5) y los de I6, incluidos los tres de Daniel Arteaga (`7956742`, `a329887`, `de9ed92`), entraron directamente en `main` | `git log --first-parent v1.0.0..main` |
 | `main` protegida | Regla con una aprobación obligatoria y captura | No hay regla | API de GitHub: «Branch not protected» (2026-12-04); desviación D-15 |
-| Conventional Commits | Todos los commits de `main` y títulos de PR | Sí en los commits: los 16 posteriores a `v1.0.0` siguen la convención (`feat(art)`, `feat(ui)`, `docs(status)`, `docs`) | `git log v1.0.0..main --format=%s` filtrado con la expresión del Anexo H de la guía: 0 fuera de la convención |
+| Conventional Commits | Todos los commits de `main` y títulos de PR | No del todo: los commits de Erick posteriores a `v1.0.0` siguen la convención (`feat(art)`, `feat(ui)`, `docs(status)`, `docs(parcial)`, `docs`); los tres de Daniel Arteaga («Fix formatting issues in README.md», «Update CREDITS.md with audio quality note», «Add support for additional binary file types») no | `git log v1.0.0..main --format=%s` filtrado con la expresión del Anexo H de la guía: 3 fuera de la convención (`7956742`, `a329887`, `de9ed92`) |
 | Pull requests revisados | 9 en el grupo; 3 propios y 3 revisiones por integrante | 0 después de `v1.0.0`. Los 14 de I4 se integraron sin revisión (G1-04) | `gh pr list --state merged` |
 | Tags nuevos | 3 (v1.1.0, v1.2.0 y v2.0.0), publicados con su build | 1 release (`v2.0.0`) y el tag ligero `fase-10` | `git ls-remote --tags origin`; desviación D-12 |
-| Participación por integrante | Commits, PR y revisiones de cada uno | Solo Erick Ocampo (`KENSHIN11083012`) | @tab:contribuciones; desviación D-13 |
+| Participación por integrante | Commits, PR y revisiones de cada uno | Erick Ocampo (`KENSHIN11083012`) y tres commits de Daniel Arteaga (`AntionART`); ningún pull request ni revisión de nadie después de `v1.0.0` | @tab:contribuciones; desviación D-13 |
 
 Nota. La guía considera que un pull request fusionado sin revisión no cuenta, y que un integrante sin commits, pull
 requests ni revisiones no evidencia participación (sección 17.6). El documento lo declara tal cual en la sección 1.9 y

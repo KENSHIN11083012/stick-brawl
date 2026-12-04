@@ -723,8 +723,10 @@ butler 15.32.0 y PlantUML 1.2025.4) no se registran como recursos.
   (`git log`). Además hay 14 commits de integración, uno por pull request (#1 a #14). La regla del proyecto es que
   ningún commit entra sin el gate automático en verde (`tools/gate.ps1`: importación, reglas, formato, pruebas GUT y
   escenarios; `CLAUDE.md:31-32`); 139 de esos 170 commits llevan en su mensaje la línea `Gate:` con el resultado.
-  Después de v1.0.0 hay 16 commits más, todos con `Co-Authored-By: Claude Opus 5.5`, y los de la versión 2.0.0 del
-  2026-12-04 lo declaran igual.
+  Después de v1.0.0 hay 16 commits más con `Co-Authored-By: Claude Opus 5.5` (I5), y los dos primeros del
+  2026-12-04 (`993cd7c` y `ff5a8ba`) lo declaran igual. Desde la actualización de contribuciones de ese día, por
+  decisión de Erick, los commits ya no llevan esa línea; el trabajo sigue hecho con agentes de IA, como se declara
+  aquí.
 - **Documento.** Este documento, en sus versiones 1.0 y 2.0, lo redactaron agentes de IA a partir del repositorio,
   con las decisiones y los datos de personas aportados por Erick Ocampo. Lo generado con IA debe poder explicarlo y
   defenderlo quien lo integró (guía, sección 17.7).
